@@ -29,11 +29,26 @@
   - Double precision is used throughout the code, it is unlikely that we will
   ever support single precision routines.
   - Internal state variables do not seem to be correctly supported.
-  - Small/large strains need to be figured out. OpenRadioss defaults to large,
-  but may dynamicly change to a small strain approach if the time-step is small.
-  - Stress tensor storage needs to be figured out, see https://thelfer.github.io/tfel/web/tensors.html and https://help.altair.com/hwsolvers/rad/topics/solvers/rad/theory_basic_equations_stresses_in_solids_r.htm
+  - Small/large strains: OpenRadioss defaults to a large strain formulation,
+  but may dynamically change to a small strain approach if the time-step is
+  small. The total strain (EPS) provided to user material laws is *not* the
+  measure integrated by the incremental stress update (SIG_new = SIG_old +
+  C:DEPS): EPS and sum(DEPS) differ, strongly so for the shear components
+  under finite deformation (a factor ~4.5 was measured). Therefore, the
+  engine routine accumulates the strain increments (DEPS) in dedicated user
+  variable slots (the last 6 NUVAR entries) and feeds that consistent total
+  strain to the behaviour.
+  - The accumulated strain lives in the global frame, whereas Radioss applies
+  a corotational rotation to the old stresses (SIGO). Under finite rotations,
+  an objective (Jaumann-type) treatment of the accumulated strain — using the
+  rotation matrices R11..R33 provided in USERBUF — would be required. This is
+  not yet implemented.
+  - Stress tensor storage: stresses and strains are exchanged using plain
+  engineering conventions (tensor shear stresses, engineering gamma shear
+  strains) and converted to/from MFront's Kelvin storage (sqrt(2) * shear
+  components) in the generated engine routine.
   - Plastic and viscous deformation/stresses need to be figured out
- */
+*/
 
 namespace mfront {
 
@@ -184,9 +199,17 @@ namespace mfront {
         << "C-------------------------------------------------\n";
     const auto nstatev = mfront::getTypeSize(d.getPersistentVariables())
                              .getValueForModellingHypothesis(h);
-    out << "      NUVAR = " << nstatev << '\n';
+    // 6 extra slots are reserved at the end of the user variables to store
+    // the accumulated (total) strain tensor, see the note in the generated
+    // engine routine below.
+    out << "      NUVAR = " << nstatev + 6u << '\n';
     // TODO, we are not setting the number of curves that the material
     // is going to use... Do we even want to allow for such a thing?
+
+    // TODO, the code currently assumes that the value for the properties
+    // is known, however, that is usually not the case. Values can be read
+    // from the file as UPARAMs and then they would need to be placed here
+    // in a formula!
     out << "C-------------------------------------------------\n"
         << "C     INITIAL STIFFNESS                           \n"
         << "C-------------------------------------------------\n";
@@ -352,9 +375,10 @@ namespace mfront {
         << "     .    SIG_ETS(6),\n"
         << "     .    STATEV_BTS(" << estatev << "),\n"
         << "     .    STATEV_ETS(" << estatev << "),\n"
-        << "     .    T,\n"
-        << "     .    SQRT2\n"
-        << "      INTEGER DEBUG\n"
+         << "     .    T,\n"
+         << "     .    ACC_EPS(6),\n"
+         << "     .    SQRT2\n"
+         << "      INTEGER DEBUG\n"
         << "C-----------------------------------------------\n"
         << "C   C-interface\n"
         << "C-----------------------------------------------\n"
@@ -392,7 +416,7 @@ namespace mfront {
         << "C-----------------------------------------------\n"
         << "C   LOOP OVER INTEGRATION POINTS\n"
         << "C-----------------------------------------------\n"
-        << "      DEBUG  = 1\n"
+        << "      DEBUG  = 0\n"
         << "      SQRT2  = SQRT(2.0)\n"
         << "      DO IDX = 1,NEL\n"
         << "        SIG_BTS(1) =  USERBUF%SIGOXX(IDX)\n"
@@ -402,21 +426,43 @@ namespace mfront {
         << "        SIG_BTS(4) =  USERBUF%SIGOXY(IDX)*SQRT2\n"
         << "        SIG_BTS(5) =  USERBUF%SIGOZX(IDX)*SQRT2\n"
         << "        SIG_BTS(6) =  USERBUF%SIGOYZ(IDX)*SQRT2\n"
-        << "        EPS_BTS(1) =  USERBUF%EPSXX(IDX)\n"
-        << "        EPS_BTS(2) =  USERBUF%EPSYY(IDX)\n"
-        << "        EPS_BTS(3) =  USERBUF%EPSZZ(IDX)\n"
-        << "        EPS_BTS(4) =  USERBUF%EPSXY(IDX)/SQRT2\n"
-        << "        EPS_BTS(5) =  USERBUF%EPSZX(IDX)/SQRT2\n"
-        << "        EPS_BTS(6) =  USERBUF%EPSYZ(IDX)/SQRT2\n"
-        << "        EPS_ETS(1) =  USERBUF%EPSXX(IDX) + USERBUF%DEPSXX(IDX)\n"
-        << "        EPS_ETS(2) =  USERBUF%EPSYY(IDX) + USERBUF%DEPSYY(IDX)\n"
-        << "        EPS_ETS(3) =  USERBUF%EPSZZ(IDX) + USERBUF%DEPSZZ(IDX)\n"
-        << "        EPS_ETS(4) =  (USERBUF%EPSXY(IDX) +\n"
-        << "     .                 USERBUF%DEPSXY(IDX))/SQRT2\n"
-        << "        EPS_ETS(5) =  (USERBUF%EPSZX(IDX) +\n"
-        << "     .                 USERBUF%DEPSZX(IDX))/SQRT2\n"
-        << "        EPS_ETS(6) =  (USERBUF%EPSYZ(IDX) +\n"
-        << "     .                 USERBUF%DEPSYZ(IDX))/SQRT2\n"
+         // Build the total strain fed to the behaviour by accumulating the
+         // strain increments (DEPS) in dedicated user variable slots. This is
+         // required because the total strain (EPS) provided by Radioss is not
+         // the measure that its own incremental stress update integrates
+         // (SIG_new = SIG_old + C:DEPS): EPS and sum(DEPS) differ, strongly so
+         // for the shear components under finite deformation. Accumulating
+         // DEPS gives a total strain which is, by construction, consistent
+         // with the stress update. The accumulated values are stored in
+         // MFront's Kelvin convention (sqrt(2) * shear) so that they can be
+         // fed directly to the behaviour.
+         << "        ACC_EPS(1) = UVAR(IDX, " << nstatev + 1u << ")\n"
+         << "        ACC_EPS(2) = UVAR(IDX, " << nstatev + 2u << ")\n"
+         << "        ACC_EPS(3) = UVAR(IDX, " << nstatev + 3u << ")\n"
+         << "        ACC_EPS(4) = UVAR(IDX, " << nstatev + 4u << ")\n"
+         << "        ACC_EPS(5) = UVAR(IDX, " << nstatev + 5u << ")\n"
+         << "        ACC_EPS(6) = UVAR(IDX, " << nstatev + 6u << ")\n"
+         // total strain at the beginning of the time step
+         << "        EPS_BTS(1) = ACC_EPS(1)\n"
+         << "        EPS_BTS(2) = ACC_EPS(2)\n"
+         << "        EPS_BTS(3) = ACC_EPS(3)\n"
+         << "        EPS_BTS(4) = ACC_EPS(4)\n"
+         << "        EPS_BTS(5) = ACC_EPS(5)\n"
+         << "        EPS_BTS(6) = ACC_EPS(6)\n"
+         // total strain at the end of the time step (MFront Kelvin storage)
+         << "        EPS_ETS(1) = ACC_EPS(1) + USERBUF%DEPSXX(IDX)\n"
+         << "        EPS_ETS(2) = ACC_EPS(2) + USERBUF%DEPSYY(IDX)\n"
+         << "        EPS_ETS(3) = ACC_EPS(3) + USERBUF%DEPSZZ(IDX)\n"
+         << "        EPS_ETS(4) = ACC_EPS(4) + USERBUF%DEPSXY(IDX)/SQRT2\n"
+         << "        EPS_ETS(5) = ACC_EPS(5) + USERBUF%DEPSZX(IDX)/SQRT2\n"
+         << "        EPS_ETS(6) = ACC_EPS(6) + USERBUF%DEPSYZ(IDX)/SQRT2\n"
+         // save the updated total strain
+         << "        UVAR(IDX, " << nstatev + 1u << ") = EPS_ETS(1)\n"
+         << "        UVAR(IDX, " << nstatev + 2u << ") = EPS_ETS(2)\n"
+         << "        UVAR(IDX, " << nstatev + 3u << ") = EPS_ETS(3)\n"
+         << "        UVAR(IDX, " << nstatev + 4u << ") = EPS_ETS(4)\n"
+         << "        UVAR(IDX, " << nstatev + 5u << ") = EPS_ETS(5)\n"
+         << "        UVAR(IDX, " << nstatev + 6u << ") = EPS_ETS(6)\n"
         << "        RHO0       =  USERBUF%RHO0(IDX)\n"
         << "        T          =  USERBUF%TEMP(IDX)\n"
         << "        SOUNDSP0   =  SOUNDSP(IDX)\n";
