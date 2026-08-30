@@ -6,6 +6,7 @@
  */
 
 #include <iostream>
+#include <cstdio>
 
 #include <fstream>
 #include "TFEL/Raise.hxx"
@@ -43,6 +44,11 @@
   an objective (Jaumann-type) treatment of the accumulated strain — using the
   rotation matrices R11..R33 provided in USERBUF — would be required. This is
   not yet implemented.
+  - The speed of sound is computed from the elastic material properties
+  (c = sqrt((lambda + 2 mu) / rho0)), which requires the behaviour to define
+  either YoungModulus and PoissonRatio or BulkModulus and ShearModulus.
+  MFront itself has no speed-of-sound support yet; once available, the value
+  computed by the behaviour could be used instead.
   - Stress tensor storage: stresses and strains are exchanged using plain
   engineering conventions (tensor shear stresses, engineering gamma shear
   strains) and converted to/from MFront's Kelvin storage (sqrt(2) * shear
@@ -206,105 +212,123 @@ namespace mfront {
     // TODO, we are not setting the number of curves that the material
     // is going to use... Do we even want to allow for such a thing?
 
-    // TODO, the code currently assumes that the value for the properties
-    // is known, however, that is usually not the case. Values can be read
-    // from the file as UPARAMs and then they would need to be placed here
-    // in a formula!
+    // Longitudinal elastic stiffness (lambda + 2 mu). This is the stiffness
+    // modulus expected in STIFINT (see the userlib documentation: used for
+    // the initial time step computation) and it gives the elastic wave speed
+    // c = sqrt((lambda + 2 mu) / rho0) used for SOUNDSP. Supported inputs,
+    // in priority order:
+    // - YoungModulus and PoissonRatio
+    // - BulkModulus and ShearModulus
+    // Each quantity may either be a material property (then referenced
+    // through UPARAM, whose values are read from the input deck at runtime)
+    // or a constant parameter.
+    const auto get_uparam_index = [&mprops, &h](const std::string& n) {
+      for (const auto& mp : mprops.first) {
+        if (mp.getExternalName() == n) {
+          auto o = mp.offset;
+          o -= mprops.second;
+          return static_cast<int>(o.getValueForModellingHypothesis(h)) + 1;
+        }
+      }
+      return -1;
+    };
+    const auto get_numeric_value = [&d](const std::string& n, double& v) {
+      const auto& ps = d.getParameters();
+      if (findByExternalName(ps, n) == ps.end()) {
+        return false;
+      }
+      v = d.getFloattingPointParameterDefaultValue(n);
+      return true;
+    };
+    const auto fortran_double = [](const double v) {
+      char b[32];
+      std::snprintf(b, sizeof(b), "%.17E", v);
+      auto r = std::string(b);
+      auto pos = r.find('E');
+      if (pos != std::string::npos) {
+        r[pos] = 'D';
+      }
+      return r;
+    };
+    // returns a Fortran expression evaluating to the glossary quantity `n`,
+    // or an empty string if it is neither a material property nor a parameter
+    const auto quantity = [&](const std::string& n) -> std::string {
+      const auto i = get_uparam_index(n);
+      if (i != -1) {
+        return "UPARAM(" + std::to_string(i) + ")";
+      }
+      double v;
+      if (get_numeric_value(n, v)) {
+        return "(" + fortran_double(v) + ")";
+      }
+      return "";
+    };
+    auto stiffness_expr = std::string{};
+    {
+      const auto e = quantity(tfel::glossary::Glossary::YoungModulus);
+      const auto nu = quantity(tfel::glossary::Glossary::PoissonRatio);
+      if ((!e.empty()) && (!nu.empty())) {
+        stiffness_expr = e + "*(1.d0-" + nu + ")"
+                         "/((1.d0+" + nu + ")*(1.d0-2.d0*" + nu + "))";
+      } else {
+        const auto k = quantity(tfel::glossary::Glossary::BulkModulus);
+        const auto g = quantity(tfel::glossary::Glossary::ShearModulus);
+        if ((!k.empty()) && (!g.empty())) {
+          stiffness_expr = k + "+4.d0*" + g + "/3.d0";
+        }
+      }
+    }
+    if (stiffness_expr.empty()) {
+      // Orthotropic fallbacks: rough estimates of the longitudinal stiffness
+      // along the material direction 1, only meant for the initial time step
+      // and the sound speed estimate.
+      const auto e1 = quantity(tfel::glossary::Glossary::YoungModulus1);
+      if (!e1.empty()) {
+        stiffness_expr = e1;
+      } else {
+        const auto g12 = quantity(tfel::glossary::Glossary::ShearModulus12);
+        if (!g12.empty()) {
+          stiffness_expr = g12;
+        }
+      }
+    }
+    if (stiffness_expr.empty()) {
+      tfel::raise(
+          "No way to compute the longitudinal elastic stiffness "
+          "(lambda + 2 mu), required for the initial stiffness (STIFINT) "
+          "and the speed of sound (SOUNDSP).\n"
+          "Please define either YoungModulus and PoissonRatio or BulkModulus "
+          "and ShearModulus as material properties (or parameters) of your "
+          "behaviour.\n"
+          "Example: young.setGlossaryName(\"YoungModulus\");\n"
+          "         nu.setGlossaryName(\"PoissonRatio\");");
+    }
+    // Fixed-form Fortran emitter, wrapping expressions over 72 columns
+    // using continuation lines.
+    const auto emit_wrapped = [&out](const std::string& head,
+                                     const std::string& expr) {
+      auto remaining = expr;
+      auto first = true;
+      while (!remaining.empty()) {
+        const auto width =
+            first ? std::string::size_type{66 - std::min(
+                                                  std::string::size_type{66},
+                                                  head.size())}
+                  : std::string::size_type{66};
+        const auto len = std::min(width, remaining.size());
+        if (first) {
+          out << "      " << head << remaining.substr(0, len) << '\n';
+        } else {
+          out << "     &" << remaining.substr(0, len) << '\n';
+        }
+        remaining = remaining.substr(len);
+        first = false;
+      }
+    };
     out << "C-------------------------------------------------\n"
         << "C     INITIAL STIFFNESS                           \n"
         << "C-------------------------------------------------\n";
-    auto found = false;
-    if (bd.getSymmetryType() == mfront::ISOTROPIC) {
-      for (const auto& mp : mprops.first) {
-        if (mp.getExternalName() == tfel::glossary::Glossary::ShearModulus) {
-          const auto offset = [&mp, &mprops] {
-            auto r = mp.offset;
-            r -= mprops.second;
-            return r.getValueForModellingHypothesis(h);
-          }();
-          out << "      STIFINT = " << offset + 1 << "\n";
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        for (const auto& mp : mprops.first) {
-          if (mp.getExternalName() == tfel::glossary::Glossary::YoungModulus) {
-            const auto offset = [&mp, &mprops] {
-              auto r = mp.offset;
-              r -= mprops.second;
-              return r.getValueForModellingHypothesis(h);
-            }();
-            out << "      STIFINT = " << offset + 1 << "\n";
-            found = true;
-            break;
-          }
-        }
-      }
-      if (!found) {
-        const auto& parameters = d.getParameters();
-        const auto pp1 = findByExternalName(
-            parameters, tfel::glossary::Glossary::ShearModulus);
-        if (pp1 != parameters.end()) {
-          out << "      STIFINT = "
-              << d.getFloattingPointParameterDefaultValue(
-                     tfel::glossary::Glossary::ShearModulus)
-              << "\n";
-          found = true;
-        } else {
-            const auto pp2 = findByExternalName(
-                parameters, tfel::glossary::Glossary::YoungModulus);
-            if (pp2 != parameters.end()) {
-                out << "      STIFINT = "
-                    << d.getFloattingPointParameterDefaultValue(
-                        tfel::glossary::Glossary::YoungModulus)
-                    << "\n";
-                found = true;
-            } else {
-                const auto pp3 = findByExternalName(
-                    parameters, tfel::glossary::Glossary::BulkModulus);
-                if (pp3 != parameters.end()) {
-                    out << "      STIFINT = "
-                        << d.getFloattingPointParameterDefaultValue(
-                            tfel::glossary::Glossary::BulkModulus)
-                        << "\n";
-                    found = true;
-                }
-            }
-        }
-      }
-    }
-    // Check for othotropic properties
-    if (bd.getSymmetryType() == mfront::ORTHOTROPIC) {
-      if (!found) {
-          const auto& parameters = d.getParameters();
-          const auto pp1 = findByExternalName(
-              parameters, tfel::glossary::Glossary::ShearModulus12);
-          if (pp1 != parameters.end()) {
-              out << "      STIFINT = "
-                  << d.getFloattingPointParameterDefaultValue(
-                      tfel::glossary::Glossary::ShearModulus12)
-                  << "\n";
-              found = true;
-          } else {
-              const auto pp2 = findByExternalName(
-                  parameters, tfel::glossary::Glossary::YoungModulus1);
-              if (pp2 != parameters.end()) {
-                  out << "      STIFINT = "
-                      << d.getFloattingPointParameterDefaultValue(
-                          tfel::glossary::Glossary::YoungModulus1)
-                      << "\n";
-                  found = true;
-              }
-          }
-      }
-    }
-    if (!found) {
-        tfel::raise("No way to initialize the initial sitffness.\n"
-                    "Please, set the glossary name for the YoungModulus,\n"
-                    "ShearModulus or BulkModulus of your material.\n"
-                    "Example: young.setGlossaryName(\"YoungModulus\");");
-    }
+    emit_wrapped("STIFINT = ", stiffness_expr);
 
     // C
     // C-------------------------------------------------
@@ -377,6 +401,7 @@ namespace mfront {
         << "     .    STATEV_ETS(" << estatev << "),\n"
          << "     .    T,\n"
          << "     .    ACC_EPS(6),\n"
+         << "     .    ALONG,\n"
          << "     .    SQRT2\n"
          << "      INTEGER DEBUG\n"
         << "C-----------------------------------------------\n"
@@ -418,7 +443,10 @@ namespace mfront {
         << "C-----------------------------------------------\n"
         << "      DEBUG  = 0\n"
         << "      SQRT2  = SQRT(2.0)\n"
-        << "      DO IDX = 1,NEL\n"
+        << "C     Longitudinal elastic stiffness (lambda + 2 mu), giving the\n"
+        << "C     elastic wave speed: c = SQRT(ALONG / rho0)\n";
+    emit_wrapped("ALONG  = ", stiffness_expr);
+    out << "      DO IDX = 1,NEL\n"
         << "        SIG_BTS(1) =  USERBUF%SIGOXX(IDX)\n"
         << "        SIG_BTS(2) =  USERBUF%SIGOYY(IDX)\n"
         << "        SIG_BTS(3) =  USERBUF%SIGOZZ(IDX)\n"
@@ -484,9 +512,7 @@ namespace mfront {
         << "        USERBUF%SIGNXY(IDX) = SIG_ETS(4)/SQRT2\n"
         << "        USERBUF%SIGNZX(IDX) = SIG_ETS(5)/SQRT2\n"
         << "        USERBUF%SIGNYZ(IDX) = SIG_ETS(6)/SQRT2\n"
-        // TODO, fix this hardcoded value!
-//        << "        SOUNDSP(IDX) = SOUNDSP0\n"
-        << "        SOUNDSP(IDX) = 6000.9798318020739\n"
+        << "        SOUNDSP(IDX) = SQRT(ALONG/RHO0)\n"
         << "        VISCMAX(IDX) = 0.0\n";
     if (nstatev != 0) {
       for (int i = 0; i != nstatev; ++i) {
