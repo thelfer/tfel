@@ -223,9 +223,7 @@ namespace mfront {
       // The /MAT/USER01 card must provide NUPARAM values after the
       // density line, one per line for clarity.
       out << "C     USER PARAMETERS (one value per line)\n"
-          << "      DO J = 1, NUPARAM\n"
-          << "        READ(IIN,*) UPARAM(J)\n"
-          << "      END DO\n";
+          << "      READ(IIN,*) (UPARAM(J), J = 1, NUPARAM)\n";
     }
     out << "C     NUMBER OF USER ELEMENT VARIABLES\n";
     out << "      NUVAR = " << nuvar << "\n";
@@ -463,8 +461,11 @@ namespace mfront {
           << "     .          +ABS(EPS_ETS(7))+ABS(EPS_ETS(8))+"
              "ABS(EPS_ETS(9)))\n"
           << "     .          .LT.1.E-12) THEN\n"
-          << "              PRINT *,'** MFront/OpenRadioss: empty FPS,''\n"
-          << "              PRINT *,'   Ismstr=10 is required.'\n"
+          << "              PRINT *,'** MFront/OpenRadioss error:'\n"
+          << "              PRINT *,'   the deformation gradient '\n"
+          << "              PRINT *,'   (FPS) is empty. The total'\n"
+          << "              PRINT *,'   strain element formulation'\n"
+          << "              PRINT *,'   is required (Ismstr=10).'\n"
           << "              CALL ARRET(2)\n"
           << "            END IF\n"
           << "            FPSCHK = .FALSE.\n"
