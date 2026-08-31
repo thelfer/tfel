@@ -30,6 +30,11 @@
   - Double precision is used throughout the code, it is unlikely that we will
   ever support single precision routines.
   - Internal state variables do not seem to be correctly supported.
+  - Finite strain behaviours are supported through the deformation gradient
+  (FPS), which Radioss only provides with the total strain element
+  formulation (Ismstr=10). The previous deformation gradient is stored in
+  9 dedicated user variables; small strain behaviours keep using the 6
+  user variables holding the accumulated strain.
   - Small/large strains: OpenRadioss defaults to a large strain formulation,
   but may dynamically change to a small strain approach if the time-step is
   small. The total strain (EPS) provided to user material laws is *not* the
@@ -143,16 +148,23 @@ namespace mfront {
           "supported by OpenRadioss's interface");
     }
 
-    // TODO Check that large deformation are not available directly in material behaviours with Marian
-    // Default strain behaviour is finite/large, see https://help.altair.com/hwsolvers/rad/topics/solvers/rad/theory_basic_equations_small_strain_formulation_r.htm
-    // Small strain is also supported and large deformation can switch to small strains at runtime
-    if (bd.getBehaviourType() !=
-        BehaviourDescription::STANDARDSTRAINBASEDBEHAVIOUR) {
+    // Finite strain behaviours are supported through the deformation
+    // gradient (FPS) provided by Radioss, which requires the total strain
+    // element formulation (Ismstr=10). Small strain behaviours are
+    // supported through the accumulated strain increments, see the
+    // generated engine routine below.
+    const auto is_finite_strain =
+        bd.getBehaviourType() ==
+        BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR;
+    if (!is_finite_strain &&
+        bd.getBehaviourType() !=
+            BehaviourDescription::STANDARDSTRAINBASEDBEHAVIOUR) {
       tfel::raise(
-          "Only small strain behaviours are "
-          "supported by OpenRadioss's interface.\n"
-          "OpenRadioss handles internally finite strains.");
+          "Only small strain and finite strain behaviours are "
+          "supported by OpenRadioss's interface.");
     }
+    // size of the gradient: strain (6) or deformation gradient (9)
+    const auto gsize = is_finite_strain ? 9u : 6u;
 
     GenericBehaviourInterface::endTreatment(bd, fd);
     // generating the starter sources
@@ -213,9 +225,10 @@ namespace mfront {
     const auto nstatev = mfront::getTypeSize(d.getPersistentVariables())
                              .getValueForModellingHypothesis(h);
     // 6 extra slots are reserved at the end of the user variables to store
-    // the accumulated (total) strain tensor, see the note in the generated
-    // engine routine below.
-    out << "      NUVAR = " << nstatev + 6u << '\n';
+    // the accumulated (total) strain of small strain behaviours, 9 for the
+    // previous deformation gradient of finite strain behaviours, see the
+    // note in the generated engine routine below.
+    out << "      NUVAR = " << nstatev + (is_finite_strain ? 9u : 6u) << '\n';
     // TODO, we are not setting the number of curves that the material
     // is going to use... Do we even want to allow for such a thing?
 
@@ -241,10 +254,11 @@ namespace mfront {
     };
     const auto get_numeric_value = [&d](const std::string& n, double& v) {
       const auto& ps = d.getParameters();
-      if (findByExternalName(ps, n) == ps.end()) {
+      const auto p = findByExternalName(ps, n);
+      if (p == ps.end()) {
         return false;
       }
-      v = d.getFloattingPointParameterDefaultValue(n);
+      v = d.getFloattingPointParameterDefaultValue(p->name);
       return true;
     };
     const auto fortran_double = [](const double v) {
@@ -299,17 +313,6 @@ namespace mfront {
         }
       }
     }
-    if (stiffness_expr.empty()) {
-      tfel::raise(
-          "No way to compute the longitudinal elastic stiffness "
-          "(lambda + 2 mu), required for the initial stiffness (STIFINT) "
-          "and the speed of sound (SOUNDSP).\n"
-          "Please define either YoungModulus and PoissonRatio or BulkModulus "
-          "and ShearModulus as material properties (or parameters) of your "
-          "behaviour.\n"
-          "Example: young.setGlossaryName(\"YoungModulus\");\n"
-          "         nu.setGlossaryName(\"PoissonRatio\");");
-    }
     // Fixed-form Fortran emitter, wrapping expressions over 72 columns
     // using continuation lines.
     const auto emit_wrapped = [&out](const std::string& head,
@@ -332,10 +335,39 @@ namespace mfront {
         first = false;
       }
     };
+    if (stiffness_expr.empty()) {
+      if (is_finite_strain) {
+        // Finite strain behaviours may compute the speed of sound
+        // themselves (returned through the SOUNDSP0 plumbing, see the
+        // generated engine routine). The initial stiffness then only
+        // affects the time step estimated by the starter.
+        out << "C-------------------------------------------------\n"
+            << "C     INITIAL STIFFNESS                           \n"
+            << "C-------------------------------------------------\n"
+            << "      STIFINT = 0.D0\n"
+            << "      WRITE(IOUT,*)' ** WARNING : no elastic material'\n"
+            << "      WRITE(IOUT,*)'    property found to compute the'\n"
+            << "      WRITE(IOUT,*)'    initial stiffness (STIFINT).'\n"
+            << "      WRITE(IOUT,*)'    Define BulkModulus/ShearModulus'\n"
+            << "      WRITE(IOUT,*)'    or YoungModulus/PoissonRatio for'\n"
+            << "      WRITE(IOUT,*)'    a better initial time step.'\n";
+      } else {
+        tfel::raise(
+            "No way to compute the longitudinal elastic stiffness "
+            "(lambda + 2 mu), required for the initial stiffness (STIFINT) "
+            "and the speed of sound (SOUNDSP).\n"
+            "Please define either YoungModulus and PoissonRatio or BulkModulus "
+            "and ShearModulus as material properties (or parameters) of your "
+            "behaviour.\n"
+            "Example: young.setGlossaryName(\"YoungModulus\");\n"
+            "         nu.setGlossaryName(\"PoissonRatio\");");
+      }
+    } else {
     out << "C-------------------------------------------------\n"
         << "C     INITIAL STIFFNESS                           \n"
         << "C-------------------------------------------------\n";
     emit_wrapped("STIFINT = ", stiffness_expr);
+    }
 
     // C
     // C-------------------------------------------------
@@ -399,18 +431,21 @@ namespace mfront {
         << "C-----------------------------------------------\n"
         << "      DOUBLE PRECISION\n"
         << "     .    SOUNDSP0,\n"
-        << "     .    RHO0,\n"
-        << "     .    EPS_BTS(6),\n"
-        << "     .    EPS_ETS(6),\n"
-        << "     .    SIG_BTS(6),\n"
-        << "     .    SIG_ETS(6),\n"
-        << "     .    STATEV_BTS(" << estatev << "),\n"
-        << "     .    STATEV_ETS(" << estatev << "),\n"
+         << "     .    RHO0,\n"
+         << "     .    EPS_BTS(" << gsize << "),\n"
+         << "     .    EPS_ETS(" << gsize << "),\n"
+         << "     .    SIG_BTS(6),\n"
+         << "     .    SIG_ETS(6),\n"
+         << "     .    STATEV_BTS(" << estatev << "),\n"
+         << "     .    STATEV_ETS(" << estatev << "),\n"
          << "     .    T,\n"
          << "     .    ACC_EPS(6),\n"
+         << "     .    FPREV0,\n"
          << "     .    ALONG,\n"
          << "     .    SQRT2\n"
          << "      INTEGER DEBUG\n"
+         << "      INTEGER J\n"
+         << "      LOGICAL FPSCHK\n"
         << "C-----------------------------------------------\n"
         << "C   C-interface\n"
         << "C-----------------------------------------------\n"
@@ -429,9 +464,11 @@ namespace mfront {
         << "           real(kind = c_double), dimension(" << estatev
         << "), intent(out) ::\n"
         << "     . statev_ets\n"
-        << "           real(kind = c_double), dimension(6), intent(in) :: "
+        << "           real(kind = c_double), dimension(" << gsize
+        << "), intent(in) :: "
         << "eps_bts\n"
-        << "           real(kind = c_double), dimension(6), intent(out) :: "
+        << "           real(kind = c_double), dimension(" << gsize
+        << "), intent(out) :: "
         << "eps_ets\n"
         << "           real(kind = c_double), dimension(6), intent(in) :: "
         << "sig_bts\n"
@@ -450,9 +487,14 @@ namespace mfront {
         << "C-----------------------------------------------\n"
         << "      DEBUG  = 0\n"
         << "      SQRT2  = SQRT(2.0)\n"
+        << "      FPSCHK = .TRUE.\n"
         << "C     Longitudinal elastic stiffness (lambda + 2 mu), giving the\n"
         << "C     elastic wave speed: c = SQRT(ALONG / rho0)\n";
-    emit_wrapped("ALONG  = ", stiffness_expr);
+    if (stiffness_expr.empty()) {
+      out << "      ALONG  = 0.D0\n";
+    } else {
+      emit_wrapped("ALONG  = ", stiffness_expr);
+    }
     out << "      DO IDX = 1,NEL\n"
         << "        SIG_BTS(1) =  USERBUF%SIGOXX(IDX)\n"
         << "        SIG_BTS(2) =  USERBUF%SIGOYY(IDX)\n"
@@ -460,7 +502,9 @@ namespace mfront {
         // We scale the shear stresses to obtain the storage format for MFront
         << "        SIG_BTS(4) =  USERBUF%SIGOXY(IDX)*SQRT2\n"
         << "        SIG_BTS(5) =  USERBUF%SIGOZX(IDX)*SQRT2\n"
-        << "        SIG_BTS(6) =  USERBUF%SIGOYZ(IDX)*SQRT2\n"
+         << "        SIG_BTS(6) =  USERBUF%SIGOYZ(IDX)*SQRT2\n";
+    if (!is_finite_strain) {
+      out <<
          // Build the total strain fed to the behaviour by accumulating the
          // strain increments (DEPS) in dedicated user variable slots. This is
          // required because the total strain (EPS) provided by Radioss is not
@@ -471,7 +515,7 @@ namespace mfront {
          // with the stress update. The accumulated values are stored in
          // MFront's Kelvin convention (sqrt(2) * shear) so that they can be
          // fed directly to the behaviour.
-         << "        ACC_EPS(1) = UVAR(IDX, " << nstatev + 1u << ")\n"
+          "        ACC_EPS(1) = UVAR(IDX, " + std::to_string(nstatev + 1u) + ")\n"
          << "        ACC_EPS(2) = UVAR(IDX, " << nstatev + 2u << ")\n"
          << "        ACC_EPS(3) = UVAR(IDX, " << nstatev + 3u << ")\n"
          << "        ACC_EPS(4) = UVAR(IDX, " << nstatev + 4u << ")\n"
@@ -497,8 +541,60 @@ namespace mfront {
          << "        UVAR(IDX, " << nstatev + 3u << ") = EPS_ETS(3)\n"
          << "        UVAR(IDX, " << nstatev + 4u << ") = EPS_ETS(4)\n"
          << "        UVAR(IDX, " << nstatev + 5u << ") = EPS_ETS(5)\n"
-         << "        UVAR(IDX, " << nstatev + 6u << ") = EPS_ETS(6)\n"
-        << "        RHO0       =  USERBUF%RHO0(IDX)\n"
+         << "        UVAR(IDX, " << nstatev + 6u << ") = EPS_ETS(6)\n";
+    } else {
+      out <<
+         // Finite strain behaviours are fed with the deformation gradient.
+         // Radioss provides the deformation gradient at the end of the time
+         // step (FPS) only when the total strain element formulation is used
+         // (Ismstr=10). The deformation gradient at the beginning of the time
+         // step is stored in dedicated user variables (zeros on the first
+         // call, where the identity is used). Values are converted to MFront's
+         // tensor storage order: (11,22,33,12,21,13,31,23,32).
+         "        FPREV0 = 0.D0\n"
+         << "        DO J = 1,9\n"
+         << "          EPS_BTS(J) = UVAR(IDX, " << nstatev + 1u << " + J - 1)\n"
+         << "          FPREV0 = FPREV0 + ABS(EPS_BTS(J))\n"
+         << "        END DO\n"
+         << "        IF (FPREV0 .EQ. 0.D0) THEN\n"
+         << "          EPS_BTS(1) = 1.D0\n"
+         << "          EPS_BTS(2) = 1.D0\n"
+         << "          EPS_BTS(3) = 1.D0\n"
+         << "          EPS_BTS(4) = 0.D0\n"
+         << "          EPS_BTS(5) = 0.D0\n"
+         << "          EPS_BTS(6) = 0.D0\n"
+         << "          EPS_BTS(7) = 0.D0\n"
+         << "          EPS_BTS(8) = 0.D0\n"
+         << "          EPS_BTS(9) = 0.D0\n"
+         << "        END IF\n"
+         << "        EPS_ETS(1) = USERBUF%FPSXX(IDX)\n"
+         << "        EPS_ETS(2) = USERBUF%FPSYY(IDX)\n"
+         << "        EPS_ETS(3) = USERBUF%FPSZZ(IDX)\n"
+         << "        EPS_ETS(4) = USERBUF%FPSXY(IDX)\n"
+         << "        EPS_ETS(5) = USERBUF%FPSYX(IDX)\n"
+         << "        EPS_ETS(6) = USERBUF%FPSXZ(IDX)\n"
+         << "        EPS_ETS(7) = USERBUF%FPSZX(IDX)\n"
+         << "        EPS_ETS(8) = USERBUF%FPSYZ(IDX)\n"
+         << "        EPS_ETS(9) = USERBUF%FPSZY(IDX)\n"
+         << "        IF (FPSCHK .AND. USERBUF%NCYCLE .GT. 0) THEN\n"
+         << "          IF ((ABS(EPS_ETS(1))+ABS(EPS_ETS(2))+ABS(EPS_ETS(3))\n"
+         << "     .        +ABS(EPS_ETS(4))+ABS(EPS_ETS(5))+ABS(EPS_ETS(6))\n"
+         << "     .        +ABS(EPS_ETS(7))+ABS(EPS_ETS(8))+ABS(EPS_ETS(9)))\n"
+         << "     .        .LT. 1.E-12) THEN\n"
+         << "            PRINT *,'** MFront/OpenRadioss error: the'\n"
+         << "            PRINT *,'   deformation gradient (FPS) is empty.'\n"
+         << "            PRINT *,'   The total strain element formulation'\n"
+         << "            PRINT *,'   is required (Ismstr=10).' \n"
+         << "            CALL ARRET(2)\n"
+         << "          END IF\n"
+         << "          FPSCHK = .FALSE.\n"
+         << "        END IF\n"
+         << "        DO J = 1,9\n"
+         << "          UVAR(IDX, " << nstatev + 1u << " + J - 1) = EPS_ETS(J)\n"
+         << "        END DO\n";
+    }
+    out <<
+         "        RHO0       =  USERBUF%RHO0(IDX)\n"
         << "        T          =  USERBUF%TEMP(IDX)\n"
         << "        SOUNDSP0   =  SOUNDSP(IDX)\n";
     if (nstatev != 0) {
@@ -519,7 +615,16 @@ namespace mfront {
         << "        USERBUF%SIGNXY(IDX) = SIG_ETS(4)/SQRT2\n"
         << "        USERBUF%SIGNZX(IDX) = SIG_ETS(5)/SQRT2\n"
         << "        USERBUF%SIGNYZ(IDX) = SIG_ETS(6)/SQRT2\n"
-        << "        SOUNDSP(IDX) = SQRT(ALONG/RHO0)\n"
+        // Speed of sound: the value computed by the behaviour takes
+        // precedence (it is returned through SOUNDSP0 and accounts for the
+        // current material state, which matters for finite strain
+        // behaviours). Otherwise, fall back on the elastic wave speed
+        // computed from the material properties.
+        << "        IF (SOUNDSP0 .GT. 0) THEN\n"
+        << "          SOUNDSP(IDX) = SOUNDSP0\n"
+        << "        ELSE\n"
+        << "          SOUNDSP(IDX) = SQRT(ALONG/RHO0)\n"
+        << "        END IF\n"
         << "        VISCMAX(IDX) = 0.0\n";
     if (nstatev != 0) {
       for (int i = 0; i != nstatev; ++i) {
@@ -527,18 +632,27 @@ namespace mfront {
             << ")\n";
       }
     }
+    // gradient component names, following MFront's storage order
+    const auto gname = [&is_finite_strain](const unsigned i) -> const char* {
+      static const char* fn[9] = {"11", "22", "33", "12",
+                                  "21", "13", "31", "23", "32"};
+      static const char* sn[6] = {"XX", "YY", "ZZ", "XY", "XZ", "YZ"};
+      return is_finite_strain ? fn[i] : sn[i];
+    };
     out << "      IF (DEBUG .EQ. 1) THEN\n"
         << "         PRINT *,'DATA FOR ELEMENT: ',IDX\n"
         << "         PRINT *,'  STRESSES RECEIVED: ',SIG_BTS(1),\n"
         << "     .   SIG_BTS(2),SIG_BTS(3),SIG_BTS(4),\n"
-        << "     .   SIG_BTS(5),SIG_BTS(6)\n"
-        << "         PRINT *,'  STRAIN RECEIVED: ',EPS_BTS(1),\n"
-        << "     .   EPS_BTS(2),EPS_BTS(3),EPS_BTS(4),\n"
-        << "     .   EPS_BTS(5),EPS_BTS(6)\n"
-        << "         PRINT *,'  FINAL STRAIN RECEIVED: ',EPS_ETS(1),\n"
-        << "     .   EPS_ETS(2),EPS_ETS(3),EPS_ETS(4),\n"
-        << "     .   EPS_ETS(5),EPS_ETS(6)\n"
-        << "         PRINT *,'  STRESSES COMPUTED: ',SIG_ETS(1),\n"
+        << "     .   SIG_BTS(5),SIG_BTS(6)\n";
+    for (unsigned i = 0; i != gsize; ++i) {
+      out << "         PRINT *,'  F(" << gname(i) << ")=',EPS_BTS(" << i + 1
+          << ")\n";
+    }
+    for (unsigned i = 0; i != gsize; ++i) {
+      out << "         PRINT *,'  F1(" << gname(i) << ")=',EPS_ETS(" << i + 1
+          << ")\n";
+    }
+    out << "         PRINT *,'  STRESSES COMPUTED: ',SIG_ETS(1),\n"
         << "     .   SIG_ETS(2),SIG_ETS(3),SIG_ETS(4),\n"
         << "     .   SIG_ETS(5),SIG_ETS(6)\n"
         << "         PRINT *,'SPEED OF SOUND AFTER: ', SOUNDSP(IDX)\n"
