@@ -189,7 +189,7 @@ namespace mfront {
         << "     .                USERBUF)\n"
         << "      USE LAW_USER\n"
         << "      IMPLICIT NONE\n"
-        << "      INTEGER IIN,IOUT,MAXUPARAM,NUPARAM,NUVAR,\n"
+        << "      INTEGER IIN,IOUT,MAXUPARAM,NUPARAM,NUVAR,J,\n"
         << "     .        MAXFUNC,NFUNC,IFUNC(MAXFUNC)\n"
         << "      DOUBLE PRECISION   UPARAM(MAXUPARAM),STIFINT\n"
         << "      TYPE(ULAWBUF) :: USERBUF\n"
@@ -206,18 +206,13 @@ namespace mfront {
           << "C     INPUT FILE READING (USER DATA)\n"
           << "C-----------------------------------------------\n"
           << "\n"
-          << "      READ(IIN,'(" << nprops << "F20.0)') ";
-      for (int i = 1; i != nprops + 1; ++i) {
-        out << "UPARAM(" << i << ")";
-        if (i != nprops) {
-          out << ", ";
-          if (i % 4 == 0) {
-            out << '\n'  //
-                << "     &";
-          }
-        }
-      }
-      out << "\n";
+          // Each material property is read from its own line. The
+          // hm_reader feeds the card's data lines to IIN one by one, so
+          // reading one value per record is the most robust approach
+          // (no line-length limitations, no format reversion issues).
+          << "      DO J = 1, NUPARAM\n"
+          << "        READ(IIN,*) UPARAM(J)\n"
+          << "      END DO\n";
     }
     out << "C-------------------------------------------------\n"
         << "C     NUMBER OF USER ELEMENT VARIABLES AND CURVES\n"
