@@ -39,11 +39,18 @@
   engine routine accumulates the strain increments (DEPS) in dedicated user
   variable slots (the last 6 NUVAR entries) and feeds that consistent total
   strain to the behaviour.
-  - The accumulated strain lives in the global frame, whereas Radioss applies
-  a corotational rotation to the old stresses (SIGO). Under finite rotations,
-  an objective (Jaumann-type) treatment of the accumulated strain — using the
-  rotation matrices R11..R33 provided in USERBUF — would be required. This is
-  not yet implemented.
+  - Objectivity: Radioss does *not* apply any Jaumann/corotational
+  correction to user material laws for isotropic solid elements. The stored
+  stress is passed unrotated (USERBUF%SIGOXX = SO1, a direct copy, see
+  eng_get_law_user_var.F), GAMA is the identity for isotropic laws
+  (s4forc3.F) and the built-in laws perform plain SIG += C:DEPS updates in
+  the global frame (m1law.F). The MREPLOC/MROTENS machinery is only used to
+  build orthotropic material frames. The accumulated strain fed to the
+  behaviour is therefore kept in the global frame as well, consistently
+  with Radioss' native behaviour. In the small strain formulations
+  (ISMSTR 11/12), Radioss rotates the stored total strain by the element
+  rigid body spin (usermat_solid.F), which provides a first-order
+  objectivity for total-strain based laws.
   - The speed of sound is computed from the elastic material properties
   (c = sqrt((lambda + 2 mu) / rho0)), which requires the behaviour to define
   either YoungModulus and PoissonRatio or BulkModulus and ShearModulus.
