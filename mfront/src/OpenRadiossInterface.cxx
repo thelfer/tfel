@@ -206,13 +206,12 @@ namespace mfront {
           << "C     INPUT FILE READING (USER DATA)\n"
           << "C-----------------------------------------------\n"
           << "\n"
-          // Each material property is read from its own line. The
-          // hm_reader feeds the card's data lines to IIN one by one, so
-          // reading one value per record is the most robust approach
-          // (no line-length limitations, no format reversion issues).
-          << "      DO J = 1, NUPARAM\n"
-          << "        READ(IIN,*) UPARAM(J)\n"
-          << "      END DO\n";
+          // List-directed READ: reads all NUPARAM values from the IIN
+          // stream. Values are whitespace-separated and can span multiple
+          // records. This avoids the hm_reader 80-char line limitation
+          // for laws with many properties. The /MAT/USER01 card must
+          // provide NUPARAM values after the density line.
+          << "      READ(IIN,*) (UPARAM(J), J = 1, NUPARAM)\n";
     }
     out << "C-------------------------------------------------\n"
         << "C     NUMBER OF USER ELEMENT VARIABLES AND CURVES\n"
