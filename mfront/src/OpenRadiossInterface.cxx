@@ -502,7 +502,22 @@ namespace mfront {
         // We scale the shear stresses to obtain the storage format for MFront
         << "        SIG_BTS(4) =  USERBUF%SIGOXY(IDX)*SQRT2\n"
         << "        SIG_BTS(5) =  USERBUF%SIGOZX(IDX)*SQRT2\n"
-         << "        SIG_BTS(6) =  USERBUF%SIGOYZ(IDX)*SQRT2\n";
+         << "        SIG_BTS(6) =  USERBUF%SIGOYZ(IDX)*SQRT2\n"
+        << "        RHO0       =  USERBUF%RHO0(IDX)\n"
+        << "        T          =  USERBUF%TEMP(IDX)\n"
+        << "        SOUNDSP0   =  SOUNDSP(IDX)\n";
+    if (nstatev != 0) {
+      for (int i = 0; i != nstatev; ++i) {
+        out << "        STATEV_BTS(" << i + 1 << ") = UVAR(IDX, " << i + 1
+            << ")\n";
+      }
+    }
+    // Only compute elements that have not been deleted. At the initial
+    // cycle, Radioss calls the material laws with a zero time step: the
+    // behaviour is then not integrated and the state is passed through
+    // unchanged (this also protects against uninitialized strain
+    // increments in USERBUF at that cycle).
+    out << "        IF ((OFF(IDX) .EQ. 1) .AND. (TIMESTEP .GT. 0.D0)) THEN\n";
     if (!is_finite_strain) {
       out <<
          // Build the total strain fed to the behaviour by accumulating the
@@ -593,21 +608,22 @@ namespace mfront {
          << "          UVAR(IDX, " << nstatev + 1u << " + J - 1) = EPS_ETS(J)\n"
          << "        END DO\n";
     }
-    out <<
-         "        RHO0       =  USERBUF%RHO0(IDX)\n"
-        << "        T          =  USERBUF%TEMP(IDX)\n"
-        << "        SOUNDSP0   =  SOUNDSP(IDX)\n";
-    if (nstatev != 0) {
-      for (int i = 0; i != nstatev; ++i) {
-        out << "        STATEV_BTS(" << i + 1 << ") = UVAR(IDX, " << i + 1
-            << ")\n";
-      }
-    }
-    // Only compute elements that have not been deleted
-    out << "        IF (OFF(IDX) .EQ. 1) THEN\n"
-        << "          CALL MFRONT_LUSER01_WRAPPER(SIG_ETS, SOUNDSP0,\n"
+    out << "          CALL MFRONT_LUSER01_WRAPPER(SIG_ETS, SOUNDSP0,\n"
         << "     .       STATEV_ETS, EPS_BTS, EPS_ETS, SIG_BTS, STATEV_BTS,\n"
         << "     .       UPARAM, RHO0, T, TIMESTEP)\n"
+        << "        ELSE\n"
+        // pass-through: the state at the end of the time step is the state
+        // at the beginning
+        << "          DO J = 1," << gsize << "\n"
+        << "            EPS_ETS(J) = UVAR(IDX, " << nstatev + 1u
+        << " + J - 1)\n"
+        << "          END DO\n"
+        << "          DO J = 1,6\n"
+        << "            SIG_ETS(J) = SIG_BTS(J)\n"
+        << "          END DO\n"
+        << "          DO J = 1," << estatev << "\n"
+        << "            STATEV_ETS(J) = STATEV_BTS(J)\n"
+        << "          END DO\n"
         << "        ENDIF\n"
         << "        USERBUF%SIGNXX(IDX) = SIG_ETS(1)\n"
         << "        USERBUF%SIGNYY(IDX) = SIG_ETS(2)\n"
@@ -672,6 +688,7 @@ namespace mfront {
     }
     out << "#include <cstdlib>\n"
         << "#include <cstdio>\n"
+        << "#include <cmath>\n"
         << "#include \"MFront/GenericBehaviour/BehaviourData.hxx\"\n"
         << "#include \"MFront/GenericBehaviour/" << header << "\"\n\n"
         << "#ifdef __cplusplus\n"
@@ -690,6 +707,22 @@ namespace mfront {
         << "const double dt)\n"
         << "{\n"
         << "static char error_msg[512];\n"
+        << "constexpr unsigned GSIZE = " << gsize << "u;\n"
+        << "constexpr unsigned ESTATEV = " << estatev << "u;\n"
+        // a zero time step (initialisation call) is a no-op: the state is
+        // passed through unchanged
+        << "if (dt <= 0.0) {\n"
+        << "  for (unsigned i = 0; i != 6; ++i) {\n"
+        << "    sig_ets[i] = sig_bts[i];\n"
+        << "  }\n"
+        << "  for (unsigned i = 0; i != ESTATEV; ++i) {\n"
+        << "    statev_ets[i] = statev_bts[i];\n"
+        << "  }\n"
+        << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
+        << "    eps_ets[i] = eps_bts[i];\n"
+        << "  }\n"
+        << "  return;\n"
+        << "}\n"
         // K is greater than 50 in order to force the computation of the speed
         // of sound in mfront_gb_BehaviourData (see BehaviourData.h)
         // Ke is K[0] - 100; For the given value, Ke = 0, which indicates that
@@ -705,15 +738,29 @@ namespace mfront {
         << "d.dt = dt;\n"
         << "d.rdt = &rdt;\n"
         << "d.speed_of_sound = speed_of_sound;\n\n"
-        << "d.s0.gradients = eps_bts;\n"
-        << "d.s0.thermodynamic_forces = sig_bts;\n"
+        // local working copies: the behaviour data is re-pointed to these
+        // buffers to allow sub-stepping the time step
+        << "double e0[GSIZE], e1[GSIZE], sig0[6];\n"
+        << "double isv0[ESTATEV];\n"
+        << "for (unsigned i = 0; i != GSIZE; ++i) {\n"
+        << "  e0[i] = eps_bts[i];\n"
+        << "  e1[i] = eps_ets[i];\n"
+        << "}\n"
+        << "for (unsigned i = 0; i != 6; ++i) {\n"
+        << "  sig0[i] = sig_bts[i];\n"
+        << "}\n"
+        << "for (unsigned i = 0; i != ESTATEV; ++i) {\n"
+        << "  isv0[i] = statev_bts[i];\n"
+        << "}\n"
+        << "d.s0.gradients = e0;\n"
+        << "d.s0.thermodynamic_forces = sig0;\n"
         << "d.s0.mass_density = &rho;\n"
         << "d.s0.material_properties = mps;\n"
-        << "d.s0.internal_state_variables = statev_bts;\n"
+        << "d.s0.internal_state_variables = isv0;\n"
         << "d.s0.stored_energy = nullptr;\n"
         << "d.s0.dissipated_energy = nullptr;\n"
         << "d.s0.external_state_variables = &T;\n\n"
-        << "d.s1.gradients = eps_ets;\n"
+        << "d.s1.gradients = e1;\n"
         << "d.s1.thermodynamic_forces = sig_ets;\n"
         << "d.s1.mass_density = &rho;\n"
         << "d.s1.material_properties = mps;\n"
@@ -721,17 +768,115 @@ namespace mfront {
         << "d.s1.stored_energy = nullptr;\n"
         << "d.s1.dissipated_energy = nullptr;\n"
         << "d.s1.external_state_variables = &T;\n"
-        << "const auto r = " << f << "(&d);\n"
+        << "d.dt = dt;\n"
+        // optional per-call debugging (inputs, outputs and internal state),
+        // activated through the MFRONT_OR_DEBUG environment variable
+        << "const bool mfront_or_debug = std::getenv(\"MFRONT_OR_DEBUG\") != "
+           "nullptr;\n"
+        << "auto mfront_or_dump = [&](const char* const tag, const int rc) {\n"
+        << "  if (!mfront_or_debug) {\n"
+        << "    return;\n"
+        << "  }\n"
+        << "  fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%g\\n\", tag, rc, "
+           "rdt, d.dt);\n"
+        << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
+        << "    fprintf(stderr, \"MFRONTDBG   e0[%u]=%g e1[%u]=%g\\n\", i, "
+           "d.s0.gradients[i], i, d.s1.gradients[i]);\n"
+        << "  }\n"
+        << "  for (unsigned i = 0; i != 6; ++i) {\n"
+        << "    fprintf(stderr, \"MFRONTDBG   sig0[%u]=%g sig1[%u]=%g\\n\", i, "
+           "d.s0.thermodynamic_forces[i], i, "
+           "d.s1.thermodynamic_forces[i]);\n"
+        << "  }\n"
+        << "  for (unsigned i = 0; i != ESTATEV; ++i) {\n"
+        << "    fprintf(stderr, \"MFRONTDBG   isv0[%u]=%g isv1[%u]=%g\\n\", i, "
+           "d.s0.internal_state_variables[i], i, "
+           "d.s1.internal_state_variables[i]);\n"
+        << "  }\n"
+        << "};\n"
+        << "d.dt = dt;\n"
+        << "rdt = 1.0;\n"
+        << "auto r = " << f << "(&d);\n"
+        << "mfront_or_dump(\"full_step\", int(r));\n"
+        // If the behaviour proposed a time step reduction (return value 0,
+        // rdt < 0.99), the time step is integrated sequentially in
+        // sub-steps, as native Radioss material laws do. This is essential
+        // for complex behaviours (rate dependent plasticity,
+        // visco-elasticity, etc.) in an explicit code.
+        << "unsigned nsub = 1u;\n"
+        << "for (unsigned attempt = 0; (r == 0) && (attempt != 5u); ++attempt) {\n"
+        << "  nsub = (attempt == 0u)\n"
+        << "      ? unsigned(std::ceil(1.0 / rdt))\n"
+        << "      : unsigned(std::ceil(double(nsub) / rdt));\n"
+        << "  if (nsub < 2u) {\n"
+        << "    nsub = 2u;\n"
+        << "  }\n"
+        << "  if (nsub > 100u) {\n"
+        << "    nsub = 100u;\n"
+        << "  }\n"
+        // reset the working state to the beginning of the time step
+        << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
+        << "    e0[i] = eps_bts[i];\n"
+        << "  }\n"
+        << "  for (unsigned i = 0; i != 6; ++i) {\n"
+        << "    sig0[i] = sig_bts[i];\n"
+        << "  }\n"
+        << "  for (unsigned i = 0; i != ESTATEV; ++i) {\n"
+        << "    isv0[i] = statev_bts[i];\n"
+        << "  }\n"
+        << "  for (unsigned i = 1; i <= nsub; ++i) {\n"
+        << "    const double a = double(i) / double(nsub);\n"
+        << "    for (unsigned k = 0; k != GSIZE; ++k) {\n"
+        << "      e1[k] = eps_bts[k] + a * (eps_ets[k] - eps_bts[k]);\n"
+        << "    }\n"
+        << "    d.dt = dt / double(nsub);\n"
+        << "    rdt = 1.0;\n"
+        << "    r = " << f << "(&d);\n"
+        << "    mfront_or_dump(\"sub_step\", int(r));\n"
+        << "    if (r < 0) {\n"
+        << "      break;\n"
+        << "    }\n"
+        << "    if (r == 0) {\n"
+        << "      break;\n"
+        << "    }\n"
+        // advance: the state at the end of this sub-step becomes the state
+        // at the beginning of the next one
+        << "    for (unsigned k = 0; k != GSIZE; ++k) {\n"
+        << "      e0[k] = e1[k];\n"
+        << "    }\n"
+        << "    for (unsigned k = 0; k != 6; ++k) {\n"
+        << "      sig0[k] = sig_ets[k];\n"
+        << "    }\n"
+        << "    for (unsigned k = 0; k != ESTATEV; ++k) {\n"
+        << "      isv0[k] = statev_ets[k];\n"
+        << "    }\n"
+        << "  }\n"
+        << "}\n"
         // A failing behaviour integration must never be silently ignored:
         // the engine would keep the stress output untouched (i.e. zero),
         // leading to dramatically wrong results without any warning.
-        << "if (r != 0) {\n"
+        // Return values of the generated function: -1 on failure, 0 when
+        // the integration succeeded but a time step reduction was proposed
+        // (rdt < 0.99), 1 when the integration succeeded.
+        << "if (r < 0) {\n"
         << "  fprintf(stderr, \"MFront/OpenRadioss: behaviour integration "
            "failed\\n\");\n"
         << "  if (error_msg[0] != '\\0') {\n"
         << "    fprintf(stderr, \"MFront/OpenRadioss: %s\\n\", error_msg);\n"
         << "  }\n"
+        << "  fprintf(stderr, \"MFront/OpenRadioss: dt=%g rdt=%g\\n\", dt, "
+           "*(d.rdt));\n"
+        << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
+        << "    fprintf(stderr, \"MFront/OpenRadioss: e0[%u]=%g e1[%u]=%g "
+           "s0[%u]=%g\\n\", i, d.s0.gradients[i], i, d.s1.gradients[i],\n"
+        << "           i, d.s0.thermodynamic_forces[i]);\n"
+        << "  }\n"
         << "  std::abort();\n"
+        << "}\n"
+        // the final state is copied back to the arrays shared with the
+        // Fortran routine
+        << "for (unsigned i = 0; i != GSIZE; ++i) {\n"
+        << "  eps_ets[i] = e1[i];\n"
         << "}\n"
         << "} // end of openradioss_luser01_interface\n\n"
         << "#ifdef __cplusplus\n"
