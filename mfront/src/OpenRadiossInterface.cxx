@@ -777,8 +777,8 @@ namespace mfront {
         << "  if (!mfront_or_debug) {\n"
         << "    return;\n"
         << "  }\n"
-        << "  fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%g\\n\", tag, rc, "
-           "rdt, d.dt);\n"
+        << "  fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%g T=%g\\n\", tag, rc, "
+           "rdt, d.dt, T);\n"
         << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
         << "    fprintf(stderr, \"MFRONTDBG   e0[%u]=%g e1[%u]=%g\\n\", i, "
            "d.s0.gradients[i], i, d.s1.gradients[i]);\n"
@@ -799,15 +799,16 @@ namespace mfront {
         << "auto r = " << f << "(&d);\n"
         << "mfront_or_dump(\"full_step\", int(r));\n"
         // If the behaviour proposed a time step reduction (return value 0,
-        // rdt < 0.99), the time step is integrated sequentially in
-        // sub-steps, as native Radioss material laws do. This is essential
+        // rdt < 0.99) or failed (return value -1, e.g. non converged
+        // implicit resolution), the time step is integrated sequentially
+        // in sub-steps, as native Radioss material laws do. This is essential
         // for complex behaviours (rate dependent plasticity,
         // visco-elasticity, etc.) in an explicit code.
         << "unsigned nsub = 1u;\n"
-        << "for (unsigned attempt = 0; (r == 0) && (attempt != 5u); ++attempt) {\n"
+        << "for (unsigned attempt = 0; ((r == 0) || (r < 0)) && (attempt != 7u); ++attempt) {\n"
         << "  nsub = (attempt == 0u)\n"
-        << "      ? unsigned(std::ceil(1.0 / rdt))\n"
-        << "      : unsigned(std::ceil(double(nsub) / rdt));\n"
+        << "      ? ((r == 0) ? unsigned(std::ceil(1.0 / rdt)) : 2u)\n"
+        << "      : 2u * nsub;\n"
         << "  if (nsub < 2u) {\n"
         << "    nsub = 2u;\n"
         << "  }\n"
