@@ -670,7 +670,9 @@ namespace mfront {
     if (!out) {
       tfel::raise("could not open file 'src/luser01-interface.cxx'");
     }
-    out << "#include \"MFront/GenericBehaviour/BehaviourData.hxx\"\n"
+    out << "#include <cstdlib>\n"
+        << "#include <cstdio>\n"
+        << "#include \"MFront/GenericBehaviour/BehaviourData.hxx\"\n"
         << "#include \"MFront/GenericBehaviour/" << header << "\"\n\n"
         << "#ifdef __cplusplus\n"
         << "extern \"C\" {\n"
@@ -720,6 +722,17 @@ namespace mfront {
         << "d.s1.dissipated_energy = nullptr;\n"
         << "d.s1.external_state_variables = &T;\n"
         << "const auto r = " << f << "(&d);\n"
+        // A failing behaviour integration must never be silently ignored:
+        // the engine would keep the stress output untouched (i.e. zero),
+        // leading to dramatically wrong results without any warning.
+        << "if (r != 0) {\n"
+        << "  fprintf(stderr, \"MFront/OpenRadioss: behaviour integration "
+           "failed\\n\");\n"
+        << "  if (error_msg[0] != '\\0') {\n"
+        << "    fprintf(stderr, \"MFront/OpenRadioss: %s\\n\", error_msg);\n"
+        << "  }\n"
+        << "  std::abort();\n"
+        << "}\n"
         << "} // end of openradioss_luser01_interface\n\n"
         << "#ifdef __cplusplus\n"
         << "} // end of extern \"C\"\n"
