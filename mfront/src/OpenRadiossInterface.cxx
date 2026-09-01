@@ -172,6 +172,46 @@ namespace mfront {
         unsigned(nstatev) + getExtraUVARCount(formulation);
     const auto name = bd.getLibrary() + bd.getClassName();
 
+    // --- failure / erosion wiring -------------------------------------
+    // Radioss failure models are driven by USERBUF%DPLA (incremental
+    // plastic strain) and elements can be deleted by writing OFF=0.
+    // Both are tied to MFront state variables through their glossary
+    // (or entry) names:
+    //  - EquivalentPlasticStrain / EquivalentViscoplasticStrain (or a
+    //    state variable simply named 'p'): plastic strain
+    //  - Broken: element is deleted when the variable is non-zero
+    //  - Damage: element is deleted when the variable reaches 1
+    const auto find_statevar = [&d, &h](const std::initializer_list<
+                                            const char*> names) -> int {
+      const auto& pv = d.getPersistentVariables();
+      for (const auto n : names) {
+        const auto ns = std::string{n};
+        for (const auto& v : pv) {
+          if ((v.hasGlossaryName() && v.getExternalName() == ns) ||
+              (v.hasEntryName() && v.getExternalName() == ns)) {
+            const auto o =
+                mfront::getOffset(pv, v.name).getValueForModellingHypothesis(h);
+            return static_cast<int>(o) + 1;
+          }
+        }
+        for (const auto& v : pv) {
+          if ((!v.hasGlossaryName()) && (!v.hasEntryName()) &&
+              (v.name == ns)) {
+            const auto o =
+                mfront::getOffset(pv, v.name).getValueForModellingHypothesis(h);
+            return static_cast<int>(o) + 1;
+          }
+        }
+      }
+      return 0;
+    };
+    const auto plaidx =
+        find_statevar({"EquivalentPlasticStrain",
+                       "EquivalentViscoplasticStrain", "p"});
+    const auto brkidx = find_statevar({"Broken"});
+    const auto dmgidx = brkidx == 0 ? find_statevar({"Damage"}) : 0;
+    const auto has_pla = plaidx != 0;
+
     // ============================================================
     // helper lambdas for Fortran code generation
     // ============================================================
@@ -403,7 +443,7 @@ namespace mfront {
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2\n"
-        << "      INTEGER DEBUG, J\n"
+        << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX\n"
         << "      LOGICAL FPSCHK\n"
         // C-interface to the C++ wrapper
         << "      interface\n"
@@ -435,6 +475,9 @@ namespace mfront {
         << "         end subroutine mfront_luser01_wrapper\n"
         << "      end interface\n"
         << "      DEBUG  = 0\n"
+        << "      PLAIDX = " << plaidx << "\n"
+        << "      BRKIDX = " << brkidx << "\n"
+        << "      DMGIDX = " << dmgidx << "\n"
         << "      SQRT2  = SQRT(2.0)\n"
         << "      FPSCHK = .TRUE.\n";
     // longitudinal stiffness for the sound speed
@@ -564,6 +607,38 @@ namespace mfront {
         << "          SOUNDSP(IDX) = SQRT(ALONG/RHO0)\n"
         << "        END IF\n"
         << "        VISCMAX(IDX) = 0.0\n";
+    if (has_pla) {
+      // incremental + accumulated plastic strain (failure-model and HEPH data)
+      out << "        IF (PLAIDX.GT.0) THEN\n"
+          << "          USERBUF%DPLA(IDX) = STATEV_ETS(PLAIDX)\n"
+          << "     .                      - STATEV_BTS(PLAIDX)\n"
+          << "          PLA(IDX) = STATEV_ETS(PLAIDX)\n"
+          << "        END IF\n";
+    } else {
+      // non-elastoplastic law: HEPH compatibility values
+      out << "        PLA(IDX) = 0.D0\n"
+          << "        SIGY(IDX) = 1.E30\n";
+    }
+    if (brkidx != 0) {
+      out << "        IF (BRKIDX.GT.0) THEN\n"
+          << "          IF ((STATEV_ETS(BRKIDX).GT.0.5D0).AND.\n"
+          << "     .        (OFF(IDX).EQ.1)) THEN\n"
+          << "            OFF(IDX) = 0.D0\n"
+          << "            PRINT *,'** MFront/OpenRadioss: element ',IDX,\n"
+          << "     .              ' deleted (Broken variable set)'\n"
+          << "          END IF\n"
+          << "        END IF\n";
+    }
+    if (dmgidx != 0) {
+      out << "        IF (DMGIDX.GT.0) THEN\n"
+          << "          IF ((STATEV_ETS(DMGIDX).GE.1.D0).AND.\n"
+          << "     .        (OFF(IDX).EQ.1)) THEN\n"
+          << "            OFF(IDX) = 0.D0\n"
+          << "            PRINT *,'** MFront/OpenRadioss: element ',IDX,\n"
+          << "     .              ' deleted (Damage reached 1)'\n"
+          << "          END IF\n"
+          << "        END IF\n";
+    }
     if (nstatev != 0) {
       out << "        DO J = 1," << nstatev << "\n"
           << "          UVAR(IDX,J) = STATEV_ETS(J)\n"
