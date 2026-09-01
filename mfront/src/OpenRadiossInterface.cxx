@@ -479,6 +479,9 @@ namespace mfront {
         << "      BRKIDX = " << brkidx << "\n"
         << "      DMGIDX = " << dmgidx << "\n"
         << "      SQRT2  = SQRT(2.0)\n"
+        << "C     empty-FPS guard: checked on the first integrated element\n"
+        << "C     only, then latched off (cheap sanity check for a global\n"
+        << "C     Ismstr misconfiguration)\n"
         << "      FPSCHK = .TRUE.\n";
     // longitudinal stiffness for the sound speed
     if (stiffness_expr.empty()) {
@@ -608,7 +611,10 @@ namespace mfront {
         << "        END IF\n"
         << "        VISCMAX(IDX) = 0.0\n";
     if (has_pla) {
-      // incremental + accumulated plastic strain (failure-model and HEPH data)
+      // incremental + accumulated plastic strain (failure-model and HEPH
+      // data). SIGY is left untouched: the engine initialises it and the
+      // current yield stress is not exposed as a standard MFront output;
+      // if the behaviour tracks it, add a state variable and wire it here
       out << "        IF (PLAIDX.GT.0) THEN\n"
           << "          USERBUF%DPLA(IDX) = STATEV_ETS(PLAIDX)\n"
           << "     .                      - STATEV_BTS(PLAIDX)\n"
@@ -759,7 +765,10 @@ namespace mfront {
         << "  for (unsigned attempt = 0; (r <= 0) && (attempt != 7u);\n"
         << "       ++attempt) {\n"
         << "    nsub = (attempt == 0u)\n"
-        << "        ? ((r == 0) ? unsigned(std::ceil(1.0 / rdt)) : 2u)\n"
+        << "        ? ((r == 0)\n"
+        << "               ? ((rdt > 0.) ? unsigned(std::ceil(1.0 / rdt))\n"
+        << "                             : 2u)\n"
+        << "               : 2u)\n"
         << "        : 2u * nsub;\n"
         << "    if (nsub < 2u) nsub = 2u;\n"
         << "    if (nsub > 100u) nsub = 100u;\n"
@@ -788,9 +797,17 @@ namespace mfront {
         << "        isv0[k] = statev_ets[k];\n"
         << "    }\n"
         << "  }\n"
-        << "  if (r < 0) {\n"
+        << "  if (r <= 0) {\n"
+        << "    // the sub-stepping attempts are exhausted: accepting a\n"
+        << "    // partially integrated state (r==0) would leave the stored\n"
+        << "    // gradients and state variables inconsistent, so treat it\n"
+        << "    // as a failure\n"
         << "    fprintf(stderr, \"MFront/OpenRadioss: integration failed\\n\");\n"
-        << "    if (error_msg[0] != '\\0') {\n"
+        << "    if (r == 0) {\n"
+        << "      fprintf(stderr, \"MFront/OpenRadioss: persistent dt\"\n"
+        << "                      \" reduction request could not be\"\n"
+        << "                      \" satisfied after sub-stepping\\n\");\n"
+        << "    } else if (error_msg[0] != '\\0') {\n"
         << "      fprintf(stderr, \"MFront/OpenRadioss: %s\\n\", error_msg);\n"
         << "    }\n"
         << "    fprintf(stderr, \"MFront/OpenRadioss: dt=%g rdt=%g\\n\", dt,\n"
