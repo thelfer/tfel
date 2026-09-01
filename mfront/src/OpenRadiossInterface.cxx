@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -228,6 +229,13 @@ namespace mfront {
     out << "C     NUMBER OF USER ELEMENT VARIABLES\n";
     out << "      NUVAR = " << nuvar << "\n";
     // --- initial stiffness (STIFINT) and wave speed (ALONG)
+    const auto to_lower = [](std::string s) {
+      for (auto& c : s) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      }
+      return s;
+    };
+    // exact external-name lookup (glossary > entry > variable name)
     const auto get_uparam_index = [&mprops, &h](const std::string& n) {
       for (const auto& mp : mprops.first) {
         if (mp.getExternalName() == n) {
@@ -238,11 +246,38 @@ namespace mfront {
       }
       return -1;
     };
-    const auto get_numeric_value = [&d](const std::string& n, double& v) {
+    // case-insensitive lookup on the raw variable name, used when the
+    // variable has no glossary or entry name (e.g. 'K' for BulkModulus)
+    const auto get_uparam_index_by_name = [&mprops, &h,
+                                           &to_lower](const std::string& n) {
+      for (const auto& mp : mprops.first) {
+        if (mp.hasGlossaryName() || mp.hasEntryName()) {
+          continue;
+        }
+        if (to_lower(mp.name) == to_lower(n)) {
+          auto o = mp.offset;
+          o -= mprops.second;
+          return static_cast<int>(o.getValueForModellingHypothesis(h)) + 1;
+        }
+      }
+      return -1;
+    };
+    const auto get_numeric_value = [&d, &to_lower, &findByExternalName_ =
+                                        findByExternalName](
+                                       const std::string& n, double& v) {
       const auto& ps = d.getParameters();
-      const auto p = findByExternalName(ps, n);
+      auto p = findByExternalName_(ps, n);
       if (p == ps.end()) {
-        return false;
+        // fall back on the raw parameter name (case-insensitive), only
+        // if the parameter has no glossary or entry name
+        p = std::find_if(ps.begin(), ps.end(), [&n, &to_lower](
+                                                   const VariableDescription& p) {
+          return (!p.hasGlossaryName()) && (!p.hasEntryName()) &&
+                 (to_lower(p.name) == to_lower(n));
+        });
+        if (p == ps.end()) {
+          return false;
+        }
       }
       v = d.getFloattingPointParameterDefaultValue(p->name);
       return true;
@@ -257,40 +292,57 @@ namespace mfront {
       }
       return r;
     };
-    const auto quantity = [&](const std::string& n) -> std::string {
-      const auto i = get_uparam_index(n);
-      if (i != -1) {
-        return "UPARAM(" + std::to_string(i) + ")";
-      }
-      double v;
-      if (get_numeric_value(n, v)) {
-        return "(" + fortran_double(v) + ")";
+    const auto quantity = [&](const std::initializer_list<const char*> ns)
+        -> std::string {
+      for (const auto n : ns) {
+        const auto s = std::string{n};
+        const auto i = get_uparam_index(s);
+        if (i == -1) {
+          const auto i2 = get_uparam_index_by_name(s);
+          if (i2 != -1) {
+            return "UPARAM(" + std::to_string(i2) + ")";
+          }
+        } else {
+          return "UPARAM(" + std::to_string(i) + ")";
+        }
+        double v;
+        if (get_numeric_value(s, v)) {
+          return "(" + fortran_double(v) + ")";
+        }
       }
       return "";
     };
     // longitudinal elastic stiffness (lambda + 2 mu) for STIFINT and SOUNDSP
     auto stiffness_expr = std::string{};
     {
-      const auto E = quantity(tfel::glossary::Glossary::YoungModulus);
-      const auto nu = quantity(tfel::glossary::Glossary::PoissonRatio);
+      const auto E = quantity({"YoungModulus", "E", "ym"});
+      const auto nu = quantity({"PoissonRatio", "nu", "nup"});
       if ((!E.empty()) && (!nu.empty())) {
         stiffness_expr = E + "*(1.d0-" + nu + ")"
                                 "/((1.d0+" + nu + ")*(1.d0-2.d0*" + nu + "))";
       } else {
-        const auto K = quantity(tfel::glossary::Glossary::BulkModulus);
-        const auto G = quantity(tfel::glossary::Glossary::ShearModulus);
+        const auto K = quantity({"BulkModulus", "K", "bulk"});
+        const auto G = quantity({"ShearModulus", "G", "mu"});
         if ((!K.empty()) && (!G.empty())) {
           stiffness_expr = K + "+4.d0*" + G + "/3.d0";
+        } else if (K.empty() && (!G.empty()) && is_finite_strain) {
+          // purely deviatoric hyperelastic law: the volumetric stiffness is
+          // undefined; use three times the shear modulus with a warning
+          stiffness_expr = "3.d0*" + G;
+          out << "      WRITE(IOUT,*)' ** WARNING : no bulk modulus'\n"
+              << "      WRITE(IOUT,*)'    found for the initial stiffness'\n"
+              << "      WRITE(IOUT,*)'    (STIFINT). Using 3 times the'\n"
+              << "      WRITE(IOUT,*)'    shear modulus as a fallback.'\n";
         }
       }
     }
     if (stiffness_expr.empty() && is_finite_strain) {
       // orthotropic fallbacks
-      const auto E1 = quantity(tfel::glossary::Glossary::YoungModulus1);
+      const auto E1 = quantity({"YoungModulus1", "E1"});
       if (!E1.empty()) {
         stiffness_expr = E1;
       } else {
-        const auto G12 = quantity(tfel::glossary::Glossary::ShearModulus12);
+        const auto G12 = quantity({"ShearModulus12", "G12"});
         if (!G12.empty()) {
           stiffness_expr = G12;
         }
