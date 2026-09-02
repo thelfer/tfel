@@ -311,6 +311,8 @@ namespace mfront {
                        "EquivalentViscoplasticStrain", "p"});
     const auto brkidx = find_statevar({"Broken"});
     const auto dmgidx = brkidx == 0 ? find_statevar({"Damage"}) : 0;
+    const auto sigyidx =
+        find_statevar({"YieldStrength", "YieldStress"});
     const auto has_pla = plaidx != 0;
 
     // ============================================================
@@ -552,7 +554,7 @@ namespace mfront {
         << "     .    PMU, SL, THIRD, ONE\n"
         << "      COMMON /MFRBULK/ BULKV\n"
         << "      DOUBLE PRECISION BULKV\n"
-        << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX\n"
+        << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
         << "      LOGICAL FPSCHK\n"
         // C-interface to the C++ wrapper
         << "      interface\n"
@@ -587,6 +589,7 @@ namespace mfront {
         << "      PLAIDX = " << plaidx << "\n"
         << "      BRKIDX = " << brkidx << "\n"
         << "      DMGIDX = " << dmgidx << "\n"
+        << "      SIGYIDX = " << sigyidx << "\n"
         << "      SQRT2  = SQRT(2.0)\n"
         << "      THIRD  = 1.D0/3.D0\n"
         << "      ONE    = 1.D0\n"
@@ -745,13 +748,16 @@ namespace mfront {
         << "        VISCMAX(IDX) = 0.0\n";
     if (has_pla) {
       // incremental + accumulated plastic strain (failure-model and HEPH
-      // data). SIGY is left untouched: the engine initialises it and the
-      // current yield stress is not exposed as a standard MFront output;
-      // if the behaviour tracks it, add a state variable and wire it here
+      // data). SIGY: laws tracking their current yield stress expose it
+      // through a YieldStrength/YieldStress state variable (used by the
+      // HEPH hourglass treatment); otherwise it is left untouched.
       out << "        IF (PLAIDX.GT.0) THEN\n"
           << "          USERBUF%DPLA(IDX) = STATEV_ETS(PLAIDX)\n"
           << "     .                      - STATEV_BTS(PLAIDX)\n"
           << "          PLA(IDX) = STATEV_ETS(PLAIDX)\n"
+          << "        END IF\n"
+          << "        IF (SIGYIDX.GT.0) THEN\n"
+          << "          SIGY(IDX) = STATEV_ETS(SIGYIDX)\n"
           << "        END IF\n";
     } else {
       // non-elastoplastic law: HEPH compatibility values
