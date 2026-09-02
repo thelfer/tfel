@@ -55,7 +55,8 @@ namespace mfront {
 
   //! \brief number of extra UVAR slots used by the interface
   static unsigned getExtraUVARCount(const Formulation f) {
-    // small strain: 6 slots for the accumulated strain
+    // small strain: 6 slots caching the previous engine accumulated
+    // strain (USERBUF%EPSXX..ZZ, see the engine routine)
     // finite strain: 9 slots for the previous deformation gradient
     return f == Formulation::FINITE_STRAIN ? TensorSize : StensorSize;
   }  // end of getExtraUVARCount
@@ -354,21 +355,26 @@ namespace mfront {
     };
     // longitudinal elastic stiffness (lambda + 2 mu) for STIFINT and SOUNDSP
     auto stiffness_expr = std::string{};
+    // bulk modulus expression (for the volumetric correction in luser01)
+    auto bulk_expr = std::string{};
     {
       const auto E = quantity({"YoungModulus", "E", "ym"});
       const auto nu = quantity({"PoissonRatio", "nu", "nup"});
       if ((!E.empty()) && (!nu.empty())) {
         stiffness_expr = E + "*(1.d0-" + nu + ")"
                                 "/((1.d0+" + nu + ")*(1.d0-2.d0*" + nu + "))";
+        bulk_expr = E + "/(3.d0*(1.d0-2.d0*" + nu + "))";
       } else {
         const auto K = quantity({"BulkModulus", "K", "bulk"});
         const auto G = quantity({"ShearModulus", "G", "mu"});
         if ((!K.empty()) && (!G.empty())) {
           stiffness_expr = K + "+4.d0*" + G + "/3.d0";
+          bulk_expr = K;
         } else if (K.empty() && (!G.empty()) && is_finite_strain) {
           // purely deviatoric hyperelastic law: the volumetric stiffness is
           // undefined; use three times the shear modulus with a warning
           stiffness_expr = "3.d0*" + G;
+          bulk_expr = G;
           out << "      WRITE(IOUT,*)' ** WARNING : no bulk modulus'\n"
               << "      WRITE(IOUT,*)'    found for the initial stiffness'\n"
               << "      WRITE(IOUT,*)'    (STIFINT). Using 3 times the'\n"
@@ -442,7 +448,10 @@ namespace mfront {
         << "     .    SIG_BTS(6), SIG_ETS(6),\n"
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
-        << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2\n"
+        << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
+        << "     .    PMU, SL, THIRD, ONE\n"
+        << "      COMMON /MFRBULK/ BULKV\n"
+        << "      DOUBLE PRECISION BULKV\n"
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX\n"
         << "      LOGICAL FPSCHK\n"
         // C-interface to the C++ wrapper
@@ -479,10 +488,16 @@ namespace mfront {
         << "      BRKIDX = " << brkidx << "\n"
         << "      DMGIDX = " << dmgidx << "\n"
         << "      SQRT2  = SQRT(2.0)\n"
+        << "      THIRD  = 1.D0/3.D0\n"
+        << "      ONE    = 1.D0\n"
+        << "      BULKV  = 0.D0\n"
         << "C     empty-FPS guard: checked on the first integrated element\n"
         << "C     only, then latched off (cheap sanity check for a global\n"
         << "C     Ismstr misconfiguration)\n"
         << "      FPSCHK = .TRUE.\n";
+    if (!bulk_expr.empty()) {
+      emit_wrapped(out, "      BULKV = ", bulk_expr);
+    }
     // longitudinal stiffness for the sound speed
     if (stiffness_expr.empty()) {
       out << "      ALONG  = 0.D0\n";
@@ -508,18 +523,31 @@ namespace mfront {
     // integrate only active elements with a positive time step
     out << "        IF ((OFF(IDX).EQ.1).AND.(TIMESTEP.GT.0.D0)) THEN\n";
     if (formulation == Formulation::SMALL_STRAIN) {
-      // accumulate DEPS into UVAR slots for a consistent total strain
+      // Feed the law the ENGINE-MAINTAINED accumulated strain
+      // (USERBUF%EPSXX..ZZ), which Radioss keeps physically consistent
+      // (corotational rotation, formulation handling) under ANY Ismstr.
+      // s0.gradients = EPS at the previous cycle (cached in UVAR),
+      // s1.gradients = EPS at the current cycle, so the law integrates
+      // deto = EPS_cur - EPS_prev, the native-consistent increment.
+      //
+      // Volumetric: the law's Hooke response K*trace(eps) uses the
+      // engine strain measure (tends to ln(J)), while native applies
+      // the pressure from the density ratio (SIG -= K*AMU with
+      // AMU = RHO/RHO0 - 1 = J - 1). The returned stress therefore has
+      // its hydrostatic part replaced by -K*AMU = K*(1-RHO/RHO0) in the
+      // engine routine, matching native exactly at any stretch. The
+      // deviatoric response of isochoric J2-type laws is unaffected.
       const auto base = unsigned(nstatev) + 1u;
       out << "          DO J = 1,6\n"
           << "            ACC_EPS(J) = UVAR(IDX," << base << " + J - 1)\n"
           << "            EPS_BTS(J) = ACC_EPS(J)\n"
           << "          END DO\n"
-          << "          EPS_ETS(1) = ACC_EPS(1)+USERBUF%DEPSXX(IDX)\n"
-          << "          EPS_ETS(2) = ACC_EPS(2)+USERBUF%DEPSYY(IDX)\n"
-          << "          EPS_ETS(3) = ACC_EPS(3)+USERBUF%DEPSZZ(IDX)\n"
-          << "          EPS_ETS(4) = ACC_EPS(4)+USERBUF%DEPSXY(IDX)/SQRT2\n"
-          << "          EPS_ETS(5) = ACC_EPS(5)+USERBUF%DEPSZX(IDX)/SQRT2\n"
-          << "          EPS_ETS(6) = ACC_EPS(6)+USERBUF%DEPSYZ(IDX)/SQRT2\n"
+          << "          EPS_ETS(1) = USERBUF%EPSXX(IDX)\n"
+          << "          EPS_ETS(2) = USERBUF%EPSYY(IDX)\n"
+          << "          EPS_ETS(3) = USERBUF%EPSZZ(IDX)\n"
+          << "          EPS_ETS(4) = USERBUF%EPSXY(IDX)/SQRT2\n"
+          << "          EPS_ETS(5) = USERBUF%EPSZX(IDX)/SQRT2\n"
+          << "          EPS_ETS(6) = USERBUF%EPSYZ(IDX)/SQRT2\n"
           << "          DO J = 1,6\n"
           << "            UVAR(IDX," << base << " + J - 1) = EPS_ETS(J)\n"
           << "          END DO\n";
@@ -598,6 +626,11 @@ namespace mfront {
         << "            CALL ARRET(2)\n"
         << "          END IF\n"
         << "        END DO\n"
+        << "        PMU = BULKV*(ONE-RHO(IDX)/RHO0)\n"
+        << "        SL = THIRD*(SIG_ETS(1)+SIG_ETS(2)+SIG_ETS(3))\n"
+        << "        SIG_ETS(1) = SIG_ETS(1)-SL+PMU\n"
+        << "        SIG_ETS(2) = SIG_ETS(2)-SL+PMU\n"
+        << "        SIG_ETS(3) = SIG_ETS(3)-SL+PMU\n"
         << "        USERBUF%SIGNXX(IDX) = SIG_ETS(1)\n"
         << "        USERBUF%SIGNYY(IDX) = SIG_ETS(2)\n"
         << "        USERBUF%SIGNZZ(IDX) = SIG_ETS(3)\n"
