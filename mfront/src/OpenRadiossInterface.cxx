@@ -2,7 +2,107 @@
  * \file   mfront/src/OpenRadiossInterface.cxx
  * \brief  OpenRadioss interface
  * \author Thomas Helfer
- * \date   10/04/2025
+ * \date   10/04/2025 */
+
+/*!
+ * \page openradioss_interface_notes OpenRadioss interface: element
+ * formulation (Ismstr) notes
+ *
+ * These notes document how the OpenRadioss element formulation flag
+ * (\c Ismstr in /PROP/SOLID) interacts with this interface and with user
+ * material laws in general. They capture findings that were established
+ * both from the Radioss sources and from systematic single-element
+ * testing; they are essential for correct use of this interface.
+ *
+ * \section openradioss_ismstr_values The Ismstr values
+ *
+ * \c Ismstr selects the strain measure the element computes and hands to
+ * the material law (see the Radioss Reference Guide, /PROP/TYPE14):
+ *
+ * - \c Ismstr = 1: small strain (engineering) from time = 0, in a
+ *   corotational frame. Engineering strains and stresses. Cheap and
+ *   robust; an approximation at large deformation.
+ * - \c Ismstr = 2: full geometric nonlinearities, with a possible
+ *   engine-controlled switch to small strain (/DT/BRICK/CST). The strain
+ *   increments carry a 2nd-order (Euler-Almansi) correction.
+ * - \c Ismstr = 4 (default): full geometric nonlinearities; the strain
+ *   increments carry the same 2nd-order correction as Ismstr = 2 and the
+ *   element may auto-switch formulations when its volume becomes
+ *   negative. /DT/BRICK/CST has no effect.
+ * - \c Ismstr = 10: Lagrange-type total strain. The law works with
+ *   true (total) strains and Cauchy stresses. The engine exports the
+ *   deformation gradient F and the right stretch tensor U to user laws.
+ * - \c Ismstr = 12: as 10, with a possible engine switch to total small
+ *   strain (/DT/BRICK/CST), with a slight stress discontinuity at the
+ *   switch.
+ *
+ * For small strain formulations (1, 3, 11, or elements that switch to
+ * small strain: 2, 12), the strains and stresses seen by the material
+ * law are engineering strains and stresses; otherwise they are true
+ * strains and Cauchy stresses.
+ *
+ * \section openradioss_userlaw_facts Empirical facts for user laws
+ *
+ * Established by reading the engine sources (usermat_solid.F, srho3.F,
+ * m2law.F, sigeps44.F) and by systematic single-element testing:
+ *
+ * - The deformation gradient (USERBUF%FPSXX..) is only exported to user
+ *   laws when Ismstr = 10 or 12; for any other flag the engine fills it
+ *   with zeros (usermat_solid.F, MTN == 99 branch). Finite strain MFront
+ *   laws (DefaultFiniteStrain DSL) therefore REQUIRE Ismstr = 10 or 12.
+ * - The engine-maintained accumulated strain (USERBUF%EPSXX..ZZ) is
+ *   available to user laws under all flags and is kept physically
+ *   consistent by the engine (corotational rotation of the accumulated
+ *   tensor, formulation-aware semantics). This interface uses it as the
+ *   strain measure for strain-based laws.
+ * - Native Radioss laws (LAW2/LAW44, m2law.F/sigeps44.F) give IDENTICAL
+ *   results under Ismstr = 1, 2 and 4: they never integrate volumetric
+ *   strain (the element routine strips the volumetric part of the strain
+ *   rate: DAV = -mean(D)) and the pressure is applied from the density
+ *   ratio (SIG -= K*AMU, AMU = RHO/RHO0 - 1 = J - 1). Their rate factor
+ *   is evaluated once from the strain-rate tensor (MSTRAIN_RATE, VP=1).
+ * - User laws under the DEFAULT Ismstr = 4: the element auto-switches
+ *   formulation when the accumulated strain exceeds a small threshold
+ *   (~2%); after the switch, the DEPS seen by user laws may drop some
+ *   components to exactly zero (observed for a superposed shear) while
+ *   the native law continues to see them — an engine/SDK bridge
+ *   limitation for user laws under the auto-switching flag.
+ *
+ * \section openradioss_volumetric The volumetric response
+ *
+ * Native solid laws never integrate volumetric strain: the pressure is
+ * applied from the density ratio, SIG -= K*AMU with
+ * AMU = RHO/RHO0 - 1 = J - 1. Feeding a strain-based MFront law the
+ * accumulated corotational strain (whose volumetric part tends to
+ * ln(J)) makes its Hooke pressure diverge from native by ln(J)/(J-1)
+ * beyond stretch ~2 (measured 23-62% energy error at stretch 2.67-3).
+ *
+ * This interface corrects that: strain-based laws receive the
+ * engine-maintained strain (see above) and the engine routine replaces
+ * the hydrostatic part of the returned stress by the native pressure
+ * K*(1 - RHO/RHO0) = -K*AMU, with the bulk modulus computed from the
+ * law's elastic properties (E/nu or K/G) and shared to the engine
+ * routine through a COMMON block. With this, strain-based MFront laws
+ * match native laws to <= 0.2% energy at stretch up to 3 under
+ * Ismstr = 1, and to <= 1% under Ismstr = 10.
+ *
+ * \section openradioss_recommendations Practical recommendations
+ *
+ * - Strain-based laws (J2 plasticity, rate-dependent metals, visco-
+ *   elasticity in the small-strain sense): Ismstr = 1 gives the
+ *   cleanest validated behavior; the default Ismstr = 4 also works for
+ *   the deviatoric response after the volumetric fix, but the
+ *   auto-switch is the fragile path (see above).
+ * - Finite strain laws (hyperelasticity, etc.): Ismstr = 10 is
+ *   required (only flag exporting F).
+ * - Ismstr = 2/12 are only interesting with /DT/BRICK/CST (the engine
+ *   option that switches locally-unstable elements to small strain,
+ *   with a slight stress discontinuity at the switch).
+ * - Performance: the integration algorithm dominates the law cost
+ *   (implicit Newton ~6x native, RungeKutta rk54 ~3x, one-pass
+ *   closed-form return via the Default DSL ~1.4x native). For
+ *   native-parity performance, author laws in the Default DSL with a
+ *   closed-form radial return mirroring the native algorithm.
  */
 
 #include <algorithm>
