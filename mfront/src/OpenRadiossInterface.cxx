@@ -50,11 +50,21 @@
  *   laws when Ismstr = 10 or 12; for any other flag the engine fills it
  *   with zeros (usermat_solid.F, MTN == 99 branch). Finite strain MFront
  *   laws (DefaultFiniteStrain DSL) therefore REQUIRE Ismstr = 10 or 12.
- * - The engine-maintained accumulated strain (USERBUF%EPSXX..ZZ) is
- *   available to user laws under all flags and is kept physically
- *   consistent by the engine (corotational rotation of the accumulated
- *   tensor, formulation-aware semantics). This interface uses it as the
- *   strain measure for strain-based laws.
+ * - Strain-based MFront laws receive the SELF-ACCUMULATED corotational
+ *   strain (sum of DEPS increments, cached in UVAR slots) as their
+ *   strain measure. The engine's own accumulated strain
+ *   (USERBUF%EPSXX..ZZ) is rotated by the element spin W every step;
+ *   mixing that rotated measure with our increments corrupts the
+ *   response under shear + spin (19.6% on a gamma=0.6 shear case).
+ * - The temperature (USERBUF%TEMP) is passed through to MFront laws
+ *   AS-IS. Without /HEAT or an adiabatic temperature the engine passes
+ *   T = 0 (a zeroed null vector); a one-time engine warning informs the
+ *   user when the temperature is zero or unset. Note that T = 0 may be
+ *   a legitimate value (e.g. Celsius users), so no fallback is applied.
+ * - Ismstr = 4 (default) limitation: user laws (SDK USER99 bridge)
+ *   show degraded agreement under the auto-switching flag — decks using
+ *   user laws should set Ismstr explicitly (1 for small-strain laws,
+ *   10 for finite-strain laws).
  * - The temperature (USERBUF%TEMP) is passed through to MFront laws
  *   AS-IS. Without /HEAT or an adiabatic temperature the engine passes
  *   T = 0 (a zeroed null vector); a one-time engine warning informs the
@@ -160,8 +170,8 @@ namespace mfront {
 
   //! \brief number of extra UVAR slots used by the interface
   static unsigned getExtraUVARCount(const Formulation f) {
-    // small strain: 6 slots caching the previous engine accumulated
-    // strain (USERBUF%EPSXX..ZZ, see the engine routine)
+    // small strain: 6 slots for the accumulated strain (see the engine
+    // routine comment)
     // finite strain: 9 slots for the previous deformation gradient
     return f == Formulation::FINITE_STRAIN ? TensorSize : StensorSize;
   }  // end of getExtraUVARCount
@@ -644,16 +654,19 @@ namespace mfront {
     // integrate only active elements with a positive time step
     out << "        IF ((OFF(IDX).EQ.1).AND.(TIMESTEP.GT.0.D0)) THEN\n";
     if (formulation == Formulation::SMALL_STRAIN) {
-      // Feed the law the ENGINE-MAINTAINED accumulated strain
-      // (USERBUF%EPSXX..ZZ), which Radioss keeps physically consistent
-      // (corotational rotation, formulation handling) under ANY Ismstr.
-      // s0.gradients = EPS at the previous cycle (cached in UVAR),
-      // s1.gradients = EPS at the current cycle, so the law integrates
-      // deto = EPS_cur - EPS_prev, the native-consistent increment.
+      // Accumulate DEPS into UVAR slots: the law's total strain is the
+      // sum of the native DE increments (the same increments the
+      // built-in laws integrate). Self-accumulation is required: the
+      // engine's own accumulated strain (USERBUF%EPSXX..ZZ) is rotated
+      // by the element spin W every step, and RungeKutta/Implicit laws
+      // derive their stress from the total strain — mixing the rotated
+      // measure with our increments corrupts the response under shear
+      // + spin (measured 19.6% on a gamma=0.6 shear case vs 2.2% with
+      // self-accumulation).
       //
       // Volumetric: the law's Hooke response K*trace(eps) uses the
-      // engine strain measure (tends to ln(J)), while native applies
-      // the pressure from the density ratio (SIG -= K*AMU with
+      // accumulated measure (tends to ln(J)), while native applies the
+      // pressure from the density ratio (SIG -= K*AMU with
       // AMU = RHO/RHO0 - 1 = J - 1). The returned stress therefore has
       // its hydrostatic part replaced by -K*AMU = K*(1-RHO/RHO0) in the
       // engine routine, matching native exactly at any stretch. The
@@ -663,12 +676,12 @@ namespace mfront {
           << "            ACC_EPS(J) = UVAR(IDX," << base << " + J - 1)\n"
           << "            EPS_BTS(J) = ACC_EPS(J)\n"
           << "          END DO\n"
-          << "          EPS_ETS(1) = USERBUF%EPSXX(IDX)\n"
-          << "          EPS_ETS(2) = USERBUF%EPSYY(IDX)\n"
-          << "          EPS_ETS(3) = USERBUF%EPSZZ(IDX)\n"
-          << "          EPS_ETS(4) = USERBUF%EPSXY(IDX)/SQRT2\n"
-          << "          EPS_ETS(5) = USERBUF%EPSZX(IDX)/SQRT2\n"
-          << "          EPS_ETS(6) = USERBUF%EPSYZ(IDX)/SQRT2\n"
+          << "          EPS_ETS(1) = ACC_EPS(1)+USERBUF%DEPSXX(IDX)\n"
+          << "          EPS_ETS(2) = ACC_EPS(2)+USERBUF%DEPSYY(IDX)\n"
+          << "          EPS_ETS(3) = ACC_EPS(3)+USERBUF%DEPSZZ(IDX)\n"
+          << "          EPS_ETS(4) = ACC_EPS(4)+USERBUF%DEPSXY(IDX)/SQRT2\n"
+          << "          EPS_ETS(5) = ACC_EPS(5)+USERBUF%DEPSZX(IDX)/SQRT2\n"
+          << "          EPS_ETS(6) = ACC_EPS(6)+USERBUF%DEPSYZ(IDX)/SQRT2\n"
           << "          DO J = 1,6\n"
           << "            UVAR(IDX," << base << " + J - 1) = EPS_ETS(J)\n"
           << "          END DO\n";
