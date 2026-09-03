@@ -55,6 +55,11 @@
  *   consistent by the engine (corotational rotation of the accumulated
  *   tensor, formulation-aware semantics). This interface uses it as the
  *   strain measure for strain-based laws.
+ * - The temperature (USERBUF%TEMP) is passed through to MFront laws
+ *   AS-IS. Without /HEAT or an adiabatic temperature the engine passes
+ *   T = 0 (a zeroed null vector); a one-time engine warning informs the
+ *   user when the temperature is zero or unset. Note that T = 0 may be
+ *   a legitimate value (e.g. Celsius users), so no fallback is applied.
  * - Native Radioss laws (LAW2/LAW44, m2law.F/sigeps44.F) give IDENTICAL
  *   results under Ismstr = 1, 2 and 4: they never integrate volumetric
  *   strain (the element routine strips the volumetric part of the strain
@@ -556,6 +561,7 @@ namespace mfront {
         << "      DOUBLE PRECISION BULKV\n"
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
         << "      LOGICAL FPSCHK\n"
+        << "      LOGICAL TEMPCHK\n"
         // C-interface to the C++ wrapper
         << "      interface\n"
         << "         subroutine mfront_luser01_wrapper(\n"
@@ -597,7 +603,8 @@ namespace mfront {
         << "C     empty-FPS guard: checked on the first integrated element\n"
         << "C     only, then latched off (cheap sanity check for a global\n"
         << "C     Ismstr misconfiguration)\n"
-        << "      FPSCHK = .TRUE.\n";
+        << "      FPSCHK = .TRUE.\n"
+        << "      TEMPCHK = .TRUE.\n";
     if (!bulk_expr.empty()) {
       emit_wrapped(out, "      BULKV = ", bulk_expr);
     }
@@ -617,8 +624,16 @@ namespace mfront {
         << "        SIG_BTS(6) = USERBUF%SIGOYZ(IDX)*SQRT2\n"
         << "        RHO0       = USERBUF%RHO0(IDX)\n"
         << "        T          = USERBUF%TEMP(IDX)\n"
-        << "        IF ((T.NE.T).OR.(T.LE.0.D0)) THEN\n"
-        << "          T = 293.15D0\n"
+        << "        IF (TEMPCHK.AND.(IDX.EQ.1)) THEN\n"
+        << "          TEMPCHK = .FALSE.\n"
+        << "          IF ((T.NE.T).OR.(T.LE.0.D0)) THEN\n"
+        << "            PRINT *,'** MFront/OpenRadioss warning: the'\n"
+        << "            PRINT *,'   temperature is zero or unset. Laws'\n"
+        << "            PRINT *,'   using the Temperature external'\n"
+        << "            PRINT *,'   state variable will see T=0.'\n"
+        << "            PRINT *,'   Define the initial temperature'\n"
+        << "            PRINT *,'   (e.g. /HEAT) if your law uses T.'\n"
+        << "          END IF\n"
         << "        END IF\n"
         << "        SOUNDSP0   = SOUNDSP(IDX)\n";
     if (nstatev != 0) {
