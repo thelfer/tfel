@@ -288,6 +288,26 @@ namespace mfront {
         unsigned(nstatev) + getExtraUVARCount(formulation);
     const auto name = bd.getLibrary() + bd.getClassName();
 
+    // persistent deformation gradient state variables must be
+    // initialised to the identity at the first call: the engine
+    // zero-initialises UVAR and a zero deformation gradient is
+    // meaningless (the FiniteStrainSingleCrystal brick, for instance,
+    // stores the elastic part of the deformation gradient in a
+    // persistent state variable and inverts it — leaving it at zero
+    // yields NaN stresses at the first call).
+    const auto fgradients = [&d, &h]() {
+      std::vector<std::pair<unsigned, std::string>> r;
+      const auto& pv = d.getPersistentVariables();
+      for (const auto& v : pv) {
+        if ((v.type == "DeformationGradientTensor") && (v.arraySize == 1u)) {
+          const auto o =
+              mfront::getOffset(pv, v.name).getValueForModellingHypothesis(h);
+          r.emplace_back(static_cast<unsigned>(o), v.name);
+        }
+      }
+      return r;
+    }();
+
     // --- failure / erosion wiring -------------------------------------
     // Radioss failure models are driven by USERBUF%DPLA (incremental
     // plastic strain) and elements can be deleted by writing OFF=0.
@@ -499,6 +519,17 @@ namespace mfront {
         }
       }
     }
+    if (stiffness_expr.empty() &&
+        bd.getSymmetryType() == mfront::ORTHOTROPIC) {
+      // orthotropic behaviour: the longitudinal stiffness along the
+      // material x direction (E1 or the orthotropic c11) is a good
+      // approximation for the initial stiffness (STIFINT) and the
+      // sound speed. The full orthotropic response is the law's job.
+      const auto E1 = quantity({"YoungModulus1", "E1"});
+      if (!E1.empty()) {
+        stiffness_expr = E1;
+      }
+    }
     if (stiffness_expr.empty() && is_finite_strain) {
       // orthotropic fallbacks
       const auto E1 = quantity({"YoungModulus1", "E1"});
@@ -566,7 +597,7 @@ namespace mfront {
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
-        << "     .    PMU, SL, THIRD, ONE\n"
+        << "     .    PMU, SL, THIRD, ONE, FSUM\n"
         << "      COMMON /MFRBULK/ BULKV\n"
         << "      DOUBLE PRECISION BULKV\n"
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
@@ -650,6 +681,25 @@ namespace mfront {
       out << "        DO J = 1," << nstatev << "\n"
           << "          STATEV_BTS(J) = UVAR(IDX,J)\n"
           << "        END DO\n";
+      for (const auto& fg : fgradients) {
+        const auto o = fg.first;
+        std::string fsum = "FSUM = ";
+        for (unsigned j = 0; j != 9u; ++j) {
+          if (j != 0u) {
+            fsum += "+";
+          }
+          fsum += "ABS(STATEV_BTS(" + std::to_string(o + j + 1u) + "))";
+        }
+        emit_wrapped(out, "", fsum);
+        out << "        IF (FSUM.EQ.0.D0) THEN\n";
+        for (unsigned j = 0; j != 3u; ++j) {
+          out << "          STATEV_BTS(" << o + j + 1u << ") = 1.D0\n";
+        }
+        for (unsigned j = 3; j != 9u; ++j) {
+          out << "          STATEV_BTS(" << o + j + 1u << ") = 0.D0\n";
+        }
+        out << "        END IF\n";
+      }
     }
     // integrate only active elements with a positive time step
     out << "        IF ((OFF(IDX).EQ.1).AND.(TIMESTEP.GT.0.D0)) THEN\n";
