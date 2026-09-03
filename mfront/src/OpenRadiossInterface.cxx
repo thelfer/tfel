@@ -617,6 +617,9 @@ namespace mfront {
         << "        SIG_BTS(6) = USERBUF%SIGOYZ(IDX)*SQRT2\n"
         << "        RHO0       = USERBUF%RHO0(IDX)\n"
         << "        T          = USERBUF%TEMP(IDX)\n"
+        << "        IF ((T.NE.T).OR.(T.LE.0.D0)) THEN\n"
+        << "          T = 293.15D0\n"
+        << "        END IF\n"
         << "        SOUNDSP0   = SOUNDSP(IDX)\n";
     if (nstatev != 0) {
       out << "        DO J = 1," << nstatev << "\n"
