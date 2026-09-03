@@ -597,7 +597,9 @@ namespace mfront {
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
-        << "     .    PMU, SL, THIRD, ONE, FSUM\n"
+        << "     .    PMU, SL, THIRD, ONE, FSUM,\n"
+        << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
+        << "     .    ORDET, ORNUM\n"
         << "      COMMON /MFRBULK/ BULKV\n"
         << "      DOUBLE PRECISION BULKV\n"
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
@@ -648,6 +650,49 @@ namespace mfront {
         << "      TEMPCHK = .TRUE.\n";
     if (!bulk_expr.empty()) {
       emit_wrapped(out, "      BULKV = ", bulk_expr);
+    } else if (bd.getSymmetryType() == mfront::ORTHOTROPIC) {
+      // orthotropic strain-based laws: the engine's volumetric
+      // correction replaces the hydrostatic part of the returned
+      // stress with K*(1-RHO/RHO0), matching the native laws. Use
+      // the effective (Voigt-average) bulk modulus of the
+      // orthotropic stiffness matrix:
+      //   K_eff = (C11+C22+C33+2*(C12+C13+C23))/9,  C = inv(S)
+      // with S the compliance built from the engineering constants.
+      const auto OE1 = quantity({"YoungModulus1", "E1"});
+      const auto OE2 = quantity({"YoungModulus2", "E2"});
+      const auto OE3 = quantity({"YoungModulus3", "E3"});
+      const auto ONU12 = quantity({"PoissonRatio12", "nu12"});
+      const auto ONU23 = quantity({"PoissonRatio23", "nu23"});
+      const auto ONU13 = quantity({"PoissonRatio13", "nu13"});
+      if ((!OE1.empty()) && (!OE2.empty()) && (!OE3.empty()) &&
+          (!ONU12.empty()) && (!ONU23.empty()) && (!ONU13.empty())) {
+        out << "C     orthotropic effective bulk modulus (Voigt average\n"
+            << "C     of the orthotropic stiffness matrix)\n"
+            << "      ORS11 = 1.D0/" << OE1 << "\n"
+            << "      ORS12 = -(" << ONU12 << ")/" << OE1 << "\n"
+            << "      ORS13 = -(" << ONU13 << ")/" << OE1 << "\n"
+            << "      ORS22 = 1.D0/" << OE2 << "\n"
+            << "      ORS23 = -(" << ONU23 << ")/" << OE2 << "\n"
+            << "      ORS33 = 1.D0/" << OE3 << "\n"
+            << "      ORDET = ORS11*(ORS22*ORS33-ORS23*ORS23)\n"
+            << "     .      - ORS12*(ORS12*ORS33-ORS23*ORS13)\n"
+            << "     .      + ORS13*(ORS12*ORS23-ORS22*ORS13)\n"
+            << "      ORNUM = (ORS22*ORS33-ORS23*ORS23)\n"
+            << "     .      + (ORS11*ORS33-ORS13*ORS13)\n"
+            << "     .      + (ORS11*ORS22-ORS12*ORS12)\n"
+            << "     .      + 2.D0*(ORS12*ORS33-ORS13*ORS23)\n"
+            << "     .      + 2.D0*(ORS13*ORS22-ORS12*ORS23)\n"
+            << "     .      + 2.D0*(ORS12*ORS13-ORS11*ORS23)\n"
+            << "      BULKV = ORNUM/(9.D0*ORDET)\n";
+      } else {
+        out << "      WRITE(IOUT,*)' ** WARNING : orthotropic behaviour"
+               " without'\n"
+            << "      WRITE(IOUT,*)'    YoungModulus1/2/3 and"
+               " PoissonRatio12/23/13,'\n"
+            << "      WRITE(IOUT,*)'    no effective bulk modulus for the"
+               " volumetric'\n"
+            << "      WRITE(IOUT,*)'    correction (BULKV = 0).'\n";
+      }
     }
     // longitudinal stiffness for the sound speed
     if (stiffness_expr.empty()) {
@@ -959,13 +1004,13 @@ namespace mfront {
         << "  d.dt = dt;\n"
         << "#ifdef MFRONT_OR_DEBUG\n"
         << "  auto dump = [&](const char* tag, int rc) {\n"
-        << "    fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%g\\n\", tag,\n"
+        << "    fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%.17g\\n\", tag,\n"
         << "           rc, rdt, d.dt);\n"
         << "    for (unsigned i = 0; i != GSIZE; ++i)\n"
-        << "      fprintf(stderr, \"  e0[%u]=%g e1[%u]=%g\\n\", i,\n"
+        << "      fprintf(stderr, \"  e0[%u]=%.17g e1[%u]=%.17g\\n\", i,\n"
         << "             d.s0.gradients[i], i, d.s1.gradients[i]);\n"
         << "    for (unsigned i = 0; i != 6; ++i)\n"
-        << "      fprintf(stderr, \"  s0[%u]=%g s1[%u]=%g\\n\", i,\n"
+        << "      fprintf(stderr, \"  s0[%u]=%.17g s1[%u]=%.17g\\n\", i,\n"
         << "             d.s0.thermodynamic_forces[i], i,\n"
         << "             d.s1.thermodynamic_forces[i]);\n"
         << "    for (unsigned i = 0; i != ESTATEV; ++i)\n"
