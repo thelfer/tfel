@@ -11,8 +11,8 @@
  * project under specific licensing conditions.
  */
 
-#ifndef LIB_MFRONT_OPENRADIOSSEXPLICITINTERFACE_HXX
-#define LIB_MFRONT_OPENRADIOSSEXPLICITINTERFACE_HXX
+#ifndef LIB_MFRONT_OPENRADIOSSINTERFACE_HXX
+#define LIB_MFRONT_OPENRADIOSSINTERFACE_HXX
 
 #include "MFront/GenericBehaviourInterface.hxx"
 
@@ -42,7 +42,6 @@ namespace mfront {
     //! \brief destructor
     ~OpenRadiossInterface() override;
   };
-  
 }  // end of namespace mfront
 
-#endif /* LIB_MFRONT_OPENRADIOSSEXPLICITINTERFACE_HXX */
+#endif /* LIB_MFRONT_OPENRADIOSSINTERFACE_HXX */

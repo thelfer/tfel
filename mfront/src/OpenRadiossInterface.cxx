@@ -65,17 +65,26 @@
  *   show degraded agreement under the auto-switching flag — decks using
  *   user laws should set Ismstr explicitly (1 for small-strain laws,
  *   10 for finite-strain laws).
- * - The temperature (USERBUF%TEMP) is passed through to MFront laws
- *   AS-IS. Without /HEAT or an adiabatic temperature the engine passes
- *   T = 0 (a zeroed null vector); a one-time engine warning informs the
- *   user when the temperature is zero or unset. Note that T = 0 may be
- *   a legitimate value (e.g. Celsius users), so no fallback is applied.
  * - Native Radioss laws (LAW2/LAW44, m2law.F/sigeps44.F) give IDENTICAL
  *   results under Ismstr = 1, 2 and 4: they never integrate volumetric
  *   strain (the element routine strips the volumetric part of the strain
  *   rate: DAV = -mean(D)) and the pressure is applied from the density
  *   ratio (SIG -= K*AMU, AMU = RHO/RHO0 - 1 = J - 1). Their rate factor
  *   is evaluated once from the strain-rate tensor (MSTRAIN_RATE, VP=1).
+ * - ISORTH = 1 (/PROP/TYPE6) limitation: for orthotropic elements the
+ *   engine delivers the strain increments and the old stress in the
+ *   element's orthotropic local frame (MREPLOC/MROTENS, usermat_solid.F),
+ *   which ROTATES with the element (measured: ~14 degrees under a
+ *   gamma = 0.6 simple shear). Self-accumulating those increments in a
+ *   UVAR slot therefore mixes strains expressed in different frames, and
+ *   the orthotropic response diverges from both the analytic solution
+ *   and the native LAW12 (measured: sig_xy = 5824 vs 17000 = 0.94x of
+ *   G12*gamma on a single-element shear). Isotropic laws are unaffected
+ *   (a frame rotation changes nothing for an isotropic response).
+ *   Until frame-objective strain accumulation is implemented, orthotropic
+ *   MFront laws should be used either with /PROP/TYPE6 and a fixed
+ *   (non-rotating) frame, or without /PROP/TYPE6 when the orthotropy can
+ *   live inside the law (e.g. a Hill tensor).
  * - User laws under the DEFAULT Ismstr = 4: the element auto-switches
  *   formulation when the accumulated strain exceeds a small threshold
  *   (~2%); after the switch, the DEPS seen by user laws may drop some
@@ -96,10 +105,32 @@
  * engine-maintained strain (see above) and the engine routine replaces
  * the hydrostatic part of the returned stress by the native pressure
  * K*(1 - RHO/RHO0) = -K*AMU, with the bulk modulus computed from the
- * law's elastic properties (E/nu or K/G) and shared to the engine
- * routine through a COMMON block. With this, strain-based MFront laws
+ * law's elastic properties (E/nu or K/G) at library-build time and
+ * passed to the engine routine as a local variable. With this,
+ * strain-based MFront laws
  * match native laws to <= 0.2% energy at stretch up to 3 under
  * Ismstr = 1, and to <= 1% under Ismstr = 10.
+ *
+ * WARNING — limitation: the hydrostatic replacement applies to ALL
+ * behaviours, including finite strain laws under Ismstr = 10. The
+ * law's own compressibility is therefore OVERRIDDEN by the native
+ * density-based pressure: for a hyperelastic law with volumetric
+ * energy Wv(J), the returned pressure is K*(J-1) instead of the
+ * thermodynamically consistent dWv/dJ (e.g. for Wv = K*(J-1)^2/2 the
+ * consistent pressure is K*J*(J-1), a ~33% difference at J = 1.5).
+ * Consequently:
+ * - a compressible hyperelastic law written for this interface should
+ *   be authored as a purely deviatoric (isochoric) formulation, or
+ *   with a volumetric energy consistent with the linear EOS
+ *   Wv = K*(J-1)^2/2;
+ * - an incompressible (or nearly incompressible) hyperelastic law is
+ *   unaffected in practice: the correction provides the pressure that
+ *   the law deliberately does not return;
+ * - the bulk modulus used is the effective (Voigt-average) modulus
+ *   for orthotropic laws and the law's K for isotropic laws.
+ * Removing this override for finite strain behaviours would deviate
+ * from the native volumetric treatment and is a possible future
+ * option (behaviour-driven pressure), but is not implemented today.
  *
  * \section openradioss_recommendations Practical recommendations
  *
@@ -283,6 +314,18 @@ namespace mfront {
     const auto nstatev =
         mfront::getTypeSize(d.getPersistentVariables())
             .getValueForModellingHypothesis(h);
+    // The engine zero-initialises UVAR, so nstatev == 0 is a valid
+    // configuration (purely elastic laws without persistent variables).
+    // However, the generated Fortran working arrays STATEV_BTS/ETS and
+    // the C wrapper arrays isv0/isv1 must have a non-zero size
+    // (zero-sized arrays and the corresponding `DO J = 1,0` loops are
+    // legal Fortran, but zero-sized C arrays are not and the Fortran
+    // <-> C interface declares fixed extents). We therefore allocate a
+    // single dummy slot whose value is never used: the wrapper copies
+    // it through unchanged and the behaviour never reads or writes it,
+    // because the generated behaviour code knows there are no state
+    // variables. The wrapper's ESTATEV constant is tied to this
+    // decision; it must NOT be reduced to 0.
     const auto estatev = nstatev == 0 ? 1u : unsigned(nstatev);
     const auto nuvar =
         unsigned(nstatev) + getExtraUVARCount(formulation);
@@ -394,7 +437,10 @@ namespace mfront {
         << "        WRITE(IOUT,*)' ** ERROR : NUPARAM GT MAXUPARAM'\n"
         << "        WRITE(IOUT,*)'      NUPARAM =',NUPARAM,\n"
         << "     .               ' MAXUPARAM =',MAXUPARAM\n"
-        << "        RETURN\n"
+        // ARRET is required here: the starter keeps going after a plain
+        // RETURN while NUPARAM still exceeds MAXUPARAM, and later code
+        // loops over UPARAM(1:NUPARAM), i.e. overruns the array.
+        << "        CALL ARRET(2)\n"
         << "      ENDIF\n";
     if (nprops != 0) {
       // List-directed READ: reads all NUPARAM values from the IIN stream.
@@ -406,6 +452,12 @@ namespace mfront {
     }
     out << "C     NUMBER OF USER ELEMENT VARIABLES\n";
     out << "      NUVAR = " << nuvar << "\n";
+    // The interface does not use Radioss functions, but NFUNC is an
+    // output of the LECMUSER01 contract (see st_lecm99.F) and the
+    // starter passes it uninitialised (hm_read_mat_user_99.F declares
+    // a local NFUNC without initialising it): it must be set
+    // explicitly.
+    out << "      NFUNC = 0\n";
     // --- initial stiffness (STIFINT) and wave speed (ALONG)
     const auto to_lower = [](std::string s) {
       for (auto& c : s) {
@@ -583,7 +635,7 @@ namespace mfront {
         << "      INTEGER NPF(*), NFUNC, IFUNC(NFUNC)\n"
         << "      DOUBLE PRECISION\n"
         << "     .   TIME,TIMESTEP,UPARAM(NUPARAM),\n"
-        << "     .   RHO(NEL), VOLUME(NEL), EINT(NEL), TEMP(NEL)\n"
+        << "     .   RHO(NEL), VOLUME(NEL), EINT(NEL)\n"
         << "      DOUBLE PRECISION TF(*)\n"
         << "      DOUBLE PRECISION SOUNDSP(NEL),VISCMAX(NEL)\n"
         << "      TYPE(ULAWINTBUF) :: USERBUF\n"
@@ -597,11 +649,9 @@ namespace mfront {
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
-        << "     .    PMU, SL, THIRD, ONE, FSUM,\n"
+        << "     .    PMU, SL, THIRD, ONE, FSUM, BULKV,\n"
         << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
         << "     .    ORDET, ORNUM\n"
-        << "      COMMON /MFRBULK/ BULKV\n"
-        << "      DOUBLE PRECISION BULKV\n"
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
         << "      LOGICAL FPSCHK\n"
         << "      LOGICAL TEMPCHK\n"
@@ -658,6 +708,8 @@ namespace mfront {
       // orthotropic stiffness matrix:
       //   K_eff = (C11+C22+C33+2*(C12+C13+C23))/9,  C = inv(S)
       // with S the compliance built from the engineering constants.
+      // The Cij terms are the cofactors of S (entries of inv(S));
+      // careful with the signs: e.g. C12 = S23*S13 - S12*S33.
       const auto OE1 = quantity({"YoungModulus1", "E1"});
       const auto OE2 = quantity({"YoungModulus2", "E2"});
       const auto OE3 = quantity({"YoungModulus3", "E3"});
@@ -680,18 +732,35 @@ namespace mfront {
             << "      ORNUM = (ORS22*ORS33-ORS23*ORS23)\n"
             << "     .      + (ORS11*ORS33-ORS13*ORS13)\n"
             << "     .      + (ORS11*ORS22-ORS12*ORS12)\n"
-            << "     .      + 2.D0*(ORS12*ORS33-ORS13*ORS23)\n"
-            << "     .      + 2.D0*(ORS13*ORS22-ORS12*ORS23)\n"
+            << "     .      + 2.D0*(ORS13*ORS23-ORS12*ORS33)\n"
+            << "     .      + 2.D0*(ORS12*ORS23-ORS13*ORS22)\n"
             << "     .      + 2.D0*(ORS12*ORS13-ORS11*ORS23)\n"
-            << "      BULKV = ORNUM/(9.D0*ORDET)\n";
+            << "      IF (ORDET.NE.0.D0) THEN\n"
+            << "        BULKV = ORNUM/(9.D0*ORDET)\n"
+            << "      ELSE\n"
+            << "        BULKV = 0.D0\n"
+            << "        WRITE(6,*)' ** WARNING : singular compliance'\n"
+            << "        WRITE(6,*)'    matrix (zero determinant),'\n"
+            << "        WRITE(6,*)'    no effective bulk modulus for'\n"
+            << "        WRITE(6,*)'    the volumetric correction'\n"
+            << "        WRITE(6,*)'    (BULKV = 0).'\n"
+            << "      END IF\n"
+            << "      IF (BULKV.LE.0.D0) THEN\n"
+            << "        WRITE(6,*)' ** WARNING : non-positive effective'\n"
+            << "        WRITE(6,*)'    bulk modulus (BULKV =',BULKV,\n"
+            << "     .     '), the volumetric'\n"
+            << "        WRITE(6,*)'    correction will be wrong.'\n"
+            << "      END IF\n";
       } else {
-        out << "      WRITE(IOUT,*)' ** WARNING : orthotropic behaviour"
+        // luser01.f has no IOUT unit: warnings go to the standard
+        // output (unit 6), as the engine does in its own routines.
+        out << "      WRITE(6,*)' ** WARNING : orthotropic behaviour"
                " without'\n"
-            << "      WRITE(IOUT,*)'    YoungModulus1/2/3 and"
+            << "      WRITE(6,*)'    YoungModulus1/2/3 and"
                " PoissonRatio12/23/13,'\n"
-            << "      WRITE(IOUT,*)'    no effective bulk modulus for the"
+            << "      WRITE(6,*)'    no effective bulk modulus for the"
                " volumetric'\n"
-            << "      WRITE(IOUT,*)'    correction (BULKV = 0).'\n";
+            << "      WRITE(6,*)'    correction (BULKV = 0).'\n";
       }
     }
     // longitudinal stiffness for the sound speed
@@ -957,6 +1026,11 @@ namespace mfront {
         << "#ifdef __cplusplus\n"
         << "extern \"C\" {\n"
         << "#endif\n\n"
+        // Fortran ARRET (engine/source/system/arret.F): error
+        // termination, resolved at load time against the engine.
+        // Declared with an explicit interface to match the Fortran
+        // call sites (ARRET(2)).
+        << "void arret_(const int*);\n\n"
         << "void openradioss_luser01_interface(\n"
         << "    double* const sig_ets, double* const speed_of_sound,\n"
         << "    double* const statev_ets, double* const eps_bts,\n"
@@ -966,6 +1040,16 @@ namespace mfront {
         << "  static char error_msg[512];\n"
         << "  constexpr unsigned GSIZE = " << gsize << "u;\n"
         << "  constexpr unsigned ESTATEV = " << estatev << "u;\n"
+        << "  // Request flags for the generic-behaviour integration, see\n"
+        << "  // mfront/include/MFront/GenericBehaviour/Integrate.hxx:\n"
+        << "  //  - K[0] = 100: no tangent operator requested, but compute\n"
+        << "  //    the speed of sound (K[0] > 50 selects the 'bs' branch,\n"
+        << "  //    Ke = K[0] - 100 < 0); Radioss rebuilds its own stiffness\n"
+        << "  //    from SOUNDSP/VISCMAX, so the tangent operator is never\n"
+        << "  //    used;\n"
+        << "  //  - K[1] = 0: Cauchy stress measure (what Radioss user laws\n"
+        << "  //    must return, including at Ismstr=10);\n"
+        << "  //  - K[2] = 0: unused (no tangent operator exported).\n"
         << "  double K[3] = {100.0, 0.0, 0.0};\n"
         << "  double rdt;\n"
         << "  mfront_gb_BehaviourData d;\n"
@@ -1022,6 +1106,7 @@ namespace mfront {
         << "  auto dump = [](const char*, int) {};\n"
         << "#endif\n"
         << "  rdt = 1.0;\n"
+        << "  const int arret_code = 2;\n"
         << "  auto r = " << f << "(&d);\n"
         << "  dump(\"full_step\", int(r));\n"
         // sub-stepping: on dt reduction proposal (r==0) or failure (r<0),
@@ -1082,6 +1167,16 @@ namespace mfront {
         << "             d.s0.gradients[i], i, d.s1.gradients[i], i,\n"
         << "             d.s0.thermodynamic_forces[i]);\n"
         << "    }\n"
+        // Terminate through the engine's own error machinery
+        // (ARRET(2): error termination with MPI abort and proper
+        // output-file handling) instead of std::abort(), so the run
+        // leaves diagnostic traces in the Radioss listing files.
+        // arret_ is resolved at load time against the engine; see
+        // engine/source/system/arret.F.
+        << "    fflush(stderr);\n"
+        << "    arret_(&arret_code);\n"
+        << "    // arret_ does not return; std::abort() is a safety net\n"
+        << "    // (e.g. broken ARRET resolution in a non-engine harness).\n"
         << "    std::abort();\n"
         << "  }\n"
         << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
