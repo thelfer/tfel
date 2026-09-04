@@ -136,6 +136,36 @@ A behaviour may opt out and keep its own compressibility with:
   stress* for the internal energy bookkeeping, exactly as it does for
   native laws.
 
+# Several user materials in one model: `@OpenRadiossMaterialNumber`
+
+By default the interface generates the `USER1` material law (files
+`lecmuser01.f`/`luser01.f`). To define **several** MFront behaviours in
+one dynamic user library — and select them independently through
+several `/MAT/USER1i` cards in the same model — give each behaviour a
+distinct material number:
+
+~~~~{.cpp}
+@OpenRadiossMaterialNumber 7;
+~~~~
+
+The number (an integer in `[1:99]`) selects the generated law number:
+behaviour `ElasticN7` with `@OpenRadiossMaterialNumber 7` generates
+`lecmuser07.f`, `luser07.f`, `luser07-interface.cxx` and the C symbol
+`openradioss_luser07_interface`, and is driven by a `/MAT/USER07`
+card. Building the user library then links all the behaviours together
+(pass all the generated starter and engine files to
+`build_userlib.bash`):
+
+~~~~{.bash}
+build_userlib.bash starter="lecmuser07.f lecmuser12.f" \
+  engine="luser07.f luser12.f" library=mfront.a ...
+~~~~
+
+Each `/MAT/USER1i` card in the deck dispatches to the routine with the
+matching number `i`. If two behaviours declare the same number, the
+linker or the engine will report duplicate symbols — numbers must be
+unique within a library.
+
 # Failure and erosion
 
 State variables drive the failure-model data and element deletion:

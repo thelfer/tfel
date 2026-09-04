@@ -225,6 +225,25 @@ namespace mfront {
   const char* const OpenRadiossInterface::volumetricCorrectionPolicy =
       "openradioss::volumetricCorrectionPolicy";
 
+  const char* const OpenRadiossInterface::materialNumber =
+      "openradioss::materialNumber";
+
+  unsigned short OpenRadiossInterface::getMaterialNumber(
+      const BehaviourDescription& bd) {
+    return bd.getAttribute<unsigned short>(
+        OpenRadiossInterface::materialNumber, 1u);
+  }  // end of getMaterialNumber
+
+  std::string OpenRadiossInterface::getMaterialNumberString(
+      const BehaviourDescription& bd) {
+    const auto mnum = std::to_string(getMaterialNumber(bd));
+    // zero-padded on two digits, matching the LECMUSERNN / LUSERNN
+    // Radioss naming conventions
+    return std::string(2 - std::min(std::string::size_type{2}, mnum.size()),
+                       '0') +
+           mnum;
+  }  // end of getMaterialNumberString
+
   std::string OpenRadiossInterface::getInterfaceName() const {
     return "OpenRadioss";
   }
@@ -245,9 +264,10 @@ namespace mfront {
     GenericBehaviourInterface::getTargetsDescription(td, bd);
     const auto lib = this->getLibraryName(bd);
     auto& l = td.getLibrary(lib);
-    insert_if(l.sources, "lecmuser01.f");
-    insert_if(l.sources, "luser01.f");
-    insert_if(l.sources, "luser01-interface.cxx");
+    const auto mnum = getMaterialNumberString(bd);
+    insert_if(l.sources, "lecmuser" + mnum + ".f");
+    insert_if(l.sources, "luser" + mnum + ".f");
+    insert_if(l.sources, "luser" + mnum + "-interface.cxx");
   }  // end of getTargetsDescription
 
   std::pair<bool, OpenRadiossInterface::tokens_iterator>
@@ -291,6 +311,42 @@ namespace mfront {
       bd.setAttribute(OpenRadiossInterface::volumetricCorrectionPolicy,
                       policy, false);
       throw_if(++current == end, "unexpected end of file");
+      throw_if(current->value != ";",
+               "expected ';', read '" + current->value + "'");
+      ++(current);
+      return {true, current};
+    }
+    if (k == "@OpenRadiossMaterialNumber") {
+      if (!i.empty()) {
+        if (std::find(i.begin(), i.end(), this->getName()) == i.end()) {
+          return {false, current};
+        }
+      } else {
+        check_interface_restriction();
+      }
+      throw_if(bd.hasAttribute(OpenRadiossInterface::materialNumber),
+               "the material number has already been defined");
+      throw_if(current == end, "unexpected end of file");
+      const auto n =
+          [&current, &end, &throw_if]() -> unsigned short {
+        try {
+          const auto v = CxxTokenizer::readUnsignedInt(current, end);
+          if (v > 99u) {
+            tfel::raise("value out of range");
+          }
+          return static_cast<unsigned short>(v);
+        } catch (std::exception& e) {
+          throw_if(true,
+                   "could not read the material number (an integer in "
+                   "[1:99]): " +
+                       std::string(e.what()));
+        }
+      }();
+      throw_if((n < 1) || (n > 99),
+               "invalid material number '" + std::to_string(n) +
+                   "', expected an integer in [1:99]");
+      bd.setAttribute(OpenRadiossInterface::materialNumber, n, false);
+      throw_if(current == end, "unexpected end of file");
       throw_if(current->value != ";",
                "expected ';', read '" + current->value + "'");
       ++(current);
@@ -345,6 +401,15 @@ namespace mfront {
         bd.getAttribute<std::string>(
             OpenRadiossInterface::volumetricCorrectionPolicy, "native") ==
         "behaviour";
+    // user material law number (1..99), selected by the
+    // @OpenRadiossMaterialNumber keyword. The generated files and
+    // entry symbols are numbered accordingly, so that several MFront
+    // behaviours can be linked into a single dynamic user library and
+    // selected independently through the /MAT/USER1i cards.
+    const auto material_number = getMaterialNumber(bd);
+    const auto mnum = getMaterialNumberString(bd);
+    const auto lecmuser_f = "lecmuser" + mnum + ".f";
+    const auto luser_f = "luser" + mnum + ".f";
 
     GenericBehaviourInterface::endTreatment(bd, fd);
 
@@ -466,13 +531,14 @@ namespace mfront {
     };
 
     // ============================================================
-    // lecmuser01.f: starter routine (reads material parameters)
+    // lecmuserNN.f: starter routine (reads material parameters)
     // ============================================================
-    auto out = std::ofstream("src/lecmuser01.f");
+    auto out = std::ofstream("src/" + lecmuser_f);
     if (!out) {
-      tfel::raise("could not open file 'src/lecmuser01.f'");
+      tfel::raise("could not open file 'src/" + lecmuser_f + "'");
     }
-    out << "      SUBROUTINE LECMUSER01(IIN,IOUT,UPARAM,MAXUPARAM,NUPARAM,\n"
+    out << "      SUBROUTINE LECMUSER" << mnum
+        << "(IIN,IOUT,UPARAM,MAXUPARAM,NUPARAM,\n"
         << "     .                NUVAR,IFUNC,MAXFUNC,NFUNC,STIFINT,\n"
         << "     .                USERBUF)\n"
         << "      USE LAW_USER\n"
@@ -520,7 +586,7 @@ namespace mfront {
     out << "C     NUMBER OF USER ELEMENT VARIABLES\n";
     out << "      NUVAR = " << nuvar << "\n";
     // The interface does not use Radioss functions, but NFUNC is an
-    // output of the LECMUSER01 contract (see st_lecm99.F) and the
+    // output of the LECMUSERNN contract (see st_lecm99.F) and the
     // starter passes it uninitialised (hm_read_mat_user_99.F declares
     // a local NFUNC without initialising it): it must be set
     // explicitly.
@@ -704,13 +770,13 @@ namespace mfront {
     out.close();
 
     // ============================================================
-    // luser01.f: engine routine (integrates the behaviour per element)
+    // luserNN.f: engine routine (integrates the behaviour per element)
     // ============================================================
-    out.open("src/luser01.f");
+    out.open("src/" + luser_f);
     if (!out) {
-      tfel::raise("could not open file 'src/luser01.f'");
+      tfel::raise("could not open file 'src/" + luser_f + "'");
     }
-    out << "      SUBROUTINE LUSER01 (\n"
+    out << "      SUBROUTINE LUSER" << mnum << " (\n"
         << "     1     NEL    ,NUPARAM,NUVAR   ,NFUNC   ,IFUNC   ,NPF    ,\n"
         << "     2     TF     ,TIME   ,TIMESTEP,UPARAM  ,RHO     ,VOLUME ,\n"
         << "     3     EINT   ,NGL    ,SOUNDSP ,VISCMAX ,UVAR    ,OFF     ,\n"
@@ -742,13 +808,16 @@ namespace mfront {
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
         << "      LOGICAL FPSCHK\n"
         << "      LOGICAL TEMPCHK\n"
-        // C-interface to the C++ wrapper
+        // C-interface to the C++ wrapper. The bind name is numbered
+        // like the files, so that several behaviours coexist in one
+        // dynamic user library.
         << "      interface\n"
-        << "         subroutine mfront_luser01_wrapper(\n"
+        << "         subroutine mfront_luser" << mnum << "_wrapper(\n"
         << "     .         sig_ets, soundsp, statev_ets,\n"
         << "     .         eps_bts, eps_ets, sig_bts,\n"
         << "     .         statev_bts, props, rho, T, dt)\n"
-        << "     .       bind(c,name='openradioss_luser01_interface')\n"
+        << "     .       bind(c,name='openradioss_luser" << mnum
+        << "_interface')\n"
         << "         use, intrinsic :: iso_c_binding, only: c_double\n"
         << "         implicit none\n"
         << "         real(kind=c_double), dimension(6), intent(out) :: "
@@ -769,7 +838,7 @@ namespace mfront {
         << "         real(kind=c_double), intent(in), value :: rho\n"
         << "         real(kind=c_double), intent(in), value :: T\n"
         << "         real(kind=c_double), intent(in), value :: dt\n"
-        << "         end subroutine mfront_luser01_wrapper\n"
+        << "         end subroutine mfront_luser" << mnum << "_wrapper\n"
         << "      end interface\n"
         << "      DEBUG  = 0\n"
         << "      PLAIDX = " << plaidx << "\n"
@@ -991,7 +1060,7 @@ namespace mfront {
           << "            UVAR(IDX," << base << " + J - 1) = EPS_ETS(J)\n"
           << "          END DO\n";
     }
-    out << "          CALL MFRONT_LUSER01_WRAPPER(SIG_ETS, SOUNDSP0,\n"
+    out << "          CALL MFRONT_LUSER" << mnum << "_WRAPPER(SIG_ETS, SOUNDSP0,\n"
         << "     .       STATEV_ETS, EPS_BTS, EPS_ETS, SIG_BTS, STATEV_BTS,\n"
         << "     .       UPARAM, RHO0, T, TIMESTEP)\n"
         << "        ELSE\n"
@@ -1117,9 +1186,13 @@ namespace mfront {
     // ============================================================
     const auto header = name + "-" + this->getInterfaceName() + ".hxx";
     const auto f = this->getFunctionNameForHypothesis(name, h);
-    out.open("src/luser01-interface.cxx");
+    // the C symbol is numbered like the files, so that the wrapper of
+    // each behaviour is uniquely resolved inside the dynamic library
+    const auto csym = "openradioss_luser" + mnum + "_interface";
+    const auto wrapper_f = "luser" + mnum + "-interface.cxx";
+    out.open("src/" + wrapper_f);
     if (!out) {
-      tfel::raise("could not open file 'src/luser01-interface.cxx'");
+      tfel::raise("could not open file 'src/" + wrapper_f + "'");
     }
     out << "#include <cstdlib>\n"
         << "#include <cstdio>\n"
@@ -1134,7 +1207,7 @@ namespace mfront {
         // Declared with an explicit interface to match the Fortran
         // call sites (ARRET(2)).
         << "void arret_(const int*);\n\n"
-        << "void openradioss_luser01_interface(\n"
+        << "void " << csym << "(\n"
         << "    double* const sig_ets, double* const speed_of_sound,\n"
         << "    double* const statev_ets, double* const eps_bts,\n"
         << "    double* const eps_ets, const double* const sig_bts,\n"
@@ -1289,7 +1362,7 @@ namespace mfront {
         << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
         << "    eps_ets[i] = e1[i];\n"
         << "  }\n"
-        << "} /* end of openradioss_luser01_interface */\n\n"
+        << "} /* end of " << csym << " */\n\n"
         << "#ifdef __cplusplus\n"
         << "} /* end of extern \"C\" */\n"
         << "#endif\n";

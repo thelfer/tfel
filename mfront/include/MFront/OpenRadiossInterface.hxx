@@ -27,6 +27,21 @@ namespace mfront {
     //! \brief attribute storing the volumetric correction policy
     //! ('native', the default, or 'behaviour')
     static const char* const volumetricCorrectionPolicy;
+    //! \brief attribute storing the user material law number (1..99)
+    //! selected by the @OpenRadiossMaterialNumber keyword
+    static const char* const materialNumber;
+    /*!
+     * \brief return the user material law number stored in the
+     * behaviour attributes (1 by default)
+     * \param[in] bd: behaviour description
+     */
+    static unsigned short getMaterialNumber(const BehaviourDescription&);
+    /*!
+     * \brief return the zero-padded two-digit string of the user
+     * material law number (e.g. '07' for 7)
+     * \param[in] bd: behaviour description
+     */
+    static std::string getMaterialNumberString(const BehaviourDescription&);
     std::string getInterfaceName() const override;
     std::string getLibraryName(const BehaviourDescription&) const override;
     //
