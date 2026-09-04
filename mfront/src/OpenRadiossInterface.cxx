@@ -163,6 +163,7 @@
 #include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "MFront/TargetsDescription.hxx"
 #include "MFront/LibraryDescription.hxx"
+#include "MFront/MFrontWarningMode.hxx"
 #include "MFront/MFrontUtilities.hxx"
 #include "MFront/BehaviourDescription.hxx"
 #include "MFront/OpenRadiossInterface.hxx"
@@ -221,6 +222,9 @@ namespace mfront {
 
   std::string OpenRadiossInterface::getName() { return "OpenRadioss"; }
 
+  const char* const OpenRadiossInterface::volumetricCorrectionPolicy =
+      "openradioss::volumetricCorrectionPolicy";
+
   std::string OpenRadiossInterface::getInterfaceName() const {
     return "OpenRadioss";
   }
@@ -247,11 +251,51 @@ namespace mfront {
   }  // end of getTargetsDescription
 
   std::pair<bool, OpenRadiossInterface::tokens_iterator>
-  OpenRadiossInterface::treatKeyword(BehaviourDescription&,
+  OpenRadiossInterface::treatKeyword(BehaviourDescription& bd,
                                      const std::string& k,
                                      const std::vector<std::string>& i,
                                      tokens_iterator current,
-                                     const tokens_iterator) {
+                                     const tokens_iterator end) {
+    auto throw_if = [](const bool c, const std::string& m) {
+      tfel::raise_if(c, "OpenRadiossInterface::treatKeyword: " + m);
+    };
+    auto check_interface_restriction = [&i, &k] {
+      if (i.empty()) {
+        reportWarning("keyword '" + k +
+                      "' is used without being restricted "
+                      "to the `OpenRadioss` interface, which could be a "
+                      "portability issue. Please add [OpenRadioss] after "
+                      "the keyword (i.e. replace '" +
+                      k + "' by '" + k + "[OpenRadioss]')");
+      }
+    };
+    if (k == "@OpenRadiossVolumetricCorrection") {
+      if (!i.empty()) {
+        if (std::find(i.begin(), i.end(), this->getName()) == i.end()) {
+          return {false, current};
+        }
+      } else {
+        check_interface_restriction();
+      }
+      throw_if(bd.hasAttribute(OpenRadiossInterface::volumetricCorrectionPolicy),
+               "the volumetric correction policy has already been defined");
+      throw_if(current == end, "unexpected end of file");
+      const auto policy = [&current, &throw_if]() -> std::string {
+        if ((current->value == "native") || (current->value == "behaviour")) {
+          return current->value;
+        }
+        throw_if(true, "invalid volumetric correction policy '" +
+                           current->value +
+                           "', expected 'native' or 'behaviour'");
+      }();
+      bd.setAttribute(OpenRadiossInterface::volumetricCorrectionPolicy,
+                      policy, false);
+      throw_if(++current == end, "unexpected end of file");
+      throw_if(current->value != ";",
+               "expected ';', read '" + current->value + "'");
+      ++(current);
+      return {true, current};
+    }
     if (!i.empty()) {
       if (std::find(i.begin(), i.end(), this->getName()) != i.end()) {
         tfel::raise("unsupported key '" + k + "'");
@@ -296,6 +340,11 @@ namespace mfront {
     const auto gsize = getGradientSize(formulation);
     const auto is_finite_strain =
         formulation == Formulation::FINITE_STRAIN;
+    // volumetric correction policy ('native' by default)
+    const auto volumetric_behaviour =
+        bd.getAttribute<std::string>(
+            OpenRadiossInterface::volumetricCorrectionPolicy, "native") ==
+        "behaviour";
 
     GenericBehaviourInterface::endTreatment(bd, fd);
 
@@ -431,6 +480,7 @@ namespace mfront {
         << "      INTEGER IIN,IOUT,MAXUPARAM,NUPARAM,NUVAR,J,\n"
         << "     .        MAXFUNC,NFUNC,IFUNC(MAXFUNC)\n"
         << "      DOUBLE PRECISION   UPARAM(MAXUPARAM),STIFINT\n"
+        << "      INTEGER UPERR\n"
         << "      TYPE(ULAWBUF) :: USERBUF\n"
         << "      NUPARAM = " << nprops << "\n"
         << "      IF(NUPARAM.GT.MAXUPARAM)THEN\n"
@@ -447,8 +497,25 @@ namespace mfront {
       // Values are whitespace-separated and can span multiple records.
       // The /MAT/USER01 card must provide NUPARAM values after the
       // density line, one per line for clarity.
+      //
+      // The READ is guarded by IOSTAT so that a short /MAT/USER01 card
+      // (fewer values than expected) produces an explicit, instructive
+      // error instead of a bare Fortran runtime 'End of file' message.
       out << "C     USER PARAMETERS (one value per line)\n"
-          << "      READ(IIN,*) (UPARAM(J), J = 1, NUPARAM)\n";
+          << "      READ(IIN,*,IOSTAT=UPERR) (UPARAM(J), J = 1, NUPARAM)\n"
+          << "      IF (UPERR.NE.0) THEN\n"
+          << "        WRITE(IOUT,*)' ** ERROR : could not read ',NUPARAM,\n"
+          << "     .     ' material property values from the /MAT/USER01'\n"
+          << "        WRITE(IOUT,*)'    card. Provide ',NUPARAM,\n"
+          << "     .     ' numeric values (one per line, or separated by'\n"
+          << "        WRITE(IOUT,*)'    blanks) after the density line.'\n"
+          << "        WRITE(IOUT,*)'    Expected properties (in order):'\n";
+      for (const auto& mp : mprops.first) {
+        out << "        WRITE(IOUT,*)'      - " << mp.getExternalName()
+            << "'\n";
+      }
+      out << "        CALL ARRET(2)\n"
+          << "      END IF\n";
     }
     out << "C     NUMBER OF USER ELEMENT VARIABLES\n";
     out << "      NUVAR = " << nuvar << "\n";
@@ -573,13 +640,33 @@ namespace mfront {
     }
     if (stiffness_expr.empty() &&
         bd.getSymmetryType() == mfront::ORTHOTROPIC) {
-      // orthotropic behaviour: the longitudinal stiffness along the
-      // material x direction (E1 or the orthotropic c11) is a good
-      // approximation for the initial stiffness (STIFINT) and the
-      // sound speed. The full orthotropic response is the law's job.
-      const auto E1 = quantity({"YoungModulus1", "E1"});
-      if (!E1.empty()) {
-        stiffness_expr = E1;
+      // orthotropic behaviour: the sound speed must not underestimate
+      // the wave speed in the stiffest material direction (it drives
+      // the stable time step, and E3 > E2 > E1 is a common ordering).
+      // Take the maximum of the available Young moduli; the MAX is
+      // evaluated at run time, so this is correct whether the
+      // constants are material properties or parameters. The full
+      // orthotropic response remains the law's job.
+      const auto candidates = std::vector<std::initializer_list<const char*>>{
+          {"YoungModulus1", "E1"},
+          {"YoungModulus2", "E2"},
+          {"YoungModulus3", "E3"}};
+      auto es = std::vector<std::string>{};
+      for (const auto& c : candidates) {
+        const auto e = quantity(c);
+        if (!e.empty()) {
+          es.push_back(e);
+        }
+      }
+      if (es.size() == 1u) {
+        stiffness_expr = es[0];
+      } else if (es.size() > 1u) {
+        stiffness_expr = "MAX(" + es[0];
+        for (auto i = std::vector<std::string>::size_type(1u); i != es.size();
+             ++i) {
+          stiffness_expr += "," + es[i];
+        }
+        stiffness_expr += ")";
       }
     }
     if (stiffness_expr.empty() && is_finite_strain) {
@@ -649,7 +736,7 @@ namespace mfront {
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
-        << "     .    PMU, SL, THIRD, ONE, FSUM, BULKV,\n"
+        << "     .    PMU, SL, THIRD, ONE, FSUM, BULKV, VMOD,\n"
         << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
         << "     .    ORDET, ORNUM\n"
         << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
@@ -693,6 +780,12 @@ namespace mfront {
         << "      THIRD  = 1.D0/3.D0\n"
         << "      ONE    = 1.D0\n"
         << "      BULKV  = 0.D0\n"
+        // volumetric correction policy: 'native' (default) replaces
+        // the hydrostatic part of the returned stress by the
+        // density-based pressure; 'behaviour' keeps the law's own
+        // hydrostatic stress (@OpenRadiossVolumetricCorrection
+        // behaviour;).
+        << "      VMOD   = " << (volumetric_behaviour ? 0 : 1) << "\n"
         << "C     empty-FPS guard: checked on the first integrated element\n"
         << "C     only, then latched off (cheap sanity check for a global\n"
         << "C     Ismstr misconfiguration)\n"
@@ -889,7 +982,7 @@ namespace mfront {
           << "              PRINT *,'   the deformation gradient '\n"
           << "              PRINT *,'   (FPS) is empty. The total'\n"
           << "              PRINT *,'   strain element formulation'\n"
-          << "              PRINT *,'   is required (Ismstr=10).'\n"
+          << "              PRINT *,'   is required (Ismstr=10 or 12).'\n"
           << "              CALL ARRET(2)\n"
           << "            END IF\n"
           << "            FPSCHK = .FALSE.\n"
@@ -924,11 +1017,17 @@ namespace mfront {
         << "            CALL ARRET(2)\n"
         << "          END IF\n"
         << "        END DO\n"
-        << "        PMU = BULKV*(ONE-RHO(IDX)/RHO0)\n"
-        << "        SL = THIRD*(SIG_ETS(1)+SIG_ETS(2)+SIG_ETS(3))\n"
-        << "        SIG_ETS(1) = SIG_ETS(1)-SL+PMU\n"
-        << "        SIG_ETS(2) = SIG_ETS(2)-SL+PMU\n"
-        << "        SIG_ETS(3) = SIG_ETS(3)-SL+PMU\n"
+        << "        IF (VMOD.EQ.1) THEN\n"
+        << "C         native volumetric correction: replace the\n"
+        << "C         hydrostatic part of the returned stress by the\n"
+        << "C         density-based pressure (matches the built-in\n"
+        << "C         laws; overrides the law's own compressibility)\n"
+        << "          PMU = BULKV*(ONE-RHO(IDX)/RHO0)\n"
+        << "          SL = THIRD*(SIG_ETS(1)+SIG_ETS(2)+SIG_ETS(3))\n"
+        << "          SIG_ETS(1) = SIG_ETS(1)-SL+PMU\n"
+        << "          SIG_ETS(2) = SIG_ETS(2)-SL+PMU\n"
+        << "          SIG_ETS(3) = SIG_ETS(3)-SL+PMU\n"
+        << "        END IF\n"
         << "        USERBUF%SIGNXX(IDX) = SIG_ETS(1)\n"
         << "        USERBUF%SIGNYY(IDX) = SIG_ETS(2)\n"
         << "        USERBUF%SIGNZZ(IDX) = SIG_ETS(3)\n"
@@ -955,8 +1054,12 @@ namespace mfront {
           << "          SIGY(IDX) = STATEV_ETS(SIGYIDX)\n"
           << "        END IF\n";
     } else {
-      // non-elastoplastic law: HEPH compatibility values
-      out << "        PLA(IDX) = 0.D0\n"
+      // non-elastoplastic law: HEPH compatibility values. DPLA must
+      // also be zeroed: the USERBUF buffer is task-persistent and
+      // would otherwise leak the value of whatever plastic element
+      // was integrated last into failure models consuming DPLA.
+      out << "        USERBUF%DPLA(IDX) = 0.D0\n"
+          << "        PLA(IDX) = 0.D0\n"
           << "        SIGY(IDX) = 1.E30\n";
     }
     if (brkidx != 0) {
@@ -1037,7 +1140,11 @@ namespace mfront {
         << "    double* const eps_ets, const double* const sig_bts,\n"
         << "    const double* const statev_bts, const double* const mps,\n"
         << "    const double rho, const double T, const double dt) {\n"
-        << "  static char error_msg[512];\n"
+        // thread_local: the engine calls this routine concurrently from
+        // OpenMP threads (LUSER01 is called per element group on the
+        // task's data, but failures can happen simultaneously); a
+        // shared static buffer would be a data race.
+        << "  static thread_local char error_msg[512];\n"
         << "  constexpr unsigned GSIZE = " << gsize << "u;\n"
         << "  constexpr unsigned ESTATEV = " << estatev << "u;\n"
         << "  // Request flags for the generic-behaviour integration, see\n"

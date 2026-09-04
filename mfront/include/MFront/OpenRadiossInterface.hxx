@@ -24,6 +24,9 @@ namespace mfront {
   struct OpenRadiossInterface : public GenericBehaviourInterface {
     //! \return the name of the interface
     static std::string getName();
+    //! \brief attribute storing the volumetric correction policy
+    //! ('native', the default, or 'behaviour')
+    static const char* const volumetricCorrectionPolicy;
     std::string getInterfaceName() const override;
     std::string getLibraryName(const BehaviourDescription&) const override;
     //
