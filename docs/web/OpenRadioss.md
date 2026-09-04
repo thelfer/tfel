@@ -22,6 +22,15 @@ The interface is selected with:
 @Interface OpenRadioss;
 ~~~~
 
+The intended audience of this page is a user who wants to run an
+MFront behaviour inside OpenRadioss: it covers what the interface
+generates, the complete build procedure, the deck conventions
+(`/MAT/USER1i` and `/PROP` cards), the OpenRadioss-specific keywords,
+how failure/erosion and temperature are wired, how to debug a failing
+run, and the limitations established by extensive single-element
+testing (the full analysis notes also live in the interface source,
+`mfront/src/OpenRadiossInterface.cxx`).
+
 # Supported behaviours
 
 - **Small strain behaviours** (`Default` DSL, implicit DSLs, explicit
@@ -37,40 +46,121 @@ temperature value).
 Behaviour formulations not covered above (e.g. plane stress) are
 rejected at compile time of the `.mfront` file.
 
-# Building a behaviour and the user library
+# Step by step: from a behaviour file to a running model
 
-The interface generates three source files (`lecmuser01.f`,
-`luser01.f` and `luser01-interface.cxx`) plus the generic-behaviour
-sources. A complete build of the dynamic user library
-(`libraduser_linux64.so`) is performed by the SDK script:
+This section walks through the complete workflow. Environment
+variables used throughout:
+
+| Variable            | Meaning (typical value)                                  |
+|---------------------|----------------------------------------------------------|
+| `RAD_USERLIB_SDK_PATH` | OpenRadioss SDK path (`$OPENRADIOSS_PATH/Tools/userlib_sdk/userlib_sdk`) |
+| `RAD_USERLIB_ARCH`  | SDK platform (`linux64_gfortran`)                        |
+| `FC`                | Fortran compiler (`gfortran`)                            |
+| `RAD_CFG_PATH`      | Solver keyword database (`$OPENRADIOSS_PATH/hm_cfg_files`) |
+| `RAD_USERLIB_LIBPATH` | directory holding the built `libraduser_linux64.so` (optional; see below) |
+
+## 1. Environment
+
+~~~~{.bash}
+export OPENRADIOSS_PATH=/path/to/OpenRadioss
+export RAD_USERLIB_SDK_PATH=$OPENRADIOSS_PATH/Tools/userlib_sdk/userlib_sdk
+export RAD_USERLIB_ARCH=linux64_gfortran
+export FC=gfortran
+export LD_LIBRARY_PATH=$OPENRADIOSS_PATH/extlib/h3d/lib/linux64:\
+$OPENRADIOSS_PATH/extlib/hm_reader/linux64/:$LD_LIBRARY_PATH
+~~~~
+
+## 2. Generate the behaviour sources
 
 ~~~~{.bash}
 mfront --build --interface=OpenRadioss MyBehaviour.mfront
+~~~~
+
+This generates, in `src/`:
+
+- the generic behaviour sources (`MyBehaviour.cxx`,
+  `MyBehaviour<Library>-OpenRadioss.cxx`) and the header
+  `include/MFront/GenericBehaviour/<Library>-OpenRadioss.hxx`;
+- `lecmuserNN.f` — starter-side: reads the material properties from
+  the deck, declares the number of material properties (`NUPARAM`)
+  and user variables (`NUVAR`), and computes the initial stiffness;
+- `luserNN.f` — engine-side routine integrating the behaviour for all
+  elements of a group;
+- `luserNN-interface.cxx` — C++ wrapper calling the generated
+  behaviour through the generic-behaviour API.
+
+`mfront --build` also tries to compile everything with the generated
+`Makefile.mfront`. The Fortran sources need the SDK Fortran modules
+(`law_user.mod`, `law_userso.mod`, ...) found through
+`-fintrinsic-modules-path`, which the generated Makefile does not
+know; if that build step fails, the sources are still complete and
+the explicit build below is the reliable path.
+
+## 3. Build the dynamic user library
+
+~~~~{.bash}
 cd src
-# build the behaviour objects (mfront's Makefile.mfront builds all
-# sources; the Fortran files need the SDK include path)
-...
-# then link the dynamic user library
+# compile the Fortran side against the SDK modules
+gfortran -fintrinsic-modules-path $RAD_USERLIB_SDK_PATH/$RAD_USERLIB_ARCH \
+  -fPIC -O2 -fopenmp -DMYREAL8 -DR8 -ffixed-line-length-132 \
+  -c lecmuser01.f luser01.f
+# compile the C++ side
+g++ -fPIC -O2 -c MyBehaviour.cxx MyBehaviour<Library>-OpenRadioss.cxx \
+    luser01-interface.cxx -I ../include
+# bundle and link through the SDK script
+ar -rs mfront.a *.o
 $RAD_USERLIB_SDK_PATH/$RAD_USERLIB_ARCH/build_userlib.bash \
   starter=lecmuser01.f engine=luser01.f library=mfront.a \
   link_flags="$(tfel-config --library-path) -lMFrontProfiling \
   -lTFELMaterial -lTFELMath -lTFELUtilities -lTFELException \
   -lTFELNUMODIS"
+cp libraduser_linux64.so ..
 ~~~~
 
-`FC` must point to a Fortran compiler (e.g. `gfortran`); the `FFLAGS`
-support added to `mfront`'s generated Makefiles handles the `.f`
-sources when using `mfront --build`.
+Notes:
 
-Set `RAD_USERLIB_LIBPATH` (or run the solver from the library
-directory) so the starter finds `libraduser_linux64.so`.
+- `FC` must point to a Fortran compiler (e.g. `gfortran`); `mfront`'s
+  generated Makefiles support `FFLAGS` and `%.f` rules.
+- The `-DMYREAL8 -DR8` flags (double precision) and the `-fopenmp`
+  flag must match the solver build; the SDK script sets them.
+- The `TFELNUMODIS` library is required by the generated behaviour
+  code.
+
+## 4. Tell the solvers where the library is
+
+The starter resolves `libraduser_linux64.so` by trying, in order:
+`$RAD_USERLIB_LIBPATH`, the current working directory, then
+`LD_LIBRARY_PATH`. Either export
+`RAD_USERLIB_LIBPATH=/directory/holding/the/library` or run the
+starter/engine from the library directory.
+
+## 5. Run
+
+~~~~{.bash}
+starter_linux64_gf -i mymodel_0000.rad -np 1
+engine_linux64_gf -nt 4 -i mymodel_0001.rad
+~~~~
+
+The engine's `/RUN` root name must match the starter root name (the
+restart file `<root>_0000_0001.rst` must be visible to the engine).
 
 # Material properties: the /MAT/USER1i card
 
-The material properties of the behaviour are read by the starter from
-the `/MAT/USER1i` card, after the density line, as a list-directed
-Fortran `READ`: values may be separated by blanks or one per line, and
-may span several records.
+The card carries the reference density on its own line, then the
+material property values:
+
+~~~~{.text}
+/MAT/USER07/1
+MyBehaviourTitle
+#              RHO_I
+              7.8E-9
+#                  E                 nu
+              210000.                 .3
+~~~~
+
+The properties are read by the starter as a list-directed Fortran
+`READ`: values may be separated by blanks or one per line, and may
+span several records.
 
 The number of values and their order are fixed by the behaviour
 declaration (`@MaterialProperty` blocks, in declaration order). If the
@@ -79,8 +169,15 @@ explicit error listing the expected properties (glossary names) in
 order. Properties declared as `@Parameter` in the behaviour are *not*
 read from the card; their default value is baked into the library.
 
-The initial stiffness (`STIFINT`) and the reference wave speed are
-computed automatically from the elastic properties:
+Units: MFront quantities (`@UseQt`) are converted to plain doubles;
+the values on the card must be in the **model's unit system** (the
+one declared in `/BEGIN`), not in SI units. All the constants of the
+behaviour — properties and parameters alike — are expressed in the
+model units.
+
+The initial stiffness (`STIFINT`, used by the engine for the initial
+time step estimate) and the reference wave speed are computed
+automatically from the elastic properties:
 
 - isotropic laws: the longitudinal modulus \(\lambda + 2\mu\) from
   YoungModulus/PoissonRatio or BulkModulus/ShearModulus;
@@ -89,7 +186,15 @@ computed automatically from the elastic properties:
   conservative choice as the native orthotropic laws).
 
 A purely deviatoric hyperelastic law without any volumetric property
-falls back on three times the shear modulus, with a warning.
+falls back on three times the shear modulus, with a warning. If no
+elastic property can be found at all, the generation fails for
+small strain behaviours (the wave speed is mandatory) and falls back
+on a zero stiffness with a warning for finite strain behaviours.
+
+The engine's dynamic wave speed (`SOUNDSP`) is taken from the
+behaviour's `@SpeedOfSound` computation when it is defined (as a
+function of the current deformation), and from the reference modulus
+otherwise — mirroring how the native laws handle stiffness growth.
 
 # Element formulation (Ismstr) recommendations
 
@@ -107,6 +212,18 @@ and `/PROP/SOLID`):
   **Required for finite strain behaviours**; for any other flag `F`
   is filled with zeros and the interface aborts with an explicit
   error.
+
+Practical summary:
+
+- small strain law: set `Ismstr = 1` in the `/PROP` card;
+- finite strain law: set `Ismstr = 10`;
+- the default `Ismstr = 4` works for small strain laws after the
+  volumetric correction but is the fragile path (see the limitations
+  below) — do not rely on it for production decks with user laws.
+
+`Ismstr = 2`/`12` are only interesting together with `/DT/BRICK/CST`
+(the engine option switching locally-unstable elements to small
+strain, with a slight stress discontinuity at the switch).
 
 # Volumetric response and the `@OpenRadiossVolumetricCorrection` keyword
 
@@ -176,32 +293,71 @@ State variables drive the failure-model data and element deletion:
 
 - `EquivalentPlasticStrain` / `EquivalentViscoplasticStrain` (or a
   state variable named `p`): feeds `USERBUF%DPLA` (incremental) and
-  `PLA` (accumulated), consumed by Radioss failure models.
+  `PLA` (accumulated), consumed by Radioss failure models
+  (`/FAIL/JOHNSON`, ...). Laws without such a variable get
+  `DPLA = 0` and `PLA = 0`.
 - `YieldStrength` / `YieldStress`: feeds `SIGY` (HEPH hourglass
   treatment). Laws without it get `SIGY = 1e30`.
-- `Broken` (non-zero): the element is deleted (`OFF = 0`).
+- `Broken` (non-zero): the element is deleted (`OFF = 0`) with a
+  message on the engine output.
 - `Damage` (reaches 1): the element is deleted (`OFF = 0`).
+
+Radioss failure models (`/FAIL/...`) can be attached to the material
+as usual; they consume the `DPLA`/`SIGY` data above.
+
+# Temperature
+
+The behaviour's temperature external state variable is fed with
+`USERBUF%TEMP` as-is. Two consequences:
+
+- Without `/HEAT` (or an adiabatic treatment) the engine passes
+  `T = 0`; the interface emits a one-time warning. `T = 0` may be
+  legitimate (Celsius users), so no fallback is applied — laws that
+  actually use the temperature should be run in thermal decks or get
+  the initial temperature defined (e.g. `/HEAT` with
+  `Initial_temperature`).
+- The temperature is not updated by the behaviour: adiabatic heating
+  from plastic work must be handled by the solver (`/HEAT`),
+  not by the law.
 
 # Known limitations
 
 - **Orthotropic elements under finite rotation** (`/PROP/TYPE6`,
   `ISORTH = 1`): the engine delivers strain increments and old stress
   in the element's orthotropic local frame, which rotates with the
-  element. The interface self-accumulates the strain increments, which
+  element (measured: ~14 degrees under a \(\gamma = 0.6\) simple
+  shear). The interface self-accumulates the strain increments, which
   is only valid in a fixed frame; orthotropic results therefore
   diverge under finite rotation (isotropic laws are unaffected). Until
   frame-objective accumulation is implemented, prefer placing the
   orthotropy inside the law (e.g. a Hill tensor on an isotropic
-  element) or keep the element frame fixed.
-- **Temperature**: passed through as-is. Without `/HEAT` (or an
-  adiabatic treatment) the engine passes `T = 0`; a one-time warning
-  is emitted. `T = 0` may be legitimate (Celsius users).
+  element) or keep the element frame fixed. Orthotropic laws on
+  `/PROP/TYPE14` (isotropic element) elements work normally.
+- **Strain rate**: the interface does not feed the behaviour with the
+  element strain rate (`USERBUF%EPSP*`). Rate-dependent laws must
+  evaluate the rate effect from the time step and their own state
+  (as the Cowper-Symonds and Johnson-Cook test behaviours do), or be
+  written in a DSL whose integrator derives it from the strain
+  increment. Native laws get the rate factor evaluated once per cycle
+  from the strain-rate tensor — user laws see a different (and
+  law-dependent) treatment, which is one source of the residual
+  differences against native laws at high rates.
+- **External state variables other than the temperature** are not
+  supported (explicit dynamics only feeds one value).
+- **Restart**: verified bit-exact for strain-based laws (the UVAR
+  state is fully restartable). Finite strain laws storing a
+  deformation gradient in a persistent state variable get that
+  variable initialised to the identity on the first call — this also
+  covers the restart path.
 - **Performance**: the integration algorithm dominates the law cost.
   Implicit Newton is ~6x slower than a native radial return,
   Runge-Kutta rk54 ~3x, and a one-pass closed-form return written in
-  the `Default` DSL ~1.4x.
+  the `Default` DSL ~1.4x. For native-parity performance, author laws
+  in the `Default` DSL with a closed-form return.
 
-# Diagnostics
+# Debugging and diagnostics
+
+## Normal diagnostics
 
 - The behaviour integration is sub-stepped (up to ~100 sub-steps) when
   it fails or requests a smaller time step; persistent failure
@@ -210,6 +366,57 @@ State variables drive the failure-model data and element deletion:
   stderr.
 - A NaN stress returned by the behaviour is detected and aborts the
   run with the element id and cycle number.
-- Compiled with `-DMFRONT_OR_DEBUG`, the wrapper dumps every
-  integration attempt (gradients, stresses, state variables, `rdt`)
-  to stderr with full precision.
+- An empty deformation gradient (finite strain behaviour under an
+  element formulation that does not export `F`) aborts with an
+  explicit `Ismstr=10 or 12` message.
+- Starter-side failures (too many properties, short `/MAT` card)
+  produce explicit messages in the material listing
+  (`SO<root>_00NN.scr`), including the expected property list in
+  order.
+- The one-time temperature warning described above.
+
+## Instrumented builds
+
+Compile the wrapper with `-DMFRONT_OR_DEBUG` to dump every
+integration attempt (gradients, stresses, state variables, proposed
+`rdt`) to stderr with full precision — this is the most direct way to
+see exactly what the engine feeds the behaviour:
+
+~~~~{.bash}
+g++ -DMFRONT_OR_DEBUG ... -c luser01-interface.cxx
+~~~~
+
+Note that `stderr` is unbuffered in the engine; instrumented code
+should use `std::fprintf(stderr, ...)`.
+
+## Single-element methodology
+
+Most interface issues reproduce on a single 8-node brick. The
+recommended workflow, used to validate this interface:
+
+1. author the behaviour with an MTest cross-check (generic interface)
+   to validate the law itself, independent of the solver;
+2. run a single-element OpenRadioss deck under a controlled loading
+   (imposed displacement) and compare against the analytic or MTest
+   solution;
+3. for mfront-vs-native comparisons, use identical decks with
+   `/MAT/LAWxx` on the native side and set `Ismstr` explicitly.
+
+# Known remaining differences against native laws
+
+Even when everything is wired correctly, user laws differ slightly
+from the native implementations of the same model:
+
+- the volumetric treatment is matched by construction (see the
+  volumetric correction section), but the rate factor and the sound
+  speed update differ in detail;
+- the corotational strain accumulation under spin (shear + rotation)
+  leaves a residual difference (~2% energy on a strong shear case)
+  against native laws, which integrate the rotated rate
+  objectively;
+- the integration algorithm differences (implicit Newton vs radial
+  return) show up as small differences on loading-unloading cycles.
+
+These are inherent to the user-law bridge, not bugs; the single
+element tests in the OpenRadioss test suite quantify them per loading
+family.
