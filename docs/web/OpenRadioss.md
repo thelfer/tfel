@@ -162,9 +162,13 @@ build_userlib.bash starter="lecmuser07.f lecmuser12.f" \
 ~~~~
 
 Each `/MAT/USER1i` card in the deck dispatches to the routine with the
-matching number `i`. If two behaviours declare the same number, the
-linker or the engine will report duplicate symbols — numbers must be
-unique within a library.
+matching number `i`. Numbers must be unique within a library: if two
+behaviours declare the same number and are generated in the same
+directory, `mfront` fails at generation time with an explicit error
+(the second generation would otherwise silently overwrite the first
+behaviour's sources). Generating each behaviour in its own directory
+and linking the results together also works, in which case duplicate
+numbers are reported as duplicate symbols by the linker.
 
 # Failure and erosion
 

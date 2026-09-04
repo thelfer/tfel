@@ -406,7 +406,6 @@ namespace mfront {
     // entry symbols are numbered accordingly, so that several MFront
     // behaviours can be linked into a single dynamic user library and
     // selected independently through the /MAT/USER1i cards.
-    const auto material_number = getMaterialNumber(bd);
     const auto mnum = getMaterialNumberString(bd);
     const auto lecmuser_f = "lecmuser" + mnum + ".f";
     const auto luser_f = "luser" + mnum + ".f";
@@ -533,6 +532,24 @@ namespace mfront {
     // ============================================================
     // lecmuserNN.f: starter routine (reads material parameters)
     // ============================================================
+    // If the target files already exist, another behaviour declaring
+    // the same material number was generated in this directory: two
+    // behaviours with the same number would silently overwrite each
+    // other's sources (and the linker would only see duplicate
+    // symbols if the generations were kept apart). Fail early with an
+    // explicit message instead.
+    for (const auto f2check : {lecmuser_f, luser_f}) {
+      std::ifstream test("src/" + f2check);
+      if (test) {
+        tfel::raise(
+            "file 'src/" + f2check + "' already exists: another behaviour " +
+            "declaring the same material number (" + mnum + ") has " +
+            "already been generated in this directory. Material numbers " +
+            "must be unique within a library: either give this behaviour " +
+            "another number (@OpenRadiossMaterialNumber) or generate it " +
+            "in a dedicated directory.");
+      }
+    }
     auto out = std::ofstream("src/" + lecmuser_f);
     if (!out) {
       tfel::raise("could not open file 'src/" + lecmuser_f + "'");
@@ -571,8 +588,9 @@ namespace mfront {
           << "      READ(IIN,*,IOSTAT=UPERR) (UPARAM(J), J = 1, NUPARAM)\n"
           << "      IF (UPERR.NE.0) THEN\n"
           << "        WRITE(IOUT,*)' ** ERROR : could not read ',NUPARAM,\n"
-          << "     .     ' material property values from the /MAT/USER01'\n"
-          << "        WRITE(IOUT,*)'    card. Provide ',NUPARAM,\n"
+          << "     .     ' material property values from the /MAT/USER" << mnum
+          << " card'\n"
+          << "        WRITE(IOUT,*)'    Provide ',NUPARAM,\n"
           << "     .     ' numeric values (one per line, or separated by'\n"
           << "        WRITE(IOUT,*)'    blanks) after the density line.'\n"
           << "        WRITE(IOUT,*)'    Expected properties (in order):'\n";
