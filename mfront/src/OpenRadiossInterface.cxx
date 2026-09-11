@@ -201,11 +201,16 @@ namespace mfront {
   }  // end of getGradientSize
 
   //! \brief number of extra UVAR slots used by the interface
-  static unsigned getExtraUVARCount(const Formulation f) {
+  static unsigned getExtraUVARCount(const Formulation f,
+                                   const bool frame_objective) {
     // small strain: 6 slots for the accumulated strain (see the engine
     // routine comment)
     // finite strain: 9 slots for the previous deformation gradient
-    return f == Formulation::FINITE_STRAIN ? TensorSize : StensorSize;
+    // orthotropic laws + frame policy 'objective': 9 more slots for the
+    // previous material-frame rotation R (USERBUF%R11..R33) so that the
+    // stored tensors can be re-expressed in the current local frame
+    return (f == Formulation::FINITE_STRAIN ? TensorSize : StensorSize) +
+           (frame_objective ? TensorSize : 0u);
   }  // end of getExtraUVARCount
 
   //! \brief component names for debug printing, following MFront's storage
@@ -227,6 +232,9 @@ namespace mfront {
 
   const char* const OpenRadiossInterface::materialNumber =
       "openradioss::materialNumber";
+
+  const char* const OpenRadiossInterface::framePolicy =
+      "openradioss::framePolicy";
 
   unsigned short OpenRadiossInterface::getMaterialNumber(
       const BehaviourDescription& bd) {
@@ -310,6 +318,31 @@ namespace mfront {
       }();
       bd.setAttribute(OpenRadiossInterface::volumetricCorrectionPolicy,
                       policy, false);
+      throw_if(++current == end, "unexpected end of file");
+      throw_if(current->value != ";",
+               "expected ';', read '" + current->value + "'");
+      ++(current);
+      return {true, current};
+    }
+    if (k == "@OpenRadiossFramePolicy") {
+      if (!i.empty()) {
+        if (std::find(i.begin(), i.end(), this->getName()) == i.end()) {
+          return {false, current};
+        }
+      } else {
+        check_interface_restriction();
+      }
+      throw_if(bd.hasAttribute(OpenRadiossInterface::framePolicy),
+               "the frame policy has already been defined");
+      throw_if(current == end, "unexpected end of file");
+      const auto policy = [&current, &throw_if]() -> std::string {
+        if ((current->value == "objective") || (current->value == "legacy")) {
+          return current->value;
+        }
+        throw_if(true, "invalid frame policy '" + current->value +
+                           "', expected 'objective' or 'legacy'");
+      }();
+      bd.setAttribute(OpenRadiossInterface::framePolicy, policy, false);
       throw_if(++current == end, "unexpected end of file");
       throw_if(current->value != ";",
                "expected ';', read '" + current->value + "'");
@@ -401,6 +434,27 @@ namespace mfront {
         bd.getAttribute<std::string>(
             OpenRadiossInterface::volumetricCorrectionPolicy, "native") ==
         "behaviour";
+    // frame policy: for orthotropic behaviours the engine hands the law
+    // tensors expressed in the element's orthotropic local frame
+    // (/PROP/TYPE6, MREPLOC/MROTENSNS), which ROTATES with the element.
+    // The 'objective' policy makes the generated engine routine store
+    // the local-frame rotation R (USERBUF%R11..R33) in extra UVAR slots
+    // and re-express the stored tensors in the current local frame at
+    // each call (Q = R_new^T R_old; one-sided for two-point tensors,
+    // two-sided for strains). It is OPT-IN while the strain-measure
+    // semantics of the engine's ISORTH path are under verification (a
+    // first attempt made the ortho/ LAW12 shear gate worse — see
+    // tests/single-element/ortho/README.md); 'legacy' (the default)
+    // keeps the pre-5.2 behaviour bit-exact. Isotropic behaviours never
+    // see a rotation (USERBUF%R11..R33 is all zeros without
+    // /PROP/TYPE6, verified empirically): the extra slots and transforms
+    // are only emitted for orthotropic behaviours.
+    const auto is_orthotropic =
+        bd.getSymmetryType() == mfront::ORTHOTROPIC;
+    const auto frame_objective =
+        is_orthotropic &&
+        (bd.getAttribute<std::string>(OpenRadiossInterface::framePolicy,
+                                      "legacy") == "objective");
     // user material law number (1..99), selected by the
     // @OpenRadiossMaterialNumber keyword. The generated files and
     // entry symbols are numbered accordingly, so that several MFront
@@ -441,7 +495,7 @@ namespace mfront {
     // decision; it must NOT be reduced to 0.
     const auto estatev = nstatev == 0 ? 1u : unsigned(nstatev);
     const auto nuvar =
-        unsigned(nstatev) + getExtraUVARCount(formulation);
+        unsigned(nstatev) + getExtraUVARCount(formulation, frame_objective);
     const auto name = bd.getLibrary() + bd.getClassName();
 
     // persistent deformation gradient state variables must be
@@ -822,8 +876,10 @@ namespace mfront {
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
         << "     .    PMU, SL, THIRD, ONE, FSUM, BULKV, VMOD,\n"
         << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
-        << "     .    ORDET, ORNUM\n"
-        << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX\n"
+        << "     .    ORDET, ORNUM,\n"
+        << "     .    R9N(9), R9P(9), Q33(3,3), E33(3,3), X33(3,3),\n"
+        << "     .    RNUM\n"
+        << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX, II, KK\n"
         << "      LOGICAL FPSCHK\n"
         << "      LOGICAL TEMPCHK\n"
         // C-interface to the C++ wrapper. The bind name is numbered
@@ -997,6 +1053,122 @@ namespace mfront {
     }
     // integrate only active elements with a positive time step
     out << "        IF ((OFF(IDX).EQ.1).AND.(TIMESTEP.GT.0.D0)) THEN\n";
+    if (frame_objective) {
+      // frame-objective handling for orthotropic behaviours under
+      // /PROP/TYPE6: the engine hands the law tensors expressed in the
+      // element's orthotropic local frame (MREPLOC/MROTENSNS), which
+      // ROTATES with the element. The stored tensors (accumulated
+      // strain / previous deformation gradient / persistent
+      // deformation-gradient state variables) live in the PREVIOUS
+      // local frame: re-express them in the current frame with
+      // Q = R_new^T R_old before feeding the law. Q = identity when
+      // the frame is not rotated (no /PROP/TYPE6: USERBUF%R11..R33 is
+      // all zeros, verified empirically) or between two equal frames.
+      // USERBUF%R is the local->global rotation (columns = material
+      // axes in global coordinates); the component transform
+      // old-local -> new-local is therefore Q = R_new^T R_old
+      // (single-sided for two-point tensors, two-sided for strains).
+      const auto rbase = unsigned(nstatev) +
+                         getExtraUVARCount(formulation, false) + 1u;
+      out << "          R9N(1) = USERBUF%R11(IDX)\n"
+          << "          R9N(2) = USERBUF%R12(IDX)\n"
+          << "          R9N(3) = USERBUF%R13(IDX)\n"
+          << "          R9N(4) = USERBUF%R21(IDX)\n"
+          << "          R9N(4+1) = USERBUF%R22(IDX)\n"
+          << "          R9N(6) = USERBUF%R23(IDX)\n"
+          << "          R9N(7) = USERBUF%R31(IDX)\n"
+          << "          R9N(8) = USERBUF%R32(IDX)\n"
+          << "          R9N(9) = USERBUF%R33(IDX)\n";
+      for (unsigned j = 0; j != 9u; ++j) {
+        out << "          R9P(" << j + 1u << ") = UVAR(IDX," << rbase + j
+            << ")\n";
+      }
+      out << "          RNUM = 0.D0\n"
+          << "          DO J = 1,9\n"
+          << "            RNUM = RNUM + ABS(R9P(J))\n"
+          << "          END DO\n"
+          << "          IF (RNUM.EQ.0.D0) THEN\n"
+          << "C           first call (or frame-less element): Q = I\n"
+          << "            DO II = 1,3\n"
+          << "              DO KK = 1,3\n"
+          << "                Q33(II,KK) = 0.D0\n"
+          << "              END DO\n"
+          << "              Q33(II,II) = 1.D0\n"
+          << "            END DO\n"
+          << "          ELSE\n"
+          << "C           Q = R_new^T R_old (component transform\n"
+          << "C           old-local -> new-local):\n"
+          << "C           Q(i,j) = sum_k R_new(k,i) * R_old(k,j)\n"
+          << "            DO II = 1,3\n"
+          << "              DO KK = 1,3\n"
+          << "                Q33(II,KK) = 0.D0\n"
+          << "                DO J = 1,3\n"
+          << "                  Q33(II,KK) = Q33(II,KK) +\n"
+          << "     .                R9N(3*(J-1)+II)*R9P(3*(J-1)+KK)\n"
+          << "                END DO\n"
+          << "              END DO\n"
+          << "            END DO\n"
+          << "C           when Q is numerically the identity (fixed frame),\n"
+          << "C           skip the transform entirely: keeps the legacy\n"
+          << "C           path bit-exact\n"
+          << "            RNUM = 0.D0\n"
+          << "            DO II = 1,3\n"
+          << "              DO KK = 1,3\n"
+          << "                IF (II.EQ.KK) THEN\n"
+          << "                  RNUM = RNUM + ABS(Q33(II,KK)-1.D0)\n"
+          << "                ELSE\n"
+          << "                  RNUM = RNUM + ABS(Q33(II,KK))\n"
+          << "                END IF\n"
+          << "              END DO\n"
+          << "            END DO\n"
+          << "            IF (RNUM.LE.1.D-12) THEN\n"
+          << "              DO II = 1,3\n"
+          << "                DO KK = 1,3\n"
+          << "                  IF (II.EQ.KK) THEN\n"
+          << "                    Q33(II,KK) = 1.D0\n"
+          << "                  ELSE\n"
+          << "                    Q33(II,KK) = 0.D0\n"
+                  << "                  END IF\n"
+          << "                END DO\n"
+          << "              END DO\n"
+          << "            END IF\n"
+          << "          END IF\n";
+      // store the current frame for the next call
+      for (unsigned j = 0; j != 9u; ++j) {
+        out << "          UVAR(IDX," << rbase + j << ") = R9N(" << j + 1u
+            << ")\n";
+      }
+      // rotate the persistent deformation-gradient state variables
+      // (single-sided: two-point tensors, spatial side rotates):
+      // F_new(i,k) = sum_j Q(i,j) F_old(j,k) with MFront tensor storage
+      // [XX,XY,XZ; YX,YY,YZ; ZX,ZY,ZZ], i.e. tensor(i,j) lives at
+      // STATEV_BTS(o + 3*(j-1) + i). The product is computed into X33
+      // before overwriting (in-place would alias).
+      for (const auto& fg : fgradients) {
+        const auto o = fg.first;  // 0-based offset within the isv array
+        const auto t = [&o](const unsigned i, const unsigned j) {
+          return o + 1u + 3u * (j - 1u) + (i - 1u);
+        };
+        for (unsigned k = 1u; k <= 3u; ++k) {
+          out << "          X33(1," << k << ") =\n"
+              << "     .            Q33(1,1)*STATEV_BTS(" << t(1, k) << ")+\n"
+              << "     .            Q33(1,2)*STATEV_BTS(" << t(2, k) << ")+\n"
+              << "     .            Q33(1,3)*STATEV_BTS(" << t(3, k) << ")\n"
+              << "          X33(2," << k << ") =\n"
+              << "     .            Q33(2,1)*STATEV_BTS(" << t(1, k) << ")+\n"
+              << "     .            Q33(2,2)*STATEV_BTS(" << t(2, k) << ")+\n"
+              << "     .            Q33(2,3)*STATEV_BTS(" << t(3, k) << ")\n"
+              << "          X33(3," << k << ") =\n"
+              << "     .            Q33(3,1)*STATEV_BTS(" << t(1, k) << ")+\n"
+              << "     .            Q33(3,2)*STATEV_BTS(" << t(2, k) << ")+\n"
+              << "     .            Q33(3,3)*STATEV_BTS(" << t(3, k) << ")\n";
+        }
+        for (unsigned j = 0; j != 9u; ++j) {
+          out << "          STATEV_BTS(" << o + 1u + j << ") = X33("
+              << (j % 3u) + 1u << "," << j / 3u + 1u << ")\n";
+        }
+      }
+    }
     if (formulation == Formulation::SMALL_STRAIN) {
       // Accumulate DEPS into UVAR slots: the law's total strain is the
       // sum of the native DE increments (the same increments the
@@ -1018,15 +1190,70 @@ namespace mfront {
       const auto base = unsigned(nstatev) + 1u;
       out << "          DO J = 1,6\n"
           << "            ACC_EPS(J) = UVAR(IDX," << base << " + J - 1)\n"
-          << "            EPS_BTS(J) = ACC_EPS(J)\n"
-          << "          END DO\n"
-          << "          EPS_ETS(1) = ACC_EPS(1)+USERBUF%DEPSXX(IDX)\n"
+          << "          END DO\n";
+      if (frame_objective) {
+        // re-express the accumulated strain in the current local frame:
+        // E' = Q E Q^T. ACC_EPS is MFront's stensor (Kelvin) storage
+        // [XX,YY,ZZ,sqrt2*XY,sqrt2*XZ,sqrt2*YZ]: build the full 3x3
+        // matrix, rotate (two steps: E Q^T into X33, then Q X33 into
+        // E33), extract back.
+        out << "          E33(1,1) = ACC_EPS(1)\n"
+            << "          E33(2,2) = ACC_EPS(2)\n"
+            << "          E33(3,3) = ACC_EPS(3)\n"
+            << "          E33(1,2) = ACC_EPS(4)/SQRT2\n"
+            << "          E33(2,1) = E33(1,2)\n"
+<< "          E33(1,3) = ACC_EPS(5)/SQRT2\n"
+            << "          E33(3,1) = E33(1,3)\n"
+            << "          E33(2,3) = ACC_EPS(6)/SQRT2\n"
+            << "          E33(3,2) = E33(2,3)\n";
+        // step 1: X = E Q^T  (X(j,k) = sum_l E(j,l) Q(k,l))
+        for (unsigned j = 1u; j <= 3u; ++j) {
+          for (unsigned k = 1u; k <= 3u; ++k) {
+            out << "          X33(" << j << "," << k << ") =\n"
+                << "     .            E33(" << j << ",1)*Q33(" << k
+                << ",1)+\n"
+                << "     .            E33(" << j << ",2)*Q33(" << k
+                << ",2)+\n"
+                << "     .            E33(" << j << ",3)*Q33(" << k
+                << ",3)\n";
+          }
+        }
+        // step 2: E' = Q X  (E'(i,k) = sum_j Q(i,j) X(j,k))
+        for (unsigned i = 1u; i <= 3u; ++i) {
+          for (unsigned k = 1u; k <= 3u; ++k) {
+            out << "          E33(" << i << "," << k << ") =\n"
+                << "     .            Q33(" << i << ",1)*X33(1," << k
+                << ")+\n"
+                << "     .            Q33(" << i << ",2)*X33(2," << k
+                << ")+\n"
+                << "     .            Q33(" << i << ",3)*X33(3," << k
+                << ")\n";
+          }
+        }
+        out << "          ACC_EPS(1) = E33(1,1)\n"
+            << "          ACC_EPS(2) = E33(2,2)\n"
+            << "          ACC_EPS(3) = E33(3,3)\n"
+            << "          ACC_EPS(4) = SQRT2*E33(1,2)\n"
+            << "          ACC_EPS(5) = SQRT2*E33(1,3)\n"
+            << "          ACC_EPS(6) = SQRT2*E33(2,3)\n"
+            << "          DO J = 1,6\n"
+            << "            EPS_BTS(J) = ACC_EPS(J)\n"
+            << "          END DO\n";
+      } else {
+        out << "          DO J = 1,6\n"
+            << "            EPS_BTS(J) = ACC_EPS(J)\n"
+            << "          END DO\n";
+      }
+      // EPS_ETS (end-of-step accumulated strain) is computed in both
+      // branches: the frame branch transforms ACC_EPS first, the legacy
+      // branch accumulates directly
+      out << "          EPS_ETS(1) = ACC_EPS(1)+USERBUF%DEPSXX(IDX)\n"
           << "          EPS_ETS(2) = ACC_EPS(2)+USERBUF%DEPSYY(IDX)\n"
           << "          EPS_ETS(3) = ACC_EPS(3)+USERBUF%DEPSZZ(IDX)\n"
           << "          EPS_ETS(4) = ACC_EPS(4)+USERBUF%DEPSXY(IDX)/SQRT2\n"
           << "          EPS_ETS(5) = ACC_EPS(5)+USERBUF%DEPSZX(IDX)/SQRT2\n"
-          << "          EPS_ETS(6) = ACC_EPS(6)+USERBUF%DEPSYZ(IDX)/SQRT2\n"
-          << "          DO J = 1,6\n"
+          << "          EPS_ETS(6) = ACC_EPS(6)+USERBUF%DEPSYZ(IDX)/SQRT2\n";
+      out << "          DO J = 1,6\n"
           << "            UVAR(IDX," << base << " + J - 1) = EPS_ETS(J)\n"
           << "          END DO\n";
     } else {
@@ -1047,8 +1274,42 @@ namespace mfront {
           << "            EPS_BTS(7) = 0.D0\n"
           << "            EPS_BTS(8) = 0.D0\n"
           << "            EPS_BTS(9) = 0.D0\n"
-          << "          END IF\n"
-          << "          EPS_ETS(1) = USERBUF%FPSXX(IDX)\n"
+          << "          END IF\n";
+      if (frame_objective) {
+        // re-express the previous deformation gradient in the current
+        // local frame: F' = Q F (single-sided, two-point tensor,
+        // spatial side rotates). MFront tensor storage
+        // [XX,XY,XZ; YX,YY,YZ; ZX,ZY,ZZ]: tensor(i,j) at EPS_BTS(3*(j-1)+i).
+        out << "          E33(1,1) = EPS_BTS(1)\n"
+            << "          E33(1,2) = EPS_BTS(4)\n"
+            << "          E33(1,3) = EPS_BTS(7)\n"
+            << "          E33(2,1) = EPS_BTS(2)\n"
+            << "          E33(2,2) = EPS_BTS(5)\n"
+            << "          E33(2,3) = EPS_BTS(8)\n"
+            << "          E33(3,1) = EPS_BTS(3)\n"
+            << "          E33(3,2) = EPS_BTS(6)\n"
+            << "          E33(3,3) = EPS_BTS(9)\n";
+        // X = Q F  (X(i,k) = sum_j Q(i,j) F(j,k))
+        for (unsigned i = 1u; i <= 3u; ++i) {
+          for (unsigned k = 1u; k <= 3u; ++k) {
+            out << "          X33(" << i << "," << k << ") =\n"
+                << "     .            Q33(" << i << ",1)*E33(1," << k
+                << ")+\n"
+                << "     .            Q33(" << i << ",2)*E33(2," << k
+                << ")+\n"
+                << "     .            Q33(" << i << ",3)*E33(3," << k
+                << ")\n";
+          }
+        }
+        // back to MFront tensor order
+        for (unsigned k = 1u; k <= 3u; ++k) {
+          for (unsigned i = 1u; i <= 3u; ++i) {
+            out << "          EPS_BTS(" << 3u * (k - 1u) + i << ") = X33("
+                << i << "," << k << ")\n";
+          }
+        }
+      }
+      out << "          EPS_ETS(1) = USERBUF%FPSXX(IDX)\n"
           << "          EPS_ETS(2) = USERBUF%FPSYY(IDX)\n"
           << "          EPS_ETS(3) = USERBUF%FPSZZ(IDX)\n"
           << "          EPS_ETS(4) = USERBUF%FPSXY(IDX)\n"

@@ -30,6 +30,10 @@ namespace mfront {
     //! \brief attribute storing the user material law number (1..99)
     //! selected by the @OpenRadiossMaterialNumber keyword
     static const char* const materialNumber;
+    //! \brief attribute storing the frame policy for orthotropic
+    //! behaviours ('objective', the default, or 'legacy'), selected by
+    //! the @OpenRadiossFramePolicy keyword
+    static const char* const framePolicy;
     /*!
      * \brief return the user material law number stored in the
      * behaviour attributes (1 by default)
