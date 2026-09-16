@@ -287,6 +287,55 @@ behaviour's sources). Generating each behaviour in its own directory
 and linking the results together also works, in which case duplicate
 numbers are reported as duplicate symbols by the linker.
 
+# Orthotropic behaviours and the rotating element frame:
+  `@OpenRadiossFramePolicy`
+
+When an orthotropic behaviour is used with an orthotropic element
+property (`/PROP/TYPE6`, `ISORTH=1`), the engine expresses the strain
+increments it hands to the law in the element's orthotropic local
+frame (`MREPLOC`/`MROTENSNS` in `usermat_solid.F`), which **rotates
+with the element**, and rotates the returned stress back to global
+coordinates. The frame itself is exported to the law through
+`USERBUF%R11..R33` (columns = material axes in global coordinates);
+without `/PROP/TYPE6` it is all zeros and the frame is irrelevant.
+
+The interface then has to decide how tensors the law persists across
+calls (accumulated strain, previous deformation gradient, persistent
+state variables) relate to the rotating frame. The
+`@OpenRadiossFramePolicy` keyword selects the strategy:
+
+~~~~{.cpp}
+@OpenRadiossFramePolicy legacy;     // default
+~~~~
+
+- `legacy` (the default): the stored tensors are never re-expressed;
+  the law works with the raw sum of the local-frame increments. This
+  is bit-exact with all validated baselines and is correct for fixed
+  element frames.
+- `objective` (experimental, opt-in): the generated routine stores the
+  local frame `R` in extra `UVAR` slots and re-expresses the stored
+  tensors in the current local frame at each call with
+  \(Q = R_{new}^T R_{old}\) (single-sided for two-point tensors such
+  as deformation gradients, two-sided for strains). `Q` snaps to the
+  identity for PROP-less elements and between equal frames, so the
+  extra slots are a safe no-op otherwise.
+
+`objective` is **experimental** because a first validation against the
+native orthotropic law (`/MAT/LAW12`) on a rotating-frame shear gate
+did not improve agreement: the engine's own accumulated strain for
+`ISORTH` elements carries the same non-objective accumulation as the
+`legacy` path, and the native law's internal measure is not
+reconstructible from the channels exposed to user laws. Until this is
+settled engine-side, keep the default for production decks and prefer,
+for orthotropic behaviours under finite rotation:
+
+- putting the orthotropy inside the law (a Hill-type anisotropy tensor
+  expressed in the global frame), or
+- keeping the element frame fixed.
+
+The extra `UVAR` slots required by `objective` are accounted for
+automatically in the generated `NUVAR`.
+
 # Failure and erosion
 
 State variables drive the failure-model data and element deletion:
@@ -414,6 +463,9 @@ from the native implementations of the same model:
   leaves a residual difference (~2% energy on a strong shear case)
   against native laws, which integrate the rotated rate
   objectively;
+- for orthotropic laws under a rotating `/PROP/TYPE6` frame the
+  difference is larger and structural (see the
+  `@OpenRadiossFramePolicy` section);
 - the integration algorithm differences (implicit Newton vs radial
   return) show up as small differences on loading-unloading cycles.
 
