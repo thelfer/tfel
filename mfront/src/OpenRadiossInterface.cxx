@@ -1557,7 +1557,7 @@ namespace mfront {
         << "             d.s0.thermodynamic_forces[i], i,\n"
         << "             d.s1.thermodynamic_forces[i]);\n"
         << "    for (unsigned i = 0; i != ESTATEV; ++i)\n"
-        << "      fprintf(stderr, \"  isv0[%u]=%g isv1[%u]=%g\\n\", i,\n"
+        << "      fprintf(stderr, \"  isv0[%u]=%.17g isv1[%u]=%.17g\\n\", i,\n"
         << "             d.s0.internal_state_variables[i], i,\n"
         << "             d.s1.internal_state_variables[i]);\n"
         << "  };\n"
