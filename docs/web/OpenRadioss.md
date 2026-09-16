@@ -336,6 +336,42 @@ for orthotropic behaviours under finite rotation:
 The extra `UVAR` slots required by `objective` are accounted for
 automatically in the generated `NUVAR`.
 
+# Data channels between the engine and a user law
+
+The complete channel set is the `ULAWINTBUF` structure
+(`Tools/userlib_sdk/source/modules/law_userso.F` in the user library
+SDK). Everything a law can see or return goes through it:
+
+| direction | fields | meaning |
+|---|---|---|
+| in | `NCYCLE`, `ID`, `IPTR/IPTS/IPTT` | cycle and element addressing |
+| in | `R11..R33` | element's orthotropic local frame (columns = material axes in global coordinates); all zeros without `/PROP/TYPE6` |
+| in | `EPSPXX..ZX` | strain rate (current local frame for `ISORTH` elements) |
+| in | `EPSXX..ZX` | the engine's own accumulated strain |
+| in | `FPSXX..ZZ` (9) | deformation gradient — non-zero only for `Ismstr` 10/12 |
+| in | `UPSXX..XZ` | plastic strain (built-in bookkeeping) |
+| in | `DEPSXX..ZX` | strain increment for this call |
+| in | `SIGOXX..ZX` | old stress (the engine's `SIGL` local-stress buffer for `ISORTH` elements) |
+| in | `RHO0`, `TEMP`, `DVOL` | density, temperature, volumetric strain |
+| in/out | `TB`, `BFRAC` | high-explosive burn |
+| out | `SIGNXX..ZX`, `SIGVXX..ZX`, `DPLA` | stress, viscous stress, plastic strain increment (failure models consume `DPLA`) |
+
+There is **no** user work buffer for solid laws in this SDK (no
+scratch space the law can allocate). Therefore:
+
+- **persistent per-element law data** (internal state variables) is
+  stored in `UVAR`, sized by `NUVAR`; the interface sets `NUVAR` from
+  the behaviour's persistent variables plus the interface slots
+  (accumulated strain, interface deformation gradient, and the frame
+  slots of the `objective` policy). The starter's `LECMUSER` routine
+  declares `NUVAR`;
+- **model-level data** is passed through `UPARAM` (`NUPARAM` values
+  read by `LECMUSER` from the `/MAT/USER1i` card) plus the standard
+  table/function mechanisms (`/FUNCT` etc. via the starter).
+
+Anything a law needs beyond these channels must be declared and stored
+in the generated starter subroutine.
+
 # Failure and erosion
 
 State variables drive the failure-model data and element deletion:
