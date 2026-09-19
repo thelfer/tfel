@@ -253,6 +253,28 @@ A behaviour may opt out and keep its own compressibility with:
   stress* for the internal energy bookkeeping, exactly as it does for
   native laws.
 
+**Damage laws MUST use the `behaviour` policy.** The `native`
+replacement applies an *undamaged* bulk modulus: the pressure
+\(-K\,(J-1)\) is computed from the pristine elastic properties and
+added to the degraded stress returned by the law. As the damage grows
+the law's own (degraded) hydrostatic stress is discarded and replaced
+by an undamaged pressure, so the returned stress stops softening and
+can even harden under growing damage. Measured on an isotropic-damage
+Hooke law: the lateral Poisson response drifted to an effective
+\(\nu\approx0.5\) and the softening deviated by 60% at high damage
+before switching to `behaviour`. Any behaviour coupling a damage (or
+other stiffness-degrading) internal variable to its stress — the
+`IsotropicDamage` stress potential of the `StandardElastoViscoPlasticity`
+brick, continuum-damage laws, softening plasticity — must declare:
+
+~~~~{.cpp}
+@OpenRadiossVolumetricCorrection behaviour;
+~~~~
+
+(The same applies to strongly anisotropic compressibility: the `native`
+policy's Voigt-average \(K\) is wrong by orders of magnitude there and
+its pressure replacement is unstable; use `behaviour` or no correction.)
+
 # Several user materials in one model: `@OpenRadiossMaterialNumber`
 
 By default the interface generates the `USER1` material law (files
