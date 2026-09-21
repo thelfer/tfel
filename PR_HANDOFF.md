@@ -1,6 +1,6 @@
 # Upstream PR handoff — TFEL OpenRadioss interface
 
-Branch: `734-openradioss-finite-strain` (44 commits vs `origin/master`,
+Branch: `734-openradioss-finite-strain` (49 commits vs `origin/master`,
 wip history intentionally left as-is per session decision).
 Remote: `git@github.com:thelfer/tfel.git` (issue #734 is the interface
 work item).
@@ -30,21 +30,35 @@ laws for the OpenRadioss explicit solver (issue #734). Highlights:
   `/PROP/TYPE6`: opt-in `objective` frame-objective accumulation
   (stores R in extra UVAR slots, re-expresses stored tensors with
   Q = R_new^T R_old) versus the default `legacy`; the frame is a safe
-  no-op for PROP-less elements (USERBUF R is all zeros).
-- `@OpenRadiossVolumetricCorrection` — optional native-like volumetric
-  handling (pressure from the density ratio).
+  no-op for PROP-less elements (USERBUF R is all zeros). Validated
+  bit-exact for finite-strain laws incl. restart pickup.
+- `@OpenRadiossVolumetricCorrection` — optional volumetric handling:
+  `native` (density-based pressure replacement, for native parity of
+  J2-type laws) vs `behaviour` (the law's own hydrostatics — required
+  for damage laws and strongly anisotropic compressibility).
+- **Exact orthotropic bulk modulus** — BULKV (used by the `native`
+  policy) was the Voigt average of the stiffness matrix (22.5x the
+  true K on a 175:1 E ratio); replaced with the exact
+  1/(S11+S22+S33+2(S12+S13+S23)). BEHAVIORAL CHANGE: baseline
+  regeneration required for laws using the `native` policy.
 - Robustness: empty-FPS abort for finite-strain laws under
   Ismstr not in {10,12}, NaN and divergence diagnostics with
-  element/cycle context, WRITE-card continuation and card-name fixes,
-  orthotropic sound speed, EPS_ETS end-of-step strain on all branches.
+  element/cycle context, integration-failure termination through the
+  engine's ARRET(2), WRITE-card continuation and card-name fixes,
+  orthotropic sound speed, EPS_ETS end-of-step strain on all branches,
+  MFRONT_OR_DEBUG dumps at %.17g.
 - Docs: `docs/web/OpenRadioss.md` (workflow, cards, Ismstr
-  recommendations, channels, failure wiring, debugging methodology).
+  recommendations, the complete data-channel reference, frame policy,
+  volumetric-correction policies incl. the damage-law requirement,
+  failure wiring, debugging methodology).
 - Validation: an external test suite (not part of this PR) covers
   single-element rate sweeps, restarts, threading determinism,
-  crystal plasticity, Gmsh/hexa geometry cases; orthotropic/isotropic
-  baselines are bit-exact under the default policies.
+  crystal plasticity (FCC/BCC/HCP/Huang with machine-precision replays),
+  Gmsh/hexa geometry cases, damage-law softening + erosion, and a
+  native-LAW36-vs-twin dogbone comparison; isotropic/ortho baselines
+  are bit-exact under the default policies.
 
-Known limitation (documented): user laws under Ismstr=4 (the default)
+Known limitations (documented): user laws under Ismstr=4 (the default)
 receive a DEPS measure that is neither the clean small-strain nor the
 total-strain measure — decks should set Ismstr explicitly. For
 orthotropic laws under a rotating /PROP/TYPE6 frame, the native law's
@@ -55,6 +69,17 @@ internal measure is not reproducible from the user-law channels; the
 
 - crystal plasticity: single-brick suite (FCC/BCC duality 0.1%),
   tet10 dogbone Schmid ratio 1.540, structured-hexa bar 1.529
-  (ideal 1.5), 8-grain polycrystal RVE, MTest replay at 4.8e-10.
-- 22/22 suite cases green with the `legacy` default; baselines
-  bit-exact across the frame-policy commit.
+  (ideal 1.5), 8-grain polycrystal RVE, MTest replays at machine
+  precision for FCC/BCC/HCP/Huang + the LAW36 twin and a damage law
+  (both bit-exact through the engine's accepted states).
+- 23/23 fast + 31/31 FULL suite cases green with the `legacy` default;
+  baselines bit-exact across the frame-policy and exact-BULKV commits.
+- native-law comparisons: /MAT/LAW36 vs the MFront twin on the dogbone
+  (identical erosion counts, <0.74% gauge stress).
+
+## Upstream notes packaged (separate from the PR)
+
+- Ismstr=4 engine notice for USER laws (patch sketch + repro):
+  or_test tests/single-element/ismstr4-investigation/README.md.
+- Engine error-exit segfault under OpenMP (repro + fix directions):
+  or_test tests/single-element/nan-probe/UPSTREAM_NOTE.md.
