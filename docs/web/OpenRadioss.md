@@ -119,8 +119,13 @@ cp libraduser_linux64.so ..
 
 Notes:
 
-- `FC` must point to a Fortran compiler (e.g. `gfortran`); `mfront`'s
-  generated Makefiles support `FFLAGS` and `%.f` rules.
+- `FC` must point at a Fortran compiler (e.g. `gfortran`); the
+  generated `Makefile.mfront` falls back to `gfortran` when `FC` is
+  neither set in the environment nor passed to `make`, and supports
+  `FFLAGS` plus `%.f`/`%.f90` rules. `FFLAGS` only receives `-I`
+  include paths: the C++ flags from
+  `tfel-config --cppflags --compiler-flags` (e.g. `-std=c++20`) are
+  never forwarded to the Fortran compiler.
 - The `-DMYREAL8 -DR8` flags (double precision) and the `-fopenmp`
   flag must match the solver build; the SDK script sets them.
 - The `TFELNUMODIS` library is required by the generated behaviour

@@ -136,6 +136,9 @@ namespace mfront {
           res.first = true;
           res.second.first += s.substr(0, s.size() - 4) + ".o ";
         }
+        if (ext == ".f90") {
+          res.second.first += s.substr(0, s.size() - 4) + ".o ";
+        }
       }
       if (s.size() > 2) {
         if ((s.substr(s.size() - 2) == ".c") ||
@@ -233,16 +236,29 @@ namespace mfront {
       << MFrontHeader::getHeader("# ") << "\n";
     m << "export LD_LIBRARY_PATH:=$(PWD):$(LD_LIBRARY_PATH)\n\n";
     // COMPILERS
+    auto compilers_written = false;
     if (env_cc != nullptr) {
       m << "CC := " << env_cc << "\n";
+      compilers_written = true;
     }
     if (env_cxx != nullptr) {
       m << "CXX := " << env_cxx << "\n";
+      compilers_written = true;
     }
     if (env_fc != nullptr) {
       m << "FC := " << env_fc << "\n";
+      compilers_written = true;
+    } else if (!fSources.empty()) {
+      // make predefines FC=f77 (origin 'default'), which is usually not
+      // installed; only replace that built-in, so that an FC given on
+      // the command line or inherited from the environment still wins.
+      // Note that 'FC ?= gfortran' would be a no-op here.
+      m << "ifeq ($(origin FC),default)\n"
+        << "FC := gfortran\n"
+        << "endif\n";
+      compilers_written = true;
     }
-    if ((env_cc != nullptr) || (env_cxx != nullptr) || (env_fc != nullptr)) {
+    if (compilers_written) {
       m << '\n';
     }
     // INCLUDES
@@ -289,8 +305,43 @@ namespace mfront {
         m << "\t     -I" << dir;
       }
     }
-    //
-    m << "\n\n";
+    m << "\n";
+    // Fortran include paths. Only -I entries are forwarded: INCLUDES
+    // also carries the C++ preprocessor and standard flags
+    // (tfel-config --cppflags --compiler-flags, i.e. -DTFEL_ARCH64
+    // -std=c++...), which the Fortran compiler would reject.
+    if (!fSources.empty()) {
+      std::vector<std::string> fincludes;
+      if (inc != nullptr) {
+        fincludes.emplace_back(inc);
+      }
+      fincludes.emplace_back("-I../include");
+      for (const auto& path : o.include_paths) {
+        fincludes.emplace_back("-I" + path);
+      }
+      for (const auto& l : t.libraries) {
+        for (const auto& id : l.include_directories) {
+          if ((tfel::utilities::starts_with(id, "$(shell ")) ||
+              (tfel::utilities::ends_with(id, ")"))) {
+            insert_if(fincludes, "-I\"$(strip " + id + ")\"");
+          } else {
+            insert_if(fincludes, "-I" + id);
+          }
+        }
+      }
+      for (const auto& dir : SearchPathsHandler::getSearchPaths()) {
+        insert_if(fincludes, "-I" + dir);
+      }
+      m << "FINCLUDES := ";
+      for (auto p8 = fincludes.begin(); p8 != fincludes.end();) {
+        m << *p8;
+        if (++p8 != fincludes.end()) {
+          m << " ";
+        }
+      }
+      m << "\n";
+    }
+    m << "\n";
     // LDFLAGS
     if (ldflags != nullptr) {
       m << "LDFLAGS := " << ldflags << '\n';
@@ -359,8 +410,9 @@ namespace mfront {
         m << fflags << " ";
       }
       if (!((o.sys == "win32") || (o.sys == "cygwin"))) {
-        m << " -fPIC $(INCLUDES)";
+        m << "-fPIC ";
       }
+      m << "$(FINCLUDES)";
       m << "\n";
     }
     // sources list

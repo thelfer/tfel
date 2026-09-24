@@ -7,11 +7,12 @@
 # (PLAIDX/SIGYIDX) and the @OpenRadiossMaterialNumber file naming. It
 # also checks that a behaviour can be regenerated in place while a
 # second behaviour claiming the same material number is refused, and
-# that the Kelvin sqrt(2) factor is emitted in double precision. The
-# frame policy is accepted for any behaviour; its transform emission is
-# orthotropic-gated and validated by the external OpenRadioss suite
-# (or_test objective-study), so only generation success is asserted
-# here.
+# that the Kelvin sqrt(2) factor is emitted in double precision. It
+# also checks that the generated Makefile defaults FC and keeps the
+# C++ flags out of the Fortran rules. The frame policy is accepted for
+# any behaviour; its transform emission is orthotropic-gated and
+# validated by the external OpenRadioss suite (or_test
+# objective-study), so only generation success is asserted here.
 #
 # Usage: smoke.sh <mfront-binary> <behaviours-test-dir>
 # Note: the interface enforces ONE behaviour per material number per
@@ -97,5 +98,22 @@ grep -q "IsotropicStandardElasticity-OpenRadioss.hxx" \
 # 8. the sqrt(2) Kelvin factor must be evaluated in double precision
 grep -q "SQRT2  = SQRT(2.D0)" vol-behaviour/src/luser01.f \
   || fail "SQRT2 is not computed in double precision"
+
+# 9. generated Makefile: a usable Fortran toolchain and no C++ flags in
+#    the Fortran flags (FC is unset so that the generator emits its own
+#    default instead of picking up the environment)
+mkdir -p makefile && cp "$SRC_ELASTIC" makefile/beh.mfront
+(cd makefile && unset FC; "$MFRONT" --omake --interface=OpenRadioss \
+     beh.mfront > om.log 2>&1) \
+  || { cat makefile/om.log 2>/dev/null; fail "makefile generation"; }
+MK=makefile/src/Makefile.mfront
+[ -f "$MK" ] || fail "Makefile.mfront not generated"
+grep -q "FC := gfortran" "$MK" || fail "no FC default in Makefile.mfront"
+grep -q "^FINCLUDES :=" "$MK" || fail "no FINCLUDES in Makefile.mfront"
+grep -q "^FFLAGS :=.*FINCLUDES" "$MK" || fail "FFLAGS ignores FINCLUDES"
+if grep -E "^(FFLAGS|FINCLUDES) :=" "$MK" | grep -q -- "-std=c++"; then
+  fail "C++ flags leak into the Fortran flags"
+fi
+grep -q "lecmuser01\.o" "$MK" || fail "Fortran objects missing from Makefile.mfront"
 
 echo "OPENRADIOSS SMOKE PASSED"
