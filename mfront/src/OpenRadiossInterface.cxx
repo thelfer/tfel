@@ -223,6 +223,30 @@ namespace mfront {
                                                      "XY", "XZ", "YZ"};
     return f == Formulation::FINITE_STRAIN ? tensor_names[i]
                                            : stensor_names[i];
+  }
+
+  //! \brief 1-based buffer slot of the (i,j) component of a 3D tensor
+  //! stored in MFront (TFEL) order. TFEL stores 3D tensors
+  //! diagonal-first: [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY] — see
+  //! TFEL/Math/Tensor (tensor::Id returns the three ones first, and
+  //! operator() maps (0,1)->3, (1,0)->4, (0,2)->5, (2,0)->6,
+  //! (1,2)->7, (2,1)->8). NOT row-major.
+  static unsigned tslot(const unsigned i, const unsigned j) {
+    if (i == j) {
+      return i;  // (1,1)->1, (2,2)->2, (3,3)->3
+    }
+    if ((i == 1u) && (j == 2u)) {
+      return 4u;  // XY
+    } else if ((i == 2u) && (j == 1u)) {
+      return 5u;  // YX
+    } else if ((i == 1u) && (j == 3u)) {
+      return 6u;  // XZ
+    } else if ((i == 3u) && (j == 1u)) {
+      return 7u;  // ZX
+    } else if ((i == 2u) && (j == 3u)) {
+      return 8u;  // YZ
+    }
+    return 9u;  // (3,2) ZY
   }  // end of getComponentName
 
   std::string OpenRadiossInterface::getName() { return "OpenRadioss"; }
@@ -1139,33 +1163,60 @@ namespace mfront {
       }
       // rotate the persistent deformation-gradient state variables
       // (single-sided: two-point tensors, spatial side rotates):
-      // F_new(i,k) = sum_j Q(i,j) F_old(j,k) with MFront tensor storage
-      // [XX,XY,XZ; YX,YY,YZ; ZX,ZY,ZZ], i.e. tensor(i,j) lives at
-      // STATEV_BTS(o + 3*(j-1) + i). The product is computed into X33
+      // F_new(i,k) = sum_j Q(i,j) F_old(j,k). MFront 3D tensor storage
+      // is diagonal-first [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY] (TFEL
+      // TFEL/Math/Tensor order — NOT row-major), so tensor(i,j) lives
+      // at STATEV_BTS(o + tslot(i,j)). The statements below are written
+      // out explicitly: the mapping never changes, and the generated
+      // Fortran stays readable. The product is computed into X33
       // before overwriting (in-place would alias).
       for (const auto& fg : fgradients) {
         const auto o = fg.first;  // 0-based offset within the isv array
-        const auto t = [&o](const unsigned i, const unsigned j) {
-          return o + 1u + 3u * (j - 1u) + (i - 1u);
-        };
-        for (unsigned k = 1u; k <= 3u; ++k) {
-          out << "          X33(1," << k << ") =\n"
-              << "     .            Q33(1,1)*STATEV_BTS(" << t(1, k) << ")+\n"
-              << "     .            Q33(1,2)*STATEV_BTS(" << t(2, k) << ")+\n"
-              << "     .            Q33(1,3)*STATEV_BTS(" << t(3, k) << ")\n"
-              << "          X33(2," << k << ") =\n"
-              << "     .            Q33(2,1)*STATEV_BTS(" << t(1, k) << ")+\n"
-              << "     .            Q33(2,2)*STATEV_BTS(" << t(2, k) << ")+\n"
-              << "     .            Q33(2,3)*STATEV_BTS(" << t(3, k) << ")\n"
-              << "          X33(3," << k << ") =\n"
-              << "     .            Q33(3,1)*STATEV_BTS(" << t(1, k) << ")+\n"
-              << "     .            Q33(3,2)*STATEV_BTS(" << t(2, k) << ")+\n"
-              << "     .            Q33(3,3)*STATEV_BTS(" << t(3, k) << ")\n";
-        }
-        for (unsigned j = 0; j != 9u; ++j) {
-          out << "          STATEV_BTS(" << o + 1u + j << ") = X33("
-              << (j % 3u) + 1u << "," << j / 3u + 1u << ")\n";
-        }
+        out << "          X33(1,1) =\n"
+            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 1) << ")+\n"
+            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 1) << ")+\n"
+            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 1) << ")\n"
+            << "          X33(1,2) =\n"
+            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 2) << ")+\n"
+            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 2) << ")+\n"
+            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 2) << ")\n"
+            << "          X33(1,3) =\n"
+            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 3) << ")+\n"
+            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 3) << ")+\n"
+            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 3) << ")\n"
+            << "          X33(2,1) =\n"
+            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 1) << ")+\n"
+            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 1) << ")+\n"
+            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 1) << ")\n"
+            << "          X33(2,2) =\n"
+            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 2) << ")+\n"
+            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 2) << ")+\n"
+            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 2) << ")\n"
+            << "          X33(2,3) =\n"
+            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 3) << ")+\n"
+            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 3) << ")+\n"
+            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 3) << ")\n"
+            << "          X33(3,1) =\n"
+            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 1) << ")+\n"
+            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 1) << ")+\n"
+            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 1) << ")\n"
+            << "          X33(3,2) =\n"
+            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 2) << ")+\n"
+            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 2) << ")+\n"
+            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 2) << ")\n"
+            << "          X33(3,3) =\n"
+            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 3) << ")+\n"
+            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 3) << ")+\n"
+            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 3) << ")\n"
+            << "          STATEV_BTS(" << o + tslot(1, 1) << ") = X33(1,1)\n"
+            << "          STATEV_BTS(" << o + tslot(2, 2) << ") = X33(2,2)\n"
+            << "          STATEV_BTS(" << o + tslot(3, 3) << ") = X33(3,3)\n"
+            << "          STATEV_BTS(" << o + tslot(1, 2) << ") = X33(1,2)\n"
+            << "          STATEV_BTS(" << o + tslot(2, 1) << ") = X33(2,1)\n"
+            << "          STATEV_BTS(" << o + tslot(1, 3) << ") = X33(1,3)\n"
+            << "          STATEV_BTS(" << o + tslot(3, 1) << ") = X33(3,1)\n"
+            << "          STATEV_BTS(" << o + tslot(2, 3) << ") = X33(2,3)\n"
+            << "          STATEV_BTS(" << o + tslot(3, 2) << ") = X33(3,2)\n";
       }
     }
     if (formulation == Formulation::SMALL_STRAIN) {
@@ -1275,19 +1326,20 @@ namespace mfront {
           << "            EPS_BTS(9) = 0.D0\n"
           << "          END IF\n";
       if (frame_objective) {
-        // re-express the previous deformation gradient in the current
-        // local frame: F' = Q F (single-sided, two-point tensor,
-        // spatial side rotates). MFront tensor storage
-        // [XX,XY,XZ; YX,YY,YZ; ZX,ZY,ZZ]: tensor(i,j) at EPS_BTS(3*(j-1)+i).
-        out << "          E33(1,1) = EPS_BTS(1)\n"
-            << "          E33(1,2) = EPS_BTS(4)\n"
-            << "          E33(1,3) = EPS_BTS(7)\n"
-            << "          E33(2,1) = EPS_BTS(2)\n"
-            << "          E33(2,2) = EPS_BTS(5)\n"
-            << "          E33(2,3) = EPS_BTS(8)\n"
-            << "          E33(3,1) = EPS_BTS(3)\n"
-            << "          E33(3,2) = EPS_BTS(6)\n"
-            << "          E33(3,3) = EPS_BTS(9)\n";
+        // re-express the incoming (global) deformation gradient in the
+        // current local frame: F' = Q F (single-sided, two-point
+        // tensor, spatial side rotates). MFront 3D tensor storage is
+        // diagonal-first [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY] — see tslot().
+        // Written out explicitly: the mapping never changes.
+        out << "          E33(1,1) = EPS_BTS(" << tslot(1, 1) << ")\n"
+            << "          E33(1,2) = EPS_BTS(" << tslot(1, 2) << ")\n"
+            << "          E33(1,3) = EPS_BTS(" << tslot(1, 3) << ")\n"
+            << "          E33(2,1) = EPS_BTS(" << tslot(2, 1) << ")\n"
+            << "          E33(2,2) = EPS_BTS(" << tslot(2, 2) << ")\n"
+            << "          E33(2,3) = EPS_BTS(" << tslot(2, 3) << ")\n"
+            << "          E33(3,1) = EPS_BTS(" << tslot(3, 1) << ")\n"
+            << "          E33(3,2) = EPS_BTS(" << tslot(3, 2) << ")\n"
+            << "          E33(3,3) = EPS_BTS(" << tslot(3, 3) << ")\n";
         // X = Q F  (X(i,k) = sum_j Q(i,j) F(j,k))
         for (unsigned i = 1u; i <= 3u; ++i) {
           for (unsigned k = 1u; k <= 3u; ++k) {
@@ -1300,13 +1352,17 @@ namespace mfront {
                 << ")\n";
           }
         }
-        // back to MFront tensor order
-        for (unsigned k = 1u; k <= 3u; ++k) {
-          for (unsigned i = 1u; i <= 3u; ++i) {
-            out << "          EPS_BTS(" << 3u * (k - 1u) + i << ") = X33("
-                << i << "," << k << ")\n";
-          }
-        }
+        // back to MFront tensor order (diagonal-first — see tslot());
+        // written out explicitly: the mapping never changes
+        out << "          EPS_BTS(" << tslot(1, 1) << ") = X33(1,1)\n"
+            << "          EPS_BTS(" << tslot(2, 2) << ") = X33(2,2)\n"
+            << "          EPS_BTS(" << tslot(3, 3) << ") = X33(3,3)\n"
+            << "          EPS_BTS(" << tslot(1, 2) << ") = X33(1,2)\n"
+            << "          EPS_BTS(" << tslot(2, 1) << ") = X33(2,1)\n"
+            << "          EPS_BTS(" << tslot(1, 3) << ") = X33(1,3)\n"
+            << "          EPS_BTS(" << tslot(3, 1) << ") = X33(3,1)\n"
+            << "          EPS_BTS(" << tslot(2, 3) << ") = X33(2,3)\n"
+            << "          EPS_BTS(" << tslot(3, 2) << ") = X33(3,2)\n";
       }
       out << "          EPS_ETS(1) = USERBUF%FPSXX(IDX)\n"
           << "          EPS_ETS(2) = USERBUF%FPSYY(IDX)\n"
