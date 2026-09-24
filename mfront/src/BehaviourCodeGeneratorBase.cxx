@@ -13,6 +13,7 @@
 
 #include <ostream>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include "TFEL/Raise.hxx"
 #include "TFEL/UnicodeSupport/UnicodeSupport.hxx"
@@ -1350,10 +1351,26 @@ namespace mfront {
       first = false;
     }
     os << "\n{}\n\n";
-    // Creating constructor for external interfaces
+    // Creating constructor for external interfaces. Two interfaces
+    // sharing the same generated signature (an interface reusing the
+    // generic-interface machinery declares the very same
+    // `BehaviourData(const mfront::gb::BehaviourData&)` constructor)
+    // would otherwise declare that constructor twice, which does not
+    // compile. Emit each distinct signature once.
+    std::set<std::string> behaviour_data_ctor_signatures;
     for (const auto& i : this->interfaces) {
       if (i.second->isBehaviourConstructorRequired(h, this->bd)) {
-        i.second->writeBehaviourDataConstructor(os, h, this->bd);
+        std::ostringstream bctor;
+        i.second->writeBehaviourDataConstructor(bctor, h, this->bd);
+        const auto text = bctor.str();
+        const auto p =
+            text.find("BehaviourData(const mfront::gb::BehaviourData&");
+        const auto sig =
+            text.substr(p == std::string::npos ? 0u : p);
+        if (!behaviour_data_ctor_signatures.insert(sig).second) {
+          continue;
+        }
+        os << text;
       }
     }
   }  // end of writeBehaviourDataConstructors
@@ -1396,8 +1413,17 @@ namespace mfront {
   void BehaviourCodeGeneratorBase::writeBehaviourDataExport(
       std::ostream& os, const Hypothesis h) const {
     this->checkBehaviourDataFile(os);
+    // interfaces sharing the same emitted text (an interface reusing
+    // the generic-interface machinery) would otherwise export the same
+    // members twice; emit each distinct text once
+    std::set<std::string> exported_texts;
     for (const auto& i : this->interfaces) {
-      i.second->exportMechanicalData(os, h, this->bd);
+      std::ostringstream etext;
+      i.second->exportMechanicalData(etext, h, this->bd);
+      if (!exported_texts.insert(etext.str()).second) {
+        continue;
+      }
+      os << etext.str();
     }
   }
 
@@ -2430,10 +2456,23 @@ namespace mfront {
     os << "\n{\n";
     write_body();
     os << "}\n\n";
-    // constructor specific to interfaces
+    // constructor specific to interfaces (deduplicated, same rationale
+    // as the behaviour-data constructors: interfaces reusing the
+    // generic-interface machinery emit the same signature)
+    std::set<std::string> behaviour_ctor_signatures;
     for (const auto& i : this->interfaces) {
       if (i.second->isBehaviourConstructorRequired(h, this->bd)) {
-        i.second->writeBehaviourConstructorHeader(os, this->bd, h, init);
+        std::ostringstream bhdr;
+        i.second->writeBehaviourConstructorHeader(bhdr, this->bd, h, init);
+        const auto p = bhdr.str().find(
+            this->bd.getClassName()
+            + "(const mfront::gb::BehaviourData&");
+        const auto sig =
+            bhdr.str().substr(p == std::string::npos ? 0u : p);
+        if (!behaviour_ctor_signatures.insert(sig).second) {
+          continue;
+        }
+        os << bhdr.str();
         os << "\n{\n";
         write_body();
         i.second->writeBehaviourConstructorBody(os, this->bd, h);
@@ -5527,10 +5566,22 @@ namespace mfront {
       os << ",\nd" << v.name << "(src.d" << v.name << ")";
     }
     os << "\n{}\n\n";
-    // Creating constructor for external interfaces
+    // Creating constructor for external interfaces (deduplicated:
+    // interfaces reusing the generic-interface machinery emit the very
+    // same `IntegrationData(const mfront::gb::BehaviourData&)`)
+    std::set<std::string> idata_ctor_signatures;
     for (const auto& i : this->interfaces) {
       if (i.second->isBehaviourConstructorRequired(h, this->bd)) {
-        i.second->writeIntegrationDataConstructor(os, h, this->bd);
+        std::ostringstream bctor;
+        i.second->writeIntegrationDataConstructor(bctor, h, this->bd);
+        const auto text = bctor.str();
+        const auto p =
+            text.find("IntegrationData(const mfront::gb::BehaviourData&");
+        const auto sig = text.substr(p == std::string::npos ? 0u : p);
+        if (!idata_ctor_signatures.insert(sig).second) {
+          continue;
+        }
+        os << text;
       }
     }
   }
