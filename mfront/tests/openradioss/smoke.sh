@@ -1,0 +1,71 @@
+#!/bin/bash
+# OpenRadioss interface generation smoke test.
+#
+# Exercises the documented interface keywords at GENERATION time (no
+# solver, no Fortran compiler needed): file production, the volumetric
+# correction policies (VMOD differential), the DPLA/SIGY channel wiring
+# (PLAIDX/SIGYIDX) and the @OpenRadiossMaterialNumber file naming. The
+# frame policy is accepted for any behaviour; its transform emission is
+# orthotropic-gated and validated by the external OpenRadioss suite
+# (or_test objective-study), so only generation success is asserted
+# here.
+#
+# Usage: smoke.sh <mfront-binary> <behaviours-test-dir>
+# Note: the interface enforces ONE behaviour per material number per
+# directory, so every case generates in its own subdirectory.
+set -u
+MFRONT="${1:?usage: smoke.sh <mfront> <behaviours-dir>}"
+BTEST="${2:?usage: smoke.sh <mfront> <behaviours-dir>}"
+W="$(mktemp -d)"
+trap 'rm -rf "$W"' EXIT
+cd "$W" || exit 1
+fail() { echo "OPENRADIOSS SMOKE FAILED: $1"; exit 1; }
+
+SRC_ELASTIC="$BTEST/StandardElasticity/IsotropicStandardElasticity.mfront"
+SRC_PLASTIC="$BTEST/StandardElasticity/IsotropicJ2Plasticity.mfront"
+[ -f "$SRC_ELASTIC" ] || fail "test behaviours not found at $BTEST"
+
+gen() {  # name, law.mfront [, expected-user-file]
+  local expect="${3:-src/luser01.f}"
+  mkdir -p "$1" && cp "$2" "$1/" \
+    && (cd "$1" && "$MFRONT" --interface=OpenRadioss "$(basename "$2")" \
+          > gen.log 2>&1) \
+    && [ -f "$1/$expect" ] \
+    || { cat "$1/gen.log" 2>/dev/null; fail "$1 generation"; }
+}
+
+# 1/2. volumetric correction policies: the runtime switch VMOD selects
+#      the native pressure replacement (1) or the law's own pressure (0)
+cp "$SRC_ELASTIC" beh.mfront
+printf '\n@OpenRadiossVolumetricCorrection[OpenRadioss] behaviour;\n' >> beh.mfront
+gen vol-behaviour beh.mfront
+VMOD=$(grep -oE "VMOD += +[0-9]+" vol-behaviour/src/luser01.f | grep -oE "[0-9]+$")
+[ "$VMOD" = "0" ] || fail "behaviour policy: VMOD=$VMOD (expected 0)"
+cp "$SRC_ELASTIC" nat.mfront
+printf '\n@OpenRadiossVolumetricCorrection[OpenRadioss] native;\n' >> nat.mfront
+gen vol-native nat.mfront
+VMOD=$(grep -oE "VMOD += +[0-9]+" vol-native/src/luser01.f | grep -oE "[0-9]+$")
+[ "$VMOD" = "1" ] || fail "native policy: VMOD=$VMOD (expected 1)"
+
+# 3. plasticity: the DPLA channel is wired (PLAIDX points at the
+#    EquivalentPlasticStrain isv, a positive 1-based slot) and the
+#    yield-stress channel stays idle for this law (SIGYIDX = 0)
+gen plastic "$SRC_PLASTIC"
+PLAIDX=$(grep -oE "PLAIDX += +[0-9]+" plastic/src/luser01.f | grep -oE "[0-9]+$")
+[ -n "$PLAIDX" ] && [ "$PLAIDX" -gt 0 ] \
+  || fail "PLAIDX not wired (EquivalentPlasticStrain channel)"
+SIGYIDX=$(grep -oE "SIGYIDX += +[0-9]+" plastic/src/luser01.f | grep -oE "[0-9]+$")
+[ "$SIGYIDX" = "0" ] || fail "unexpected SIGYIDX=$SIGYIDX"
+
+# 4. material number: USER2 file naming
+cp "$SRC_ELASTIC" num.mfront
+printf '\n@OpenRadiossMaterialNumber[OpenRadioss] 2;\n' >> num.mfront
+gen matnum num.mfront src/luser02.f
+[ -f matnum/src/luser02.f ] || fail "luser02.f not generated (material number)"
+
+# 5. frame policy accepted at generation time
+cp "$SRC_ELASTIC" frame.mfront
+printf '\n@OpenRadiossFramePolicy[OpenRadioss] objective;\n' >> frame.mfront
+gen frame frame.mfront
+
+echo "OPENRADIOSS SMOKE PASSED"

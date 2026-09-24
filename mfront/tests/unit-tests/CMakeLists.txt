@@ -70,3 +70,13 @@ test_mfront(VUMATTest_dp)
 test_mfront(VUMATTest_sp)
 
 test_mfront(OrthotropicAxesConventionTest)
+
+# OpenRadioss interface generation smoke test (generation-only: no
+# solver or Fortran compiler needed). Registered only when the
+# interface is enabled.
+if(HAVE_OPENRADIOSS)
+  add_test(NAME mfront-openradioss-smoke
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/../openradioss/smoke.sh
+            $<TARGET_FILE:mfront>
+            ${PROJECT_SOURCE_DIR}/mfront/tests/behaviours)
+endif(HAVE_OPENRADIOSS)
