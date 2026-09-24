@@ -475,6 +475,17 @@ The behaviour's temperature external state variable is fed with
   Runge-Kutta rk54 ~3x, and a one-pass closed-form return written in
   the `Default` DSL ~1.4x. For native-parity performance, author laws
   in the `Default` DSL with a closed-form return.
+- **Cycle re-entry**: the interface commits its bookkeeping (the
+  self-accumulated strain, the previous deformation gradient, the
+  stored frame, the DPLA increment) at every law call, so a cycle
+  re-executed by the engine at a corrected time step (e.g. a
+  `/DT/BRICK/CST` small-strain switch or a time-step management
+  re-drive) accumulates those increments twice. This mirrors the
+  native laws' own UVAR handling (same hazard), but the
+  self-accumulation makes user laws more sensitive to it. Prefer deck
+  configurations that do not re-drive cycles with user laws, or accept
+  the resulting (typically small) state error; the restart and
+  thread-determinism validations do not exercise a re-drive.
 
 # Debugging and diagnostics
 
