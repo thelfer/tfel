@@ -31,7 +31,7 @@ namespace mfront {
     //! selected by the @OpenRadiossMaterialNumber keyword
     static const char* const materialNumber;
     //! \brief attribute storing the frame policy for orthotropic
-    //! behaviours ('objective', the default, or 'legacy'), selected by
+    //! behaviours ('legacy', the default, or 'objective'), selected by
     //! the @OpenRadiossFramePolicy keyword
     static const char* const framePolicy;
     /*!

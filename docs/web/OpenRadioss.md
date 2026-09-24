@@ -242,8 +242,11 @@ A behaviour may opt out and keep its own compressibility with:
 ~~~~
 
 - `native` (default): the law's hydrostatic stress is replaced by
-  \(-K\,(J-1)\), with \(K\) computed from the elastic properties
-  (Voigt average of the stiffness matrix for orthotropic laws). Use
+  \(-K\,(J-1)\), with \(K\) computed from the elastic properties: the
+  isotropic bulk modulus for isotropic laws, and for orthotropic laws
+  the exact effective bulk modulus
+  \(K = 1/(s_{11}+s_{22}+s_{33}+2(s_{12}+s_{13}+s_{23}))\) read off
+  the inverse compliance matrix. Use
   this for incompressible or nearly incompressible laws and for
   native-parity comparisons of J2-type laws.
 - `behaviour`: the law's own hydrostatic stress is returned as-is.
@@ -272,7 +275,8 @@ brick, continuum-damage laws, softening plasticity — must declare:
 ~~~~
 
 (The same applies to strongly anisotropic compressibility: the `native`
-policy's Voigt-average \(K\) is wrong by orders of magnitude there and
+policy's effective \(K\) misrepresents the material's volumetric
+response there and
 its pressure replacement is unstable; use `behaviour` or no correction.)
 
 # Several user materials in one model: `@OpenRadiossMaterialNumber`

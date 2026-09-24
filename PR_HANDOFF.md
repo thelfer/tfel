@@ -30,8 +30,14 @@ laws for the OpenRadioss explicit solver (issue #734). Highlights:
   `/PROP/TYPE6`: opt-in `objective` frame-objective accumulation
   (stores R in extra UVAR slots, re-expresses stored tensors with
   Q = R_new^T R_old) versus the default `legacy`; the frame is a safe
-  no-op for PROP-less elements (USERBUF R is all zeros). Validated
-  bit-exact for finite-strain laws incl. restart pickup.
+  no-op for PROP-less elements (USERBUF R is all zeros). The tensor
+  component mapping originally used row-major indexing, which scrambles
+  6 of 9 components under TFEL's diagonal-first tensor storage; fixed
+  (index-math simulation over 200 random rotations per site +
+  generated-code inspection) and kept opt-in-experimental: the
+  end-to-end rotating-frame comparison against an independent reference
+  is still open. Validated bit-exact for finite-strain laws incl.
+  restart pickup (identity-frame paths).
 - `@OpenRadiossVolumetricCorrection` — optional volumetric handling:
   `native` (density-based pressure replacement, for native parity of
   J2-type laws) vs `behaviour` (the law's own hydrostatics — required
