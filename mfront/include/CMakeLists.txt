@@ -345,6 +345,10 @@ if(HAVE_ANSYS)
   install_mfront_header(MFront/Ansys AnsysFiniteStrain.hxx)
 endif(HAVE_ANSYS)
 
+if(HAVE_OPENRADIOSS)
+  install_mfront_header(MFront OpenRadiossInterface.hxx)
+endif(HAVE_OPENRADIOSS)
+
 if(HAVE_DIANAFEA)
   install_mfront_header(MFront/DianaFEA DianaFEA.hxx)
   install_mfront_header(MFront/DianaFEA DianaFEAData.hxx)
