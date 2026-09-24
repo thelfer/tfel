@@ -83,3 +83,18 @@ internal measure is not reproducible from the user-law channels; the
   or_test tests/single-element/ismstr4-investigation/README.md.
 - Engine error-exit segfault under OpenMP (repro + fix directions):
   or_test tests/single-element/nan-probe/UPSTREAM_NOTE.md.
+- User-law cycle-table energy accounting: I-ENERGY overcounts EXT-WORK
+  by a growing factor on perfectly stable runs, and the cycle-table
+  ERROR% column is meaningless for user-law runs. Evidence (2026-09):
+  crystal single-brick runs with every driven node BC-fixed and zero
+  mass scaling (MAS.ERR = 0 throughout, constant dt) show I-ENERGY
+  exceeding EXT-WORK by ~19x at cycle 10, growing to ~740x by the end
+  (e.g. crystal_r50 at 50/s: I-ENERGY 0.2171E+06 vs EXT-WORK 2.927E+02
+  at cycle 600); the ERROR% column reads 99.9% throughout. The law's
+  returned stress is verified correct against MTest replays at machine
+  precision, so this is engine-side bookkeeping of the user-law
+  internal energy, not a law/interface error. Practical consequence:
+  suite gates must not use the cycle-table ERROR% as a stability or
+  quality signal for user-law runs — use MAS.ERR = 0 instead. Repro:
+  or_test tests/single-element/crystal-rates (run.sh gate comment) and
+  the metric-convention note in or_test tests/README.md.
