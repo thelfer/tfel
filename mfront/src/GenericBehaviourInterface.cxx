@@ -981,7 +981,11 @@ namespace mfront {
   }  // end of getAPIVersion
 
   std::string GenericBehaviourInterface::getInterfaceName() const {
-    return "Generic";
+    // lower case: this name is used to build the generated file names
+    // (<library>-generic.cxx, <library>-generic.hxx, lib<library>-generic
+    // ...) documented since TFEL 4.1 — interfaces reusing this class
+    // (OpenRadioss) override getInterfaceName() to get their own suffix
+    return "generic";
   }  // end of getInterfaceName
 
   std::pair<bool, GenericBehaviourInterface::tokens_iterator>
