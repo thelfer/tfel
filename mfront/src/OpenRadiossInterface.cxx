@@ -1442,6 +1442,14 @@ namespace mfront {
         << "        IF (SOUNDSP0.GT.0) THEN\n"
         << "          SOUNDSP(IDX) = SOUNDSP0\n"
         << "        ELSE\n"
+        // reference density ON PURPOSE: sqrt(stiffness/RHO0) is what
+        // reproduces the native laws' time-step treatment bit-exactly
+        // (the mfront-vs-native extreme pairs hold cycle parity only
+        // with RHO0; a current-density variant shifts the cycle counts
+        // in both directions and breaks the parity gates). The
+        // theoretical non-conservatism under compression is an open
+        // upstream question about the engine's own sound-speed
+        // treatment.
         << "          SOUNDSP(IDX) = SQRT(ALONG/RHO0)\n"
         << "        END IF\n"
         // the interface exposes no viscous-strength channel: the
