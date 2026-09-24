@@ -126,8 +126,9 @@
  * - an incompressible (or nearly incompressible) hyperelastic law is
  *   unaffected in practice: the correction provides the pressure that
  *   the law deliberately does not return;
- * - the bulk modulus used is the effective (Voigt-average) modulus
- *   for orthotropic laws and the law's K for isotropic laws.
+ * - the bulk modulus used is the exact effective modulus
+ *   (inverse compliance sum) for orthotropic laws and the law's K
+ *   for isotropic laws.
  * Removing this override for finite strain behaviours would deviate
  * from the native volumetric treatment and is a possible future
  * option (behaviour-driven pressure), but is not implemented today.
@@ -213,18 +214,6 @@ namespace mfront {
            (frame_objective ? TensorSize : 0u);
   }  // end of getExtraUVARCount
 
-  //! \brief component names for debug printing, following MFront's storage
-  //! order
-  static const char* getComponentName(const Formulation f, const unsigned i) {
-    static const char* tensor_names[TensorSize] = {"11", "22", "33",
-                                                   "12", "21", "13",
-                                                   "31", "23", "32"};
-    static const char* stensor_names[StensorSize] = {"XX", "YY", "ZZ",
-                                                     "XY", "XZ", "YZ"};
-    return f == Formulation::FINITE_STRAIN ? tensor_names[i]
-                                           : stensor_names[i];
-  }
-
   //! \brief 1-based buffer slot of the (i,j) component of a 3D tensor
   //! stored in MFront (TFEL) order. TFEL stores 3D tensors
   //! diagonal-first: [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY] — see
@@ -247,7 +236,7 @@ namespace mfront {
       return 8u;  // YZ
     }
     return 9u;  // (3,2) ZY
-  }  // end of getComponentName
+  }  // end of tslot
 
   std::string OpenRadiossInterface::getName() { return "OpenRadioss"; }
 
@@ -903,9 +892,12 @@ namespace mfront {
         << "     .    ORDET, ORNUM, ORDEN,\n"
         << "     .    R9N(9), R9P(9), Q33(3,3), E33(3,3), X33(3,3),\n"
         << "     .    RNUM\n"
-        << "      INTEGER DEBUG, J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX, II, KK\n"
+        << "      INTEGER J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX, II, KK\n"
         << "      LOGICAL FPSCHK\n"
         << "      LOGICAL TEMPCHK\n"
+        << "      LOGICAL ORWARN\n"
+        << "      SAVE ORWARN\n"
+        << "      DATA ORWARN /.TRUE./\n"
         // C-interface to the C++ wrapper. The bind name is numbered
         // like the files, so that several behaviours coexist in one
         // dynamic user library.
@@ -938,7 +930,6 @@ namespace mfront {
         << "         real(kind=c_double), intent(in), value :: dt\n"
         << "         end subroutine mfront_luser" << mnum << "_wrapper\n"
         << "      end interface\n"
-        << "      DEBUG  = 0\n"
         << "      PLAIDX = " << plaidx << "\n"
         << "      BRKIDX = " << brkidx << "\n"
         << "      DMGIDX = " << dmgidx << "\n"
@@ -964,12 +955,12 @@ namespace mfront {
       // orthotropic strain-based laws: the engine's volumetric
       // correction replaces the hydrostatic part of the returned
       // stress with K*(1-RHO/RHO0), matching the native laws. Use
-      // the effective (Voigt-average) bulk modulus of the
-      // orthotropic stiffness matrix:
-      //   K_eff = (C11+C22+C33+2*(C12+C13+C23))/9,  C = inv(S)
-      // with S the compliance built from the engineering constants.
-      // The Cij terms are the cofactors of S (entries of inv(S));
-      // careful with the signs: e.g. C12 = S23*S13 - S12*S33.
+      // the exact effective bulk modulus of the orthotropic
+      // stiffness matrix:
+      //   K_eff = 1/(S11+S22+S33+2*(S12+S13+S23)),  S = inv(C)
+      // with S the compliance built from the engineering constants
+      // (the former Voigt average of C overestimates K by orders of
+      // magnitude for strongly anisotropic materials).
       const auto OE1 = quantity({"YoungModulus1", "E1"});
       const auto OE2 = quantity({"YoungModulus2", "E2"});
       const auto OE3 = quantity({"YoungModulus3", "E3"});
@@ -994,32 +985,43 @@ namespace mfront {
             << "     .      + ORS13*(ORS12*ORS23-ORS22*ORS13)\n"
             << "      ORDEN = ORS11+ORS22+ORS33\n"
             << "     .      + 2.D0*(ORS12+ORS13+ORS23)\n"
+            // the orthotropic-quality warnings are guarded by ORWARN
+            // (a SAVE variable) so they print once per task, not once
+            // per cycle
             << "      IF (ORDEN.GT.0.D0) THEN\n"
             << "        BULKV = 1.D0/ORDEN\n"
             << "      ELSE\n"
             << "        BULKV = 0.D0\n"
+            << "        IF (ORWARN) THEN\n"
             << "        WRITE(6,*)' ** WARNING : singular compliance'\n"
             << "        WRITE(6,*)'    matrix (zero determinant),'\n"
             << "        WRITE(6,*)'    no effective bulk modulus for'\n"
             << "        WRITE(6,*)'    the volumetric correction'\n"
             << "        WRITE(6,*)'    (BULKV = 0).'\n"
+            << "        END IF\n"
             << "      END IF\n"
             << "      IF (BULKV.LE.0.D0) THEN\n"
+            << "        IF (ORWARN) THEN\n"
             << "        WRITE(6,*)' ** WARNING : non-positive effective'\n"
             << "        WRITE(6,*)'    bulk modulus (BULKV =',BULKV,\n"
             << "     .     '), the volumetric'\n"
             << "        WRITE(6,*)'    correction will be wrong.'\n"
+            << "        ORWARN = .FALSE.\n"
+            << "        END IF\n"
             << "      END IF\n";
       } else {
         // luser01.f has no IOUT unit: warnings go to the standard
         // output (unit 6), as the engine does in its own routines.
-        out << "      WRITE(6,*)' ** WARNING : orthotropic behaviour"
+        out << "      IF (ORWARN) THEN\n"
+            << "      WRITE(6,*)' ** WARNING : orthotropic behaviour"
                " without'\n"
             << "      WRITE(6,*)'    YoungModulus1/2/3 and"
                " PoissonRatio12/23/13,'\n"
             << "      WRITE(6,*)'    no effective bulk modulus for the"
                " volumetric'\n"
-            << "      WRITE(6,*)'    correction (BULKV = 0).'\n";
+            << "      WRITE(6,*)'    correction (BULKV = 0).'\n"
+            << "      ORWARN = .FALSE.\n"
+            << "      END IF\n";
       }
     }
     // longitudinal stiffness for the sound speed
@@ -1097,7 +1099,7 @@ namespace mfront {
           << "          R9N(2) = USERBUF%R12(IDX)\n"
           << "          R9N(3) = USERBUF%R13(IDX)\n"
           << "          R9N(4) = USERBUF%R21(IDX)\n"
-          << "          R9N(4+1) = USERBUF%R22(IDX)\n"
+          << "          R9N(5) = USERBUF%R22(IDX)\n"
           << "          R9N(6) = USERBUF%R23(IDX)\n"
           << "          R9N(7) = USERBUF%R31(IDX)\n"
           << "          R9N(8) = USERBUF%R32(IDX)\n"
@@ -1444,6 +1446,9 @@ namespace mfront {
         // wave speed (hence the stable time step) under compression
         << "          SOUNDSP(IDX) = SQRT(ALONG/MAX(RHO(IDX),1.D-20))\n"
         << "        END IF\n"
+        // the interface exposes no viscous-strength channel: the
+        // engine's VISCMAX stays zero (no artificial-viscosity
+        // contribution from the user law to the time-step heuristics)
         << "        VISCMAX(IDX) = 0.0\n";
     if (has_pla) {
       // incremental + accumulated plastic strain (failure-model and HEPH
@@ -1492,26 +1497,9 @@ namespace mfront {
           << "          UVAR(IDX,J) = STATEV_ETS(J)\n"
           << "        END DO\n";
     }
-    // debug printing
-    if (gsize > 0) {
-      out << "      IF (DEBUG.EQ.1) THEN\n"
-          << "        PRINT *,'ELEMENT: ',IDX\n"
-          << "        PRINT *,'  SIG_IN: ',SIG_BTS(1),SIG_BTS(2),\n"
-          << "     .    SIG_BTS(3),SIG_BTS(4),SIG_BTS(5),SIG_BTS(6)\n";
-      for (unsigned i = 0; i != gsize; ++i) {
-        out << "        PRINT *,'  G_IN(" << getComponentName(formulation, i)
-            << ")=',EPS_BTS(" << i + 1 << ")\n";
-      }
-      for (unsigned i = 0; i != gsize; ++i) {
-        out << "        PRINT *,'  G_OUT("
-            << getComponentName(formulation, i) << ")=',EPS_ETS(" << i + 1
-            << ")\n";
-      }
-      out << "        PRINT *,'  SIG_OUT: ',SIG_ETS(1),SIG_ETS(2),\n"
-          << "     .    SIG_ETS(3),SIG_ETS(4),SIG_ETS(5),SIG_ETS(6)\n"
-          << "        PRINT *,'  SOUNDSP: ',SOUNDSP(IDX)\n"
-          << "      ENDIF\n";
-    }
+    // (the Fortran-side DEBUG dump was removed: it was unreachable
+    // (DEBUG hardcoded to 0) and superseded by the C++-side
+    // -DMFRONT_OR_DEBUG dump, which is the documented mechanism)
     out << "      END DO\n"
         << "      RETURN\n"
         << "      END\n";

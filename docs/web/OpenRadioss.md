@@ -186,7 +186,13 @@ automatically from the elastic properties:
   conservative choice as the native orthotropic laws).
 
 A purely deviatoric hyperelastic law without any volumetric property
-falls back on three times the shear modulus, with a warning. If no
+falls back on three times the shear modulus (for the initial
+stiffness / wave speed), with a warning. Note that the effective bulk
+modulus handed to the `native` volumetric correction then defaults to
+the shear modulus \(G\) — an arbitrary choice for a law with no
+volumetric stiffness; such laws should use the `behaviour` correction
+policy (or no correction) so their pressure is not silently built
+from \(G\). If no
 elastic property can be found at all, the generation fails for
 small strain behaviours (the wave speed is mandatory) and falls back
 on a zero stiffness with a warning for finite strain behaviours.
@@ -412,6 +418,10 @@ State variables drive the failure-model data and element deletion:
 - `Broken` (non-zero): the element is deleted (`OFF = 0`) with a
   message on the engine output.
 - `Damage` (reaches 1): the element is deleted (`OFF = 0`).
+
+The two deletion channels are mutually exclusive: if a law declares
+both `Broken` and `Damage`, only the `Broken` channel is wired and the
+`Damage` criterion is silently ignored — declare at most one of them.
 
 Radioss failure models (`/FAIL/...`) can be attached to the material
 as usual; they consume the `DPLA`/`SIGY` data above.
