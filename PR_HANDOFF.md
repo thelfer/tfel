@@ -71,17 +71,38 @@ orthotropic laws under a rotating /PROP/TYPE6 frame, the native law's
 internal measure is not reproducible from the user-law channels; the
 `objective` policy remains opt-in-experimental.
 
+## Repo-level smoke test (part of the PR)
+
+`mfront/tests/openradioss/smoke.sh` (registered as
+`mfront-openradioss-smoke` under `HAVE_OPENRADIOSS`, runs in ~0.3 s,
+generation-only): volumetric-correction policies (VMOD 0/1
+differential), the DPLA/SIGY channel wiring (PLAIDX>0 for the J2 law,
+SIGYIDX=0), `@OpenRadiossMaterialNumber` file naming (luser02.f) and
+frame-policy acceptance. Gives upstream reviewers something runnable
+in-repo; the full behavioural validation lives in the external suite.
+
 ## Validation evidence (external suite, or_test)
 
 - crystal plasticity: single-brick suite (FCC/BCC duality 0.1%),
   tet10 dogbone Schmid ratio 1.540, structured-hexa bar 1.529
   (ideal 1.5), 8-grain polycrystal RVE, MTest replays at machine
   precision for FCC/BCC/HCP/Huang + the LAW36 twin and a damage law
-  (both bit-exact through the engine's accepted states).
-- 23/23 fast + 31/31 FULL suite cases green with the `legacy` default;
-  baselines bit-exact across the frame-policy and exact-BULKV commits.
+  (both bit-exact through the engine's accepted states); the
+  rate-sweep extremes (50/s, 500/s) replay at machine precision too
+  (~1e-13), proving the measured rate dependence is law physics.
+- 29/29 fast suite gates green (with per-gate exit-code enforcement,
+  inline baseline drift checking, a deck BC audit, a script
+  path-reference audit incl. hardcoded-path and frame-glob
+  detectors); baseline bit-exact across the frame-policy and
+  exact-BULKV commits.
 - native-law comparisons: /MAT/LAW36 vs the MFront twin on the dogbone
   (identical erosion counts, <0.74% gauge stress).
+- sound speed: the sqrt(stiffness/RHO0) fallback reproduces the native
+  time-step treatment bit-exactly (mfront-vs-native extreme pairs hold
+  cycle parity only with the reference density — a current-density
+  variant shifts cycle counts in both directions and breaks parity;
+  the theoretical non-conservatism under compression is an open
+  upstream question about the engine's own sound-speed treatment).
 
 ## Upstream notes packaged (separate from the PR)
 
