@@ -1001,7 +1001,7 @@ namespace mfront {
         << "      BRKIDX = " << brkidx << "\n"
         << "      DMGIDX = " << dmgidx << "\n"
         << "      SIGYIDX = " << sigyidx << "\n"
-        << "      SQRT2  = SQRT(2.0)\n"
+        << "      SQRT2  = SQRT(2.D0)\n"
         << "      THIRD  = 1.D0/3.D0\n"
         << "      ONE    = 1.D0\n"
         << "      BULKV  = 0.D0\n"

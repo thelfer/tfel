@@ -6,7 +6,8 @@
 # correction policies (VMOD differential), the DPLA/SIGY channel wiring
 # (PLAIDX/SIGYIDX) and the @OpenRadiossMaterialNumber file naming. It
 # also checks that a behaviour can be regenerated in place while a
-# second behaviour claiming the same material number is refused. The
+# second behaviour claiming the same material number is refused, and
+# that the Kelvin sqrt(2) factor is emitted in double precision. The
 # frame policy is accepted for any behaviour; its transform emission is
 # orthotropic-gated and validated by the external OpenRadioss suite
 # (or_test objective-study), so only generation success is asserted
@@ -92,5 +93,9 @@ fi
 grep -q "IsotropicStandardElasticity-OpenRadioss.hxx" \
   vol-behaviour/src/luser01-interface.cxx \
   || fail "refused generation overwrote the other behaviour's wrapper"
+
+# 8. the sqrt(2) Kelvin factor must be evaluated in double precision
+grep -q "SQRT2  = SQRT(2.D0)" vol-behaviour/src/luser01.f \
+  || fail "SQRT2 is not computed in double precision"
 
 echo "OPENRADIOSS SMOKE PASSED"
