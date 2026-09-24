@@ -1440,7 +1440,9 @@ namespace mfront {
         << "        IF (SOUNDSP0.GT.0) THEN\n"
         << "          SOUNDSP(IDX) = SOUNDSP0\n"
         << "        ELSE\n"
-        << "          SOUNDSP(IDX) = SQRT(ALONG/RHO0)\n"
+        // current density: sqrt(stiffness/rho0) would overestimate the
+        // wave speed (hence the stable time step) under compression
+        << "          SOUNDSP(IDX) = SQRT(ALONG/MAX(RHO(IDX),1.D-20))\n"
         << "        END IF\n"
         << "        VISCMAX(IDX) = 0.0\n";
     if (has_pla) {
