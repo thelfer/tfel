@@ -238,6 +238,82 @@ namespace mfront {
     return 9u;  // (3,2) ZY
   }  // end of tslot
 
+  /*!
+   * \brief check that the sources generated for a given material number
+   * belong to the behaviour about to be generated before they are
+   * overwritten.
+   *
+   * The generated wrapper embeds the include of the behaviour-specific
+   * header, which identifies its owner. Two behaviours sharing a material
+   * number would silently overwrite each other's sources, so that case
+   * must be reported; regenerating the *same* behaviour in place (the
+   * normal edit/regenerate loop) must be allowed.
+   * \param[in] mnum: zero-padded material number
+   * \param[in] lecmuser_f: name of the generated starter source
+   * \param[in] luser_f: name of the generated engine source
+   * \param[in] interface_name: name of this interface, used to locate the
+   * behaviour-specific include among the generic ones
+   * \param[in] expected_header: behaviour-specific header included by the
+   * wrapper of the behaviour being generated
+   */
+  static void checkGeneratedSourcesOwnership(const std::string& mnum,
+                                             const std::string& lecmuser_f,
+                                             const std::string& luser_f,
+                                             const std::string& interface_name,
+                                             const std::string& expected_header) {
+    const auto wrapper_f = "src/luser" + mnum + "-interface.cxx";
+    auto wrapper = std::ifstream(wrapper_f);
+    if (!wrapper) {
+      // no wrapper: the sources can't be attributed to a behaviour, so
+      // they may only be leftovers of an interrupted generation
+      for (const auto& f2check : {lecmuser_f, luser_f}) {
+        if (std::ifstream("src/" + f2check)) {
+          tfel::raise(
+              "file 'src/" + f2check + "' exists but '" + wrapper_f +
+              "' does not: the previous generation in this directory was "
+              "interrupted. Remove 'src/" + f2check +
+              "' and run mfront again.");
+        }
+      }
+      return;
+    }
+    const auto include_prefix =
+        std::string("#include \"MFront/GenericBehaviour/");
+    const auto expected = include_prefix + expected_header + "\"";
+    // the wrapper also includes generic headers such as
+    // MFront/GenericBehaviour/BehaviourData.hxx: only the include of the
+    // behaviour-specific header identifies the owner
+    const auto interface_suffix = "-" + interface_name + ".hxx\"";
+    const auto is_owner_include = [&include_prefix, &interface_suffix](
+                                      const std::string& l) {
+      return (l.compare(0, include_prefix.size(), include_prefix) == 0) &&
+             (l.size() >= include_prefix.size() + interface_suffix.size()) &&
+             (l.compare(l.size() - interface_suffix.size(),
+                        interface_suffix.size(), interface_suffix) == 0);
+    };
+    auto line = std::string{};
+    auto owner = std::string{};
+    while (std::getline(wrapper, line)) {
+      if (line == expected) {
+        // same behaviour: regenerating in place is expected
+        return;
+      }
+      if (owner.empty() && is_owner_include(line)) {
+        owner = line.substr(include_prefix.size(),
+                            line.size() - include_prefix.size() - 1u);
+      }
+    }
+    tfel::raise(
+        "material number " + mnum +
+        " has already been generated in this directory for another "
+        "behaviour: the existing sources were generated for '" +
+        (owner.empty() ? std::string("an unknown behaviour") : owner) +
+        "' while this behaviour expects '" + expected_header +
+        "'. Material numbers must be unique within a library: either give "
+        "this behaviour another number (@OpenRadiossMaterialNumber) or "
+        "generate it in a dedicated directory.");
+  }  // end of checkGeneratedSourcesOwnership
+
   std::string OpenRadiossInterface::getName() { return "OpenRadioss"; }
 
   const char* const OpenRadiossInterface::volumetricCorrectionPolicy =
@@ -476,6 +552,13 @@ namespace mfront {
     const auto mnum = getMaterialNumberString(bd);
     const auto lecmuser_f = "lecmuser" + mnum + ".f";
     const auto luser_f = "luser" + mnum + ".f";
+    // Fail on a material number already owned by another behaviour
+    // BEFORE the generic sources are rewritten, so that a refused
+    // generation leaves the sources of that other behaviour intact.
+    const auto interface_name = this->getInterfaceName();
+    checkGeneratedSourcesOwnership(
+        mnum, lecmuser_f, luser_f, interface_name,
+        bd.getLibrary() + bd.getClassName() + "-" + interface_name + ".hxx");
 
     GenericBehaviourInterface::endTreatment(bd, fd);
 
@@ -599,24 +682,8 @@ namespace mfront {
     // ============================================================
     // lecmuserNN.f: starter routine (reads material parameters)
     // ============================================================
-    // If the target files already exist, another behaviour declaring
-    // the same material number was generated in this directory: two
-    // behaviours with the same number would silently overwrite each
-    // other's sources (and the linker would only see duplicate
-    // symbols if the generations were kept apart). Fail early with an
-    // explicit message instead.
-    for (const auto f2check : {lecmuser_f, luser_f}) {
-      std::ifstream test("src/" + f2check);
-      if (test) {
-        tfel::raise(
-            "file 'src/" + f2check + "' already exists: another behaviour " +
-            "declaring the same material number (" + mnum + ") has " +
-            "already been generated in this directory. Material numbers " +
-            "must be unique within a library: either give this behaviour " +
-            "another number (@OpenRadiossMaterialNumber) or generate it " +
-            "in a dedicated directory.");
-      }
-    }
+    // The material number has already been checked against the sources
+    // generated by a previous run (checkGeneratedSourcesOwnership).
     auto out = std::ofstream("src/" + lecmuser_f);
     if (!out) {
       tfel::raise("could not open file 'src/" + lecmuser_f + "'");

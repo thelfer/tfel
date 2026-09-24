@@ -4,7 +4,9 @@
 # Exercises the documented interface keywords at GENERATION time (no
 # solver, no Fortran compiler needed): file production, the volumetric
 # correction policies (VMOD differential), the DPLA/SIGY channel wiring
-# (PLAIDX/SIGYIDX) and the @OpenRadiossMaterialNumber file naming. The
+# (PLAIDX/SIGYIDX) and the @OpenRadiossMaterialNumber file naming. It
+# also checks that a behaviour can be regenerated in place while a
+# second behaviour claiming the same material number is refused. The
 # frame policy is accepted for any behaviour; its transform emission is
 # orthotropic-gated and validated by the external OpenRadioss suite
 # (or_test objective-study), so only generation success is asserted
@@ -67,5 +69,28 @@ gen matnum num.mfront src/luser02.f
 cp "$SRC_ELASTIC" frame.mfront
 printf '\n@OpenRadiossFramePolicy[OpenRadioss] objective;\n' >> frame.mfront
 gen frame frame.mfront
+
+# 6. regenerating the same behaviour in place must succeed (the normal
+#    edit/regenerate loop): the sources already present belong to this
+#    behaviour, so they are rewritten rather than refused
+(cd vol-behaviour && "$MFRONT" --interface=OpenRadioss beh.mfront \
+     > regen.log 2>&1) \
+  || { cat vol-behaviour/regen.log 2>/dev/null; \
+       fail "regeneration of the same behaviour"; }
+[ -f vol-behaviour/src/luser01.f ] || fail "regeneration dropped luser01.f"
+
+# 7. a DIFFERENT behaviour claiming the same material number must still
+#    be refused, without touching the sources of the first one
+cp "$SRC_PLASTIC" vol-behaviour/clash.mfront
+printf '\n@OpenRadiossMaterialNumber[OpenRadioss] 1;\n' >> \
+  vol-behaviour/clash.mfront
+if (cd vol-behaviour && "$MFRONT" --interface=OpenRadioss clash.mfront \
+      > clash.log 2>&1); then
+  cat vol-behaviour/clash.log 2>/dev/null
+  fail "material number conflict not detected"
+fi
+grep -q "IsotropicStandardElasticity-OpenRadioss.hxx" \
+  vol-behaviour/src/luser01-interface.cxx \
+  || fail "refused generation overwrote the other behaviour's wrapper"
 
 echo "OPENRADIOSS SMOKE PASSED"
