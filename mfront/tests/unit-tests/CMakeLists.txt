@@ -73,10 +73,17 @@ test_mfront(OrthotropicAxesConventionTest)
 
 # OpenRadioss interface generation smoke test (generation-only: no
 # solver or Fortran compiler needed). Registered only when the
-# interface is enabled.
+# interface is enabled. It is a shell script, so it is only registered
+# where bash is available; like the other tests it must be reachable
+# from the `check` target, which would otherwise build nothing for it.
 if(HAVE_OPENRADIOSS)
-  add_test(NAME mfront-openradioss-smoke
-    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/../openradioss/smoke.sh
-            $<TARGET_FILE:mfront>
-            ${PROJECT_SOURCE_DIR}/mfront/tests/behaviours)
+  find_program(MFRONT_BASH_EXECUTABLE bash)
+  if(MFRONT_BASH_EXECUTABLE)
+    add_test(NAME mfront-openradioss-smoke
+      COMMAND ${MFRONT_BASH_EXECUTABLE}
+              ${CMAKE_CURRENT_SOURCE_DIR}/../openradioss/smoke.sh
+              $<TARGET_FILE:mfront>
+              ${PROJECT_SOURCE_DIR}/mfront/tests/behaviours)
+    add_dependencies(check mfront)
+  endif(MFRONT_BASH_EXECUTABLE)
 endif(HAVE_OPENRADIOSS)
