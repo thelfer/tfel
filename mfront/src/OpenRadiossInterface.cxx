@@ -153,15 +153,11 @@
  */
 
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <fstream>
-#include <iostream>
 #include <string>
 
 #include "TFEL/Raise.hxx"
-#include "TFEL/Glossary/Glossary.hxx"
-#include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "MFront/TargetsDescription.hxx"
 #include "MFront/LibraryDescription.hxx"
 #include "MFront/MFrontWarningMode.hxx"
@@ -238,6 +234,32 @@ namespace mfront {
     return 9u;  // (3,2) ZY
   }  // end of tslot
 
+  // The names of the generated sources and the symbol they export are
+  // composed in several places (the ownership check, the build targets,
+  // the emitters and the Fortran bind(C) clause). They are gathered
+  // here so that renaming one of them cannot desynchronise the build
+  // from the emitted code.
+
+  //! \brief name of the generated starter source (`lecmuserNN.f`)
+  static std::string lecmuserFileName(const std::string& mnum) {
+    return "lecmuser" + mnum + ".f";
+  }  // end of lecmuserFileName
+
+  //! \brief name of the generated engine source (`luserNN.f`)
+  static std::string luserFileName(const std::string& mnum) {
+    return "luser" + mnum + ".f";
+  }  // end of luserFileName
+
+  //! \brief name of the generated C++ wrapper (`luserNN-interface.cxx`)
+  static std::string wrapperFileName(const std::string& mnum) {
+    return "luser" + mnum + "-interface.cxx";
+  }  // end of wrapperFileName
+
+  //! \brief symbol shared by the Fortran wrapper and its C++ definition
+  static std::string wrapperSymbol(const std::string& mnum) {
+    return "openradioss_luser" + mnum + "_interface";
+  }  // end of wrapperSymbol
+
   /*!
    * \brief check that the sources generated for a given material number
    * belong to the behaviour about to be generated before they are
@@ -261,7 +283,7 @@ namespace mfront {
                                              const std::string& luser_f,
                                              const std::string& interface_name,
                                              const std::string& expected_header) {
-    const auto wrapper_f = "src/luser" + mnum + "-interface.cxx";
+    const auto wrapper_f = "src/" + wrapperFileName(mnum);
     auto wrapper = std::ifstream(wrapper_f);
     if (!wrapper) {
       // no wrapper: the sources can't be attributed to a behaviour, so
@@ -347,13 +369,11 @@ namespace mfront {
 
   std::string OpenRadiossInterface::getLibraryName(
       const BehaviourDescription& bd) const {
-    if (bd.getLibrary().empty()) {
-      if (!bd.getMaterialName().empty()) {
-        return bd.getMaterialName() + "-" + this->getInterfaceName();
-      }
+    // same as the generic interface, except for the last-resort name
+    if ((bd.getLibrary().empty()) && (bd.getMaterialName().empty())) {
       return "OpenRadiossBehaviour";
     }
-    return bd.getLibrary() + "-" + this->getInterfaceName();
+    return GenericBehaviourInterface::getLibraryName(bd);
   }  // end of getLibraryName
 
   void OpenRadiossInterface::getTargetsDescription(
@@ -362,9 +382,9 @@ namespace mfront {
     const auto lib = this->getLibraryName(bd);
     auto& l = td.getLibrary(lib);
     const auto mnum = getMaterialNumberString(bd);
-    insert_if(l.sources, "lecmuser" + mnum + ".f");
-    insert_if(l.sources, "luser" + mnum + ".f");
-    insert_if(l.sources, "luser" + mnum + "-interface.cxx");
+    insert_if(l.sources, lecmuserFileName(mnum));
+    insert_if(l.sources, luserFileName(mnum));
+    insert_if(l.sources, wrapperFileName(mnum));
   }  // end of getTargetsDescription
 
   std::pair<bool, OpenRadiossInterface::tokens_iterator>
@@ -550,8 +570,8 @@ namespace mfront {
     // behaviours can be linked into a single dynamic user library and
     // selected independently through the /MAT/USER1i cards.
     const auto mnum = getMaterialNumberString(bd);
-    const auto lecmuser_f = "lecmuser" + mnum + ".f";
-    const auto luser_f = "luser" + mnum + ".f";
+    const auto lecmuser_f = lecmuserFileName(mnum);
+    const auto luser_f = luserFileName(mnum);
     // Fail on a material number already owned by another behaviour
     // BEFORE the generic sources are rewritten, so that a refused
     // generation leaves the sources of that other behaviour intact.
@@ -627,22 +647,14 @@ namespace mfront {
                                             const char*> names) -> int {
       const auto& pv = d.getPersistentVariables();
       for (const auto n : names) {
-        const auto ns = std::string{n};
-        for (const auto& v : pv) {
-          if ((v.hasGlossaryName() && v.getExternalName() == ns) ||
-              (v.hasEntryName() && v.getExternalName() == ns)) {
-            const auto o =
-                mfront::getOffset(pv, v.name).getValueForModellingHypothesis(h);
-            return static_cast<int>(o) + 1;
-          }
-        }
-        for (const auto& v : pv) {
-          if ((!v.hasGlossaryName()) && (!v.hasEntryName()) &&
-              (v.name == ns)) {
-            const auto o =
-                mfront::getOffset(pv, v.name).getValueForModellingHypothesis(h);
-            return static_cast<int>(o) + 1;
-          }
+        // findByExternalName resolves the glossary name, else the entry
+        // name, else the variable name itself: the one lookup that
+        // covers all three cases
+        const auto p = findByExternalName(pv, n);
+        if (p != pv.end()) {
+          const auto o =
+              mfront::getOffset(pv, p->name).getValueForModellingHypothesis(h);
+          return static_cast<int>(o) + 1;
         }
       }
       return 0;
@@ -744,12 +756,6 @@ namespace mfront {
     // explicitly.
     out << "      NFUNC = 0\n";
     // --- initial stiffness (STIFINT) and wave speed (ALONG)
-    const auto to_lower = [](std::string s) {
-      for (auto& c : s) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      }
-      return s;
-    };
     // exact external-name lookup (glossary > entry > variable name)
     const auto get_uparam_index = [&mprops, &h](const std::string& n) {
       for (const auto& mp : mprops.first) {
@@ -763,13 +769,12 @@ namespace mfront {
     };
     // case-insensitive lookup on the raw variable name, used when the
     // variable has no glossary or entry name (e.g. 'K' for BulkModulus)
-    const auto get_uparam_index_by_name = [&mprops, &h,
-                                           &to_lower](const std::string& n) {
+    const auto get_uparam_index_by_name = [&mprops, &h](const std::string& n) {
       for (const auto& mp : mprops.first) {
         if (mp.hasGlossaryName() || mp.hasEntryName()) {
           continue;
         }
-        if (to_lower(mp.name) == to_lower(n)) {
+        if (makeLowerCase(mp.name) == makeLowerCase(n)) {
           auto o = mp.offset;
           o -= mprops.second;
           return static_cast<int>(o.getValueForModellingHypothesis(h)) + 1;
@@ -777,7 +782,7 @@ namespace mfront {
       }
       return -1;
     };
-    const auto get_numeric_value = [&d, &to_lower, &findByExternalName_ =
+    const auto get_numeric_value = [&d, &findByExternalName_ =
                                         findByExternalName](
                                        const std::string& n, double& v) {
       const auto& ps = d.getParameters();
@@ -785,10 +790,9 @@ namespace mfront {
       if (p == ps.end()) {
         // fall back on the raw parameter name (case-insensitive), only
         // if the parameter has no glossary or entry name
-        p = std::find_if(ps.begin(), ps.end(), [&n, &to_lower](
-                                                   const VariableDescription& p) {
+        p = std::find_if(ps.begin(), ps.end(), [&n](const VariableDescription& p) {
           return (!p.hasGlossaryName()) && (!p.hasEntryName()) &&
-                 (to_lower(p.name) == to_lower(n));
+                 (makeLowerCase(p.name) == makeLowerCase(n));
         });
         if (p == ps.end()) {
           return false;
@@ -956,7 +960,7 @@ namespace mfront {
         << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
         << "     .    PMU, SL, THIRD, ONE, FSUM, BULKV, VMOD,\n"
         << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
-        << "     .    ORDET, ORNUM, ORDEN,\n"
+        << "     .    ORDET, ORDEN,\n"
         << "     .    R9N(9), R9P(9), Q33(3,3), E33(3,3), X33(3,3),\n"
         << "     .    RNUM\n"
         << "      INTEGER J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX, II, KK\n"
@@ -973,8 +977,7 @@ namespace mfront {
         << "     .         sig_ets, soundsp, statev_ets,\n"
         << "     .         eps_bts, eps_ets, sig_bts,\n"
         << "     .         statev_bts, props, rho, T, dt)\n"
-        << "     .       bind(c,name='openradioss_luser" << mnum
-        << "_interface')\n"
+        << "     .       bind(c,name='" << wrapperSymbol(mnum) << "')\n"
         << "         use, intrinsic :: iso_c_binding, only: c_double\n"
         << "         implicit none\n"
         << "         real(kind=c_double), dimension(6), intent(out) :: "
@@ -1585,8 +1588,8 @@ namespace mfront {
     const auto f = this->getFunctionNameForHypothesis(name, h);
     // the C symbol is numbered like the files, so that the wrapper of
     // each behaviour is uniquely resolved inside the dynamic library
-    const auto csym = "openradioss_luser" + mnum + "_interface";
-    const auto wrapper_f = "luser" + mnum + "-interface.cxx";
+    const auto csym = wrapperSymbol(mnum);
+    const auto wrapper_f = wrapperFileName(mnum);
     out.open("src/" + wrapper_f);
     if (!out) {
       tfel::raise("could not open file 'src/" + wrapper_f + "'");
