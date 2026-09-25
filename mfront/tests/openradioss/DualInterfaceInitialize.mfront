@@ -1,0 +1,24 @@
+@DSL Implicit;
+@Behaviour DualInterfaceInitialize;
+@Description {
+  "Behaviour used by the OpenRadioss generation smoke test to check "
+  "that a behaviour declaring an @InitializeFunction has its "
+  "initialize function emitted exactly once when several interfaces "
+  "reusing the generic-interface machinery (generic + OpenRadioss) "
+  "are requested together."
+}
+
+@Epsilon 1e-14;
+@ModellingHypotheses {".+"};
+@Brick "StandardElasticity";
+
+@Parameter young = 78e9;
+young.setGlossaryName("YoungModulus");
+@Parameter nu = 0.3;
+nu.setGlossaryName("PoissonRatio");
+
+@StateVariable real initState;
+
+@InitializeFunction InitState {
+  initState = 0;
+}

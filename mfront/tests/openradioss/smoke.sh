@@ -9,7 +9,10 @@
 # second behaviour claiming the same material number is refused, and
 # that the Kelvin sqrt(2) factor is emitted in double precision. It
 # also checks that the generated Makefile defaults FC and keeps the
-# C++ flags out of the Fortran rules. The frame policy is accepted for
+# C++ flags out of the Fortran rules, and that a behaviour declaring
+# an @InitializeFunction generated for two interfaces reusing the
+# generic-interface machinery defines it once per hypothesis rather
+# than once per interface. The frame policy is accepted for
 # any behaviour; its transform emission is orthotropic-gated and
 # validated by the external OpenRadioss suite (or_test
 # objective-study), so only generation success is asserted here.
@@ -20,6 +23,7 @@
 set -u
 MFRONT="${1:?usage: smoke.sh <mfront> <behaviours-dir>}"
 BTEST="${2:?usage: smoke.sh <mfront> <behaviours-dir>}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 cd "$W" || exit 1
@@ -115,5 +119,23 @@ if grep -E "^(FFLAGS|FINCLUDES) :=" "$MK" | grep -q -- "-std=c++"; then
   fail "C++ flags leak into the Fortran flags"
 fi
 grep -q "lecmuser01\.o" "$MK" || fail "Fortran objects missing from Makefile.mfront"
+
+# 10. a behaviour declaring an @InitializeFunction, generated for two
+#     interfaces that both reuse the generic-interface machinery
+#     (generic + OpenRadioss), must define it once per hypothesis
+#     specialisation and not once per interface (the two interfaces
+#     emit byte-identical definitions, which does not compile)
+mkdir -p dual && cp "$HERE/DualInterfaceInitialize.mfront" dual/
+(cd dual && "$MFRONT" --interface=generic --interface=OpenRadioss \
+     DualInterfaceInitialize.mfront > dual.log 2>&1) \
+  || { cat dual/dual.log 2>/dev/null; fail "dual-interface generation"; }
+[ -f dual/include/MFront/GenericBehaviour/DualInterfaceInitialize-generic.hxx ] \
+  && [ -f dual/include/MFront/GenericBehaviour/DualInterfaceInitialize-OpenRadioss.hxx ] \
+  || fail "dual-interface generation did not process both interfaces"
+HDR=dual/include/TFEL/Material/DualInterfaceInitialize.hxx
+DEFS=$(grep -c "void executeInitStateInitializeFunction(" "$HDR")
+BODIES=$(grep -c "struct DualInterfaceInitialize<.*> final" "$HDR")
+[ "$DEFS" = "$BODIES" ] \
+  || fail "initialize function defined $DEFS times for $BODIES hypothesis specialisations"
 
 echo "OPENRADIOSS SMOKE PASSED"

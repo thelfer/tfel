@@ -3908,15 +3908,33 @@ namespace mfront {
 
   void BehaviourCodeGeneratorBase::writeBehaviourInitializeFunctions(
       std::ostream& os, const Hypothesis h) const {
+    // interfaces sharing the same emitted text (an interface reusing
+    // the generic-interface machinery) would otherwise define
+    // execute<name>InitializeFunction twice, which does not compile;
+    // emit each distinct text once
+    std::set<std::string> emitted_texts;
     for (const auto& i : this->interfaces) {
-      i.second->writeBehaviourInitializeFunctions(os, this->bd, h);
+      std::ostringstream efunc;
+      i.second->writeBehaviourInitializeFunctions(efunc, this->bd, h);
+      if (!emitted_texts.insert(efunc.str()).second) {
+        continue;
+      }
+      os << efunc.str();
     }
   }  // end of writeBehaviourInitializeFunctions
 
   void BehaviourCodeGeneratorBase::writeBehaviourPostProcessings(
       std::ostream& os, const Hypothesis h) const {
+    // deduplicated with the same rationale as the initialize
+    // functions above
+    std::set<std::string> emitted_texts;
     for (const auto& i : this->interfaces) {
-      i.second->writeBehaviourPostProcessings(os, this->bd, h);
+      std::ostringstream efunc;
+      i.second->writeBehaviourPostProcessings(efunc, this->bd, h);
+      if (!emitted_texts.insert(efunc.str()).second) {
+        continue;
+      }
+      os << efunc.str();
     }
   }  // end of writeBehaviourPostProcessings
 
