@@ -14,6 +14,10 @@
  * both from the Radioss sources and from systematic single-element
  * testing; they are essential for correct use of this interface.
  *
+ * The user-facing documentation (build procedure, interface keywords,
+ * deck conventions, failure wiring) lives in docs/web/openradioss.md;
+ * these notes carry the measurement-backed analysis behind it.
+ *
  * \section openradioss_ismstr_values The Ismstr values
  *
  * \c Ismstr selects the strain measure the element computes and hands to
@@ -81,10 +85,12 @@
  *   and the native LAW12 (measured: sig_xy = 5824 vs 17000 = 0.94x of
  *   G12*gamma on a single-element shear). Isotropic laws are unaffected
  *   (a frame rotation changes nothing for an isotropic response).
- *   Until frame-objective strain accumulation is implemented, orthotropic
- *   MFront laws should be used either with /PROP/TYPE6 and a fixed
- *   (non-rotating) frame, or without /PROP/TYPE6 when the orthotropy can
- *   live inside the law (e.g. a Hill tensor).
+ *   A frame-objective accumulation exists (@OpenRadiossFramePolicy,
+ *   `objective`) but is experimental and opt-in, so the `legacy`
+ *   default stays non-objective: orthotropic MFront laws should be
+ *   used either with /PROP/TYPE6 and a fixed (non-rotating) frame, or
+ *   without /PROP/TYPE6 when the orthotropy can live inside the law
+ *   (e.g. a Hill tensor).
  * - User laws under the DEFAULT Ismstr = 4: the element auto-switches
  *   formulation when the accumulated strain exceeds a small threshold
  *   (~2%); after the switch, the DEPS seen by user laws may drop some
@@ -129,9 +135,11 @@
  * - the bulk modulus used is the exact effective modulus
  *   (inverse compliance sum) for orthotropic laws and the law's K
  *   for isotropic laws.
- * Removing this override for finite strain behaviours would deviate
- * from the native volumetric treatment and is a possible future
- * option (behaviour-driven pressure), but is not implemented today.
+ * This override can be turned off per behaviour with
+ * `@OpenRadiossVolumetricCorrection[OpenRadioss] behaviour` (the
+ * emitted VMOD switch then keeps the law's own pressure), which is
+ * exactly the deviation from the native volumetric treatment described
+ * above; that is why `native` remains the default policy.
  *
  * \section openradioss_recommendations Practical recommendations
  *
