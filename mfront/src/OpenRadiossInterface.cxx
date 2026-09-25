@@ -38,7 +38,9 @@
  *   deformation gradient F and the right stretch tensor U to user laws.
  * - \c Ismstr = 12: as 10, with a possible engine switch to total small
  *   strain (/DT/BRICK/CST), with a slight stress discontinuity at the
- *   switch.
+ *   switch. The deformation gradient is NOT exported to user laws for
+ *   this value (see below), so it does not work with finite strain
+ *   MFront laws even though the starter accepts it.
  *
  * For small strain formulations (1, 3, 11, or elements that switch to
  * small strain: 2, 12), the strains and stresses seen by the material
@@ -51,9 +53,14 @@
  * m2law.F, sigeps44.F) and by systematic single-element testing:
  *
  * - The deformation gradient (USERBUF%FPSXX..) is only exported to user
- *   laws when Ismstr = 10 or 12; for any other flag the engine fills it
- *   with zeros (usermat_solid.F, MTN == 99 branch). Finite strain MFront
- *   laws (DefaultFiniteStrain DSL) therefore REQUIRE Ismstr = 10 or 12.
+ *   laws when Ismstr = 10; for any other flag the engine fills it
+ *   with zeros (usermat_solid.F, MTN == 99 branch: FPSXX is assigned
+ *   under `ISMSTR == 10` and zeroed in the `ISMSTR /= 10` branch).
+ *   Note that Ismstr = 12 is also a total-strain formulation, but the
+ *   starter accepts it and the deformation gradient still stays zero
+ *   for a user law (verified: the run aborts on the empty-FPS guard).
+ *   Finite strain MFront laws (DefaultFiniteStrain DSL) therefore
+ *   REQUIRE Ismstr = 10.
  * - Strain-based MFront laws receive the SELF-ACCUMULATED corotational
  *   strain (sum of DEPS increments, cached in UVAR slots) as their
  *   strain measure. The engine's own accumulated strain
@@ -1462,10 +1469,10 @@ namespace mfront {
              "ABS(EPS_ETS(9)))\n"
           << "     .          .LT.1.E-12) THEN\n"
           << "              PRINT *,'** MFront/OpenRadioss error:'\n"
-          << "              PRINT *,'   the deformation gradient '\n"
-          << "              PRINT *,'   (FPS) is empty. The total'\n"
-          << "              PRINT *,'   strain element formulation'\n"
-          << "              PRINT *,'   is required (Ismstr=10 or 12).'\n"
+          << "              PRINT *,'   the deformation gradient (FPS)'\n"
+          << "              PRINT *,'   is empty. A total strain element'\n"
+          << "              PRINT *,'   formulation is required: set'\n"
+          << "              PRINT *,'   Ismstr=10 in the /PROP card.'\n"
           << "              CALL ARRET(2)\n"
           << "            END IF\n"
           << "            FPSCHK = .FALSE.\n"
