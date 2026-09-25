@@ -219,30 +219,81 @@ otherwise — mirroring how the native laws handle stiffness growth.
 
 `Ismstr` selects the strain measure the element computes and hands to
 the material law (see the OpenRadioss Reference Guide, `/PROP/TYPE14`
-and `/PROP/SOLID`):
+and `/PROP/SOLID`).
 
-- `Ismstr = 1`: small strain (engineering) from time = 0, in a
-  corotational frame. Recommended for **small strain laws**.
-- `Ismstr = 2`, `4` (default): full geometric nonlinearities; the
-  element may auto-switch formulations. User laws show degraded
-  agreement under the auto-switching flag; set `Ismstr` explicitly.
-- `Ismstr = 10`, `12`: Lagrange-type total strain. The engine exports
-  the deformation gradient `F` (USERBUF `FPS` fields) to user laws.
-  **Required for finite strain behaviours**; for any other flag `F`
-  is filled with zeros and the interface aborts with an explicit
-  error.
+It is a **property-card parameter**: the interface never reads it and
+cannot see it, it only reacts to what the element delivers. On
+`/PROP/TYPE14` `Ismstr` is the second field of the `Isolid Ismstr ...`
+line of the card, and `Ismstr = 0` means "use the value defined in
+`/DEF_SOLID`", whose default is `4` — so a card that leaves it unset
+silently runs with `4`.
 
-Practical summary:
+## The values the card offers
+
+| `Ismstr` | As the card describes it | Implication for a user law |
+|---|---|---|
+| `0` | default: use the `/DEF_SOLID` value (itself `4`) | don't rely on it — set the flag explicitly |
+| `1` | small strain from time = 0 | engineering strain and stress in a corotational frame. **Recommended for small strain laws** |
+| `2` | full geometric nonlinearities, with a possible small-strain formulation under `/DT/BRICK/CST` | usable, but user laws show degraded agreement while the auto-switch is active; only interesting together with `/DT/BRICK/CST` |
+| `3` | simplified small strain from time = 0 (non-objective formulation) | engineering strain, without objectivity. Accepted, but never exercised by our tests |
+| `4` | full geometric nonlinearities (`/DT/BRICK/CST` has no effect) | the solver default; fine for small strain laws once the volumetric correction is in place, but the **fragile path** for user laws (see the limitations below) |
+| `10` | Lagrange type total strain | total strain and Cauchy stress, and **the deformation gradient `F` is exported to user laws** — **required for finite strain laws** |
+| `11`, `12` | engine-side variants of the total-strain formulation, *not offered* by `/PROP/TYPE14` or `/DEF_SOLID` | `12` is accepted by the starter but does **not** work with user laws, see below |
+
+The strains and stresses seen by the law are engineering quantities for
+`1` and `3` (and for `2`/`12` once the element has switched to small
+strain); they are true strains and Cauchy stresses otherwise.
+
+## Finite strain laws need `Ismstr = 10`, and only `10`
+
+A finite strain behaviour reads the deformation gradient from the
+`USERBUF%FPSXX..ZZ` channels. The engine fills them for user laws
+(`MTN = 99`) **only when `Ismstr = 10`**: in `usermat_solid.F`,
+`FPSXX` is assigned under `IF (ISMSTR == 10)` and zeroed by the
+`ELSE` branch (`ISMSTR /= 10`) — for every other value, including
+`12`.
+
+The generated engine routine therefore checks `F` on the first
+integrated element of each call, from cycle 1 on, and stops the run:
+
+~~~~
+ ** MFront/OpenRadioss error:
+    the deformation gradient (FPS)
+    is empty. A total strain element
+    formulation is required: set
+    Ismstr=10 in the /PROP card.
+~~~~
+
+Because that check lives inside the engine's OpenMP element loop and
+stops it through the engine's `ARRET(2)`, the process may terminate
+with a segmentation fault before the message is flushed to the output.
+Either way the run stops, and the remedy is always the same: set
+`Ismstr = 10` on the `/PROP` card.
+
+Note that `Ismstr = 12`, although it selects the same Lagrange
+total-strain formulation, does **not** satisfy the check: the starter
+accepts it, but the deformation gradient stays zero for a user law and
+the run stops as above. Neither `11` nor `12` is offered by
+`/PROP/TYPE14` or `/DEF_SOLID` anyway.
+
+## Practical summary
 
 - small strain law: set `Ismstr = 1` in the `/PROP` card;
 - finite strain law: set `Ismstr = 10`;
-- the default `Ismstr = 4` works for small strain laws after the
-  volumetric correction but is the fragile path (see the limitations
-  below) — do not rely on it for production decks with user laws.
+- never rely on the inherited value (`0` → `4`): the auto-switching
+  default is the fragile path for user laws (see the limitations
+  below) — set the flag explicitly;
+- `Ismstr = 2` is only interesting together with `/DT/BRICK/CST` (the
+  engine option switching locally-unstable elements to small strain,
+  with a slight stress discontinuity at the switch).
 
-`Ismstr = 2`/`12` are only interesting together with `/DT/BRICK/CST`
-(the engine option switching locally-unstable elements to small
-strain, with a slight stress discontinuity at the switch).
+## What the test suite exercises
+
+The single-element regression decks use `1` (99 decks), `10` (86
+decks), `4` (4 decks) and the inherited `0`/`4` (2 decks). The values
+`2`, `3`, `11` and `12` are never used, so they are documented here
+from the card descriptions and the engine sources rather than from
+measurements.
 
 # Volumetric response and the `@OpenRadiossVolumetricCorrection` keyword
 
@@ -395,7 +446,7 @@ SDK). Everything a law can see or return goes through it:
 | in | `R11..R33` | element's orthotropic local frame (columns = material axes in global coordinates); all zeros without `/PROP/TYPE6` |
 | in | `EPSPXX..ZX` | strain rate (current local frame for `ISORTH` elements) |
 | in | `EPSXX..ZX` | the engine's own accumulated strain |
-| in | `FPSXX..ZZ` (9) | deformation gradient — non-zero only for `Ismstr` 10/12 |
+| in | `FPSXX..ZZ` (9) | deformation gradient — non-zero only for `Ismstr = 10` |
 | in | `UPSXX..XZ` | plastic strain (built-in bookkeeping) |
 | in | `DEPSXX..ZX` | strain increment for this call |
 | in | `SIGOXX..ZX` | old stress (the engine's `SIGL` local-stress buffer for `ISORTH` elements) |
@@ -520,8 +571,10 @@ The behaviour's temperature external state variable is fed with
 - A NaN stress returned by the behaviour is detected and aborts the
   run with the element id and cycle number.
 - An empty deformation gradient (finite strain behaviour under an
-  element formulation that does not export `F`) aborts with an
-  explicit `Ismstr=10 or 12` message.
+  element formulation that does not export `F`) aborts with an explicit
+  "set `Ismstr=10` in the `/PROP` card" message — see the element
+  formulation section for why `12` does not count and for the caveat
+  about the abort dumping core.
 - Starter-side failures (too many properties, short `/MAT` card)
   produce explicit messages in the material listing
   (`SO<root>_00NN.scr`), including the expected property list in
