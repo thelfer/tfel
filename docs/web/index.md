@@ -96,7 +96,7 @@ A set of interfaces are provided for various solvers:
   solver. This interface is described [here](elmerfem.html).
 - the [`OpenRadioss`](https://www.openradioss.org/) explicit finite
   element solver. This interface is described
-  [here](OpenRadioss.html).
+  [here](openradioss.html).
 
 For material properties, various interfaces are also provided and
 cover the following languages: `C`, `C++`, `python`, `fortran`, etc.

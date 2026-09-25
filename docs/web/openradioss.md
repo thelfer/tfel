@@ -22,6 +22,10 @@ The interface is selected with:
 @Interface OpenRadioss;
 ~~~~
 
+The interface is not built by default: TFEL must be configured with
+`-Denable-openradioss=ON`. Otherwise `mfront` reports that no
+interface named `OpenRadioss` is available.
+
 The intended audience of this page is a user who wants to run an
 MFront behaviour inside OpenRadioss: it covers what the interface
 generates, the complete build procedure, the deck conventions
@@ -78,9 +82,10 @@ mfront --build --interface=OpenRadioss MyBehaviour.mfront
 
 This generates, in `src/`:
 
-- the generic behaviour sources (`MyBehaviour.cxx`,
-  `MyBehaviour<Library>-OpenRadioss.cxx`) and the header
-  `include/MFront/GenericBehaviour/<Library>-OpenRadioss.hxx`;
+- the generic behaviour sources (`MyBehaviour.cxx` and
+  `<Library>MyBehaviour-OpenRadioss.cxx`, where `<Library>` is the
+  value of `@Library`, empty when it is not set) and the header
+  `include/MFront/GenericBehaviour/<Library>MyBehaviour-OpenRadioss.hxx`;
 - `lecmuserNN.f` — starter-side: reads the material properties from
   the deck, declares the number of material properties (`NUPARAM`)
   and user variables (`NUVAR`), and computes the initial stiffness;
@@ -105,7 +110,7 @@ gfortran -fintrinsic-modules-path $RAD_USERLIB_SDK_PATH/$RAD_USERLIB_ARCH \
   -fPIC -O2 -fopenmp -DMYREAL8 -DR8 -ffixed-line-length-132 \
   -c lecmuser01.f luser01.f
 # compile the C++ side
-g++ -fPIC -O2 -c MyBehaviour.cxx MyBehaviour<Library>-OpenRadioss.cxx \
+g++ -fPIC -O2 -c MyBehaviour.cxx MyBehaviour-OpenRadioss.cxx \
     luser01-interface.cxx -I ../include
 # bundle and link through the SDK script
 ar -rs mfront.a *.o
@@ -116,6 +121,9 @@ $RAD_USERLIB_SDK_PATH/$RAD_USERLIB_ARCH/build_userlib.bash \
   -lTFELNUMODIS"
 cp libraduser_linux64.so ..
 ~~~~
+
+(With `@Library MyLib;` set, `MyBehaviour-OpenRadioss.cxx` above is
+named `MyLibMyBehaviour-OpenRadioss.cxx`, as described in §2.)
 
 Notes:
 
@@ -249,7 +257,7 @@ policy** (`native`).
 A behaviour may opt out and keep its own compressibility with:
 
 ~~~~{.cpp}
-@OpenRadiossVolumetricCorrection behaviour;
+@OpenRadiossVolumetricCorrection[OpenRadioss] behaviour;
 ~~~~
 
 - `native` (default): the law's hydrostatic stress is replaced by
@@ -282,7 +290,7 @@ other stiffness-degrading) internal variable to its stress — the
 brick, continuum-damage laws, softening plasticity — must declare:
 
 ~~~~{.cpp}
-@OpenRadiossVolumetricCorrection behaviour;
+@OpenRadiossVolumetricCorrection[OpenRadioss] behaviour;
 ~~~~
 
 (The same applies to strongly anisotropic compressibility: the `native`
@@ -299,11 +307,12 @@ several `/MAT/USER1i` cards in the same model — give each behaviour a
 distinct material number:
 
 ~~~~{.cpp}
-@OpenRadiossMaterialNumber 7;
+@OpenRadiossMaterialNumber[OpenRadioss] 7;
 ~~~~
 
 The number (an integer in `[1:99]`) selects the generated law number:
-behaviour `ElasticN7` with `@OpenRadiossMaterialNumber 7` generates
+behaviour `ElasticN7` with `@OpenRadiossMaterialNumber[OpenRadioss] 7`
+generates
 `lecmuser07.f`, `luser07.f`, `luser07-interface.cxx` and the C symbol
 `openradioss_luser07_interface`, and is driven by a `/MAT/USER07`
 card. Building the user library then links all the behaviours together
@@ -324,8 +333,7 @@ behaviour's sources). Generating each behaviour in its own directory
 and linking the results together also works, in which case duplicate
 numbers are reported as duplicate symbols by the linker.
 
-# Orthotropic behaviours and the rotating element frame:
-  `@OpenRadiossFramePolicy`
+# Orthotropic behaviours and the rotating element frame: `@OpenRadiossFramePolicy`
 
 When an orthotropic behaviour is used with an orthotropic element
 property (`/PROP/TYPE6`, `ISORTH=1`), the engine expresses the strain
@@ -342,7 +350,7 @@ state variables) relate to the rotating frame. The
 `@OpenRadiossFramePolicy` keyword selects the strategy:
 
 ~~~~{.cpp}
-@OpenRadiossFramePolicy legacy;     // default
+@OpenRadiossFramePolicy[OpenRadioss] legacy;     // default
 ~~~~
 
 - `legacy` (the default): the stored tensors are never re-expressed;
@@ -371,7 +379,9 @@ for orthotropic behaviours under finite rotation:
 - keeping the element frame fixed.
 
 The extra `UVAR` slots required by `objective` are accounted for
-automatically in the generated `NUVAR`.
+automatically in the generated `NUVAR`. The keyword is accepted for
+isotropic behaviours too, where it has no effect: the frame transform
+and the extra slots are only emitted for orthotropic ones.
 
 # Data channels between the engine and a user law
 
@@ -419,7 +429,11 @@ State variables drive the failure-model data and element deletion:
   (`/FAIL/JOHNSON`, ...). Laws without such a variable get
   `DPLA = 0` and `PLA = 0`.
 - `YieldStrength` / `YieldStress`: feeds `SIGY` (HEPH hourglass
-  treatment). Laws without it get `SIGY = 1e30`.
+  treatment). The two cases are distinct: a law with **no**
+  plastic-strain variable (the previous bullet) is assigned
+  `SIGY = 1e30`, whereas a plastic law that does not declare a
+  yield-stress variable is left untouched — the generated routine
+  never writes that channel for it.
 - `Broken` (non-zero): the element is deleted (`OFF = 0`) with a
   message on the engine output.
 - `Damage` (reaches 1): the element is deleted (`OFF = 0`).
@@ -454,10 +468,12 @@ The behaviour's temperature external state variable is fed with
   element (measured: ~14 degrees under a \(\gamma = 0.6\) simple
   shear). The interface self-accumulates the strain increments, which
   is only valid in a fixed frame; orthotropic results therefore
-  diverge under finite rotation (isotropic laws are unaffected). Until
-  frame-objective accumulation is implemented, prefer placing the
-  orthotropy inside the law (e.g. a Hill tensor on an isotropic
-  element) or keep the element frame fixed. Orthotropic laws on
+  diverge under finite rotation (isotropic laws are unaffected). A
+  frame-objective accumulation exists (`@OpenRadiossFramePolicy`, see
+  above) but is experimental and opt-in, so the `legacy` default stays
+  non-objective: until it is validated, prefer placing the orthotropy
+  inside the law (e.g. a Hill tensor on an isotropic element) or keep
+  the element frame fixed. Orthotropic laws on
   `/PROP/TYPE14` (isotropic element) elements work normally.
 - **Strain rate**: the interface does not feed the behaviour with the
   element strain rate (`USERBUF%EPSP*`). Rate-dependent laws must
