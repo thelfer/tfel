@@ -118,6 +118,31 @@ the data members computed before being used:
 The other data members, such as the unknowns and the correction, are
 still set to zero, as are all of them by the default constructors.
 
+# New features of `MFront`
+
+## Variables left uninitialized {#sec:tfel:6.0:mfront:uninitialized_variables}
+
+The local variables, and the integration variables which are not state
+variables, are set to zero when the behaviour is built, i.e. at each
+integration point and at each time step, if they are arrays or if their
+types are fixed size mathematical objects. Those values are never read
+when the variable is assigned before being used, which is generally the
+case.
+
+### The `setUninitialized` method
+
+The `setUninitialized` method states that the values of such a variable
+shall be left uninitialized:
+
+~~~~{.cpp}
+@LocalVariable Stensor4 De;
+De.setUninitialized();
+~~~~
+
+It is up to the user to guarantee that the variable is assigned before
+being used. See the documentation of the `@LocalVariable` and
+`@IntegrationVariable` keywords for details.
+
 # Acknowledgements
 
 The authors are grateful to the many contributors to the `TFEL/MFront`
