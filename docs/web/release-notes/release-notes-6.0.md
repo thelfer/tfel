@@ -78,6 +78,31 @@ A `C++` class which inherits from the unversioned
 now provide the `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1`
 members in this workspace.
 
+# New `TFEL/Math` features
+
+## Fixed size arrays left uninitialized {#sec:tfel:6.0:tfel_math:uninitialized}
+
+The default constructors of the fixed size mathematical objects
+(`fsarray`, `tvector`, `tmatrix`, `stensor`, `tensor`, `st2tost2`,
+`t2tot2`, `t2tost2`, `st2tot2`, etc.) set their values to zero. This is
+unchanged.
+
+Those objects now have an explicit constructor, selected by the
+`tfel::math::uninitialized` tag, which leaves their values uninitialized:
+
+~~~~{.cxx}
+tmatrix<6, 6, double> m(tfel::math::uninitialized);
+~~~~
+
+This constructor is meant for objects whose values are all assigned
+before being read, when the compiler can't remove the initialization by
+itself. This is typically the case of data members assigned in a method
+called after the constructor, and of the objects built on the stack of a
+kernel running on a GPU, where writing those zeros is not negligible.
+
+The values of class type, such as quantities or nested arrays, are built
+by their default constructors.
+
 # Acknowledgements
 
 The authors are grateful to the many contributors to the `TFEL/MFront`
