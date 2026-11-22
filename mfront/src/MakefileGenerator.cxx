@@ -427,6 +427,8 @@ namespace mfront {
     // (tfel-config --cppflags --compiler-flags, i.e. -DTFEL_ARCH64
     // -std=c++...), which the Fortran compiler would reject.
     if (!fSources.empty()) {
+      // the include list above may end without a trailing newline
+      m << "\n";
       auto fincludes = std::vector<std::string>{};
       if (inc != nullptr) {
         fincludes.emplace_back(inc);
@@ -447,8 +449,8 @@ namespace mfront {
         insert_if(fincludes, "-I\"" + dir + '"');
       }
       m << "FINCLUDES :=";
-      for (const auto& f : fincludes) {
-        m << " " << f;
+      for (const auto& fi : fincludes) {
+        m << " " << fi;
       }
       m << "\n";
     }
