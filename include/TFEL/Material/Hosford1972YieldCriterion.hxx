@@ -2,7 +2,7 @@
  * \file   include/TFEL/Material/Hosford1972YieldCriterion.hxx
  * \brief
  * \author Thomas Helfer
- * \date   15/11/2017
+ * \date 15/11/2017
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -11,8 +11,8 @@
  * project under specific licensing conditions.
  */
 
-#ifndef LIB_TFEL_MATERIAL_HOSFORD_HXX
-#define LIB_TFEL_MATERIAL_HOSFORD_HXX
+#ifndef LIB_TFEL_MATERIAL_HOSFORD1972YIELDCRITERION_HXX
+#define LIB_TFEL_MATERIAL_HOSFORD1972YIELDCRITERION_HXX
 
 #include "TFEL/Math/stensor.hxx"
 #include "TFEL/Math/st2tost2.hxx"
@@ -110,4 +110,4 @@ namespace tfel::material {
 
 #include "TFEL/Material/Hosford1972YieldCriterion.ixx"
 
-#endif /* LIB_TFEL_MATERIAL_HOSFORD_HXX */
+#endif /* LIB_TFEL_MATERIAL_HOSFORD1972YIELDCRITERION_HXX */

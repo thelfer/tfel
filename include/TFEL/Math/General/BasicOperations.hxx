@@ -173,6 +173,17 @@ namespace tfel ::math {
 
   struct OpDiadicProduct {};
 
+  /*!
+   * \brief an helpful concept for the partial specialization
+   * of the `ResultType`, `ComputeBinaryResultType` classes, etc.
+   */
+  template <typename Operation>
+  concept BasicScalarBinaryOperationConcept =
+      std::same_as<Operation, OpPlus> ||   //
+      std::same_as<Operation, OpMinus> ||  //
+      std::same_as<Operation, OpMult> ||   //
+      std::same_as<Operation, OpDiv>;
+
 }  // end of namespace tfel::math
 
 namespace tfel::typetraits {
@@ -220,6 +231,9 @@ namespace tfel::math {
   TFEL_MATH_RESULT_TYPE_COMPLEX(float);
   TFEL_MATH_RESULT_TYPE_COMPLEX(double);
   TFEL_MATH_RESULT_TYPE_COMPLEX(long double);
+
+  template <typename X, typename Y>
+  using promote_type = typename tfel::typetraits::Promote<X, Y>::type;
 
 }  // end of namespace tfel::math
 

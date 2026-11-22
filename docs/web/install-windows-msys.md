@@ -12,7 +12,7 @@ eqnPrefixTemplate: "($$i$$)"
 ---
 
 This document describes how to install `TFEL/MFront` on [Windows
-plateform](http://windows.microsoft.com) using the
+platform](http://windows.microsoft.com) using the
 [`MSYS2`](https://www.msys2.org/) environment.
 
 # Installing and updating [`MSYS2`](https://www.msys2.org/)
@@ -21,7 +21,7 @@ plateform](http://windows.microsoft.com) using the
 
 [`MSYS2`](https://www.msys2.org/) is a collection of GNU
 utilities, in particular `make` which is used by `MFront`. It also
-provides a convenient shell which is far more easier to use than the
+provides a convenient shell which is far easier to use than the
 `DOS` terminal provided by the `cmd` command.
 
 ## Updating [`MSYS2`](https://www.msys2.org/)
@@ -36,7 +36,7 @@ Close the terminal after completion.
 
 # Installing essential setup requirements
 
-Open a [`MSYS2`](https://www.msys2.org/) MINGW64 terminal and run:
+Open an [`MSYS2`](https://www.msys2.org/) MINGW64 terminal and run:
 
 ~~~~{.bash}
 $ pacman -S mingw-w64-x86_64-toolchain \
@@ -69,7 +69,7 @@ Then run:
 $ cmake .. -G "MinGW Makefiles" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/mingw64 \
-        -DPYTHON_EXECUTABLE=/mingw64/bin/python \
+        -DPython_EXECUTABLE=/mingw64/bin/python \
         -Denable-python=ON \
         -Denable-python-bindings=ON
         
@@ -115,11 +115,27 @@ Create a file named `env.sh` and add the following lines:
 $ export TFELHOME=/mingw64
 $ export PATH=/mingw64/bin:$PATH
 $ export LD_LIBRARY_PATH=/mingw64/lib:$LD_LIBRARY_PATH
-$ export PYTHONPATH=/mingw64/bin/python3.XX/site-packages
 $ export MAKE=mingw32-make.exe
 ~~~~
 
-Note: `XX` corresponds to the `Python` version installed in [`MSYS2`](https://www.msys2.org/).
+The `Python` modules are installed in the `lib/python3.XX/site-packages`
+directory of the installation prefix, where `XX` corresponds to the
+`Python` version installed in [`MSYS2`](https://www.msys2.org/). With
+the `/mingw64` prefix, this is the directory where the `Python`
+interpreter of [`MSYS2`](https://www.msys2.org/) looks for modules, so
+the `PYTHONPATH` variable does not have to be set. With another
+installation prefix, this directory shall be added to the `PYTHONPATH`
+variable.
+
+When `TFEL` is built from sources, the `share/tfel/env/env.sh` file of
+the installation prefix defines the `TFELHOME`, `PATH`,
+`LD_LIBRARY_PATH` and `PYTHONPATH` variables. It can be sourced in place
+of the first three lines of the previous file:
+
+~~~~{.bash}
+$ source /mingw64/share/tfel/env/env.sh
+$ export MAKE=mingw32-make.exe
+~~~~
 
 # Loading the environment
 

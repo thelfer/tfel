@@ -95,7 +95,7 @@ namespace tfel::math {
       const auto g = r(2, 0);
       const auto h = r(2, 1);
       const auto i = r(2, 2);
-      tfel::math::t2tot2<3u, T> rt;
+      tfel::math::t2tot2<3u, base> rt;
       // d*g*v[8]+d*g*v[7]+a*g*v[6]+a*g*v[5]+a*d*v[4]+a*d*v[3]+g*g*v[2]+d*d*v[1]+a*a*v[0];
       rt(0, 0) = a * a;
       rt(0, 1) = d * d;
@@ -268,6 +268,16 @@ namespace tfel::math {
   }
 
   template <unsigned short N, typename T>
+  TFEL_HOST_DEVICE constexpr base_type<T> t2tot2<N, T>::transpose_derivative(
+      const typename t2tot2<N, T>::size_type i,
+      const typename t2tot2<N, T>::size_type j) noexcept {
+    using base = base_type<T>;
+    // the transposition exchanges the components 3 and 4, 5 and 6, 7 and 8
+    const auto k = (j < 3) ? j : ((j % 2 == 1) ? j + 1 : j - 1);
+    return (i == k) ? base{1} : base{0};
+  }  // end of transpose_derivative
+
+  template <unsigned short N, typename T>
   TFEL_HOST_DEVICE constexpr auto t2tot2<N, T>::Id() noexcept {
     using base = base_type<T>;
     constexpr auto c0 = base{0};
@@ -295,6 +305,14 @@ namespace tfel::math {
                     c0, c0, c0, c0, c0, c0, c0, c1, c0,  //
                     c0, c0, c0, c0, c0, c0, c0, c0, c1};
     }
+  }  // end of Id
+
+  template <unsigned short N, typename T>
+  TFEL_HOST_DEVICE constexpr base_type<T> t2tot2<N, T>::Id(
+      const typename t2tot2<N, T>::size_type i,
+      const typename t2tot2<N, T>::size_type j) noexcept {
+    using base = base_type<T>;
+    return (i == j) ? base{1} : base{0};
   }  // end of Id
 
   template <unsigned short N, typename T>
@@ -329,6 +347,14 @@ namespace tfel::math {
   }  // end of IxI
 
   template <unsigned short N, typename T>
+  TFEL_HOST_DEVICE constexpr base_type<T> t2tot2<N, T>::IxI(
+      const typename t2tot2<N, T>::size_type i,
+      const typename t2tot2<N, T>::size_type j) noexcept {
+    using base = base_type<T>;
+    return ((i < 3) && (j < 3)) ? base{1} : base{0};
+  }  // end of IxI
+
+  template <unsigned short N, typename T>
   TFEL_HOST_DEVICE constexpr auto t2tot2<N, T>::K() noexcept {
     using base = base_type<T>;
     static_assert((N == 1) || (N == 2) || (N == 3));
@@ -360,6 +386,21 @@ namespace tfel::math {
                     c0,    c0,    c0,    c0, c0, c0, c0, c1, c0,  //
                     c0,    c0,    c0,    c0, c0, c0, c0, c0, c1};
     }
+  }  // end of K
+
+  template <unsigned short N, typename T>
+  TFEL_HOST_DEVICE constexpr base_type<T> t2tot2<N, T>::K(
+      const typename t2tot2<N, T>::size_type i,
+      const typename t2tot2<N, T>::size_type j) noexcept {
+    using base = base_type<T>;
+    constexpr auto c0 = base{0};
+    constexpr auto c1 = base{1};
+    constexpr auto c2_3 = base{2} / base{3};
+    constexpr auto mc1_3 = -base{1} / base{3};
+    if (i == j) {
+      return (i < 3) ? c2_3 : c1;
+    }
+    return ((i < 3) && (j < 3)) ? mc1_3 : c0;
   }  // end of K
 
   template <unsigned short N, typename T>
@@ -457,6 +498,35 @@ namespace tfel::math {
     if constexpr (N == 1) {
       return Result{zero, t[2], t[1], t[2], zero, t[0], t[1], t[0], zero};
     } else if constexpr (N == 2) {
+      return Result{zero, t[2],  t[1], zero, zero,  t[2],  zero, t[0], zero,
+                    zero, t[1],  t[0], zero, -t[4], -t[3], zero, zero, -t[4],
+                    zero, -t[2], zero, zero, -t[3], -t[2], zero};
+    } else {
+      return Result{
+          zero,  t[2],  t[1],  zero,  zero,  zero,  zero,  -t[8], -t[7],
+          t[2],  zero,  t[0],  zero,  zero,  -t[6], -t[5], zero,  zero,
+          t[1],  t[0],  zero,  -t[4], -t[3], zero,  zero,  zero,  zero,
+          zero,  zero,  -t[4], zero,  -t[2], zero,  t[7],  t[6],  zero,
+          zero,  zero,  -t[3], -t[2], zero,  t[8],  zero,  zero,  t[5],
+          zero,  -t[6], zero,  zero,  t[8],  zero,  -t[1], zero,  t[4],
+          zero,  -t[5], zero,  t[7],  zero,  -t[1], zero,  t[3],  zero,
+          -t[8], zero,  zero,  t[6],  zero,  zero,  t[3],  zero,  -t[0],
+          -t[7], zero,  zero,  zero,  t[5],  t[4],  zero,  -t[0], zero};
+    }
+  }  // end of computeDeterminantSecondDerivative
+
+  template <TensorConcept TensorType>
+  TFEL_HOST_DEVICE constexpr auto computeAdjugateDeterminantSecondDerivative(
+      const TensorType& t) noexcept
+      requires(isScalar<numeric_type<TensorType>>()) {
+    constexpr auto N = getSpaceDimension<TensorType>();
+    using NumType = numeric_type<TensorType>;
+    constexpr auto zero = NumType{0};
+    static_assert((N == 1) || (N == 2) || (N == 3));
+    using Result = t2tot2<N, NumType>;
+    if constexpr (N == 1) {
+      return Result{zero, t[2], t[1], t[2], zero, t[0], t[1], t[0], zero};
+    } else if constexpr (N == 2) {
       return Result{zero,  t[2], t[1], zero, zero,  t[2],  zero, t[0], zero,
                     zero,  t[1], t[0], zero, -t[4], -t[3], zero, zero, -t[3],
                     -t[2], zero, zero, zero, -t[4], zero,  -t[2]};
@@ -472,7 +542,7 @@ namespace tfel::math {
           -t[7], zero,  zero,  zero,  t[5],  t[4],  zero,  -t[0], zero,
           -t[8], zero,  zero,  t[6],  zero,  zero,  t[3],  zero,  -t[0]};
     }
-  }  // end of computeDeterminantSecondDerivative
+  }  // end of computeAdjugateDeterminantSecondDerivative
 
   template <typename T, T2toST2Concept T2toST2Type>
   TFEL_HOST_DEVICE constexpr void convert(

@@ -2,7 +2,7 @@
  * \file   src/System/System.cxx
  * \brief
  * \author Thomas Helfer
- * \date   06/11/2007
+ * \date 06/11/2007
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -136,8 +136,9 @@ namespace tfel::system {
   void systemCall::throwSystemError(const std::string& errMsg,
                                     const int errNbr) {
     std::string err = strerror(errNbr);
-    std::transform(err.begin(), err.end(), err.begin(),
-                   [](const auto c) { return ::tolower(c); });
+    std::transform(err.begin(), err.end(), err.begin(), [](const auto c) {
+      return ::tolower(static_cast<unsigned char>(c));
+    });
     auto msg = errMsg;
     msg += " (system error: ";
     msg += err;
@@ -312,16 +313,11 @@ namespace tfel::system {
       // destination don't exist, trying to copy to it
       systemCall::copyFile(src, dest);
       return;
-#if defined _WIN32 || defined _WIN64 || defined __CYGWIN__
-    }
-#else
-    } else if (S_ISCHR(destInfos.st_mode) || S_ISBLK(destInfos.st_mode) ||
-               S_ISFIFO(destInfos.st_mode)) {
+    } else {
       tfel::raise<SystemError>("systemCall::copy: can't copy object of type " +
-                               systemCall::fileType(destInfos.st_mode));
+                               systemCall::fileType(srcInfos.st_mode));
     }
-#endif /* defined _WIN32 || _WIN64 */
-  }    // end of systemCall::copy
+  }  // end of systemCall::copy
 
 #if defined _WIN32 || defined _WIN64
   void systemCall::mkdir(const std::string& dir)
@@ -329,29 +325,51 @@ namespace tfel::system {
   void systemCall::mkdir(const std::string& dir, const mode_t mode)
 #endif /* defined _WIN32 || _WIN64 */
   {
-    std::string path;
+    // keep the root of absolute paths
+    auto path = std::string{((!dir.empty()) && (dir[0] == '/')) ? "/" : ""};
     const auto& paths = systemCall::tokenize(dir, '/');
     for (auto p = paths.begin(); p != paths.end(); ++p) {
-      if (!path.empty()) {
-        path += "/" + *p;
-      } else {
-        path = *p;
+      if (p->empty()) {
+        continue;
       }
+      if ((!path.empty()) && (path.back() != '/')) {
+        path += '/';
+      }
+      path += *p;
       struct stat infos;
       if (::stat(path.c_str(), &infos) == -1) {
         if (errno == ENOENT) {
 // the file does not exist, create the directory
 #if defined _WIN32 || defined _WIN64
           if (::CreateDirectoryA(path.c_str(), nullptr) == 0) {
+            // Contrary to POSIX functions, Win32 functions report
+            // errors through ::GetLastError and do not set errno.
+            // Testing if errno is equal to EEXIST would always fail
+            // and concurrent directory creations would be reported
+            // as spurious errors.
+            const auto last_error = ::GetLastError();
+            if (last_error == ERROR_FILE_EXISTS) {
+              tfel::raise<SystemError>("systemCall::mkdir: '" + path +
+                                       "' exists and is not a directory.");
+            }
+            // ERROR_ALREADY_EXISTS may happen if many processes are
+            // used in the same time. In that case, the directory
+            // exists and is a directory (a file would have been
+            // reported by ERROR_FILE_EXISTS).
+            if (last_error != ERROR_ALREADY_EXISTS) {
+              tfel::raise<SystemError>(
+                  "systemCall::mkdir: can't create directory '" + dir +
+                  "' (last system error: " + std::to_string(last_error) + ")");
+            }
+          }
 #else
           if (::mkdir(path.c_str(), mode) != 0) {
-#endif /* defined _WIN32 || _WIN64 */
             if (errno == EEXIST) {
               // this may happen if many processes are
               // used in the same time
               if (::stat(path.c_str(), &infos) == 0) {
                 if (S_ISDIR(infos.st_mode)) {
-                  return;
+                  continue;
                 }
               } else {
                 systemCall::throwSystemError(
@@ -362,6 +380,7 @@ namespace tfel::system {
                 "systemCall::mkdir: can't create directory '" + dir + "'",
                 errno);
           }
+#endif /* defined _WIN32 || _WIN64 */
         } else {
           systemCall::throwSystemError(
               "systemCall::mkdir: can't stat file '" + *p + "'", errno);
@@ -390,18 +409,28 @@ namespace tfel::system {
 #else
     struct stat dInfos;
     std::vector<std::string> o;
-    if (::stat(d.c_str(), &dInfos) == -1) {
+    // trailing slashes would make lstat follow a symbolic link
+    auto dn = d;
+    while ((dn.size() > 1) && (dn.back() == '/')) {
+      dn.pop_back();
+    }
+    // a symbolic link is removed, never followed, as the entries below
+    if (::lstat(dn.c_str(), &dInfos) == -1) {
       systemCall::throwSystemError(
           "systemCall::rmdir: "
           "can't stat directory " +
               d,
           errno);
     }
+    if (S_ISLNK(dInfos.st_mode)) {
+      systemCall::unlink(dn);
+      return;
+    }
     raise_if(!S_ISDIR(dInfos.st_mode),
              "systemCall::rmdir: "
              "'" +
-                 d + "' is not a directory");
-    auto* dir = opendir(d.c_str());
+                 dn + "' is not a directory");
+    auto* dir = opendir(dn.c_str());
     if (dir == nullptr) {
       systemCall::throwSystemError(
           "systemCall::rmdir,"
@@ -415,10 +444,12 @@ namespace tfel::system {
         o.emplace_back(p->d_name);
       }
     }
+    closedir(dir);
     for (const auto& fb : o) {
       struct stat pInfos;
-      const auto f = d + "/" + fb;
-      if (::stat(f.c_str(), &pInfos) == -1) {
+      const auto f = dn + "/" + fb;
+      // a symbolic link is removed, never followed
+      if (::lstat(f.c_str(), &pInfos) == -1) {
         systemCall::throwSystemError(
             "systemCall::rmdir: "
             "can't stat '" +
@@ -431,8 +462,10 @@ namespace tfel::system {
         systemCall::unlink(f);
       }
     }
-    closedir(dir);
-    ::rmdir(d.c_str());
+    if (::rmdir(dn.c_str()) != 0) {
+      systemCall::throwSystemError(
+          "systemCall::rmdir: can't remove directory " + d, errno);
+    }
 #endif
   }  // end of systemCall::rmdir
 
@@ -463,7 +496,26 @@ namespace tfel::system {
       r = static_cast<size_t>(r - w);
       b += w;
     }
-  }    // end of systemCall::write
+  }  // end of systemCall::write
+
+  void systemCall::read(const int f, void* const v, size_t s) {
+    auto b = static_cast<unsigned char*>(v);
+    size_t r = s;
+    raise_if<SystemError>(s >= SSIZE_MAX,
+                          "systemCall::read: "
+                          "invalid size (s>=SSIZE_MAX)");
+    while (r > 0) {
+      ssize_t n;
+      while ((n = ::read(f, b, r)) == -1) {
+        if (errno != EINTR) {
+          systemCall::throwSystemError("systemCall::read failed", errno);
+        }
+      }
+      raise_if<SystemError>(n == 0, "systemCall::read: unexpected end of file");
+      r = static_cast<size_t>(r - n);
+      b += n;
+    }
+  }    // end of systemCall::read
 #endif /* !(defined _WIN32 || defined _WIN64 ) */
 
   std::string systemCall::fileType(const mode_t mode) {

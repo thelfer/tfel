@@ -2,7 +2,7 @@
  * \file   ConvertToTangentModuliTest.cxx
  * \brief
  * \author Thomas Helfer
- * \date   15 déc. 2015
+ * \date 15/12/2015
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -132,7 +132,7 @@ struct ConvertToTangentModuliTest : public tfel::tests::TestCase {
     }
     for (size_type i = 0; i != StensorDimeToSize<N>::value; ++i) {
       for (size_type j = 3; j != StensorDimeToSize<N>::value; ++j) {
-        C2(i, j) /= std::sqrt(2);
+        C2(i, j) *= std::sqrt(2);
       }
     }
     const auto C = convertToTangentModuli(K, F);

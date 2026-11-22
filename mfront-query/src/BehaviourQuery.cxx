@@ -2,7 +2,7 @@
  * \file  BehaviourQuery.cxx
  * \brief
  * \author Thomas Helfer
- * \date   04 mars 2015
+ * \date 04/03/2015
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -75,8 +75,8 @@ namespace mfront {
       return p->second;
     }
     p = as1.find(n);
-    if (p != as2.end()) {
-      return p->second;
+    if (p == as1.end()) {
+      tfel::raise("no attribute named '" + n + "'");
     }
     return p->second;
   }
@@ -208,6 +208,10 @@ namespace mfront {
          "- 'Linearised': HPP behaviour\n"
          "- 'GreenLagrange'\n"
          "- 'Hencky'\n"},
+        {"--compute-thermal-expansion",
+         "return if the behaviour computes the thermal expansion internally"},
+        {"--compute-stress-free-expansion",
+         "return if the behaviour computes stress-free expansions internally"},
         {"--symmetry",
          "return the behaviour symmetry. If the returned value is 0, "
          "the behaviour is isotropic. If the returned value is 1, "
@@ -216,8 +220,7 @@ namespace mfront {
          "return the symmetry of the elastic part of the behaviour. "
          "If the returned value is 0, this part of the behaviour is isotropic. "
          "If the returned value is 1, this part of the behaviour is "
-         "orthotropic."
-         "the behaviour is orthotropic."},
+         "orthotropic."},
         {"--has-crystal-structure",
          "return `true` if a crystal structure has been defined"},
         {"--crystal-structure", "return the crystal structure"},
@@ -313,7 +316,6 @@ namespace mfront {
         {"--bounds-type",
          "return the bounds type associated to a variable.\n"
          "The returned value has the follwing meaning:\n"
-         "- `None`\n"
          "- `Lower`\n"
          "- `Upper`\n"
          "- `LowerAndUpper`"},
@@ -323,7 +325,6 @@ namespace mfront {
         {"--physical-bounds-type",
          "return the physical bounds type associated to a variable.\n"
          "The returned value has the follwing meaning:\n"
-         "- `None`\n"
          "- `Lower`\n"
          "- `Upper`\n"
          "- `LowerAndUpper`"},
@@ -459,7 +460,7 @@ namespace mfront {
                             "no strain measure defined");
              const auto ss = d.getStrainMeasure();
              if (ss == BehaviourDescription::LINEARISED) {
-               cout << "Linearised";
+               cout << "Linearised\n";
              } else if (ss == BehaviourDescription::GREENLAGRANGE) {
                cout << "GreenLagrange\n";
              } else if (ss == BehaviourDescription::HENCKY) {
@@ -469,6 +470,18 @@ namespace mfront {
                               "internal error "
                               "(unsupported strain measure)");
              }
+           }});
+    } else if (qn == "--compute-thermal-expansion") {
+      this->queries2.push_back(
+          {"compute-thermal-expansion",
+           [](const FileDescription&, const BehaviourDescription& d) {
+             const auto t = d.getBehaviourType();
+             tfel::raise_if(
+                 t != BehaviourDescription::STANDARDSTRAINBASEDBEHAVIOUR,
+                 "the behaviour is not strain base");
+
+             const auto b = d.areThermalExpansionCoefficientsDefined();
+             cout << (b ? "true\n" : "false\n");
            }});
     } else if (qn == "--symmetry") {
       this->queries2.push_back({"symmetry", [](const FileDescription&,
@@ -852,6 +865,18 @@ namespace mfront {
       this->queries.emplace_back("local-state-variables",
                                  this->generateVariablesListQuery<
                                      &BehaviourData::getLocalVariables>());
+    } else if (qn == "--compute-stress-free-expansion") {
+      this->queries.emplace_back(
+          "compute-stress-free-expansion",
+          [](const FileDescription&, const BehaviourDescription& d,
+             const Hypothesis h) {
+            const auto t = d.getBehaviourType();
+            tfel::raise_if(
+                t != BehaviourDescription::STANDARDSTRAINBASEDBEHAVIOUR,
+                "the behaviour is not strain base");
+            const auto b = d.requiresStressFreeExpansionTreatment(h);
+            cout << (b ? "true\n" : "false\n");
+          });
     } else if (qn == "--parameters") {
       auto nq = [](const FileDescription&, const BehaviourDescription& bd,
                    const Hypothesis h) {
@@ -1287,7 +1312,7 @@ namespace mfront {
     const auto& o = this->getCurrentCommandLineArgument().getOption();
     tfel::raise_if(o.empty(),
                    "BehaviourQuery::treatModellingHypothesis: "
-                   "no option given to --modelling-hypothesis"
+                   "no option given to --modelling-hypothesis "
                    "command line option");
     tfel::raise_if(this->hypothesis != ModellingHypothesis::UNDEFINEDHYPOTHESIS,
                    "BehaviourQuery::treatModellingHypothesis: "

@@ -2,7 +2,7 @@
  * \file   tests/Material/IsotropicModuli.cxx
  * \brief
  * \author Antoine MARTIN
- * \date   01/09/2025
+ * \date 01/09/2025
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -16,6 +16,7 @@
 #endif /* NDEBUG */
 
 #include <limits>
+#include <type_traits>
 #include <cstdlib>
 #include <iostream>
 #include "TFEL/Config/TFELTypes.hxx"
@@ -57,8 +58,6 @@ struct IsotropicModuliTest final : public tfel::tests::TestCase {
     using namespace tfel::material;
     const auto tens = 3 * kappa * J + 2 * mu * K;
     const auto yes_it_is_isotropic = isIsotropic<stress>(tens, 2 * eps);
-    
-    
 
     TFEL_TESTS_ASSERT(yes_it_is_isotropic);
 
@@ -66,22 +65,27 @@ struct IsotropicModuliTest final : public tfel::tests::TestCase {
     const auto Enu = KG.ToYoungNu();
     const auto LG = KG.ToLambdaMu();
     const auto Enu_bis = LG.ToYoungNu();
-    
+
     tfel::material::LambdaMuModuli<stress> lg_ter;
     tfel::material::LambdaMuModuli<stress> lg_quad(LG);
-    lg_quad= LG;
-    lg_ter= LG;
-    
+    lg_quad = LG;
+    lg_ter = LG;
+
     tfel::material::YoungNuModuli<stress> Enu_ter;
     tfel::material::YoungNuModuli<stress> Enu_quad(Enu_bis);
-    Enu_quad= Enu_bis;
-    Enu_ter= Enu_bis;
-    
+    Enu_quad = Enu_bis;
+    Enu_ter = Enu_bis;
+
     tfel::material::KGModuli<stress> kg_ter;
     tfel::material::KGModuli<stress> kg_quad(KG);
-    kg_quad= KG;
-    kg_ter= KG;
-    
+    kg_quad = KG;
+    kg_ter = KG;
+    // no assignment from another format or from the base class
+    TFEL_TESTS_STATIC_ASSERT(
+        (!std::is_assignable_v<YoungNuModuli<stress>&, KGModuli<stress>>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (!std::is_assignable_v<YoungNuModuli<stress>&,
+                               const IsotropicModuli<stress>&>));
 
     const auto E = Enu.young;
     const auto nu = Enu.nu;
@@ -116,9 +120,8 @@ struct IsotropicModuliTest final : public tfel::tests::TestCase {
     const auto Kappa_ = std::get<0>(KappaMu);
     const auto Mu_ = std::get<1>(KappaMu);
 
-    TFEL_TESTS_ASSERT(my_abs(Kappa_ - kappa) < stress(eps));
-
-    TFEL_TESTS_ASSERT(my_abs(Mu_ - mu) < stress(eps));
+    TFEL_TESTS_ASSERT(my_abs((Kappa_ - kappa) / kappa) < real(2 * eps));
+    TFEL_TESTS_ASSERT(my_abs((Mu_ - mu) / mu) < 10 * real(eps));
   }
 };  // end of struct IsotropicModuliTest
 

@@ -2,7 +2,7 @@
  * \file   include/TFEL/Math/t2tot2.hxx
  * \brief
  * \author Thomas Helfer
- * \date   19 November 2013
+ * \date 19/11/2013
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -176,6 +176,46 @@ namespace tfel::math {
      * Id2 is the identity tensor
      */
     TFEL_HOST_DEVICE static constexpr auto K() noexcept;
+    /*
+     * The following overloads give one component of the previous tensors.
+     * They are useful when an index is only known at run time: no table is
+     * stored nor read. The component has no unit: its type is the base type
+     * of `ValueType`.
+     */
+    /*!
+     * \return the component (i, j) of `transpose_derivative()`, without
+     * building the tensor.
+     * \param[in] i: row index
+     * \param[in] j: column index
+     */
+    TFEL_HOST_DEVICE static constexpr base_type<ValueType> transpose_derivative(
+        const typename t2tot2<N, ValueType>::size_type,
+        const typename t2tot2<N, ValueType>::size_type) noexcept;
+    /*!
+     * \return the component (i, j) of `Id()`, without building the tensor.
+     * \param[in] i: row index
+     * \param[in] j: column index
+     */
+    TFEL_HOST_DEVICE static constexpr base_type<ValueType> Id(
+        const typename t2tot2<N, ValueType>::size_type,
+        const typename t2tot2<N, ValueType>::size_type) noexcept;
+    /*!
+     * \return the component (i, j) of `IxI()`, without building the tensor.
+     * \param[in] i: row index
+     * \param[in] j: column index
+     */
+    TFEL_HOST_DEVICE static constexpr base_type<ValueType> IxI(
+        const typename t2tot2<N, ValueType>::size_type,
+        const typename t2tot2<N, ValueType>::size_type) noexcept;
+    /*!
+     * \return the component (i, j) of `K()`, without building the tensor.
+     * \param[in] i: row index
+     * \param[in] j: column index
+     */
+    TFEL_HOST_DEVICE static constexpr base_type<ValueType> K(
+        const typename t2tot2<N, ValueType>::size_type,
+        const typename t2tot2<N, ValueType>::size_type) noexcept;
+    // NOLINTBEGIN(google-explicit-constructor)
     /*!
      * \brief constructor from a t2tost2
      * \param[in] v : values
@@ -196,6 +236,7 @@ namespace tfel::math {
     //
     TFEL_MATH_FIXED_SIZE_ARRAY_DEFAULT_METHODS(t2tot2,
                                                GenericFixedSizeArrayBase);
+    // NOLINTEND(google-explicit-constructor)
     //! exposing GenericFixedSizeArray access operator
     using GenericFixedSizeArrayBase::operator[];
     using GenericFixedSizeArrayBase::operator();
@@ -254,11 +295,21 @@ namespace tfel::math {
       const TensorConcept auto&) noexcept;
   /*!
    * \brief compute the second derivative of the determinant of a
-   * symmetric tensor
+   * tensor
    * \param[in] s: tensor
    */
   template <TensorConcept TensorType>
   TFEL_HOST_DEVICE constexpr auto computeDeterminantSecondDerivative(
+      const TensorType&) noexcept
+      requires(isScalar<numeric_type<TensorType>>());
+  /*!
+   * \brief compute the derivative of the adjugate of a tensor,
+   * \f$\det\left(F\right)\,F^{-1}\f$, i.e. of the result of
+   * `computeAdjugateDeterminantDerivative`
+   * \param[in] s: tensor
+   */
+  template <TensorConcept TensorType>
+  TFEL_HOST_DEVICE constexpr auto computeAdjugateDeterminantSecondDerivative(
       const TensorType&) noexcept
       requires(isScalar<numeric_type<TensorType>>());
 

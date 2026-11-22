@@ -2,7 +2,7 @@
  * \file   mfront/tests/unit-tests/SupportedTypesTest.cxx
  * \brief
  * \author Thomas Helfer
- * \date   30/08/2021
+ * \date 30/08/2021
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * re served.
  * This project is publicly released under either the GNU GPL Licence with
@@ -114,6 +114,7 @@ struct SupportedTypesTest final : public tfel::tests::TestCase {
       TFEL_TESTS_CHECK_EQUAL(mfront::SupportedTypes::getTypeFlag(v), f);
     };
     check("Stensor", mfront::SupportedTypes::STENSOR);
+    check("ThermalExpansionCoefficientTensor", mfront::SupportedTypes::STENSOR);
     check("stensor<N,real>", mfront::SupportedTypes::STENSOR);
     check("tensor<N,real>", mfront::SupportedTypes::TENSOR);
     for (const auto& m :
@@ -137,8 +138,9 @@ struct SupportedTypesTest final : public tfel::tests::TestCase {
       TFEL_TESTS_CHECK_THROW(mfront::SupportedTypes::getTypeSize(v1),
                              std::runtime_error);
     };
-    check("Stensor", SupportedTypes::STENSOR);
-    check("derivative_type<Stensor,real>", SupportedTypes::STENSOR);
+    check("Stensor", SupportedTypes::TypeSize{SupportedTypes::STENSOR});
+    check("derivative_type<Stensor,real>",
+          SupportedTypes::TypeSize{SupportedTypes::STENSOR});
     check("Stensor4", SupportedTypes::TypeSize::buildFromExponents(0u, 2u, 0u));
     check("tfel::math::st2tost2<N,real>",
           SupportedTypes::TypeSize::buildFromExponents(0u, 2u, 0u));
@@ -199,6 +201,9 @@ struct SupportedTypesTest final : public tfel::tests::TestCase {
     check("derivative_type<tvector<N,stress>,stress>", mid);
     check("derivative_type<stensor<N,stress>, stensor<N,stress>>",
           4 + (1 << 3) + (1 << 8));
+    check("derivative_type<StressStensor, StrainStensor>", sid);
+    check("derivative_type<Tensor, StrainStensor>", 4 + (3 << 3) + (1 << 8));
+    check("derivative_type<StressStensor, temperature>", 4 + (1 << 3));
     //
     check("tvector<3u, st2tost2<N,stress>>",
           5 + (1 << 3) + (3 << 6) + (sid << 13));
