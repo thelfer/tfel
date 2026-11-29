@@ -25,6 +25,24 @@ if(enable-static)
     $<INSTALL_INTERFACE:include>)
 endif(enable-static)
 
+# MFrontGenericParallelRuntime: base class of the execution policies of the
+# generic-parallel interfaces, linked by the codes creating policies (the
+# generated libraries do not need it)
+mfront_library(MFrontGenericParallelRuntime
+  GenericParallel/AbstractBackendExecutionPolicy.cxx)
+target_include_directories(MFrontGenericParallelRuntime
+   PUBLIC
+   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
+   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+   $<INSTALL_INTERFACE:include>)
+if(enable-static)
+  target_include_directories(MFrontGenericParallelRuntime-static
+    PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>)
+endif(enable-static)
+
 # MFrontLogProfiling
 mfront_library(MFrontProfiling
   BehaviourProfiler.cxx)
@@ -167,6 +185,7 @@ set(TFELMFront_SOURCES
     AbstractLinearSystemSolver.cxx
     LinearSystemSolverBase.cxx
     DefaultLinearSystemSolver.cxx
+    TDLSLinearSystemSolver.cxx
     AbstractNonLinearSystemSolver.cxx
     NonLinearSystemSolverBase.cxx
     NonLinearSystemSolverFactory.cxx
@@ -217,15 +236,12 @@ set(TFELMFront_SOURCES
     GenericMaterialPropertyInterfaceBase.cxx
     GenericMaterialPropertyInterface.cxx
     GenericParallelMaterialPropertyInterface.cxx
-    GenericParallel/MaterialProperty/AbstractBackend.cxx
-    GenericParallel/MaterialProperty/BackendFactory.cxx
-    GenericParallel/MaterialProperty/BackendBase.cxx
-    GenericParallel/MaterialProperty/CUDABackendBase.cxx
-    GenericParallel/MaterialProperty/CUDABackend.cxx
-    GenericParallel/MaterialProperty/HIPBackend.cxx
-    GenericParallel/MaterialProperty/CxxProgrammingModelBackendBase.cxx
-    GenericParallel/MaterialProperty/ParallelSTLBackend.cxx
-    GenericParallel/MaterialProperty/SYCLBackend.cxx
+    GenericParallel/BackendOptions.cxx
+    GenericParallel/AbstractBackend.cxx
+    GenericParallel/BackendFactory.cxx
+    GenericParallel/GPUBackend.cxx
+    GenericParallel/ParallelSTLBackend.cxx
+    GenericParallel/SYCLBackend.cxx
     GenericBehaviourInterface.cxx
     GenericBehaviourSymbolsGenerator.cxx
     GenericModelInterface.cxx
@@ -272,6 +288,9 @@ set(TFELMFront_SOURCES
     MichelAndSuquet1992HollowSphereStressCriterion.cxx
     GursonTvergaardNeedleman1982StressCriterion.cxx
     RousselierTanguyBesson2002StressCriterion.cxx
+    PorousStressCriterionEquivalentStress.cxx
+    GeneralisedGursonTvergaardNeedlemanStressCriterion.cxx
+    GeneralisedRousselierTanguyBessonStressCriterion.cxx
     StressCriterionFactory.cxx
     IsotropicHardeningRule.cxx
     LinearIsotropicHardeningRule.cxx
@@ -517,12 +536,6 @@ if(HAVE_CYRANO)
     TFELUtilities
     TFELException)
 endif(HAVE_CYRANO)
-
-if(enable-tdls)
-  set(TFELMFront_SOURCES
-      TDLSLinearSystemSolver.cxx
-      ${TFELMFront_SOURCES})
-endif(enable-tdls)
 
 mfront_library(TFELMFront ${TFELMFront_SOURCES})
 if(enable-tdls)

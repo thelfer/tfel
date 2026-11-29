@@ -1028,7 +1028,7 @@ The following options are available for all DSLs:
   compatibility mode which does not exceed it, which is reported by a
   warning. A version strictly lower than `5.2.0` is rejected. This option
   has precedence over the default compatibility mode, which can be set
-  globally using the `--compatibility-mode` command line argument: when no
+  globally using the `--default-compatibility-mode` command line argument: when no
   compatibility mode is declared, the generated code uses the entities and
   the algorithms of the version of the `TFEL` libraries which compiles it.
   The compatibility mode of a file is recorded in the generated code as
@@ -1816,7 +1816,8 @@ currently supported:
   described in the MFront behaviour manual. With this convention, the
   results of various keywords depends on the modelling hypothesis. For
   example, this option allows a consistent definition of the elastic
-  material properties (see `@StiffnessTensor`, `@ElasticProperties`),
+  material properties (see `@ComputeStiffnessTensor`,
+  `@ElasticMaterialProperties`),
   thermal expansion coefficients (see `@ComputeThermalExpansion`) and
   the proper application of swelling (see `@AxialGrowth`, `Swelling`).
 - `Plate`: when modelling plates, an appropriate convention is the following:

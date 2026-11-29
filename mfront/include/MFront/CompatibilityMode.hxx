@@ -47,15 +47,15 @@ namespace mfront {
    * major version.
    *
    * Compatibility modes can be defined globally on the command line using
-   * `--compatibility-mode` or in a file using the `compatibility_mode` DSL
-   * option.
+   * `--default-compatibility-mode` or in a file using the `compatibility_mode`
+   * DSL option.
    */
-  struct MFRONT_VISIBILITY_EXPORT CompatibilityMode {
+  struct  CompatibilityMode {
     /*!
      * \brief simple data structure describing a version with three numbers
      * named major, minor and patch
      */
-    struct Version {
+    struct [[nodiscard]] Version {
       std::size_t major;
       std::size_t minor;
       std::size_t patch;
@@ -66,7 +66,7 @@ namespace mfront {
      * \return the version read in the string
      * \param[in] s: string
      */
-    [[nodiscard]] static Version fromString(std::string_view);
+    MFRONT_VISIBILITY_EXPORT static Version fromString(std::string_view);
     /*!
      * \brief compatibility mode with the next (unpublished) major version
      */
@@ -104,12 +104,11 @@ namespace mfront {
    * \throw if the version is strictly lower than 5.2.0
    */
   MFRONT_VISIBILITY_EXPORT
-  [[nodiscard]] std::optional<CompatibilityMode::Version>
+  std::optional<CompatibilityMode::Version>
   getDefaultCompatibilityMode() noexcept;
   //! \return the greatest known compatibility mode
   MFRONT_VISIBILITY_EXPORT
-  [[nodiscard]] CompatibilityMode::Version
-  getGreatestCompatibilityMode() noexcept;
+  CompatibilityMode::Version getGreatestCompatibilityMode() noexcept;
   /*!
    * \brief check if the given version is ok
    * \param[in] v: version

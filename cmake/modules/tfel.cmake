@@ -173,6 +173,11 @@ function(tfel_library_internal name component)
   endif(${ARGC} LESS 2)
   add_library(${name} ${ARGN})
   add_library(tfel::${name} ALIAS ${name})
+  # the installed headers require C++20
+  target_compile_features(${name} PUBLIC cxx_std_20)
+  # reference to the library, used by generate_python_stubs to know the
+  # directories containing the dynamic link libraries of the build tree
+  set_property(GLOBAL APPEND PROPERTY TFEL_LIBRARIES "${name}")
   if(TFEL_APPEND_SUFFIX)
     set(export_install_path "share/tfel-${TFEL_SUFFIX}/cmake")
   else(TFEL_APPEND_SUFFIX)
@@ -223,6 +228,7 @@ function(tfel_library_internal name component)
   if(enable-static)
     add_library(${name}-static STATIC ${ARGN})
     add_library(tfel::${name}-static ALIAS ${name}-static)
+    target_compile_features(${name}-static PUBLIC cxx_std_20)
     if(TFEL_APPEND_SUFFIX)
       set_target_properties(${name}-static PROPERTIES OUTPUT_NAME "${name}-${TFEL_SUFFIX}")
     else(TFEL_APPEND_SUFFIX)
@@ -312,9 +318,13 @@ macro(add_mfront_behaviour_generated_source lib interface dir intrinsic_source f
     list(APPEND output_files  "src/${file}.cxx")
   endif(${intrinsic_source} STREQUAL "ON")
   if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+    # `cmake -E env` is used instead of chained `set PATH=…;%PATH%`
+    # commands (which require `cmd.exe` and may exceed its command line
+    # length limit, in particular with the `Ninja` generator)
+    # See https://github.com/thelfer/tfel/issues/1464
     add_custom_command(
       OUTPUT  ${output_files}
-      COMMAND "set"
+      COMMAND "${CMAKE_COMMAND}" -E env
       ARGS "PATH=\
 $<TARGET_FILE_DIR:TFELMFront>;\
 $<TARGET_FILE_DIR:MFrontLogStream>;\
@@ -327,8 +337,8 @@ $<TARGET_FILE_DIR:TFELUtilities>;\
 $<TARGET_FILE_DIR:TFELException>;\
 $<TARGET_FILE_DIR:TFELConfig>;\
 $<TARGET_FILE_DIR:TFELUnicodeSupport>;\
-%PATH%"
-      COMMAND "${mfront_executable}"
+$ENV{PATH}"
+      ARGS "${mfront_executable}"
       ARGS    "--search-path=${PROJECT_SOURCE_DIR}/mfront/tests/${dir}"
       ARGS    "--search-path=${PROJECT_SOURCE_DIR}/mfront/tests/models"
       ARGS    "--search-path=${PROJECT_SOURCE_DIR}/mfront/tests/behaviours"
@@ -380,9 +390,13 @@ macro(mfront_dependencies lib)
       set(mfront_flags "")
     endif(CMAKE_BUILD_TYPE STREQUAL "Debug")
     if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+      # `cmake -E env` is used instead of chained `set PATH=…;%PATH%`
+      # commands (which require `cmd.exe` and may exceed its command line
+      # length limit, in particular with the `Ninja` generator)
+      # See https://github.com/thelfer/tfel/issues/1464
       add_custom_command(
 	OUTPUT  "src/${source}-mfront.cxx"
-	COMMAND "set"
+	COMMAND "${CMAKE_COMMAND}" -E env
 	ARGS "PATH=\
 $<TARGET_FILE_DIR:TFELMFront>;\
 $<TARGET_FILE_DIR:MFrontLogStream>;\
@@ -395,8 +409,8 @@ $<TARGET_FILE_DIR:TFELUtilities>;\
 $<TARGET_FILE_DIR:TFELException>;\
 $<TARGET_FILE_DIR:TFELConfig>;\
 $<TARGET_FILE_DIR:TFELUnicodeSupport>;\
-%PATH%"
-	COMMAND "${mfront_executable}"
+$ENV{PATH}"
+	ARGS "${mfront_executable}"
 	ARGS    "${mfront_flags}" "--interface=mfront" "${PROJECT_SOURCE_DIR}/mfront/tests/properties/${source}.mfront"
 	DEPENDS mfront
 	DEPENDS "${PROJECT_SOURCE_DIR}/mfront/tests/properties/${source}.mfront"
@@ -632,6 +646,19 @@ if(TFEL_REQUIRES_CUDA)
   endif(CUDAToolkit_LIBRARY_ROOT)  
   add_tfel_substitution(TFEL_CUDA_PATH "${TFEL_CUDA_PATH}")
   add_tfel_substitution(TFEL_CUDA_LIBRARY_DIR "${CUDAToolkit_LIBRARY_DIR}")
+  # CUDA used by clang (`cuda-clang` and `hip-clang` configurations): clang
+  # only supports the versions of CUDA released before it, so that another
+  # CUDA than the one of nvcc may be required.
+  set(TFEL_CLANG_CUDA_PATH "${TFEL_CUDA_PATH}" CACHE PATH
+      "CUDA used by clang in the cuda-clang and hip-clang configurations")
+  if(TFEL_CLANG_CUDA_PATH STREQUAL TFEL_CUDA_PATH)
+    set(_tfel_clang_cuda_library_dir "${CUDAToolkit_LIBRARY_DIR}")
+  else()
+    set(_tfel_clang_cuda_library_dir "${TFEL_CLANG_CUDA_PATH}/lib64")
+  endif()
+  add_tfel_substitution(TFEL_CLANG_CUDA_PATH "${TFEL_CLANG_CUDA_PATH}")
+  add_tfel_substitution(TFEL_CLANG_CUDA_LIBRARY_DIR
+                        "${_tfel_clang_cuda_library_dir}")
 endif()
 
 if(TFEL_REQUIRES_HIP)

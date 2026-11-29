@@ -1,5 +1,6 @@
-C> \file   bindings/fortran77/TFELPHYSICALCONSTANTS.cxx
-C> \brief
+C> \file   bindings/fortran77/TFELPHYSICALCONSTANTS.INC
+C> \brief  physical constants of the `5.2.0` compatibility mode,
+C>         which is the one of the current version of TFEL
 C> \author Thomas Helfer
 C> \date 18/08/2017
 C> \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights 
