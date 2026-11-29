@@ -95,6 +95,28 @@ version 5.2 are those of version 5.1: the use of the values of the
 representation is postponed to version 6.0, where it is available
 through the `6.0.0` set of constants.
 
+The solvers based on Powell's dog leg step are the second entities to
+be versioned this way (see Issue #1357). The
+`TinyPowellDogLegNewtonRaphsonSolver` and
+`TinyPowellDogLegBroydenSolver` classes, which implement the
+`PowellDogLeg_NewtonRaphson`,
+`PowellDogLeg_NewtonRaphson_NumericalJacobian` and
+`PowellDogLeg_Broyden` algorithms of the `Implicit` DSLs, are defined in
+the `tfel::math::v5_2_0` and `tfel::math::v6_0_0` namespaces. The names
+which do not mention a mode, such as
+`tfel::math::TinyPowellDogLegNewtonRaphsonSolver`, refer to the `5.2.0`
+classes, which are used by default: the behaviour of Version 5.2 is
+unchanged. In the `5.2.0` mode, the trust region size
+(`@PowellDogLegTrustRegionSize`, `powell_dogleg_trust_region_size`) is
+a fixed limit of the corrections. In the `future` mode, the generated
+code uses the classes of the `tfel::math::future` namespace, i.e. the
+`6.0.0` classes, which implement the classical trust region method: the
+radius is updated at each iteration, a correction may be rejected, and
+the trust region size is the initial radius of each resolution. An
+external workspace of the `6.0.0` version of
+`TinyPowellDogLegNewtonRaphsonSolver` must provide the
+`powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1` members.
+
 Compatibility modes are described in the pages devoted to
 [compatibility modes in the `TFEL` libraries](tfel-compatibility-modes.html)
 and to
@@ -398,6 +420,39 @@ and to
   (respectively `TinyBroyden2Solver`), the update is performed by the
   `updateJacobian` (respectively `updateJacobianInvert`) method, which
   replaces their `updateOrCheckJacobian` method.
+- `powell_dogleg_radius`, `powell_dogleg_accept_correction`,
+  `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1` are reserved
+  names of the `PowellDogLeg` algorithms of the `Implicit` DSLs,
+  whatever the compatibility mode (see Issue #1357).
+- The integer values read by `CxxTokenizer::readInt` and
+  `CxxTokenizer::readUnsignedInt`, i.e. the integers of the `MTest`,
+  `MFront` and `tfel-check` files (numbers of iterations and of
+  sub-steps, columns, array sizes of the DSLs, ...), shall be written
+  without decimal point nor exponent: `3.0`, `3.` or `3e0` are now
+  rejected (see Issue #1326).
+- The type identifiers exported by `MFront` for the variables whose
+  type is the derivative of a tensorial type alias (such as
+  `StressStensor`, `Stensor`, `TVector` or `Tensor`) with respect to a
+  non-scalar type follow the encoding described in the documentation:
+  for instance, `derivative_type<StressStensor, StrainStensor>` is
+  exported as `268`, like `Stensor4`, instead of `76`, which `MTest` and
+  `MGIS` decode as `derivative_type<stensor<1, real>, real>`. Behaviours
+  declaring such variables must be generated again (see Issue #1332).
+- The array sizes of the variables of `MFront` and the integer
+  formulas evaluated by `IntegerEvaluator` (for instance the
+  `tile_size` option of the `TDLS` linear solver) shall only contain
+  integers: a number with a decimal point or an exponent, such as `2.5`
+  (which was truncated to `2`), `1e1` or `2.0`, is now rejected (see
+  Issue #1321).
+- In the homogenisation schemes of `TFEL/Material`, the elasticity of an
+  anisotropic `OrientedDistribution` or `Grain`, given in the local basis
+  of its inclusions, is rotated to the global basis (see Issue #1299):
+  it was used as a global elasticity, so that the orientation of these
+  phases was ignored. `computeEllipsoidLocalisationTensor` and
+  `computePlaneStrainLocalisationTensor` with an isotropic matrix rotate
+  the elasticity of the inclusion as well, as documented. The results of
+  the dilute, Mori-Tanaka and self-consistent schemes with such phases
+  change.
 - `Implicit` DSLs, inverse of the jacobian (see Issues #1303 and #1494):
   the `iJ_X_Y` blocks are fixed when a block of the same row is not
   used, and `getPartialJacobianInvert` for a tensorial variable which is
@@ -2214,6 +2269,10 @@ For more details, see <https://github.com/thelfer/tfel/issues/1387>
 ## Issue 1379: [mfront] Chaboche 2012 kinematic hardening rule: are the differences with the literature for m != 1 intended?
 
 For more details, see <https://github.com/thelfer/tfel/issues/1379>
+
+## Issue 1357: [tfel-math, mfront] Powell dog leg algorithms: classical trust region method (update of the radius, rejection of the correction)
+
+For more details, see <https://github.com/thelfer/tfel/issues/1357>
 
 ## Issue 932: [mtest] Document modeling of pipes
 
