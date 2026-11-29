@@ -115,11 +115,32 @@ namespace mfront {
   }  // end of getConstructorArgumentsTypes
 
   /*!
+   * \brief return the definition part of a generated constructor,
+   * i.e. the text following its leading Doxygen comment.
+   *
+   * Interfaces reusing the generic-interface machinery emit the same
+   * constructor except for the interface name in that comment. The
+   * comment must therefore be ignored when deciding whether two
+   * constructors are identical.
+   */
+  static std::string getConstructorDefinition(const std::string& code) {
+    if (code.rfind("/*", 0) != 0) {
+      return code;
+    }
+    const auto p = code.find("*/");
+    if (p == std::string::npos) {
+      return code;
+    }
+    return code.substr(p + 2u);
+  }
+
+  /*!
    * \brief write the constructors that the interfaces add to a class
    * (behaviour data, integration data or behaviour). Interfaces reusing the
-   * generic-interface machinery emit the same `mfront::gb::BehaviourData`
-   * based constructor; only the first occurrence is written so that
-   * several such interfaces can be used in a single call to mfront.
+   * generic-interface machinery emit the same constructor definition; only
+   * the first occurrence is written so that several such interfaces can be
+   * used in a single call to mfront. Constructors with the same arguments
+   * but different definitions are still reported.
    * \param[out] os: output stream
    * \param[in] interfaces: interfaces
    * \param[in] bd: behaviour description
@@ -135,24 +156,40 @@ namespace mfront {
       const std::string& c,
       const std::function<void(std::ostream&,
                                const AbstractBehaviourInterface&)>& w) {
-    // types of the arguments of the constructors already written and names
-    // of the associated interfaces
-    auto constructors = std::map<std::string, std::string>{};
+    // types of the arguments of the constructors already written, the
+    // name of the associated interface and the emitted definition
+    auto constructors =
+        std::map<std::string, std::pair<std::string, std::string>>{};
     for (const auto& i : interfaces) {
       if (!i.second->isBehaviourConstructorRequired(h, bd)) {
         continue;
       }
       std::ostringstream code;
       w(code, *(i.second));
-      const auto args = getConstructorArgumentsTypes(code.str(), c);
+      const auto code_text = code.str();
+      const auto definition = getConstructorDefinition(code_text);
+      const auto args = getConstructorArgumentsTypes(code_text, c);
       if (args.has_value()) {
-        if (!constructors.insert({*args, i.first}).second) {
-          // same constructor already emitted by another interface (generic
-          // interface machinery shared by several interfaces)
-          continue;
+        const auto p = constructors.find(*args);
+        if (p != constructors.end()) {
+          if (p->second.second == definition) {
+            // same constructor definition already emitted by another
+            // interface (generic interface machinery shared by several
+            // interfaces)
+            continue;
+          }
+          tfel::raise(
+              "BehaviourCodeGeneratorBase::"
+              "writeInterfacesSpecificConstructors: the interfaces '" +
+              p->second.first + "' and '" + i.first +
+              "' both add to the class '" + c +
+              "' a constructor with the same arguments but different "
+              "definitions. Those interfaces can't be used in the same call "
+              "to mfront");
         }
+        constructors.emplace(*args, std::make_pair(i.first, definition));
       }
-      os << code.str();
+      os << code_text;
     }
   }  // end of writeInterfacesSpecificConstructors
 
