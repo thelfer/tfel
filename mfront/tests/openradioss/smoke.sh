@@ -31,7 +31,9 @@ fail() { echo "OPENRADIOSS SMOKE FAILED: $1"; exit 1; }
 
 SRC_ELASTIC="$BTEST/StandardElasticity/IsotropicStandardElasticity.mfront"
 SRC_PLASTIC="$BTEST/StandardElasticity/IsotropicJ2Plasticity.mfront"
+SRC_NO_STATE="$BTEST/ComputeThermalExpansion.mfront"
 [ -f "$SRC_ELASTIC" ] || fail "test behaviours not found at $BTEST"
+[ -f "$SRC_NO_STATE" ] || fail "no-state test behaviour not found at $BTEST"
 
 gen() {  # name, law.mfront [, expected-user-file]
   local expect="${3:-src/luser01.f}"
@@ -54,6 +56,28 @@ printf '\n@OpenRadiossVolumetricCorrection[OpenRadioss] native;\n' >> nat.mfront
 gen vol-native nat.mfront
 VMOD=$(grep -oE "VMOD += +[0-9]+" vol-native/src/luser01.f | grep -oE "[0-9]+$")
 [ "$VMOD" = "1" ] || fail "native policy: VMOD=$VMOD (expected 1)"
+
+# 2b. generated-code contracts used by the generic integration:
+#     - non-null scratch storage for the energy computations;
+#     - eps_ets is read and written, so it cannot be intent(out);
+#     - a behaviour without state variables still initialises the dummy
+#       state slot which the wrapper reads.
+grep -q 'double stored_energy\[6\]' vol-behaviour/src/luser01-interface.cxx \
+  || fail "no scratch storage for the internal energy"
+grep -q 'd.s0.stored_energy = stored_energy;' \
+  vol-behaviour/src/luser01-interface.cxx \
+  || fail "stored_energy pointer not wired"
+grep -q 'intent(inout) :: eps_ets' vol-behaviour/src/luser01.f \
+  || fail "eps_ets is not declared intent(inout)"
+if grep -q 'e1\[%u\]=%g s0\[%u\]=%g' \
+     vol-behaviour/src/luser01-interface.cxx; then
+  fail "failure diagnostic prints the stress with the gradient loop bound"
+fi
+# a behaviour without state variables still initialises the dummy slot
+# which the wrapper reads
+gen nostate "$SRC_NO_STATE"
+grep -q 'STATEV_BTS(1) = 0.D0' nostate/src/luser01.f \
+  || fail "dummy state slot is not initialised"
 
 # 3. plasticity: the DPLA channel is wired (PLAIDX points at the
 #    EquivalentPlasticStrain isv, a positive 1-based slot) and the
@@ -105,16 +129,24 @@ grep -q "SQRT2  = SQRT(2.D0)" vol-behaviour/src/luser01.f \
 
 # 9. generated Makefile: a usable Fortran toolchain and no C++ flags in
 #    the Fortran flags (FC is unset so that the generator emits its own
-#    default instead of picking up the environment)
+#    default instead of picking up the environment). INCLUDES contains a
+#    C++ flag and a Fortran-compatible include path: only the latter must
+#    reach FINCLUDES.
 mkdir -p makefile && cp "$SRC_ELASTIC" makefile/beh.mfront
-(cd makefile && unset FC; "$MFRONT" --omake --interface=OpenRadioss \
-     beh.mfront > om.log 2>&1) \
+(cd makefile && unset FC; \
+   INCLUDES="-std=c++17 -I/fortran-test-include \
+-I\"/fortran test include\"" \
+   "$MFRONT" --omake --interface=OpenRadioss beh.mfront > om.log 2>&1) \
   || { cat makefile/om.log 2>/dev/null; fail "makefile generation"; }
 MK=makefile/src/Makefile.mfront
 [ -f "$MK" ] || fail "Makefile.mfront not generated"
 grep -q "FC := gfortran" "$MK" || fail "no FC default in Makefile.mfront"
 grep -q "^FINCLUDES :=" "$MK" || fail "no FINCLUDES in Makefile.mfront"
 grep -q "^FFLAGS :=.*FINCLUDES" "$MK" || fail "FFLAGS ignores FINCLUDES"
+grep '^FINCLUDES :=' "$MK" | grep -q -- "-I/fortran-test-include" \
+  || fail "Fortran include path from INCLUDES was dropped"
+grep '^FINCLUDES :=' "$MK" | grep -Fq -- '-I"/fortran test include"' \
+  || fail "quoted Fortran include path from INCLUDES was dropped"
 if grep -E "^(FFLAGS|FINCLUDES) :=" "$MK" | grep -q -- "-std=c++"; then
   fail "C++ flags leak into the Fortran flags"
 fi
