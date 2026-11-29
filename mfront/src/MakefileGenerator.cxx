@@ -13,6 +13,7 @@
 
 #include <set>
 #include <array>
+#include <cctype>
 #include <cstring>
 #include <ostream>
 #include <sstream>
@@ -73,6 +74,56 @@ namespace mfront {
 #else
     return "make";
 #endif
+  }
+
+  /*!
+   * \brief split a whitespace-separated option list, honouring single
+   * and double quotes and backslash escapes.
+   *
+   * Quotes and escapes are preserved in the returned tokens so that the
+   * result can be written back to a Makefile unchanged.
+   */
+  static std::vector<std::string> splitShellOptions(const std::string& s) {
+    auto r = std::vector<std::string>{};
+    auto token = std::string{};
+    char quote = '\0';
+    bool escaped = false;
+    for (const char c : s) {
+      if (escaped) {
+        token.push_back(c);
+        escaped = false;
+        continue;
+      }
+      if (c == '\\') {
+        token.push_back(c);
+        escaped = true;
+        continue;
+      }
+      if (quote != '\0') {
+        token.push_back(c);
+        if (c == quote) {
+          quote = '\0';
+        }
+        continue;
+      }
+      if ((c == '\'') || (c == '"')) {
+        quote = c;
+        token.push_back(c);
+        continue;
+      }
+      if (std::isspace(static_cast<unsigned char>(c))) {
+        if (!token.empty()) {
+          r.push_back(token);
+          token.clear();
+        }
+        continue;
+      }
+      token.push_back(c);
+    }
+    if (!token.empty()) {
+      r.push_back(token);
+    }
+    return r;
   }
 
   static std::string getLibraryLinkFlags(const TargetsDescription& t,
@@ -431,7 +482,22 @@ namespace mfront {
       m << "\n";
       auto fincludes = std::vector<std::string>{};
       if (inc != nullptr) {
-        fincludes.emplace_back(inc);
+        // INCLUDES is a whitespace-separated list of C/C++ preprocessor
+        // options. Only the -I entries make sense for Fortran: forwarding
+        // the whole string would pass flags such as -std=c++20 to the
+        // Fortran compiler.
+        const auto flags = splitShellOptions(inc);
+        for (auto i = std::vector<std::string>::size_type{}; i != flags.size();
+             ++i) {
+          if (flags[i] == "-I") {
+            if (i + 1 != flags.size()) {
+              fincludes.emplace_back("-I" + flags[++i]);
+            }
+          } else if ((flags[i].size() > 2u) &&
+                     (flags[i].compare(0u, 2u, "-I") == 0)) {
+            fincludes.emplace_back(flags[i]);
+          }
+        }
       }
       for (const auto& path : include_paths) {
         fincludes.emplace_back("-I\"" + transform_flag(path) + '"');
