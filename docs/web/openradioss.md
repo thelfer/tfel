@@ -14,7 +14,7 @@ colorlinks: true
 This page describes the `OpenRadioss` interface of `MFront`, which
 generates user material laws for the OpenRadioss explicit solver
 through the `USER99` bridge of the OpenRadioss `userlib` SDK
-(`/MAT/USER1i` cards, `i` in `1..99`).
+(`/MAT/USER<NN>` cards, `NN` in `1..99`).
 
 The interface is selected with:
 
@@ -195,9 +195,11 @@ automatically from the elastic properties:
 
 - isotropic laws: the longitudinal modulus \(\lambda + 2\mu\) from
   YoungModulus/PoissonRatio or BulkModulus/ShearModulus;
-- orthotropic laws: `MAX(E1, E2, E3)`, so that the engine's stable
-  time step reflects the stiffest material direction (the same
-  conservative choice as the native orthotropic laws).
+- orthotropic laws: `MAX(E1, E2, E3)`, matching the initial-stiffness
+  estimate used by the native orthotropic laws. This is not a strict
+  upper bound on the longitudinal stiffness `C11` for positive Poisson
+  ratios; use `MAX(C11, C22, C33)` (or a smaller time step) if a strict
+  bound is required.
 
 A purely deviatoric hyperelastic law without any volumetric property
 falls back on three times the shear modulus (for the initial
@@ -488,7 +490,7 @@ without `/PROP/TYPE6` it is all zeros and the frame is irrelevant.
 
 The interface then has to decide how tensors the law persists across
 calls (accumulated strain, previous deformation gradient, persistent
-state variables) relate to the rotating frame. The
+deformation-gradient state variables) relate to the rotating frame. The
 `@OpenRadiossFramePolicy` keyword selects the strategy:
 
 ~~~~{.cpp}
@@ -521,9 +523,11 @@ for orthotropic behaviours under finite rotation:
 - keeping the element frame fixed.
 
 The extra `UVAR` slots required by `objective` are accounted for
-automatically in the generated `NUVAR`. The keyword is accepted for
-isotropic behaviours too, where it has no effect: the frame transform
-and the extra slots are only emitted for orthotropic ones.
+automatically in the generated `NUVAR`. Only persistent
+`DeformationGradientTensor` variables are rotated; other tensor state
+variables are not handled by the current implementation. The keyword is
+accepted for isotropic behaviours too, where it has no effect: the frame
+transform and the extra slots are only emitted for orthotropic ones.
 
 # Data channels between the engine and a user law
 
