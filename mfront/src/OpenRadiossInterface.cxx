@@ -148,6 +148,46 @@
  * exactly the deviation from the native volumetric treatment described
  * above; that is why `native` remains the default policy.
  *
+ * \section openradioss_eos Equations of state (/EOS) and user materials
+ *
+ * Findings from the Radioss sources on the /EOS/... cards (checked
+ * 2026-10, OpenRadioss tree) — they answer a recurring user question
+ * and delimit what this interface can do:
+ *
+ * - /EOS is NOT restricted to fluids. For the compatible laws the
+ *   split is the standard solid one: the law returns the deviatoric
+ *   stress, the EOS computes P(mu,E) with mu = RHO/RHO0 - 1, and
+ *   mmain.F assembles `lbuf%sig = lbuf%sig*off - pnew` (eosmain is
+ *   called with IFLAG=0 before the law, IFLAG=1 after it; see
+ *   mmain.F90:798-812 and 1949-1988). The /EOS card is linked to its
+ *   /MAT by IDENTIFIER EQUALITY (hm_read_eos.F:162-177, error 1663
+ *   otherwise). Laws declaring `INIT_MAT_KEYWORD(MATPARAM,"EOS")`:
+ *   LAW2, 3, 4, 6, 10, 12, 36, 41, 44, 49, 51, 97, 102, 103, 109,
+ *   131, 133, 151. With IEOS == 0 the law applies its own pressure
+ *   P = BULK*AMU instead (m2law.F:432-441) — the treatment this
+ *   interface reproduces with its native volumetric policy.
+ * - User materials CANNOT use /EOS. hm_read_mat_user_99.F:166-168
+ *   declares only "SOLID_ALL"/"SHELL_ALL", never "EOS", so
+ *   COMPATIBILITY_EOS stays 0 and
+ *   check_mat_elem_prop_compatibility.F:250-255 rejects the deck with
+ *   message 824. The engine user-law path (usermat_solid.F,
+ *   MTN == 99 -> ENG_USERLIB_SIGEPS99) never calls eosmain and stores
+ *   the returned stress verbatim; the SDK (ULAWINTBUF in
+ *   law_userso.F) has no pressure/EOS/energy channel. This is a
+ *   Radioss-side limitation applying to ALL user laws (hand-written
+ *   userlib included), not an interface choice.
+ * - Consequently the pressure of an MFront user law is exactly what
+ *   the volumetric policy makes of it (see the section above), and
+ *   the engine's EOS energy update (EINT -= dV*(P+PSH)/2) never runs
+ *   for user laws. An isothermal EOS can be implemented INSIDE the
+ *   behaviour (finite strain + Ismstr = 10 gives J = det(F),
+ *   `@OpenRadiossVolumetricCorrection behaviour` keeps the law's
+ *   pressure); caloric EOS (Gruneisen, JWL, ...) cannot, as the
+ *   internal energy is never forwarded to the behaviour. Full /EOS
+ *   support would need OpenRadioss changes: declare the "EOS"
+ *   compatibility in the user-material starter reader, call eosmain
+ *   around the user-law call, and return deviatoric-only stress.
+ *
  * \section openradioss_recommendations Practical recommendations
  *
  * - Strain-based laws (J2 plasticity, rate-dependent metals, visco-
