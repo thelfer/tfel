@@ -118,8 +118,8 @@
  * engine-maintained strain (see above) and the engine routine replaces
  * the hydrostatic part of the returned stress by the native pressure
  * K*(1 - RHO/RHO0) = -K*AMU, with the bulk modulus computed from the
- * law's elastic properties (E/nu or K/G) at library-build time and
- * passed to the engine routine as a local variable. With this,
+ * law's elastic properties (E/nu or K/G) as a local variable in the
+ * generated engine routine. With this,
  * strain-based MFront laws
  * match native laws to <= 0.2% energy at stretch up to 3 under
  * Ismstr = 1, and to <= 1% under Ismstr = 10.
@@ -858,7 +858,16 @@ namespace mfront {
           return false;
         }
       }
-      v = d.getFloattingPointParameterDefaultValue(p->name);
+      try {
+        v = d.getFloattingPointParameterDefaultValue(p->name);
+      } catch (const std::runtime_error&) {
+        // a parameter may have no default value (it is then expected on
+        // the mfront command line) or may not be a scalar floating-point
+        // parameter. In both cases it cannot be used to compute a
+        // generation-time constant: let `quantity` try the next spelling
+        // and eventually report the interface-specific diagnostic.
+        return false;
+      }
       return true;
     };
     const auto fortran_double = [](const double v) {
@@ -895,40 +904,39 @@ namespace mfront {
     auto stiffness_expr = std::string{};
     // bulk modulus expression (for the volumetric correction in luser01)
     auto bulk_expr = std::string{};
+    // isotropic candidates, also used as a fallback for orthotropic
+    // behaviours which do not expose all the orthotropic constants
+    auto iso_stiffness_expr = std::string{};
+    auto iso_bulk_expr = std::string{};
+    auto deviatoric_fallback = false;
     {
       const auto E = quantity({"YoungModulus", "E", "ym"});
       const auto nu = quantity({"PoissonRatio", "nu", "nup"});
       if ((!E.empty()) && (!nu.empty())) {
-        stiffness_expr = E + "*(1.d0-" + nu + ")"
-                                "/((1.d0+" + nu + ")*(1.d0-2.d0*" + nu + "))";
-        bulk_expr = E + "/(3.d0*(1.d0-2.d0*" + nu + "))";
+        const auto den = "(1.d0+" + nu + ")*(1.d0-2.d0*" + nu + ")";
+        iso_stiffness_expr = E + "*(1.d0-" + nu + ")/(" + den + ")";
+        iso_bulk_expr = E + "/(3.d0*(1.d0-2.d0*" + nu + "))";
       } else {
         const auto K = quantity({"BulkModulus", "K", "bulk"});
         const auto G = quantity({"ShearModulus", "G", "mu"});
         if ((!K.empty()) && (!G.empty())) {
-          stiffness_expr = K + "+4.d0*" + G + "/3.d0";
-          bulk_expr = K;
+          iso_stiffness_expr = K + "+4.d0*" + G + "/3.d0";
+          iso_bulk_expr = K;
         } else if (K.empty() && (!G.empty()) && is_finite_strain) {
           // purely deviatoric hyperelastic law: the volumetric stiffness is
           // undefined; use three times the shear modulus with a warning
-          stiffness_expr = "3.d0*" + G;
-          bulk_expr = G;
-          out << "      WRITE(IOUT,*)' ** WARNING : no bulk modulus'\n"
-              << "      WRITE(IOUT,*)'    found for the initial stiffness'\n"
-              << "      WRITE(IOUT,*)'    (STIFINT). Using 3 times the'\n"
-              << "      WRITE(IOUT,*)'    shear modulus as a fallback.'\n";
+          iso_stiffness_expr = "3.d0*" + G;
+          iso_bulk_expr = G;
+          deviatoric_fallback = true;
         }
       }
     }
-    if (stiffness_expr.empty() &&
-        bd.getSymmetryType() == mfront::ORTHOTROPIC) {
-      // orthotropic behaviour: the sound speed must not underestimate
-      // the wave speed in the stiffest material direction (it drives
-      // the stable time step, and E3 > E2 > E1 is a common ordering).
-      // Take the maximum of the available Young moduli; the MAX is
-      // evaluated at run time, so this is correct whether the
-      // constants are material properties or parameters. The full
-      // orthotropic response remains the law's job.
+    // orthotropic candidates. They take precedence over the isotropic
+    // aliases when both are available: an orthotropic behaviour must not
+    // silently use an isotropic bulk/stiffness just because it also
+    // exposes YoungModulus/PoissonRatio.
+    auto ortho_stiffness_expr = std::string{};
+    if (is_orthotropic) {
       const auto candidates = std::vector<std::initializer_list<const char*>>{
           {"YoungModulus1", "E1"},
           {"YoungModulus2", "E2"},
@@ -940,28 +948,50 @@ namespace mfront {
           es.push_back(e);
         }
       }
+      // Match the native orthotropic laws' initial-stiffness estimate:
+      // take the maximum Young modulus. This is not a strict upper bound
+      // on the longitudinal stiffness C11 (which is larger than E1 for
+      // positive Poisson ratios), but it is the choice made by the native
+      // laws; use MAX(C11,C22,C33) explicitly if a strict bound is
+      // required.
       if (es.size() == 1u) {
-        stiffness_expr = es[0];
+        ortho_stiffness_expr = es[0];
       } else if (es.size() > 1u) {
-        stiffness_expr = "MAX(" + es[0];
-        for (auto i = std::vector<std::string>::size_type(1u); i != es.size();
+        ortho_stiffness_expr = "MAX(" + es[0];
+        for (auto i = std::vector<std::string>::size_type{1u}; i != es.size();
              ++i) {
-          stiffness_expr += "," + es[i];
+          ortho_stiffness_expr += "," + es[i];
         }
-        stiffness_expr += ")";
+        ortho_stiffness_expr += ")";
+      }
+      if (ortho_stiffness_expr.empty() && is_finite_strain) {
+        // orthotropic fallbacks
+        const auto E1 = quantity({"YoungModulus1", "E1"});
+        if (!E1.empty()) {
+          ortho_stiffness_expr = E1;
+        } else {
+          const auto G12 = quantity({"ShearModulus12", "G12"});
+          if (!G12.empty()) {
+            ortho_stiffness_expr = G12;
+          }
+        }
       }
     }
-    if (stiffness_expr.empty() && is_finite_strain) {
-      // orthotropic fallbacks
-      const auto E1 = quantity({"YoungModulus1", "E1"});
-      if (!E1.empty()) {
-        stiffness_expr = E1;
-      } else {
-        const auto G12 = quantity({"ShearModulus12", "G12"});
-        if (!G12.empty()) {
-          stiffness_expr = G12;
-        }
-      }
+    if (!ortho_stiffness_expr.empty()) {
+      stiffness_expr = ortho_stiffness_expr;
+    } else {
+      stiffness_expr = iso_stiffness_expr;
+    }
+    // the bulk expression is used by isotropic behaviours and as a
+    // fallback for orthotropic behaviours which do not expose all the
+    // orthotropic constants. The exact orthotropic bulk modulus is
+    // preferred in the generated engine routine when it is available.
+    bulk_expr = iso_bulk_expr;
+    if (deviatoric_fallback && (stiffness_expr == iso_stiffness_expr)) {
+      out << "      WRITE(IOUT,*)' ** WARNING : no bulk modulus'\n"
+          << "      WRITE(IOUT,*)'    found for the initial stiffness'\n"
+          << "      WRITE(IOUT,*)'    (STIFINT). Using 3 times the'\n"
+          << "      WRITE(IOUT,*)'    shear modulus as a fallback.'\n";
     }
     if (stiffness_expr.empty()) {
       if (is_finite_strain) {
@@ -1082,7 +1112,7 @@ namespace mfront {
         << "         real(kind=c_double), dimension(" << gsize
         << "), intent(in) :: eps_bts\n"
         << "         real(kind=c_double), dimension(" << gsize
-        << "), intent(out) :: eps_ets\n"
+        << "), intent(inout) :: eps_ets\n"
         << "         real(kind=c_double), dimension(6), intent(in) :: "
            "sig_bts\n"
         << "         real(kind=c_double), dimension(" << estatev
@@ -1111,9 +1141,14 @@ namespace mfront {
         << "C     empty-FPS guard: checked on the first integrated element\n"
         << "C     only, then latched off (cheap sanity check for a global\n"
         << "C     Ismstr misconfiguration)\n";
-    if (!bulk_expr.empty()) {
-      emit_wrapped(out, "BULKV = ", bulk_expr);
-    } else if (bd.getSymmetryType() == mfront::ORTHOTROPIC) {
+    if (nstatev == 0) {
+      // The C wrapper always uses ESTATEV slots (a dummy slot is kept
+      // when the behaviour has no state variables). Initialise that slot
+      // so that the wrapper never reads an undefined Fortran local.
+      out << "      STATEV_BTS(1) = 0.D0\n"
+          << "      STATEV_ETS(1) = 0.D0\n";
+    }
+    if (is_orthotropic) {
       // orthotropic strain-based laws: the engine's volumetric
       // correction replaces the hydrostatic part of the returned
       // stress with K*(1-RHO/RHO0), matching the native laws. Use
@@ -1170,6 +1205,22 @@ namespace mfront {
             << "        ORWARN = .FALSE.\n"
             << "        END IF\n"
             << "      END IF\n";
+      } else if (!bulk_expr.empty()) {
+        // Orthotropic behaviour exposing only isotropic aliases: use the
+        // isotropic bulk modulus as a fallback rather than silently
+        // disabling the volumetric correction.
+        out << "      IF (ORWARN) THEN\n"
+            << "      WRITE(6,*)' ** WARNING : orthotropic behaviour"
+               " without'\n"
+            << "      WRITE(6,*)'    YoungModulus1/2/3 and"
+               " PoissonRatio12/23/13,'\n"
+            << "      WRITE(6,*)'    using the available isotropic modulus"
+               " as a'\n"
+            << "      WRITE(6,*)'    fallback for the volumetric"
+               " correction.'\n"
+            << "      ORWARN = .FALSE.\n"
+            << "      END IF\n";
+        emit_wrapped(out, "BULKV = ", bulk_expr);
       } else {
         // luser01.f has no IOUT unit: warnings go to the standard
         // output (unit 6), as the engine does in its own routines.
@@ -1184,6 +1235,8 @@ namespace mfront {
             << "      ORWARN = .FALSE.\n"
             << "      END IF\n";
       }
+    } else if (!bulk_expr.empty()) {
+      emit_wrapped(out, "BULKV = ", bulk_expr);
     }
     // If no positive bulk modulus is available (missing or invalid
     // orthotropic constants, or no recognised elastic property),
@@ -1743,6 +1796,14 @@ namespace mfront {
         << "  d.speed_of_sound = speed_of_sound;\n"
         << "  double e0[GSIZE], e1[GSIZE], sig0[6];\n"
         << "  double isv0[ESTATEV];\n"
+        << "  // Scratch storage for the generic integration. It computes\n"
+        << "  // the internal/dissipated energy when the behaviour defines\n"
+        << "  // the corresponding method, but the Radioss user-law API has\n"
+        << "  // no energy channel. The pointers must not be null:\n"
+        << "  // Integrate.hxx dereferences them unconditionally in that\n"
+        << "  // case. The values are discarded.\n"
+        << "  double stored_energy[6] = {0.0};\n"
+        << "  double dissipated_energy[6] = {0.0};\n"
         << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
         << "    e0[i] = eps_bts[i];\n"
         << "    e1[i] = eps_ets[i];\n"
@@ -1752,22 +1813,23 @@ namespace mfront {
         << "  }\n"
         << "  for (unsigned i = 0; i != ESTATEV; ++i) {\n"
         << "    isv0[i] = statev_bts[i];\n"
+        << "    statev_ets[i] = statev_bts[i];\n"
         << "  }\n"
         << "  d.s0.gradients = e0;\n"
         << "  d.s0.thermodynamic_forces = sig0;\n"
         << "  d.s0.mass_density = &rho;\n"
         << "  d.s0.material_properties = mps;\n"
         << "  d.s0.internal_state_variables = isv0;\n"
-        << "  d.s0.stored_energy = nullptr;\n"
-        << "  d.s0.dissipated_energy = nullptr;\n"
+        << "  d.s0.stored_energy = stored_energy;\n"
+        << "  d.s0.dissipated_energy = dissipated_energy;\n"
         << "  d.s0.external_state_variables = &T;\n"
         << "  d.s1.gradients = e1;\n"
         << "  d.s1.thermodynamic_forces = sig_ets;\n"
         << "  d.s1.mass_density = &rho;\n"
         << "  d.s1.material_properties = mps;\n"
         << "  d.s1.internal_state_variables = statev_ets;\n"
-        << "  d.s1.stored_energy = nullptr;\n"
-        << "  d.s1.dissipated_energy = nullptr;\n"
+        << "  d.s1.stored_energy = stored_energy;\n"
+        << "  d.s1.dissipated_energy = dissipated_energy;\n"
         << "  d.s1.external_state_variables = &T;\n"
         << "  d.dt = dt;\n"
         << "#ifdef MFRONT_OR_DEBUG\n"
@@ -1823,6 +1885,7 @@ namespace mfront {
         << "    }\n"
         << "    for (unsigned i = 0; i != ESTATEV; ++i) {\n"
         << "      isv0[i] = statev_bts[i];\n"
+        << "      statev_ets[i] = statev_bts[i];\n"
         << "    }\n"
         << "    for (unsigned i = 1; i <= nsub; ++i) {\n"
         << "      const double a = double(i) / double(nsub);\n"
@@ -1857,8 +1920,11 @@ namespace mfront {
         << "    fprintf(stderr, \"MFront/OpenRadioss: dt=%g rdt=%g\\n\", dt,\n"
         << "           *(d.rdt));\n"
         << "    for (unsigned i = 0; i != GSIZE; ++i) {\n"
-        << "      fprintf(stderr, \"  e0[%u]=%g e1[%u]=%g s0[%u]=%g\\n\", i,\n"
-        << "             d.s0.gradients[i], i, d.s1.gradients[i], i,\n"
+        << "      fprintf(stderr, \"  e0[%u]=%g e1[%u]=%g\\n\", i,\n"
+        << "             d.s0.gradients[i], i, d.s1.gradients[i]);\n"
+        << "    }\n"
+        << "    for (unsigned i = 0; i != 6; ++i) {\n"
+        << "      fprintf(stderr, \"  s0[%u]=%g\\n\", i,\n"
         << "             d.s0.thermodynamic_forces[i]);\n"
         << "    }\n"
         // Terminate through the engine's own error machinery
