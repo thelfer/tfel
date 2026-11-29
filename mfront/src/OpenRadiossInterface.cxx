@@ -479,6 +479,7 @@ namespace mfront {
         throw_if(true, "invalid volumetric correction policy '" +
                            current->value +
                            "', expected 'native' or 'behaviour'");
+        return {};
       }();
       bd.setAttribute(OpenRadiossInterface::volumetricCorrectionPolicy,
                       policy, false);
@@ -505,6 +506,7 @@ namespace mfront {
         }
         throw_if(true, "invalid frame policy '" + current->value +
                            "', expected 'objective' or 'legacy'");
+        return {};
       }();
       bd.setAttribute(OpenRadiossInterface::framePolicy, policy, false);
       throw_if(++current == end, "unexpected end of file");
@@ -538,6 +540,7 @@ namespace mfront {
                    "[1:99]): " +
                        std::string(e.what()));
         }
+        return 0;
       }();
       throw_if((n < 1) || (n > 99),
                "invalid material number '" + std::to_string(n) +
@@ -845,10 +848,12 @@ namespace mfront {
       if (p == ps.end()) {
         // fall back on the raw parameter name (case-insensitive), only
         // if the parameter has no glossary or entry name
-        p = std::find_if(ps.begin(), ps.end(), [&n](const VariableDescription& p) {
-          return (!p.hasGlossaryName()) && (!p.hasEntryName()) &&
-                 (makeLowerCase(p.name) == makeLowerCase(n));
-        });
+        p = std::find_if(
+            ps.begin(), ps.end(), [&n](const VariableDescription& candidate) {
+              return (!candidate.hasGlossaryName()) &&
+                     (!candidate.hasEntryName()) &&
+                     (makeLowerCase(candidate.name) == makeLowerCase(n));
+            });
         if (p == ps.end()) {
           return false;
         }
@@ -1012,22 +1017,56 @@ namespace mfront {
         << "     .    SIG_BTS(6), SIG_ETS(6),\n"
         << "     .    STATEV_BTS(" << estatev << "), STATEV_ETS(" << estatev
         << "),\n"
-        << "     .    T, ACC_EPS(6), FPREV0, ALONG, SQRT2,\n"
-        << "     .    PMU, SL, THIRD, ONE, FSUM, BULKV, VMOD,\n"
-        << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
-        << "     .    ORDET, ORDEN,\n"
-        << "     .    R9N(9), R9P(9), Q33(3,3), E33(3,3), X33(3,3),\n"
-        << "     .    RNUM\n"
-        << "      INTEGER J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX, II, KK\n"
-        << "      LOGICAL FPSCHK\n"
-        << "      LOGICAL TEMPCHK\n"
-        << "      LOGICAL ORWARN\n"
-        << "      SAVE ORWARN\n"
-        << "      DATA ORWARN /.TRUE./\n"
-        // C-interface to the C++ wrapper. The bind name is numbered
-        // like the files, so that several behaviours coexist in one
-        // dynamic user library.
-        << "      interface\n"
+        << "     .    T, ALONG, SQRT2,\n"
+        << "     .    PMU, SL, THIRD, ONE, BULKV";
+    if (formulation == Formulation::SMALL_STRAIN) {
+      out << ",\n     .    ACC_EPS(6)";
+    }
+    if (is_finite_strain) {
+      out << ",\n     .    FPREV0, FSUM";
+    }
+    if (is_orthotropic) {
+      out << ",\n     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,"
+             "\n     .    ORDET, ORDEN";
+    }
+    if (frame_objective) {
+      out << ",\n     .    R9N(9), R9P(9), Q33(3,3), E33(3,3), X33(3,3),"
+             "\n     .    RNUM";
+    }
+    out << "\n";
+    out << "      INTEGER J, PLAIDX, BRKIDX, DMGIDX, SIGYIDX, VMOD";
+    if (frame_objective) {
+      out << ", II, KK";
+    }
+    out << "\n";
+    out << "      LOGICAL TEMPCHK";
+    if (is_finite_strain) {
+      out << ", FPSCHK";
+    }
+    if (is_orthotropic) {
+      out << ", ORWARN";
+    }
+    out << "\n";
+    out << "      SAVE TEMPCHK";
+    if (is_finite_strain) {
+      out << ", FPSCHK";
+    }
+    if (is_orthotropic) {
+      out << ", ORWARN";
+    }
+    out << "\n";
+    out << "      DATA TEMPCHK /.TRUE./";
+    if (is_finite_strain) {
+      out << ", FPSCHK /.TRUE./";
+    }
+    if (is_orthotropic) {
+      out << ", ORWARN /.TRUE./";
+    }
+    out << "\n";
+    // C-interface to the C++ wrapper. The bind name is numbered
+    // like the files, so that several behaviours coexist in one
+    // dynamic user library.
+    out << "      interface\n"
         << "         subroutine mfront_luser" << mnum << "_wrapper(\n"
         << "     .         sig_ets, soundsp, statev_ets,\n"
         << "     .         eps_bts, eps_ets, sig_bts,\n"
@@ -1071,11 +1110,9 @@ namespace mfront {
         << "      VMOD   = " << (volumetric_behaviour ? 0 : 1) << "\n"
         << "C     empty-FPS guard: checked on the first integrated element\n"
         << "C     only, then latched off (cheap sanity check for a global\n"
-        << "C     Ismstr misconfiguration)\n"
-        << "      FPSCHK = .TRUE.\n"
-        << "      TEMPCHK = .TRUE.\n";
+        << "C     Ismstr misconfiguration)\n";
     if (!bulk_expr.empty()) {
-      emit_wrapped(out, "      BULKV = ", bulk_expr);
+      emit_wrapped(out, "BULKV = ", bulk_expr);
     } else if (bd.getSymmetryType() == mfront::ORTHOTROPIC) {
       // orthotropic strain-based laws: the engine's volumetric
       // correction replaces the hydrostatic part of the returned
@@ -1113,7 +1150,7 @@ namespace mfront {
             // the orthotropic-quality warnings are guarded by ORWARN
             // (a SAVE variable) so they print once per task, not once
             // per cycle
-            << "      IF (ORDEN.GT.0.D0) THEN\n"
+            << "      IF ((ORDEN.GT.0.D0).AND.(ORDET.GT.0.D0)) THEN\n"
             << "        BULKV = 1.D0/ORDEN\n"
             << "      ELSE\n"
             << "        BULKV = 0.D0\n"
@@ -1122,15 +1159,14 @@ namespace mfront {
             << "        WRITE(6,*)'    matrix (zero determinant),'\n"
             << "        WRITE(6,*)'    no effective bulk modulus for'\n"
             << "        WRITE(6,*)'    the volumetric correction'\n"
-            << "        WRITE(6,*)'    (BULKV = 0).'\n"
+            << "        WRITE(6,*)'    (BULKV = 0); correction disabled.'\n"
             << "        END IF\n"
             << "      END IF\n"
             << "      IF (BULKV.LE.0.D0) THEN\n"
             << "        IF (ORWARN) THEN\n"
             << "        WRITE(6,*)' ** WARNING : non-positive effective'\n"
             << "        WRITE(6,*)'    bulk modulus (BULKV =',BULKV,\n"
-            << "     .     '), the volumetric'\n"
-            << "        WRITE(6,*)'    correction will be wrong.'\n"
+            << "     .     '), correction disabled.'\n"
             << "        ORWARN = .FALSE.\n"
             << "        END IF\n"
             << "      END IF\n";
@@ -1144,11 +1180,16 @@ namespace mfront {
                " PoissonRatio12/23/13,'\n"
             << "      WRITE(6,*)'    no effective bulk modulus for the"
                " volumetric'\n"
-            << "      WRITE(6,*)'    correction (BULKV = 0).'\n"
+            << "      WRITE(6,*)'    correction (disabled, BULKV = 0).'\n"
             << "      ORWARN = .FALSE.\n"
             << "      END IF\n";
       }
     }
+    // If no positive bulk modulus is available (missing or invalid
+    // orthotropic constants, or no recognised elastic property),
+    // replacing the hydrostatic stress would remove the law's pressure
+    // and add nothing. Keep the law's own pressure in that case; the
+    // correction block below is guarded by BULKV > 0.
     // longitudinal stiffness for the sound speed
     if (stiffness_expr.empty()) {
       out << "      ALONG  = 0.D0\n";
@@ -1453,11 +1494,14 @@ namespace mfront {
           << "            EPS_BTS(9) = 0.D0\n"
           << "          END IF\n";
       if (frame_objective) {
-        // re-express the incoming (global) deformation gradient in the
-        // current local frame: F' = Q F (single-sided, two-point
-        // tensor, spatial side rotates). MFront 3D tensor storage is
-        // diagonal-first [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY] — see tslot().
-        // Written out explicitly: the mapping never changes.
+        // re-express the stored (previous-frame) deformation gradient
+        // in the current local frame: F' = Q F (single-sided,
+        // two-point tensor, spatial side rotates). The incoming
+        // USERBUF%FPS is already expressed in the current local frame
+        // (usermat_solid.F rotates it with MROTENSNS for ISORTH
+        // elements). MFront 3D tensor storage is diagonal-first
+        // [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY] — see tslot(). Written out
+        // explicitly: the mapping never changes.
         out << "          E33(1,1) = EPS_BTS(" << tslot(1, 1) << ")\n"
             << "          E33(1,2) = EPS_BTS(" << tslot(1, 2) << ")\n"
             << "          E33(1,3) = EPS_BTS(" << tslot(1, 3) << ")\n"
@@ -1547,7 +1591,7 @@ namespace mfront {
         << "            CALL ARRET(2)\n"
         << "          END IF\n"
         << "        END DO\n"
-        << "        IF (VMOD.EQ.1) THEN\n"
+        << "        IF ((VMOD.EQ.1).AND.(BULKV.GT.0.D0)) THEN\n"
         << "C         native volumetric correction: replace the\n"
         << "C         hydrostatic part of the returned stress by the\n"
         << "C         density-based pressure (matches the built-in\n"
@@ -1593,6 +1637,11 @@ namespace mfront {
           << "        END IF\n"
           << "        IF (SIGYIDX.GT.0) THEN\n"
           << "          SIGY(IDX) = STATEV_ETS(SIGYIDX)\n"
+          << "        ELSE\n"
+          // no yield-stress state variable: make sure that a value
+          // left by another law in the task-persistent array cannot be
+          // consumed by the hourglass/failure treatment
+          << "          SIGY(IDX) = 1.E30\n"
           << "        END IF\n";
     } else {
       // non-elastoplastic law: HEPH compatibility values. DPLA must
@@ -1742,6 +1791,7 @@ namespace mfront {
         << "#endif\n"
         << "  rdt = 1.0;\n"
         << "  const int arret_code = 2;\n"
+        << "  error_msg[0] = '\\0';\n"
         << "  auto r = " << f << "(&d);\n"
         << "  dump(\"full_step\", int(r));\n"
         // sub-stepping: on dt reduction proposal (r==0) or failure (r<0),
@@ -1749,10 +1799,18 @@ namespace mfront {
         << "  unsigned nsub = 1u;\n"
         << "  for (unsigned attempt = 0; (r <= 0) && (attempt != 7u);\n"
         << "       ++attempt) {\n"
+        // avoid overflow when a behaviour returns a tiny positive rdt:
+        // 1.0/rdt may be huge (or inf) and must be capped before the
+        // conversion to unsigned
+        << "    const double rdt_request =\n"
+        << "        (rdt > 0.) ? (1.0 / rdt) : 2.0;\n"
         << "    nsub = (attempt == 0u)\n"
         << "        ? ((r == 0)\n"
-        << "               ? ((rdt > 0.) ? unsigned(std::ceil(1.0 / rdt))\n"
-        << "                             : 2u)\n"
+        << "               ? ((rdt_request >= 100.0)\n"
+        << "                      ? 100u\n"
+        << "                      : ((rdt_request <= 2.0)\n"
+        << "                             ? 2u\n"
+        << "                             : unsigned(std::ceil(rdt_request))))\n"
         << "               : 2u)\n"
         << "        : 2u * nsub;\n"
         << "    if (nsub < 2u) nsub = 2u;\n"
@@ -1773,6 +1831,7 @@ namespace mfront {
         << "      }\n"
         << "      d.dt = dt / double(nsub);\n"
         << "      rdt = 1.0;\n"
+        << "      error_msg[0] = '\\0';\n"
         << "      r = " << f << "(&d);\n"
         << "      dump(\"sub_step\", int(r));\n"
         << "      if (r <= 0) break;\n"

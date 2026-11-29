@@ -317,7 +317,10 @@ A behaviour may opt out and keep its own compressibility with:
   isotropic bulk modulus for isotropic laws, and for orthotropic laws
   the exact effective bulk modulus
   \(K = 1/(s_{11}+s_{22}+s_{33}+2(s_{12}+s_{13}+s_{23}))\) read off
-  the inverse compliance matrix. Use
+  the inverse compliance matrix. If no positive bulk modulus can be
+  computed (missing orthotropic constants or a non-positive
+  compliance matrix), the replacement is disabled at run time and the
+  law's own pressure is kept, with a warning. Use
   this for incompressible or nearly incompressible laws and for
   native-parity comparisons of J2-type laws.
 - `behaviour`: the law's own hydrostatic stress is returned as-is.
@@ -568,11 +571,11 @@ State variables drive the failure-model data and element deletion:
   (`/FAIL/JOHNSON`, ...). Laws without such a variable get
   `DPLA = 0` and `PLA = 0`.
 - `YieldStrength` / `YieldStress`: feeds `SIGY` (HEPH hourglass
-  treatment). The two cases are distinct: a law with **no**
-  plastic-strain variable (the previous bullet) is assigned
-  `SIGY = 1e30`, whereas a plastic law that does not declare a
-  yield-stress variable is left untouched — the generated routine
-  never writes that channel for it.
+  treatment). A law that does not declare a yield-stress variable is
+  assigned `SIGY = 1e30`, whether or not it also declares a
+  plastic-strain variable: the engine does not initialise that
+  channel before calling a user law, so leaving it untouched would
+  reuse a stale value from another material.
 - `Broken` (non-zero): the element is deleted (`OFF = 0`) with a
   message on the engine output.
 - `Damage` (reaches 1): the element is deleted (`OFF = 0`).
