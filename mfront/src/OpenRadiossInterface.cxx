@@ -402,6 +402,9 @@ namespace mfront {
   const char* const OpenRadiossInterface::framePolicy =
       "openradioss::framePolicy";
 
+  const char* const OpenRadiossInterface::stiffnessPolicy =
+      "openradioss::stiffnessPolicy";
+
   unsigned short OpenRadiossInterface::getMaterialNumber(
       const BehaviourDescription& bd) {
     return bd.getAttribute<unsigned short>(
@@ -515,6 +518,32 @@ namespace mfront {
       ++(current);
       return {true, current};
     }
+    if (k == "@OpenRadiossStiffnessPolicy") {
+      if (!i.empty()) {
+        if (std::find(i.begin(), i.end(), this->getName()) == i.end()) {
+          return {false, current};
+        }
+      } else {
+        check_interface_restriction();
+      }
+      throw_if(bd.hasAttribute(OpenRadiossInterface::stiffnessPolicy),
+               "the stiffness policy has already been defined");
+      throw_if(current == end, "unexpected end of file");
+      const auto policy = [&current, &throw_if]() -> std::string {
+        if ((current->value == "native") || (current->value == "strict")) {
+          return current->value;
+        }
+        throw_if(true, "invalid stiffness policy '" + current->value +
+                           "', expected 'native' or 'strict'");
+        return {};
+      }();
+      bd.setAttribute(OpenRadiossInterface::stiffnessPolicy, policy, false);
+      throw_if(++current == end, "unexpected end of file");
+      throw_if(current->value != ";",
+               "expected ';', read '" + current->value + "'");
+      ++(current);
+      return {true, current};
+    }
     if (k == "@OpenRadiossMaterialNumber") {
       if (!i.empty()) {
         if (std::find(i.begin(), i.end(), this->getName()) == i.end()) {
@@ -622,6 +651,10 @@ namespace mfront {
         is_orthotropic &&
         (bd.getAttribute<std::string>(OpenRadiossInterface::framePolicy,
                                       "legacy") == "objective");
+    const auto strict_stiffness =
+        is_orthotropic &&
+        (bd.getAttribute<std::string>(OpenRadiossInterface::stiffnessPolicy,
+                                      "native") == "strict");
     // user material law number (1..99), selected by the
     // @OpenRadiossMaterialNumber keyword. The generated files and
     // entry symbols are numbered accordingly, so that several MFront
@@ -733,6 +766,13 @@ namespace mfront {
     //! \brief emit a Fortran line, wrapping long expressions at 72 columns
     auto emit_wrapped = [](std::ostream& os, const std::string& head,
                            const std::string& expr) {
+      // a head of 66 characters or more leaves no room for an expression
+      // and would make the loop below emit an unbounded sequence of empty
+      // continuation lines.
+      tfel::raise_if(
+          head.size() >= 66u,
+          "OpenRadiossInterface::emit_wrapped: header is too long ('" + head +
+              "')");
       auto remaining = expr;
       auto first = true;
       while (!remaining.empty()) {
@@ -768,8 +808,13 @@ namespace mfront {
         << "     .        MAXFUNC,NFUNC,IFUNC(MAXFUNC)\n"
         << "      DOUBLE PRECISION   UPARAM(MAXUPARAM),STIFINT\n"
         << "      INTEGER UPERR\n"
-        << "      TYPE(ULAWBUF) :: USERBUF\n"
-        << "      NUPARAM = " << nprops << "\n"
+        << "      TYPE(ULAWBUF) :: USERBUF\n";
+    if (strict_stiffness && is_orthotropic) {
+      out << "      DOUBLE PRECISION\n"
+          << "     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,\n"
+          << "     .    ORDET, C11, C22, C33\n";
+    }
+    out << "      NUPARAM = " << nprops << "\n"
         << "      IF(NUPARAM.GT.MAXUPARAM)THEN\n"
         << "        WRITE(IOUT,*)' ** ERROR : NUPARAM GT MAXUPARAM'\n"
         << "        WRITE(IOUT,*)'      NUPARAM =',NUPARAM,\n"
@@ -858,16 +903,13 @@ namespace mfront {
           return false;
         }
       }
-      try {
-        v = d.getFloattingPointParameterDefaultValue(p->name);
-      } catch (const std::runtime_error&) {
+      if (!d.hasFloattingPointParameterDefaultValue(p->name)) {
         // a parameter may have no default value (it is then expected on
-        // the mfront command line) or may not be a scalar floating-point
-        // parameter. In both cases it cannot be used to compute a
-        // generation-time constant: let `quantity` try the next spelling
+        // the mfront command line): let `quantity` try the next spelling
         // and eventually report the interface-specific diagnostic.
         return false;
       }
+      v = d.getFloattingPointParameterDefaultValue(p->name);
       return true;
     };
     const auto fortran_double = [](const double v) {
@@ -931,19 +973,33 @@ namespace mfront {
         }
       }
     }
+    // orthotropic constants, looked up once: they drive the initial
+    // stiffness, the bulk-modulus computation and the optional strict
+    // time-step policy.
+    const auto ortho_E1 =
+        is_orthotropic ? quantity({"YoungModulus1", "E1"}) : std::string{};
+    const auto ortho_E2 =
+        is_orthotropic ? quantity({"YoungModulus2", "E2"}) : std::string{};
+    const auto ortho_E3 =
+        is_orthotropic ? quantity({"YoungModulus3", "E3"}) : std::string{};
+    const auto ortho_nu12 =
+        is_orthotropic ? quantity({"PoissonRatio12", "nu12"}) : std::string{};
+    const auto ortho_nu23 =
+        is_orthotropic ? quantity({"PoissonRatio23", "nu23"}) : std::string{};
+    const auto ortho_nu13 =
+        is_orthotropic ? quantity({"PoissonRatio13", "nu13"}) : std::string{};
+    const auto has_ortho_constants =
+        (!ortho_E1.empty()) && (!ortho_E2.empty()) && (!ortho_E3.empty()) &&
+        (!ortho_nu12.empty()) && (!ortho_nu23.empty()) &&
+        (!ortho_nu13.empty());
     // orthotropic candidates. They take precedence over the isotropic
     // aliases when both are available: an orthotropic behaviour must not
     // silently use an isotropic bulk/stiffness just because it also
     // exposes YoungModulus/PoissonRatio.
     auto ortho_stiffness_expr = std::string{};
     if (is_orthotropic) {
-      const auto candidates = std::vector<std::initializer_list<const char*>>{
-          {"YoungModulus1", "E1"},
-          {"YoungModulus2", "E2"},
-          {"YoungModulus3", "E3"}};
       auto es = std::vector<std::string>{};
-      for (const auto& c : candidates) {
-        const auto e = quantity(c);
+      for (const auto& e : {ortho_E1, ortho_E2, ortho_E3}) {
         if (!e.empty()) {
           es.push_back(e);
         }
@@ -966,9 +1022,8 @@ namespace mfront {
       }
       if (ortho_stiffness_expr.empty() && is_finite_strain) {
         // orthotropic fallbacks
-        const auto E1 = quantity({"YoungModulus1", "E1"});
-        if (!E1.empty()) {
-          ortho_stiffness_expr = E1;
+        if (!ortho_E1.empty()) {
+          ortho_stiffness_expr = ortho_E1;
         } else {
           const auto G12 = quantity({"ShearModulus12", "G12"});
           if (!G12.empty()) {
@@ -993,7 +1048,41 @@ namespace mfront {
           << "      WRITE(IOUT,*)'    (STIFINT). Using 3 times the'\n"
           << "      WRITE(IOUT,*)'    shear modulus as a fallback.'\n";
     }
-    if (stiffness_expr.empty()) {
+    auto stifint_emitted = false;
+    if (strict_stiffness && has_ortho_constants) {
+      out << "C     strict stiffness policy: use the largest longitudinal\n"
+          << "C     stiffness MAX(C11,C22,C33), derived from the compliance\n"
+          << "C     matrix, instead of the native MAX(E1,E2,E3) estimate.\n"
+          << "      ORS11 = 1.D0/" << ortho_E1 << "\n"
+          << "      ORS12 = -(" << ortho_nu12 << ")/" << ortho_E1 << "\n"
+          << "      ORS13 = -(" << ortho_nu13 << ")/" << ortho_E1 << "\n"
+          << "      ORS22 = 1.D0/" << ortho_E2 << "\n"
+          << "      ORS23 = -(" << ortho_nu23 << ")/" << ortho_E2 << "\n"
+          << "      ORS33 = 1.D0/" << ortho_E3 << "\n"
+          << "      ORDET = ORS11*(ORS22*ORS33-ORS23*ORS23)\n"
+          << "     .      - ORS12*(ORS12*ORS33-ORS23*ORS13)\n"
+          << "     .      + ORS13*(ORS12*ORS23-ORS22*ORS13)\n"
+          << "      IF (ORDET.GT.0.D0) THEN\n"
+          << "        C11 = (ORS22*ORS33-ORS23*ORS23)/ORDET\n"
+          << "        C22 = (ORS11*ORS33-ORS13*ORS13)/ORDET\n"
+          << "        C33 = (ORS11*ORS22-ORS12*ORS12)/ORDET\n"
+          << "        STIFINT = MAX(C11,C22,C33)\n"
+          << "      ELSE\n"
+          << "        STIFINT = " << ortho_stiffness_expr << "\n"
+          << "        WRITE(IOUT,*)' ** WARNING : singular orthotropic'\n"
+          << "        WRITE(IOUT,*)'    compliance matrix; using the native'\n"
+          << "        WRITE(IOUT,*)'    MAX(E1,E2,E3) estimate for STIFINT.'\n"
+          << "      END IF\n";
+      stifint_emitted = true;
+    } else if (strict_stiffness) {
+      out << "      WRITE(IOUT,*)' ** WARNING : strict stiffness policy'\n"
+          << "      WRITE(IOUT,*)'    requested but the orthotropic constants'\n"
+          << "      WRITE(IOUT,*)'    are incomplete; using the native'\n"
+          << "      WRITE(IOUT,*)'    MAX(E1,E2,E3) estimate for STIFINT.'\n";
+    }
+    if (stifint_emitted) {
+      // STIFINT was written by the strict-policy block above.
+    } else if (stiffness_expr.empty()) {
       if (is_finite_strain) {
         out << "      STIFINT = 0.D0\n"
             << "      WRITE(IOUT,*)' ** WARNING : no elastic material'\n"
@@ -1035,6 +1124,8 @@ namespace mfront {
         << "      DOUBLE PRECISION\n"
         << "     .   TIME,TIMESTEP,UPARAM(NUPARAM),\n"
         << "     .   RHO(NEL), VOLUME(NEL), EINT(NEL)\n"
+        << "C     EINT is read-only for this interface: the engine adds the\n"
+        << "C     internal-energy work increment after the user-law call.\n"
         << "      DOUBLE PRECISION TF(*)\n"
         << "      DOUBLE PRECISION SOUNDSP(NEL),VISCMAX(NEL)\n"
         << "      TYPE(ULAWINTBUF) :: USERBUF\n"
@@ -1058,6 +1149,9 @@ namespace mfront {
     if (is_orthotropic) {
       out << ",\n     .    ORS11, ORS12, ORS13, ORS22, ORS23, ORS33,"
              "\n     .    ORDET, ORDEN";
+    }
+    if (strict_stiffness && has_ortho_constants) {
+      out << ",\n     .    C11, C22, C33";
     }
     if (frame_objective) {
       out << ",\n     .    R9N(9), R9P(9), Q33(3,3), E33(3,3), X33(3,3),"
@@ -1085,6 +1179,9 @@ namespace mfront {
       out << ", ORWARN";
     }
     out << "\n";
+    out << "C     The flags above only gate one-time diagnostics; they are not\n"
+        << "C     part of the material state. No OpenMP directive is emitted:\n"
+        << "C     Radioss owns task scheduling.\n";
     out << "      DATA TEMPCHK /.TRUE./";
     if (is_finite_strain) {
       out << ", FPSCHK /.TRUE./";
@@ -1148,6 +1245,14 @@ namespace mfront {
       out << "      STATEV_BTS(1) = 0.D0\n"
           << "      STATEV_ETS(1) = 0.D0\n";
     }
+    // longitudinal stiffness for the sound speed. This is the default
+    // value; the strict orthotropic policy may override it in the
+    // compliance block below.
+    if (stiffness_expr.empty()) {
+      out << "      ALONG  = 0.D0\n";
+    } else {
+      emit_wrapped(out, "ALONG  = ", stiffness_expr);
+    }
     if (is_orthotropic) {
       // orthotropic strain-based laws: the engine's volumetric
       // correction replaces the hydrostatic part of the returned
@@ -1186,8 +1291,14 @@ namespace mfront {
             // (a SAVE variable) so they print once per task, not once
             // per cycle
             << "      IF ((ORDEN.GT.0.D0).AND.(ORDET.GT.0.D0)) THEN\n"
-            << "        BULKV = 1.D0/ORDEN\n"
-            << "      ELSE\n"
+            << "        BULKV = 1.D0/ORDEN\n";
+      if (strict_stiffness) {
+        out << "        C11 = (ORS22*ORS33-ORS23*ORS23)/ORDET\n"
+            << "        C22 = (ORS11*ORS33-ORS13*ORS13)/ORDET\n"
+            << "        C33 = (ORS11*ORS22-ORS12*ORS12)/ORDET\n"
+            << "        ALONG = MAX(C11,C22,C33)\n";
+      }
+      out << "      ELSE\n"
             << "        BULKV = 0.D0\n"
             << "        IF (ORWARN) THEN\n"
             << "        WRITE(6,*)' ** WARNING : singular compliance'\n"
@@ -1243,12 +1354,6 @@ namespace mfront {
     // replacing the hydrostatic stress would remove the law's pressure
     // and add nothing. Keep the law's own pressure in that case; the
     // correction block below is guarded by BULKV > 0.
-    // longitudinal stiffness for the sound speed
-    if (stiffness_expr.empty()) {
-      out << "      ALONG  = 0.D0\n";
-    } else {
-      emit_wrapped(out, "ALONG  = ", stiffness_expr);
-    }
     // element loop
     out << "      DO IDX = 1,NEL\n"
         << "        SIG_BTS(1) = USERBUF%SIGOXX(IDX)\n"
@@ -1777,6 +1882,9 @@ namespace mfront {
         << "  static thread_local char error_msg[512];\n"
         << "  constexpr unsigned GSIZE = " << gsize << "u;\n"
         << "  constexpr unsigned ESTATEV = " << estatev << "u;\n"
+        << "  // OpenRadioss only supports 3D behaviours, whose stress and\n"
+        << "  // energy objects have six components.\n"
+        << "  constexpr unsigned STRESS_SIZE = 6u;\n"
         << "  // Request flags for the generic-behaviour integration, see\n"
         << "  // mfront/include/MFront/GenericBehaviour/Integrate.hxx:\n"
         << "  //  - K[0] = 100: no tangent operator requested, but compute\n"
@@ -1794,7 +1902,7 @@ namespace mfront {
         << "  d.K = K;\n"
         << "  d.rdt = &rdt;\n"
         << "  d.speed_of_sound = speed_of_sound;\n"
-        << "  double e0[GSIZE], e1[GSIZE], sig0[6];\n"
+        << "  double e0[GSIZE], e1[GSIZE], sig0[STRESS_SIZE];\n"
         << "  double isv0[ESTATEV];\n"
         << "  // Scratch storage for the generic integration. It computes\n"
         << "  // the internal/dissipated energy when the behaviour defines\n"
@@ -1802,13 +1910,13 @@ namespace mfront {
         << "  // no energy channel. The pointers must not be null:\n"
         << "  // Integrate.hxx dereferences them unconditionally in that\n"
         << "  // case. The values are discarded.\n"
-        << "  double stored_energy[6] = {0.0};\n"
-        << "  double dissipated_energy[6] = {0.0};\n"
+        << "  double stored_energy[STRESS_SIZE] = {0.0};\n"
+        << "  double dissipated_energy[STRESS_SIZE] = {0.0};\n"
         << "  for (unsigned i = 0; i != GSIZE; ++i) {\n"
         << "    e0[i] = eps_bts[i];\n"
         << "    e1[i] = eps_ets[i];\n"
         << "  }\n"
-        << "  for (unsigned i = 0; i != 6; ++i) {\n"
+        << "  for (unsigned i = 0; i != STRESS_SIZE; ++i) {\n"
         << "    sig0[i] = sig_bts[i];\n"
         << "  }\n"
         << "  for (unsigned i = 0; i != ESTATEV; ++i) {\n"
@@ -1839,7 +1947,7 @@ namespace mfront {
         << "    for (unsigned i = 0; i != GSIZE; ++i)\n"
         << "      fprintf(stderr, \"  e0[%u]=%.17g e1[%u]=%.17g\\n\", i,\n"
         << "             d.s0.gradients[i], i, d.s1.gradients[i]);\n"
-        << "    for (unsigned i = 0; i != 6; ++i)\n"
+        << "    for (unsigned i = 0; i != STRESS_SIZE; ++i)\n"
         << "      fprintf(stderr, \"  s0[%u]=%.17g s1[%u]=%.17g\\n\", i,\n"
         << "             d.s0.thermodynamic_forces[i], i,\n"
         << "             d.s1.thermodynamic_forces[i]);\n"
@@ -1853,13 +1961,28 @@ namespace mfront {
         << "#endif\n"
         << "  rdt = 1.0;\n"
         << "  const int arret_code = 2;\n"
-        << "  error_msg[0] = '\\0';\n"
-        << "  auto r = " << f << "(&d);\n"
+        << "  error_msg[0] = '\\0';\n";
+    if (is_finite_strain) {
+      out << "  // Linear interpolation of F is used only as a fallback when\n"
+          << "  // the behaviour asks for a smaller time step or fails. Reject\n"
+          << "  // sub-steps whose interpolated deformation gradient is not\n"
+          << "  // invertible instead of feeding a non-physical state to the\n"
+          << "  // behaviour.\n"
+          << "  auto det3 = [](const double* const f) {\n"
+          << "    // MFront 3D tensor order: [XX,YY,ZZ,XY,YX,XZ,ZX,YZ,ZY]\n"
+          << "    return f[0] * (f[1] * f[2] - f[7] * f[8]) -\n"
+          << "           f[3] * (f[4] * f[2] - f[7] * f[6]) +\n"
+          << "           f[5] * (f[4] * f[8] - f[1] * f[6]);\n"
+          << "  };\n"
+          << "  bool invalid_f = false;\n";
+    }
+    out << "  auto r = " << f << "(&d);\n"
         << "  dump(\"full_step\", int(r));\n"
         // sub-stepping: on dt reduction proposal (r==0) or failure (r<0),
         // integrate sequentially in sub-steps
         << "  unsigned nsub = 1u;\n"
-        << "  for (unsigned attempt = 0; (r <= 0) && (attempt != 7u);\n"
+        << "  for (unsigned attempt = 0; (r <= 0) && (attempt != 7u)"
+        << (is_finite_strain ? " && !invalid_f" : "") << ";\n"
         << "       ++attempt) {\n"
         // avoid overflow when a behaviour returns a tiny positive rdt:
         // 1.0/rdt may be huge (or inf) and must be capped before the
@@ -1880,7 +2003,7 @@ namespace mfront {
         << "    for (unsigned i = 0; i != GSIZE; ++i) {\n"
         << "      e0[i] = eps_bts[i];\n"
         << "    }\n"
-        << "    for (unsigned i = 0; i != 6; ++i) {\n"
+        << "    for (unsigned i = 0; i != STRESS_SIZE; ++i) {\n"
         << "      sig0[i] = sig_bts[i];\n"
         << "    }\n"
         << "    for (unsigned i = 0; i != ESTATEV; ++i) {\n"
@@ -1891,15 +2014,25 @@ namespace mfront {
         << "      const double a = double(i) / double(nsub);\n"
         << "      for (unsigned k = 0; k != GSIZE; ++k) {\n"
         << "        e1[k] = eps_bts[k] + a * (eps_ets[k] - eps_bts[k]);\n"
-        << "      }\n"
-        << "      d.dt = dt / double(nsub);\n"
+        << "      }\n";
+    if (is_finite_strain) {
+      out << "      if (!(det3(e1) > 0.0)) {\n"
+          << "        fprintf(stderr, \"MFront/OpenRadioss: non-positive\"\n"
+          << "                        \" deformation gradient determinant\"\n"
+          << "                        \" in sub-stepping\\n\");\n"
+          << "        r = -1;\n"
+          << "        invalid_f = true;\n"
+          << "        break;\n"
+          << "      }\n";
+    }
+    out << "      d.dt = dt / double(nsub);\n"
         << "      rdt = 1.0;\n"
         << "      error_msg[0] = '\\0';\n"
         << "      r = " << f << "(&d);\n"
         << "      dump(\"sub_step\", int(r));\n"
         << "      if (r <= 0) break;\n"
         << "      for (unsigned k = 0; k != GSIZE; ++k) e0[k] = e1[k];\n"
-        << "      for (unsigned k = 0; k != 6; ++k) sig0[k] = sig_ets[k];\n"
+        << "      for (unsigned k = 0; k != STRESS_SIZE; ++k) sig0[k] = sig_ets[k];\n"
         << "      for (unsigned k = 0; k != ESTATEV; ++k)\n"
         << "        isv0[k] = statev_ets[k];\n"
         << "    }\n"
@@ -1923,7 +2056,7 @@ namespace mfront {
         << "      fprintf(stderr, \"  e0[%u]=%g e1[%u]=%g\\n\", i,\n"
         << "             d.s0.gradients[i], i, d.s1.gradients[i]);\n"
         << "    }\n"
-        << "    for (unsigned i = 0; i != 6; ++i) {\n"
+        << "    for (unsigned i = 0; i != STRESS_SIZE; ++i) {\n"
         << "      fprintf(stderr, \"  s0[%u]=%g\\n\", i,\n"
         << "             d.s0.thermodynamic_forces[i]);\n"
         << "    }\n"

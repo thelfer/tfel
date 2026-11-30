@@ -34,6 +34,10 @@ namespace mfront {
     //! behaviours ('legacy', the default, or 'objective'), selected by
     //! the @OpenRadiossFramePolicy keyword
     static const char* const framePolicy;
+    //! \brief attribute storing the initial-stiffness policy for
+    //! orthotropic behaviours ('native', the default, or 'strict'),
+    //! selected by the @OpenRadiossStiffnessPolicy keyword
+    static const char* const stiffnessPolicy;
     /*!
      * \brief return the user material law number stored in the
      * behaviour attributes (1 by default)

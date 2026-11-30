@@ -529,6 +529,32 @@ variables are not handled by the current implementation. The keyword is
 accepted for isotropic behaviours too, where it has no effect: the frame
 transform and the extra slots are only emitted for orthotropic ones.
 
+# Orthotropic initial-stiffness policy: `@OpenRadiossStiffnessPolicy`
+
+The starter uses the material law's `STIFINT` to estimate the initial
+stable time step, and the engine uses the law's `SOUNDSP` afterward.
+For orthotropic behaviours the native Radioss laws use the largest
+Young modulus as a simple estimate. This is the default policy of the
+interface and matches the native choice:
+
+~~~~{.cpp}
+@OpenRadiossStiffnessPolicy[OpenRadioss] native;   // default
+~~~~
+
+`MAX(E1, E2, E3)` is not a strict upper bound on the longitudinal
+stiffness `C11` when Poisson coupling is significant. For conservative
+time-step estimates, select the strict policy:
+
+~~~~{.cpp}
+@OpenRadiossStiffnessPolicy[OpenRadioss] strict;
+~~~~
+
+The strict policy computes `MAX(C11, C22, C33)` from the orthotropic
+compliance matrix for both `STIFINT` and the reference speed of sound.
+It requires `YoungModulus1/2/3` and `PoissonRatio12/23/13`; if those
+constants are missing, the native estimate is used with a warning.
+The policy has no effect on isotropic behaviours.
+
 # Data channels between the engine and a user law
 
 The complete channel set is the `ULAWINTBUF` structure
@@ -548,6 +574,10 @@ SDK). Everything a law can see or return goes through it:
 | in | `RHO0`, `TEMP`, `DVOL` | density, temperature, volumetric strain |
 | in/out | `TB`, `BFRAC` | high-explosive burn |
 | out | `SIGNXX..ZX`, `SIGVXX..ZX`, `DPLA` | stress, viscous stress, plastic strain increment (failure models consume `DPLA`) |
+
+The `EINT` argument of the generated `LUSER` routine is read-only for
+the interface: the engine accumulates the internal-energy work increment
+after the user-law call. The interface does not overwrite it.
 
 There is **no** user work buffer for solid laws in this SDK (no
 scratch space the law can allocate). Therefore:
@@ -668,7 +698,8 @@ The behaviour's temperature external state variable is fed with
   it fails or requests a smaller time step; persistent failure
   terminates the run through the engine's `ARRET(2)` error machinery,
   after printing the state (gradients, stresses, time step) on
-  stderr.
+  stderr. Finite-strain sub-stepping interpolates the deformation
+  gradient linearly and rejects sub-steps with `det(F) <= 0`.
 - A NaN stress returned by the behaviour is detected and aborts the
   run with the element id and cycle number.
 - An empty deformation gradient (finite strain behaviour under an
