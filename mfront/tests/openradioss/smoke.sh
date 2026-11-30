@@ -32,8 +32,12 @@ fail() { echo "OPENRADIOSS SMOKE FAILED: $1"; exit 1; }
 SRC_ELASTIC="$BTEST/StandardElasticity/IsotropicStandardElasticity.mfront"
 SRC_PLASTIC="$BTEST/StandardElasticity/IsotropicJ2Plasticity.mfront"
 SRC_NO_STATE="$BTEST/ComputeThermalExpansion.mfront"
+SRC_FS="$BTEST/CompressibleNeoHookeanBehaviour.mfront"
+SRC_ORTHO="$HERE/OrthotropicStrict.mfront"
 [ -f "$SRC_ELASTIC" ] || fail "test behaviours not found at $BTEST"
 [ -f "$SRC_NO_STATE" ] || fail "no-state test behaviour not found at $BTEST"
+[ -f "$SRC_FS" ] || fail "finite-strain test behaviour not found at $BTEST"
+[ -f "$SRC_ORTHO" ] || fail "orthotropic test behaviour not found next to smoke.sh"
 
 gen() {  # name, law.mfront [, expected-user-file]
   local expect="${3:-src/luser01.f}"
@@ -62,8 +66,11 @@ VMOD=$(grep -oE "VMOD += +[0-9]+" vol-native/src/luser01.f | grep -oE "[0-9]+$")
 #     - eps_ets is read and written, so it cannot be intent(out);
 #     - a behaviour without state variables still initialises the dummy
 #       state slot which the wrapper reads.
-grep -q 'double stored_energy\[6\]' vol-behaviour/src/luser01-interface.cxx \
+grep -q 'double stored_energy\[STRESS_SIZE\]' \
+  vol-behaviour/src/luser01-interface.cxx \
   || fail "no scratch storage for the internal energy"
+grep -q 'STRESS_SIZE = 6u' vol-behaviour/src/luser01-interface.cxx \
+  || fail "stress storage size is not asserted"
 grep -q 'd.s0.stored_energy = stored_energy;' \
   vol-behaviour/src/luser01-interface.cxx \
   || fail "stored_energy pointer not wired"
@@ -73,11 +80,39 @@ if grep -q 'e1\[%u\]=%g s0\[%u\]=%g' \
      vol-behaviour/src/luser01-interface.cxx; then
   fail "failure diagnostic prints the stress with the gradient loop bound"
 fi
+# EINT is engine-maintained and must not be overwritten by the interface
+grep -q 'EINT is read-only' vol-behaviour/src/luser01.f \
+  || fail "EINT read-only contract is not documented in the generated code"
 # a behaviour without state variables still initialises the dummy slot
 # which the wrapper reads
 gen nostate "$SRC_NO_STATE"
 grep -q 'STATEV_BTS(1) = 0.D0' nostate/src/luser01.f \
   || fail "dummy state slot is not initialised"
+# finite-strain sub-stepping must reject non-positive determinants
+gen fsincrement "$SRC_FS"
+grep -q 'auto det3 =' fsincrement/src/luser01-interface.cxx \
+  || fail "finite-strain sub-stepping has no determinant guard"
+grep -q 'invalid_f' fsincrement/src/luser01-interface.cxx \
+  || fail "finite-strain sub-stepping does not stop on an invalid F"
+# strict orthotropic stiffness policy must use MAX(C11,C22,C33)
+mkdir -p ortho
+cp "$SRC_ORTHO" ortho/ortho.mfront
+sed -i '/^@Integrator{/i @OpenRadiossStiffnessPolicy[OpenRadioss] strict;' \
+  ortho/ortho.mfront
+(cd ortho && "$MFRONT" --interface=OpenRadioss ortho.mfront \
+     > gen.log 2>&1) \
+  || { cat ortho/gen.log 2>/dev/null; fail "strict stiffness generation"; }
+grep -q 'STIFINT = MAX(C11,C22,C33)' ortho/src/lecmuser01.f \
+  || fail "strict policy does not use MAX(C11,C22,C33) for STIFINT"
+grep -q 'ALONG = MAX(C11,C22,C33)' ortho/src/luser01.f \
+  || fail "strict policy does not use MAX(C11,C22,C33) for ALONG"
+
+# The generated sources must not contain OpenMP directives: Radioss owns
+# task scheduling.
+if grep -q '!\$OMP' vol-behaviour/src/luser01.f \
+     fsincrement/src/luser01.f ortho/src/luser01.f; then
+  fail "OpenMP directives must not be generated"
+fi
 
 # 3. plasticity: the DPLA channel is wired (PLAIDX points at the
 #    EquivalentPlasticStrain isv, a positive 1-based slot) and the

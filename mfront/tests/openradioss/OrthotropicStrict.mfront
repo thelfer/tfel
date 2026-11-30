@@ -1,0 +1,51 @@
+@Behaviour OrthotropicStrict;
+@Author irvise;
+@Date 2026;
+@ModellingHypothesis Tridimensional;
+@OrthotropicBehaviour;
+@Description{
+  Orthotropic linear elasticity (9 constants), used by the OpenRadioss
+  generation smoke test for the strict initial-stiffness policy.
+}
+@UseQt true;
+@ProvidesSymmetricTangentOperator;
+@MaterialProperty stress E1;
+@MaterialProperty stress E2;
+@MaterialProperty stress E3;
+@MaterialProperty real nu12;
+@MaterialProperty real nu13;
+@MaterialProperty real nu23;
+@MaterialProperty stress G12;
+@MaterialProperty stress G13;
+@MaterialProperty stress G23;
+@Integrator{
+  // orthotropic stiffness in the material frame (standard engineering
+  // constants -> stiffness matrix, inverting the compliance matrix)
+  const auto nu21 = nu12*E2/E1;
+  const auto nu31 = nu13*E3/E1;
+  const auto nu32 = nu23*E3/E2;
+  const auto d = 1 - nu12*nu21 - nu13*nu31 - nu23*nu32
+                 - nu21*nu23*nu31 - nu12*nu13*nu32;
+  const auto c11 = E1*(1-nu23*nu32)/(d);
+  const auto c12 = E1*(nu21+nu31*nu23)/(d);
+  const auto c13 = E1*(nu31+nu21*nu23)/(d);
+  const auto c22 = E2*(1-nu13*nu31)/(d);
+  const auto c23 = E2*(nu32+nu12*nu31)/(d);
+  const auto c33 = E3*(1-nu12*nu21)/(d);
+  const auto c44 = G12;
+  const auto c55 = G13;
+  const auto c66 = G23;
+  // stiffness tensor (TFEL st4 storage; TFEL shear component order is
+  // XY, XZ, YZ so (3,3)->XY needs G12, (4,4)->XZ needs G13 and
+  // (5,5)->YZ needs G23)
+  st2tost2<3, stress> K;
+  K(0,0)=c11; K(0,1)=c12; K(0,2)=c13;
+  K(1,0)=c12; K(1,1)=c22; K(1,2)=c23;
+  K(2,0)=c13; K(2,1)=c23; K(2,2)=c33;
+  K(3,3)=c44; K(4,4)=c55; K(5,5)=c66;
+  const auto etr = eto + deto;
+  sig = K*etr;
+  if(computeTangentOperator_){
+    Dt = K;
+  }
+}
