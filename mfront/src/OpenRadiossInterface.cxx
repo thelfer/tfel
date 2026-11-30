@@ -1067,9 +1067,9 @@ namespace mfront {
           << "        C22 = (ORS11*ORS33-ORS13*ORS13)/ORDET\n"
           << "        C33 = (ORS11*ORS22-ORS12*ORS12)/ORDET\n"
           << "        STIFINT = MAX(C11,C22,C33)\n"
-          << "      ELSE\n"
-          << "        STIFINT = " << ortho_stiffness_expr << "\n"
-          << "        WRITE(IOUT,*)' ** WARNING : singular orthotropic'\n"
+          << "      ELSE\n";
+      emit_wrapped(out, "        STIFINT = ", ortho_stiffness_expr);
+      out << "        WRITE(IOUT,*)' ** WARNING : singular orthotropic'\n"
           << "        WRITE(IOUT,*)'    compliance matrix; using the native'\n"
           << "        WRITE(IOUT,*)'    MAX(E1,E2,E3) estimate for STIFINT.'\n"
           << "      END IF\n";

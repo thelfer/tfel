@@ -114,6 +114,29 @@ if grep -q '!\$OMP' vol-behaviour/src/luser01.f \
   fail "OpenMP directives must not be generated"
 fi
 
+# strict-policy fallback with long parameter defaults must stay inside
+# fixed-form columns in both generated routines
+mkdir -p ortho-params
+cp "$SRC_ORTHO" ortho-params/ortho.mfront
+sed -i \
+  -e 's/@MaterialProperty stress E1;/@Parameter E1 = 123456.78901234567;/' \
+  -e 's/@MaterialProperty stress E2;/@Parameter E2 = 234567.89012345678;/' \
+  -e 's/@MaterialProperty stress E3;/@Parameter E3 = 345678.90123456789;/' \
+  ortho-params/ortho.mfront
+sed -i '/^@Integrator{/i @OpenRadiossStiffnessPolicy[OpenRadioss] strict;' \
+  ortho-params/ortho.mfront
+(cd ortho-params && "$MFRONT" --interface=OpenRadioss ortho.mfront \
+     > gen.log 2>&1) \
+  || { cat ortho-params/gen.log 2>/dev/null; \
+       fail "strict stiffness generation with parameter defaults"; }
+for f in ortho-params/src/lecmuser01.f ortho-params/src/luser01.f; do
+  if awk 'length > 72 { exit 1 }' "$f"; then
+    :
+  else
+    fail "strict policy generated a fixed-form line longer than 72 columns"
+  fi
+done
+
 # 3. plasticity: the DPLA channel is wired (PLAIDX points at the
 #    EquivalentPlasticStrain isv, a positive 1-based slot) and the
 #    yield-stress channel stays idle for this law (SIGYIDX = 0)
