@@ -115,23 +115,29 @@ namespace mfront {
   }  // end of getConstructorArgumentsTypes
 
   /*!
-   * \brief return the definition part of a generated constructor,
-   * i.e. the text following its leading Doxygen comment.
+   * \brief return a canonical representation of a generated constructor
+   * definition, with comments and insignificant whitespace removed.
    *
    * Interfaces reusing the generic-interface machinery emit the same
-   * constructor except for the interface name in that comment. The
-   * comment must therefore be ignored when deciding whether two
-   * constructors are identical.
+   * constructor except for the interface name in the leading Doxygen
+   * comment. Comments must therefore be ignored when deciding whether two
+   * constructors are identical, while the token sequence (including member
+   * initializers and the body) must still match exactly.
    */
   static std::string getConstructorDefinition(const std::string& code) {
-    if (code.rfind("/*", 0) != 0) {
+    try {
+      auto t = tfel::utilities::CxxTokenizer{};
+      t.parseString(code);
+      t.stripComments();
+      auto r = std::string{};
+      for (const auto& token : t) {
+        r += token.value;
+        r += '\n';
+      }
+      return r;
+    } catch (...) {
       return code;
     }
-    const auto p = code.find("*/");
-    if (p == std::string::npos) {
-      return code;
-    }
-    return code.substr(p + 2u);
   }
 
   /*!
