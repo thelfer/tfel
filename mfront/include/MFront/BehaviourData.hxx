@@ -761,6 +761,13 @@ namespace mfront {
      */
     void setParameterDefaultValue(const std::string&, const unsigned short);
     /*!
+     * \return true if a default value is defined for the given
+     * floating-point parameter
+     * \param[in] n: parameter name
+     */
+    [[nodiscard]] bool hasFloattingPointParameterDefaultValue(
+        const std::string&) const;
+    /*!
      * \return the default value of a paramater
      * \param[in] v : parameter default value
      */

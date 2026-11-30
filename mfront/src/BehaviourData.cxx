@@ -1554,6 +1554,12 @@ namespace mfront {
              "default value for parameter '" + n + "' already defined");
   }
 
+  bool BehaviourData::hasFloattingPointParameterDefaultValue(
+      const std::string& n) const {
+    return this->parametersDefaultValues.find(n) !=
+           this->parametersDefaultValues.end();
+  }  // end of hasFloattingPointParameterDefaultValue
+
   double BehaviourData::getFloattingPointParameterDefaultValue(
       const std::string& n) const {
     auto throw_if = [](const bool b, const std::string& m) {

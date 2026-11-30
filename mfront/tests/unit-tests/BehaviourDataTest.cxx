@@ -45,6 +45,7 @@ struct BehaviourDataTest final : public tfel::tests::TestCase {
     this->test2();
     this->test3();
     this->test4();
+    this->test5();
     return this->result;
   }  // end of execute
 
@@ -52,6 +53,17 @@ struct BehaviourDataTest final : public tfel::tests::TestCase {
   using BehaviourData = mfront::BehaviourData;
   using VariableDescription = mfront::VariableDescription;
   using StaticVariableDescription = mfront::StaticVariableDescription;
+
+  void test5() {
+    BehaviourData bd;
+    const auto v = VariableDescription{"real", "E", 1, 0u};
+    bd.addParameter(v, BehaviourData::UNREGISTRED);
+    TFEL_TESTS_ASSERT(!bd.hasFloattingPointParameterDefaultValue("E"));
+    bd.setParameterDefaultValue("E", 2.0);
+    TFEL_TESTS_ASSERT(bd.hasFloattingPointParameterDefaultValue("E"));
+    TFEL_TESTS_ASSERT(bd.getFloattingPointParameterDefaultValue("E") == 2.0);
+    TFEL_TESTS_ASSERT(!bd.hasFloattingPointParameterDefaultValue("missing"));
+  }  // end of test5
 
   void test(void (BehaviourData::*m)(const VariableDescription&,
                                      const BehaviourData::RegistrationStatus)) {
