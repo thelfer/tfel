@@ -36,9 +36,14 @@ if(WIN32)
 endif(WIN32)
 
 if(enable-fast-math)
+  # `-fno-finite-math-only` follows `-ffast-math` on the command line (each
+  # flag is prepended). Without it, the vectorised mathematical functions of
+  # the glibc are used: they are only accurate when rounding to nearest.
+  tfel_add_cxx_compiler_flag_if_available(OPTIMISATION_FLAGS  "fno-finite-math-only")
   tfel_add_cxx_compiler_flag_if_available(OPTIMISATION_FLAGS  "ffast-math")
 else(enable-fast-math)
   tfel_add_cxx_compiler_flag_if_available(OPTIMISATION_FLAGS  "fno-fast-math")
+  tfel_add_cxx_compiler_flag_if_available(OPTIMISATION_FLAGS2 "fno-finite-math-only")
   tfel_add_cxx_compiler_flag_if_available(OPTIMISATION_FLAGS2 "ffast-math")
 endif(enable-fast-math)
 
