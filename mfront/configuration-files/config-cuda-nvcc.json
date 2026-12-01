@@ -12,6 +12,6 @@ interfaces_options: {
 compilation_options : {
   cuda : {
     compiler: "@TFEL_NVCC_COMPILER@",
-    compilation_flags: "-O2 -std=c++@TFEL_CXX_STANDARD@ -diag-suppress 20012 -Xcompiler -fPIC --expt-relaxed-constexpr"
+    compilation_flags: "-O3 -std=c++@TFEL_CXX_STANDARD@ -diag-suppress 20012 -Xcompiler -fPIC --expt-relaxed-constexpr"
   }
 }
