@@ -93,7 +93,7 @@ namespace tfel::math {
       }
 
      private:
-      VType v;
+      const VType& v;
       unsigned short i = 0;
     };  // end of struc VectorConstIterator
 
