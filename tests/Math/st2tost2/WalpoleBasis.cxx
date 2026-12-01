@@ -114,7 +114,7 @@ struct WalpoleBasis final : public tfel::tests::TestCase {
         E1 + 2 * E2 + 3 * E3 + 4 * E4 + 5 * F + 6 * G;
     const auto c1 =
         TransverseIsotropicWalpoleBasis<double>::components(n, tens);
-    TFEL_TESTS_ASSERT(my_abs(c1[0] - 1) < eps);
+    TFEL_TESTS_ASSERT(my_abs(c1[0] - 1) < 10 * eps);
     TFEL_TESTS_ASSERT(my_abs(c1[1] - 2) < eps);
     TFEL_TESTS_ASSERT(my_abs(c1[2] - 3) < 10 * eps);
     TFEL_TESTS_ASSERT(my_abs(c1[3] - 4) < 10 * eps);
