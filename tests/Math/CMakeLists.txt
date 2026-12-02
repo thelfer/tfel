@@ -150,6 +150,11 @@ tests_math3(parser4)
 tests_math3(parser5)
 tests_math3(parser6)
 tests_math3(parser7)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
+  # this test calls the mathematical functions through their addresses and
+  # must get the same ones as the evaluator: see `src/Math/CMakeLists.txt`
+  target_compile_options(parser7 PRIVATE "-Mnobuiltin")
+endif(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
 tests_math3(parser8)
 tests_math3(parser9)
 tests_math3(parser10)
