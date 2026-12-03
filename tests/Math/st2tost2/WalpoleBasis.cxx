@@ -34,11 +34,11 @@ struct WalpoleBasis final : public tfel::tests::TestCase {
       : tfel::tests::TestCase("TFEL/Math", "WalpoleBasis") {
   }  // end of WalpoleBasis
   tfel::tests::TestResult execute() override {
-    static constexpr auto eps = std::numeric_limits<double>::epsilon();
-
+    constexpr auto eps = std::numeric_limits<double>::epsilon();
+    constexpr auto cste = tfel::math::Cste<double>::sqrt2;
     const auto n1 = tfel::math::tvector<3u, double>{0., 0., 1.};
     const auto n2 =
-        tfel::math::tvector<3u, double>{0., sqrt(2) / 2., sqrt(2) / 2.};
+        tfel::math::tvector<3u, double>{0., cste / 2., cste / 2.};
     const auto theta = 3.1415 / 12;
     const auto phi = 2 * 3.1415 / 5;
     const auto n3 = tfel::math::tvector<3u, double>{
@@ -54,7 +54,7 @@ struct WalpoleBasis final : public tfel::tests::TestCase {
   template <typename real>
   void test(const tfel::math::tvector<3u, double>& n, real eps) {
     using namespace tfel::math;
-
+    constexpr auto cste = Cste<double>::sqrt2;
     const auto E1 = TransverseIsotropicWalpoleBasis<double>::E1(n);
     const auto E2 = TransverseIsotropicWalpoleBasis<double>::E2(n);
     const auto E3 = TransverseIsotropicWalpoleBasis<double>::E3(n);
@@ -98,15 +98,15 @@ struct WalpoleBasis final : public tfel::tests::TestCase {
 
     TFEL_TESTS_ASSERT(my_abs(J_[0] - 1. / 3) < eps);
     TFEL_TESTS_ASSERT(my_abs(J_[1] - 2. / 3) < eps);
-    TFEL_TESTS_ASSERT(my_abs(J_[2] - sqrt(2) / 3) < eps);
-    TFEL_TESTS_ASSERT(my_abs(J_[3] - sqrt(2) / 3) < eps);
+    TFEL_TESTS_ASSERT(my_abs(J_[2] - cste / 3) < eps);
+    TFEL_TESTS_ASSERT(my_abs(J_[3] - cste / 3) < eps);
     TFEL_TESTS_ASSERT(my_abs(J_[4]) < eps);
     TFEL_TESTS_ASSERT(my_abs(J_[5]) < eps);
 
     TFEL_TESTS_ASSERT(my_abs(K_[0] - 2. / 3) < eps);
     TFEL_TESTS_ASSERT(my_abs(K_[1] - 1. / 3) < eps);
-    TFEL_TESTS_ASSERT(my_abs(K_[2] + sqrt(2) / 3) < eps);
-    TFEL_TESTS_ASSERT(my_abs(K_[3] + sqrt(2) / 3) < eps);
+    TFEL_TESTS_ASSERT(my_abs(K_[2] + cste / 3) < eps);
+    TFEL_TESTS_ASSERT(my_abs(K_[3] + cste / 3) < eps);
     TFEL_TESTS_ASSERT(my_abs(K_[4] - 1) < eps);
     TFEL_TESTS_ASSERT(my_abs(K_[5] - 1) < eps);
 
