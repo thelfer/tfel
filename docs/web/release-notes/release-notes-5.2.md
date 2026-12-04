@@ -1012,6 +1012,47 @@ and a character literal, which are rejected (see Issue #1395). Checking that
 the tokens describe the file they come from is what the fuzz testing analysis
 of the tokenizer does, see above.
 
+## Reading a file in any locale
+
+The tokenizer used the functions of `<cctype>` to classify the characters of a
+line and `strtod` and `strtold` to read the values of the numbers, which all use
+the locale of the process. A file was thus not read in the same way by a program
+which had called `setlocale` and by one which had not, which is typically the
+difference between a `Python` interpreter or a solver as `Abaqus` and a command
+line tool:
+
+- the floating point literal `1.5` was rejected, and `1,5` read as `1.5`, in a
+  locale whose decimal point is a comma, as the French one, whereas a `C++`
+  compiler reads `1.5` whatever its locale is,
+- the `CxxTokenizer::isValidIdentifier` function rejected `café` as an
+  identifier in the `C` locale, which is that of a program which never calls
+  `setlocale`, whereas the documentation of the class accepts the characters of
+  the `UTF-8` encoding in an identifier, and the `#` of a line as `x = 1; #é`
+  was a stray punctuator in some locales only.
+
+The classification of the characters is that of a `C++` compiler now, whatever
+the locale of the process is: the white space characters and the decimal digits
+are those of the basic source character set, and all the characters whose value
+is greater than 127, which are those of the accented letters in the encodings a
+source file may use, are letters, as `GCC` and `Clang` do, so that `café` is a
+valid identifier and `x = 1; #é` gives the same tokens whatever the locale of
+the process is. The values of the numbers are read in the `C` locale too,
+through the conversions of a string to a floating point number which take the
+locale to use as an argument, `strtod_l` and `strtold_l`, or `_strtod_l` and
+`_strtold_l` on those platforms which name them so: the decimal point of a
+literal is always `.`, whereas the digit separators, as the apostrophe of
+`1'000`, are never confused with a decimal point. Those conversions are those of
+`tfel::utilities::convert`, and hence those of `CxxTokenizer::readDouble`, which
+is how the numerical literals of a `MFront` file, as those of the `@Test` blocks
+of a behaviour, and those of an `MTest` input file are read. The `long double`
+numbers of `MinGW` are the only exception: the runtime of that platform provides
+no conversion of a string to a `long double` in a given locale. The hexadecimal
+floating point literals, as `0x1.8p3`, are read from a spelling of the same
+value whose mantissa holds no decimal point, as `0x18p-1`, as the conversions
+which take a locale to use as an argument read the decimal point of the mantissa
+of such a literal as that of the locale of the process on some platforms, and
+are not provided with any support for those literals on others.
+
 # New `TFEL/Config` features
 
 The `TFEL/Config` library is now documented on [this

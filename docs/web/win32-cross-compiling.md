@@ -190,9 +190,16 @@ distribution (`-s` option) is also tested. It can be skipped using the `-p`
   file.
 
 - Version 5.x of `TFEL` requires `gcc` 11 or later, which the `mingw-w64`
-  packages of `Ubuntu` 22.04 do not provide (`gcc` 10). Two unit tests cannot be
-  built: `StringAlgorithms` (uses `std::bit_cast`) and
-  `GaussKronrodQuadratureTest` (type punning in a constant expression).
+  packages of `Ubuntu` 22.04 do not provide (`gcc` 10). One unit test cannot be
+  built: `GaussKronrodQuadratureTest` (type punning in a constant expression).
+  Those of `StringAlgorithms` and `CxxTokenizerLocaleTest` read the
+  representation of a `double` with `std::memcpy`, and not with `std::bit_cast`,
+  so that they are built and run by `wine` with `gcc` 10 too. Note that the `C`
+  runtime which `wine` uses, `msvcrt`, provides a conversion of a string to a
+  floating point number in a given locale which supports no hexadecimal floating
+  point literal at all: those of `TFEL` are then read by the conversion which
+  takes no locale, as the spelling from which they are read holds no decimal
+  point, see the documentation of `tfel::utilities::convert<double>`.
 
 - Only the 64 bits tool chain can be tested if the 32 bits version of `wine` is
   not installed, which is the case on `Ubuntu` unless the `wine32:i386` package
