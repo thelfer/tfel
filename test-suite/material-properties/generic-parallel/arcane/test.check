@@ -1,0 +1,26 @@
+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::arcane"};
+
+@Environment {"LD_LIBRARY_PATH": "src"};
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../PoissonRatioTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../BoundsOrderTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../Inconel600_YoungModulus.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../Inconel600_YoungModulus-qt.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../UO2_YoungModulus_Martin1989.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../LinearDataInterpolationTest.mfront";
+@Command "@mfront@ --obuild --configuration-file=config-arcane.json";
+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=arcane -DMFRONT_GPMP_TEST_USE_ARCANE -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-arcane -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-arcane -lGenericParallelInconel600-arcane -lGenericParallelMaterialLaw-arcane @TFEL_ARCANE_LINKER_FLAGS@";
+// queue of the GPU (default), `Thread` and `Sequential` queues (see the
+// `ArcaneTestRuntime` structure of test-cxx.cxx)
+@Command "./test-arcane test-arcane-arcane";
+@Command "env MFRONT_GPMP_TEST_ARCANE_QUEUE=thread ./test-arcane test-arcane-arcane-thread";
+@Command "env MFRONT_GPMP_TEST_ARCANE_QUEUE=sequential ./test-arcane test-arcane-arcane-sequential";
+
+// comparison with the `generic` interface (see compare.cxx)
+@Command "sh ../build-libraries.sh @mfront@ config-arcane.json";
+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_ARCANE -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_ARCANE_LINKER_FLAGS@";
+@Command "sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+@Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=thread sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+@Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+
+@CleanFiles {"test-arcane", "compare"};
+@CleanDirectories {"include", "src"};
