@@ -572,7 +572,8 @@ set(_tfel-generic-parallel_supported_configurations
 #    "stlpar-parunseq-acpp-generic"
     "sycl-default-icpx"
     "sycl-default-acpp"
-    "sycl-gpu-acpp")
+    "sycl-gpu-acpp"
+    "arcane")
 
 foreach(conf ${generic-parallel-configurations})
   if(NOT "${conf}" IN_LIST _tfel-generic-parallel_supported_configurations)
@@ -635,6 +636,123 @@ if(TFEL_REQUIRES_HIP)
  endif()
 endif(TFEL_REQUIRES_HIP)
 
+# Arccore, the core component of the Arcane framework, for the `arcane`
+# configuration. Arccore is not found by `find_package`, since its
+# configuration file enables the CUDA language in the calling project: its
+# headers and its libraries are searched in `Arccore_ROOT`, and its
+# accelerator mode is read in its configuration header. With CUDA, the
+# generated libraries are compiled by clang as a CUDA compiler; with HIP, by
+# hipcc on the AMD platform; with SYCL, by the SYCL compiler that built
+# Arccore (`TFEL_ARCANE_SYCL_COMPILER`: AdaptiveCpp or the compiler of
+# oneAPI). An Arccore built with HIP on the NVIDIA platform is not
+# supported: in Arcane 4.2.4.0, the kernels of Arccore are only compiled
+# for HIP by the HIP language of clang (`__HIP__`), which only targets AMD
+# GPUs. With CUDA and HIP, the code is compiled for the GPU architectures
+# given by `TFEL_ARCANE_GPU_ARCHITECTURES`: `native` (the GPU of the
+# machine) by default, to be given on a machine without GPU (for instance
+# `sm_90` or `gfx90a`).
+if(_tfel-enable-generic-parallel-arcane-configuration)
+  find_path(TFEL_ARCCORE_INCLUDE_DIR NAMES arccore/arccore_config.h
+            HINTS "${Arccore_ROOT}" "$ENV{Arccore_ROOT}"
+            PATH_SUFFIXES include REQUIRED)
+  find_library(TFEL_ARCCORE_ACCELERATOR_LIBRARY NAMES arccore_accelerator
+               HINTS "${Arccore_ROOT}" "$ENV{Arccore_ROOT}"
+               PATH_SUFFIXES lib lib64 REQUIRED)
+  file(STRINGS "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/arccore_config.h"
+       _arccore_accelerator REGEX "^#define ARCCORE_HAS_(CUDA|HIP|SYCL) *$")
+  string(REGEX REPLACE "#define ARCCORE_HAS_([A-Z]+) *" "\\1"
+         TFEL_ARCCORE_ACCELERATOR "${_arccore_accelerator}")
+  if(NOT TFEL_ARCCORE_ACCELERATOR MATCHES "^(CUDA|HIP|SYCL)$")
+    message(FATAL_ERROR "the 'arcane' configuration requires Arccore built "
+            "with CUDA, HIP or SYCL")
+  endif()
+  # the generated libraries and the calling code share the same instance of
+  # Arccore (runtimes and allocators registered in global variables)
+  if(NOT TFEL_ARCCORE_ACCELERATOR_LIBRARY MATCHES "\\.(so|dylib)$")
+    message(FATAL_ERROR "the 'arcane' configuration requires Arccore built "
+            "as shared libraries")
+  endif()
+  # version of Arccore, read in its version header. Arcane 4.1.16 to 4.2.4.0
+  # provide Arccore 2.8.0: older versions are refused here, and the features
+  # required by the backend are checked below
+  set(_arccore_version_header "${TFEL_ARCCORE_INCLUDE_DIR}/arccore_version.h")
+  if(NOT EXISTS "${_arccore_version_header}")
+    message(FATAL_ERROR "the version header of Arccore "
+            "'${_arccore_version_header}' is missing")
+  endif()
+  file(STRINGS "${_arccore_version_header}" _arccore_version_lines
+       REGEX "^#define ARCCORE_VERSION_(MAJOR|MINOR|RELEASE) +[0-9]+")
+  set(TFEL_ARCCORE_VERSION "")
+  foreach(_arccore_component MAJOR MINOR RELEASE)
+    string(REGEX MATCH "ARCCORE_VERSION_${_arccore_component} +([0-9]+)"
+           _arccore_match "${_arccore_version_lines}")
+    if(NOT _arccore_match)
+      message(FATAL_ERROR "unable to read the version of Arccore in "
+              "'${_arccore_version_header}'")
+    endif()
+    list(APPEND TFEL_ARCCORE_VERSION "${CMAKE_MATCH_1}")
+  endforeach()
+  list(JOIN TFEL_ARCCORE_VERSION "." TFEL_ARCCORE_VERSION)
+  if(TFEL_ARCCORE_VERSION VERSION_LESS "2.8.0")
+    message(FATAL_ERROR "the 'arcane' configuration requires Arcane 4.2.4.0 "
+            "or later, found Arccore ${TFEL_ARCCORE_VERSION}")
+  endif()
+  # `RunQueue::deviceId()` (PR #2859 of Arcane) and the atomic operations of
+  # the accelerators on `unsigned long long` (PR #2861) are required. They
+  # are provided since Arcane 4.2.4.0, whose Arccore is still numbered 2.8.0,
+  # and an Arccore installed alone gives no version of Arcane: their
+  # declarations are looked for in the headers of Arccore
+  file(STRINGS
+       "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/common/accelerator/RunQueue.h"
+       _arccore_device_id REGEX "DeviceId deviceId\\(\\) const")
+  file(STRINGS "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/accelerator/Atomic.h"
+       _arccore_atomic REGEX "std::same_as<T, unsigned long long>")
+  if((NOT _arccore_device_id) OR (NOT _arccore_atomic))
+    message(FATAL_ERROR "the 'arcane' configuration requires an Arccore "
+            "providing RunQueue::deviceId() and the atomic operations of the "
+            "accelerators on unsigned long long (Arcane 4.2.4.0 or later)")
+  endif()
+  # with HIP, `Atomic.h` must include the declarations of the atomic
+  # functions of HIP before using them (PR #2871 of Arcane, merged after
+  # Arcane 4.2.4.0): otherwise, the generated sources do not compile
+  if(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
+    file(STRINGS "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/accelerator/Atomic.h"
+         _arccore_atomic_includes
+         REGEX "^#include .*/(AcceleratorUtils|CommonCudaHipAtomicImpl)\\.h")
+    if(_arccore_atomic_includes)
+      list(GET _arccore_atomic_includes 0 _arccore_first_atomic_include)
+      if(_arccore_first_atomic_include MATCHES "CommonCudaHipAtomicImpl")
+        message(FATAL_ERROR "the 'arcane' configuration with HIP requires an "
+                "Arccore whose Atomic.h includes the declarations of the "
+                "atomic functions of HIP before using them (PR #2871 of "
+                "Arcane)")
+      endif()
+    endif()
+  endif()
+  message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
+          "(${TFEL_ARCCORE_ACCELERATOR})")
+  set(TFEL_ARCANE_GPU_ARCHITECTURES "native" CACHE STRING
+      "GPU architectures of the 'arcane' configuration with CUDA or HIP")
+  if(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
+    set(TFEL_REQUIRES_CUDA ON)
+  elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
+    if(NOT HIP_PLATFORM)
+      set(HIP_PLATFORM "$ENV{HIP_PLATFORM}")
+    endif()
+    if(HIP_PLATFORM STREQUAL "nvidia")
+      message(FATAL_ERROR "the 'arcane' configuration does not support HIP "
+              "on the NVIDIA platform (HIP_PLATFORM=nvidia)")
+    endif()
+    if(NOT TFEL_HIPCC_COMPILER)
+      find_program(TFEL_HIPCC_COMPILER NAMES "hipcc" REQUIRED)
+    endif()
+  else()
+    if(NOT TFEL_ARCANE_SYCL_COMPILER)
+      find_program(TFEL_ARCANE_SYCL_COMPILER NAMES "acpp" "icpx" REQUIRED)
+    endif()
+  endif()
+endif()
+
 if(TFEL_REQUIRES_CUDA)
   find_package(CUDAToolkit REQUIRED)
   if(NOT CMAKE_CUDA_COMPILER)
@@ -684,7 +802,9 @@ endif(TFEL_REQUIRES_HIP)
 
 if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
    (_tfel-enable-generic-parallel-hip-clang-configuration) OR
-   (_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration))
+   (_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration) OR
+   (_tfel-enable-generic-parallel-arcane-configuration AND
+    TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA"))
   define_tfel_cxx_compiler("clang++")
 endif()
 
@@ -705,4 +825,75 @@ if((_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration) OR
    (_tfel-enable-generic-parallel-sycl-default-acpp-configuration) OR
    (_tfel-enable-generic-parallel-sycl-gpu-acpp-configuration))
   define_tfel_cxx_compiler("acpp")
+endif()
+
+if(_tfel-enable-generic-parallel-arcane-configuration)
+  # the generated sources are compiled by clang as a CUDA compiler, with
+  # the CUDA of the `cuda-clang` configuration, and the libraries linked
+  # with the shared libraries of Arccore and with the shared CUDA runtime,
+  # as Arccore; or by hipcc as HIP sources (`-x hip`), hipcc linking the HIP
+  # runtime; or by the SYCL compiler as C++ sources (`-x c++`, the generated
+  # source being a `.cu` file), the compiler linking the SYCL runtime. The
+  # code of the material properties is also executed on the host by the
+  # `Thread` and `Sequential` queues: with CUDA and HIP, the device
+  # functions are excluded from the overloads in the compilation for the
+  # host, so that an unqualified call to a function of the standard library
+  # (`using namespace std`) is resolved as by a C++ compiler. The
+  # compilation for the device keeps the default resolution: otherwise, the
+  # constant expressions of `<format>` would select deleted functions. The
+  # headers of Arccore are system headers: their deprecation warnings are
+  # ignored.
+  get_filename_component(_arccore_library_directory
+                         "${TFEL_ARCCORE_ACCELERATOR_LIBRARY}" DIRECTORY)
+  if(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
+    set(TFEL_ARCANE_CXX_COMPILER "${TFEL_CLANGXX_COMPILER}")
+    set(_arcane_flags "-x" "cuda" "--cuda-compile-host-device"
+        "--cuda-path=${TFEL_CLANG_CUDA_PATH}")
+    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
+      list(APPEND _arcane_flags "--cuda-gpu-arch=${_arcane_architecture}")
+    endforeach()
+    set(_arcane_runtime_flags
+        "-L${_tfel_clang_cuda_library_dir}"
+        "-Wl,-rpath,${_tfel_clang_cuda_library_dir}" "-lcudart")
+  elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
+    set(TFEL_ARCANE_CXX_COMPILER "${TFEL_HIPCC_COMPILER}")
+    set(_arcane_flags "-x" "hip")
+    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
+      list(APPEND _arcane_flags "--offload-arch=${_arcane_architecture}")
+    endforeach()
+    set(_arcane_runtime_flags)
+  else()
+    set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_SYCL_COMPILER}")
+    set(_arcane_flags "-x" "c++")
+    set(_arcane_runtime_flags)
+    get_filename_component(_arcane_sycl_compiler_name
+                           "${TFEL_ARCANE_SYCL_COMPILER}" NAME)
+    if(_arcane_sycl_compiler_name STREQUAL "icpx")
+      list(APPEND _arcane_flags "-fsycl")
+      list(APPEND _arcane_runtime_flags "-fsycl")
+    endif()
+  endif()
+  if(NOT TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
+    list(APPEND _arcane_flags
+         "-Xarch_host" "-fgpu-exclude-wrong-side-overloads")
+  endif()
+  list(APPEND _arcane_flags "-fPIC")
+  # a standard system directory is not given (`-isystem /usr/include` would
+  # break the `#include_next` directives of the standard library, see HIP)
+  if(NOT "${TFEL_ARCCORE_INCLUDE_DIR}" IN_LIST
+     CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+    list(APPEND _arcane_flags "-isystem" "${TFEL_ARCCORE_INCLUDE_DIR}")
+  endif()
+  set(_arcane_linker_flags
+      "-L${_arccore_library_directory}"
+      "-Wl,-rpath,${_arccore_library_directory}"
+      "-larccore_accelerator" "-larccore_concurrency" "-larccore_common"
+      "-larccore_trace" "-larccore_base" ${_arcane_runtime_flags})
+  list(JOIN _arcane_flags " " TFEL_ARCANE_CXX_FLAGS)
+  list(JOIN _arcane_linker_flags " " TFEL_ARCANE_LINKER_FLAGS)
+  add_tfel_substitution(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_CXX_COMPILER}")
+  add_tfel_substitution(TFEL_ARCANE_CXX_FLAGS "${TFEL_ARCANE_CXX_FLAGS}")
+  add_tfel_substitution(TFEL_ARCANE_LINKER_FLAGS "${TFEL_ARCANE_LINKER_FLAGS}")
+  message(STATUS "Arcane flags: ${TFEL_ARCANE_CXX_FLAGS}")
+  message(STATUS "Arcane linker flags: ${TFEL_ARCANE_LINKER_FLAGS}")
 endif()

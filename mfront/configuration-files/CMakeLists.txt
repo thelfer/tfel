@@ -53,6 +53,10 @@ if((_tfel-enable-generic-parallel-sycl-default-acpp-configuration) OR
   install_configuration_file(config-sycl-default-acpp-2.json)
 endif()
 
+if(_tfel-enable-generic-parallel-arcane-configuration)
+  install_configuration_file(config-arcane.json)
+endif(_tfel-enable-generic-parallel-arcane-configuration)
+
 # if(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
 #   install_configuration_file(config-stlpar-parunseq-acpp-generic.json)
 # endif(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
