@@ -63,6 +63,14 @@ namespace tfel::math::parser {
     return std::make_shared<GeneralPowerFunction>(nexpr, this->n);
   }  // end of createFunctionByChangingParametersIntoVariables
 
+#ifdef __NVCOMPILER
+  // `PowerFunction<N>::differentiate` builds a `PowerFunction<N - 1>`: the
+  // instantiation of `PowerFunction<16>` requires the ones of the 33 classes
+  // down to `PowerFunction<-16>`, which `nvc++` 25.7 and 25.11 nest in each
+  // other and reject. Instantiating `PowerFunction<0>` first halves this depth.
+  template struct PowerFunction<0>;
+#endif /* __NVCOMPILER */
+
   std::shared_ptr<Expr> GeneralPowerFunction::differentiate(
       const std::vector<double>::size_type pos,
       const std::vector<double>& v) const {
