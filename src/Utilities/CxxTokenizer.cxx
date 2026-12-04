@@ -13,10 +13,10 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <charconv>
 #include <fstream>
 #include <iterator>
+#include <locale>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -44,13 +44,30 @@ namespace std {
 
 namespace tfel::utilities {
 
-  // the functions of <cctype> require values representable as unsigned char
+  /*!
+   * \return true if the given character separates two tokens
+   * \param[in] c: character of the line which is tokenized
+   *
+   * The classification of the characters does not rely on `std::isspace`, which
+   * depends on the `LC_CTYPE` category of the locale of the process, whereas a
+   * file shall give the same tokens whatever the locale is: only the white
+   * space characters of the basic source character set separate two tokens, as
+   * they do for a compiler.
+   */
   static bool is_space(const char c) {
-    return std::isspace(static_cast<unsigned char>(c)) != 0;
+    return ((c == ' ') || (c == '\t') || (c == '\n') || (c == '\v') ||
+            (c == '\f') || (c == '\r'));
   }  // end of is_space
 
+  /*!
+   * \return true if the given character is a decimal digit
+   * \param[in] c: character of the line which is tokenized
+   *
+   * `std::isdigit` is not used since it depends on the locale of the process,
+   * see `is_space`
+   */
   static bool is_digit(const char c) {
-    return std::isdigit(static_cast<unsigned char>(c)) != 0;
+    return (c >= '0') && (c <= '9');
   }  // end of is_digit
 
   static bool is_binary_digit(const char c) {
@@ -66,8 +83,25 @@ namespace tfel::utilities {
             ((c >= 'A') && (c <= 'F')));
   }  // end of is_hexadecimal_digit
 
+  /*!
+   * \return true if the given character is a letter, that is if it may be a
+   * part of an identifier, which a decimal digit cannot be, see `is_digit`
+   * \param[in] c: character of the line which is tokenized
+   *
+   * `std::isalpha` is not used since it depends on the locale of the process,
+   * see `is_space`: the letters are those of the basic source character set and
+   * those of the extended character set, that is those whose code is greater
+   * than 127, which are those of the accented letters in the encodings the
+   * source files may use, as `ISO-8859-1` or `UTF-8`. As `GCC` and `Clang` do,
+   * the tokenizer takes all of them for letters, whatever the locale of the
+   * process is, so that an identifier which holds an accented letter is a
+   * single token in any locale
+   */
   static bool is_alpha(const char c) {
-    return std::isalpha(static_cast<unsigned char>(c)) != 0;
+    if (((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z'))) {
+      return true;
+    }
+    return static_cast<unsigned char>(c) >= 128u;
   }  // end of is_alpha
 
   /*!
@@ -1785,6 +1819,11 @@ namespace tfel::utilities {
     auto res = double{};
 #ifdef __CYGWIN__
     std::istringstream is(value);
+    // the value of the literal is read in the `C` locale, whose decimal point
+    // is that of the spelling of a number, and not in that of the global
+    // locale of the process, which may require a comma, as in the French
+    // locale, see the documentation of `readDouble`
+    is.imbue(std::locale::classic());
     is >> res;
     raise_if((is.fail()) || (!is.eof()),
              "CxxTokenizer::readDouble: "

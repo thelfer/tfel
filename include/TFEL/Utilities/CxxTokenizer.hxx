@@ -153,6 +153,15 @@ namespace tfel::utilities {
    * identifier. The `##` punctuator of the token pasting operator of the
    * preprocessor is read too, as in `#define SUFFIX(A) A ## _sfx`, see issue
    * #1460.
+   *
+   * The classification of the characters of a line, which tells those which
+   * separate two tokens from those which build an identifier or a number, is
+   * that of the `C` locale and not that of the locale of the process: a file
+   * gives the same tokens and the same values whatever the locale is, as a
+   * `C++` compiler does. The decimal point of a floating point literal is hence
+   * always `.`, whereas the locale of the process may require a comma to read a
+   * number, as in the French locale, see the documentation of
+   * `CxxTokenizer::readDouble` and `tfel::utilities::convert<double>`.
    */
   struct TFELUTILITIES_VISIBILITY_EXPORT CxxTokenizer
       : protected CxxTokenizerOptions {
@@ -175,6 +184,12 @@ namespace tfel::utilities {
     };
     /*!
      * \return true if the given string is a valid variable name.
+     *
+     * The characters which are letters and those which are decimal digits are
+     * those of the `C` locale and not those of the locale of the process, so
+     * that the same string is a valid identifier or not whatever the locale of
+     * the process is, see the description of the `CxxTokenizer` class.
+     *
      * \param[in] s : variable name
      * \param[in] opts : options
      */
@@ -353,7 +368,9 @@ namespace tfel::utilities {
      * `1.5f`, `1e5L` or `0x1.8p3`, and that of an integer literal, with the
      * radix which its base prefix introduces, as `3`, `3u`, `0b101` or `0x10`.
      * The digit separators of the literal are ignored, see the description of
-     * the `CxxTokenizer` class.
+     * the `CxxTokenizer` class. The value is read in the `C` locale: the
+     * decimal point of a floating point literal is always `.`, whatever the
+     * locale of the process is, see `tfel::utilities::convert<double>`.
      */
     static double readDouble(
         const Token &, const ParseNumberArgument & = ParseNumberArgument{});
