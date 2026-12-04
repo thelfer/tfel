@@ -11,11 +11,11 @@
  * project under specific licensing conditions.
  */
 
-#include <bit>
 #include <cmath>
 #include <cerrno>
 #include <clocale>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <cassert>
 #include <cstdlib>
@@ -38,6 +38,22 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
     return this->result;
   }  // end of execute
  private:
+  /*!
+   * \return the representation of the given `double`
+   *
+   * The representation is read with `std::memcpy` and not with `std::bit_cast`,
+   * which the version 10 of the `MinGW` compilers of `Ubuntu` does not provide,
+   * so that this test is that of a cross-compiled build too, see the
+   * limitations of such a build
+   */
+  static std::uint64_t getRepresentation(const double x) {
+    auto r = std::uint64_t{};
+    static_assert(sizeof r == sizeof x,
+                  "the representation of a double is not that of an unsigned "
+                  "64 bits integer");
+    std::memcpy(&r, &x, sizeof r);
+    return r;
+  }  // end of getRepresentation
   void test1() {
     using namespace tfel::utilities;
     TFEL_TESTS_CHECK_EQUAL(replace_all("foo bar", "o", "a"), "faa bar");
@@ -78,9 +94,7 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
     // the results are checked through their representations, so that those
     // checks also hold when the subnormal numbers are treated as zeros by the
     // processor, which is the case with -ffast-math
-    const auto bits = [](const double x) {
-      return std::bit_cast<std::uint64_t>(x);
-    };
+    const auto bits = &getRepresentation;
     TFEL_TESTS_ASSERT(bits(convert<double>("1.5")) == 0x3ff8000000000000ULL);
     // 1e-310 and 4.9e-324 are subnormal numbers
     TFEL_TESTS_ASSERT(bits(convert<double>("1e-310")) == 0x000012688b70e62bULL);
@@ -95,8 +109,8 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(errno == EDOM);
   }  // end of test3
   /*!
-   * \brief check the conversions of a string to a floating point number in the
-   * locale which the process uses
+   * \brief check the conversions of a string to a `double` in the locale which
+   * the process uses
    *
    * The results shall be those of the `C` locale, whatever the locale of the
    * process is, see `test4`. They are checked through the representation of the
@@ -105,9 +119,7 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
    */
   void checkFloatingPointConversions() {
     using tfel::utilities::convert;
-    const auto bits = [](const double x) {
-      return std::bit_cast<std::uint64_t>(x);
-    };
+    const auto bits = &getRepresentation;
     // the decimal point of the spelling of a number is a dot, whatever the
     // locale of the process is: the French locale, whose decimal point is a
     // comma, reads `1.5` as the French spelling of `1` followed by an invalid
@@ -132,18 +144,46 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
     TFEL_TESTS_CHECK_THROW(convert<double>("1.5x"), std::exception);
     TFEL_TESTS_CHECK_THROW(convert<double>("1'000"), std::exception);
     TFEL_TESTS_CHECK_THROW(convert<double>(""), std::exception);
+    // errno is preserved
+    errno = EDOM;
+    static_cast<void>(convert<double>("1e-400"));
+    TFEL_TESTS_CHECK(errno == EDOM);
+  }  // end of checkFloatingPointConversions
+  /*!
+   * \brief check the conversions of a string to a `long double` in the locale
+   * which the process uses
+   *
+   * Those of `checkFloatingPointConversions` apply, the magnitude of the number
+   * being read by `strtold` now: that read in the `C` locale, whatever the
+   * locale of the process is, only on the platforms which provide the
+   * conversion of a string to a `long double` in a given locale, see
+   * `TFEL_UTILITIES_HAS_LOCALE_INVARIANT_LONG_DOUBLE_CONVERSIONS`
+   */
+  void checkLongDoubleConversions() {
+    using tfel::utilities::convert;
+    const auto bits = &getRepresentation;
     // the same checks for the long double numbers, whose representations are
     // compared to those of the same values read as doubles, so that no floating
     // point number is compared with `==`
-    const auto long_double_bits = [](const long double x) {
-      return std::bit_cast<std::uint64_t>(static_cast<double>(x));
+    const auto long_double_bits = [this](const long double x) {
+      return this->getRepresentation(static_cast<double>(x));
     };
     TFEL_TESTS_CHECK(long_double_bits(convert<long double>("1.5")) ==
                      bits(1.5));
     TFEL_TESTS_CHECK(long_double_bits(convert<long double>("-2.5e3")) ==
                      bits(-2500.));
+#if !defined(__MINGW32__) && !defined(__MINGW64__)
+    // the hexadecimal floating point literals are read from a spelling of the
+    // same value which holds no decimal point, so that the conversion which
+    // takes no locale is used for those numbers too, see the documentation of
+    // `convert<double>`. That of the `mingw` runtime, which reads the `long
+    // double` numbers of `MinGW`, reads no hexadecimal number at all, whereas
+    // that of the `UC` runtime, which reads those of the `double` numbers of
+    // the same platform, does, so that such a literal is rejected for a `long
+    // double` on that platform only
     TFEL_TESTS_CHECK(long_double_bits(convert<long double>("0x1.8p3")) ==
                      bits(12.));
+#endif
     TFEL_TESTS_CHECK_THROW(convert<long double>("1,5"), std::exception);
     TFEL_TESTS_CHECK_THROW(convert<long double>("1e5000"), std::exception);
     // a number which is too small for a double is that of a long double number
@@ -152,11 +192,7 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
     if (sizeof(long double) > sizeof(double)) {
       TFEL_TESTS_CHECK(convert<long double>("1e-400") > 0.L);
     }
-    // errno is preserved
-    errno = EDOM;
-    static_cast<void>(convert<double>("1e-400"));
-    TFEL_TESTS_CHECK(errno == EDOM);
-  }  // end of checkFloatingPointConversions
+  }  // end of checkLongDoubleConversions
   /*!
    * \brief check that the conversions of a string to a floating point number do
    * not depend on the locale of the process
@@ -167,7 +203,11 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
    * `tfel::utilities::convert` rely on those which take the locale to use as an
    * argument so that the locale of the process is never used. The check is
    * performed in the `C` locale and in each locale of the machine whose decimal
-   * point is not a dot; it is skipped when the machine holds none
+   * point is not a dot; it is skipped when the machine holds none. Those of the
+   * `long double` numbers are performed in the other locales only on the
+   * platforms which provide the conversion of a string to a `long double` in a
+   * given locale, see
+   * `TFEL_UTILITIES_HAS_LOCALE_INVARIANT_LONG_DOUBLE_CONVERSIONS`
    */
   void test4() {
     // the checks are performed in the locale of the process, which is that of
@@ -176,13 +216,14 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
     // a given locale, which only some platforms provide, see
     // `TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS`
     this->checkFloatingPointConversions();
+    this->checkLongDoubleConversions();
 #if !defined(TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS)
     // the platform provides no conversion of a string to a floating point
     // number in a given locale: the locale of the process cannot be changed
     // without changing the results of the conversions and the check cannot be
     // performed
     static_cast<void>(0);
-#else  /* !defined(TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS) */
+#else /* !defined(TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS) */
     // the locale of the process, which is restored before returning
     const auto* original_name = std::setlocale(LC_NUMERIC, nullptr);
     if (original_name == nullptr) {
@@ -216,6 +257,11 @@ struct StringAlgorithmsTest final : public tfel::tests::TestCase {
         continue;
       }
       this->checkFloatingPointConversions();
+#if defined(TFEL_UTILITIES_HAS_LOCALE_INVARIANT_LONG_DOUBLE_CONVERSIONS)
+      // the magnitude of a long double is read in the `C` locale too, see the
+      // documentation of the macro
+      this->checkLongDoubleConversions();
+#endif
       if (!this->result.success()) {
         // the conversions of a string to a floating point number depend on the
         // locale of the process: the checks of the other locales are skipped

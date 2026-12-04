@@ -22,11 +22,11 @@
 #undef NDEBUG
 #endif
 
-#include <bit>
 #include <array>
 #include <clocale>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -56,6 +56,23 @@ struct CxxTokenizerLocaleTest final : public tfel::tests::TestCase {
   using Token = tfel::utilities::Token;
   //! a string and the boolean stating if it is a valid identifier
   using Identifier = std::pair<std::string, bool>;
+
+  /*!
+   * \return the representation of the given `double`
+   *
+   * The representation is read with `std::memcpy` and not with `std::bit_cast`,
+   * which the version 10 of the `MinGW` compilers of `Ubuntu` does not provide,
+   * so that this test is built by a cross-compiled build too, see the
+   * limitations of such a build
+   */
+  static std::uint64_t representation(const double x) {
+    auto r = std::uint64_t{};
+    static_assert(sizeof r == sizeof x,
+                  "the representation of a double is not that of an unsigned "
+                  "64 bits integer");
+    std::memcpy(&r, &x, sizeof r);
+    return r;
+  }  // end of representation
 
   /*!
    * \brief changes the locale of the process and restores that which the
@@ -170,7 +187,8 @@ struct CxxTokenizerLocaleTest final : public tfel::tests::TestCase {
         out << '{' << static_cast<int>(token.flag) << ',' << token.value;
         if ((read_values) && (token.flag == Token::Number)) {
           out << '#' << std::setw(16u)
-              << std::bit_cast<std::uint64_t>(CxxTokenizer::readDouble(token));
+              << CxxTokenizerLocaleTest::representation(
+                     CxxTokenizer::readDouble(token));
         }
         out << '}';
       }

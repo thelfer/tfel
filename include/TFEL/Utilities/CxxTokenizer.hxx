@@ -211,7 +211,7 @@ namespace tfel::utilities {
      * value of the literal is read: a literal holding a suffix which can not be
      * discarded is rejected.
      */
-    struct ParseNumberArgument {
+    struct TFELUTILITIES_VISIBILITY_EXPORT ParseNumberArgument {
       /*!
        * \brief default constructor: the type suffix of the literal and that of
        * a user defined literal are both discarded
