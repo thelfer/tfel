@@ -239,6 +239,7 @@ set(TFELMFront_SOURCES
     GenericParallel/BackendOptions.cxx
     GenericParallel/AbstractBackend.cxx
     GenericParallel/BackendFactory.cxx
+    GenericParallel/ArcaneBackend.cxx
     GenericParallel/GPUBackend.cxx
     GenericParallel/ParallelSTLBackend.cxx
     GenericParallel/SYCLBackend.cxx

@@ -42,9 +42,9 @@ extern "C" {
  *
  * The device only updates them when an event occurs at a point (failure or
  * bound violated with the warning policy), with integer atomic operations
- * (`cuda`, `hip` and `sycl` backends), whose cost is null when the
- * evaluation succeeds. The `stlpar` backend merges the statuses of the points
- * by a reduction, whose result is copied to the host at each call.
+ * (`cuda`, `hip`, `sycl` and `arcane` backends), whose cost is null when
+ * the evaluation succeeds. The `stlpar` backend merges the statuses of the
+ * points by a reduction, whose result is copied to the host at each call.
  *
  * The statistics are initialized by `mfront_gpmp_initializeStatistics` and
  * analysed by the `<name>_generic_parallel_report` function of the same
