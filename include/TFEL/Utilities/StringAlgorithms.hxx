@@ -19,6 +19,36 @@
 #include <string_view>
 #include "TFEL/Config/TFELConfig.hxx"
 
+/*!
+ * \def TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS
+ *
+ * \brief Defined when the platform provides the conversions of a string to a
+ * floating point number in a given locale, as `strtod_l` does.
+ *
+ * `tfel::utilities::convert` reads the spelling of a number as `C++` writes it,
+ * with a `.` as decimal point, whatever the locale of the process is, see the
+ * documentation of `tfel::utilities::convert<double>`. It cannot do so with
+ * `strtod` alone, which uses the locale of the process, but with the conversion
+ * which takes the locale to use as an argument: `strtod_l` and `strtold_l` for
+ * the platforms following `POSIX`, `_strtod_l` and `_strtold_l` for that of the
+ * `UC` runtime of `Windows`.
+ *
+ * The macro is undefined on the other platforms: the conversions of `strtod`
+ * and `strtold` are then used, which depend on the `LC_NUMERIC` category of the
+ * locale of the process.
+ */
+#if defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__)
+// the `UC` runtime, used by both `Visual Studio` and `MinGW`, declares
+// `_create_locale`, `_strtod_l` and `_strtold_l`
+#define TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS
+#elif defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__) ||    \
+    defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__) || \
+    defined(__CYGWIN__) || defined(__sun)
+// the platforms following `POSIX` declare `newlocale`, `strtod_l` and
+// `strtold_l`
+#define TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS
+#endif
+
 namespace tfel::utilities {
 
   /*!
@@ -123,13 +153,41 @@ namespace tfel::utilities {
   T convert(const std::string&);
   /*!
    * \brief partial specialisation for double
-   * \param[in] s: string to be converted
+   * \param[in] s: string holding the spelling of a number
+   * \return the value of that number
+   * \throw std::invalid_argument if the given string is not the spelling of a
+   * number or if it is that of a number whose magnitude is out of the range of
+   * the type
+   *
+   * The spelling of the number is that of `C++`: the decimal point is `.`, the
+   * exponent is introduced by `e` or `E` and the hexadecimal numbers are those
+   * of `C99`, as `0x1.8p3`. The thousands separators are never a part of a
+   * number: `1'000` and `1.000,5` are rejected.
+   *
+   * The conversion does not depend on the locale of the process, although
+   * `strtod`, which is that of the `C` standard library used to read the
+   * number, does: the current locale may require a comma as the decimal point,
+   * as in the French locale, where `1,5` is the spelling of `1.5`. `1.5` is
+   * hence always accepted and `1,5` always rejected, see the documentation of
+   * `TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS` for the platforms where
+   * the locale of the process is nonetheless used.
+   *
+   * An underflow is not an error: the subnormal numbers are read as such and
+   * that of a number whose magnitude is smaller than that of the smallest
+   * subnormal number is zero. Only an overflow is rejected.
    */
   template <>
   TFELUTILITIES_VISIBILITY_EXPORT double convert<>(const std::string&);
   /*!
-   * \brief partial specialisation for double
-   * \param[in] s: string to be converted
+   * \brief partial specialisation for long double
+   * \param[in] s: string holding the spelling of a number
+   * \return the value of that number
+   * \throw std::invalid_argument if the given string is not the spelling of a
+   * number or if it is that of a number whose magnitude is out of the range of
+   * the type
+   *
+   * The rules of `convert<double>` apply, `strtold` being used instead of
+   * `strtod`.
    */
   template <>
   TFELUTILITIES_VISIBILITY_EXPORT long double convert<>(const std::string&);
