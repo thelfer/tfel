@@ -25,12 +25,14 @@
 #include <cerrno>
 #include <cctype>
 #include <clocale>
+#include <cstddef>
 #include <cstdlib>
 #include <sstream>
 #include <algorithm>
 #include <concepts>
 #include <locale>
 #include <stdexcept>
+#include <utility>
 #include "TFEL/Raise.hxx"
 #include "TFEL/Utilities/StringAlgorithms.hxx"
 
@@ -197,12 +199,12 @@ namespace tfel::utilities {
 
     /*!
      * \return the hexadecimal floating point literal which the beginning of the
-     * given spelling holds, in the form of a spelling which holds no decimal
-     * point, and an empty string if the spelling is not that of such a literal
-     * \param[in]  s:  beginning of the spelling of a number
-     * \param[out] pe: address of the first character which is not a part of the
-     *                 literal, or that of the given spelling if it is not that
-     *                 of a literal
+     * given spelling holds, as the spelling of a number of the same value which
+     * holds no decimal point and as the offset of the first character which is
+     * not a part of the literal in the given spelling, or those of no literal
+     * if the spelling is not that of such a literal
+     *
+     * \param[in] s: beginning of the spelling of a number
      *
      * A hexadecimal floating point literal, as that of `C99`, is that of a
      * mantissa whose digits are those of the hexadecimal base, as `0x1.8p3`,
@@ -235,11 +237,10 @@ namespace tfel::utilities {
      * out of the range of the floating point types, which the conversion
      * rejects.
      */
-    static std::string normalise_hexadecimal_literal(const char* const s,
-                                                     char** const pe) {
-      // the address of the first character which is not a part of a literal is
-      // that of the spelling itself as long as none has been read
-      *pe = const_cast<char*>(s);
+    static std::pair<std::string, std::size_t> normalise_hexadecimal_literal(
+        const char* const s) {
+      // an empty spelling is that of no literal, whose offset is that of the
+      // given spelling, as none of its characters has been read
       auto p = s;
       if ((*p == '-') || (*p == '+')) {
         ++p;
@@ -312,7 +313,6 @@ namespace tfel::utilities {
         // see the documentation of `convert<double>`
         exponent = (exponent > 0) ? 1000000L : -1000000L;
       }
-      *pe = const_cast<char*>(p);
       auto normalised = std::string{};
       if (s[0] == '-') {
         normalised += '-';
@@ -322,44 +322,56 @@ namespace tfel::utilities {
       // the exponent of the power of two which the literal introduces is that
       // which its spelling holds, reduced by four for each of the digits which
       // the fractional part of its mantissa holds
-      return normalised + "0x" + digits + "p" +
-             std::to_string(exponent - (4 * nb_digits_of_the_fractional_part));
+      return {
+          normalised + "0x" + digits + "p" +
+              std::to_string(exponent - (4 * nb_digits_of_the_fractional_part)),
+          static_cast<std::size_t>(p - s)};
     }  // end of normalise_hexadecimal_literal
 
     /*!
      * \return the value of the number whose spelling `strtod` reads at the
-     * given address, in the locale of the `C` locale and not in that of the
-     * process
-     * \param[in]     s:  spelling of a number, not that of a hexadecimal
-     *                    floating point literal, see `convert_to_double`
-     * \param[out]    pe: address of the first character which is not a part of
-     *                    the number
+     * given address and the offset of the first character which is not a part
+     * of that number in that spelling, both in the `C` locale and not in that
+     * of the process
+     *
+     * \param[in] s: spelling of a number, not that of a hexadecimal floating
+     *               point literal, see `convert_to_double`
      *
      * `strtod` uses the `LC_NUMERIC` category of the locale of the process,
      * which may require another decimal point than `.`, as a comma in the
      * French locale, whereas that of the spelling of a number is always a dot,
      * see the documentation of `convert_to_double`.
      */
-    static double convert_to_double_without_hexadecimal_literal(
-        const char* const s, char** const pe) {
+    static std::pair<double, std::size_t>
+    convert_to_double_without_hexadecimal_literal(const char* const s) {
+      // the conversions of the `C` standard library give the address of the
+      // first character which is not a part of the number as a `char *`,
+      // although they modify no character of the spelling: that address is only
+      // used to give back the offset of that character in the spelling, so that
+      // the constness of neither the spelling nor that address is cast away,
+      // see the coding guidelines
+      auto* e = static_cast<char*>(nullptr);
 #if defined(TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS)
       if (const auto l = get_numeric_locale()) {
 #if defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__)
-        return _strtod_l(s, pe, l);
+        const auto r = _strtod_l(s, &e, l);
 #else  /* defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__) */
-        return strtod_l(s, pe, l);
+        const auto r = strtod_l(s, &e, l);
 #endif /* defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__) */
+        return {r, static_cast<std::size_t>(e - s)};
       }
 #endif /* TFEL_UTILITIES_HAS_LOCALE_INVARIANT_CONVERSIONS */
-      return std::strtod(s, pe);
+      const auto r = std::strtod(s, &e);
+      return {r, static_cast<std::size_t>(e - s)};
     }  // end of convert_to_double_without_hexadecimal_literal
 
     /*!
      * \return the value of the number whose spelling begins at the given
-     * address, in the locale of the `C` locale and not in that of the process
-     * \param[in]     s:  beginning of the spelling of the number
-     * \param[out]    pe: address of the first character which is not a part of
-     *                    the number
+     * address and the offset of the first character which is not a part of that
+     * number in that spelling, both in the `C` locale and not in that of the
+     * process
+     *
+     * \param[in] s: beginning of the spelling of the number
      *
      * The spelling is that of `C++`, whose decimal point is `.`, whatever the
      * locale of the process is, which that of `strtod` is: the conversion of
@@ -372,40 +384,46 @@ namespace tfel::utilities {
      * takes none is then used, as the spelling of the literal holds no
      * character which a locale may give another meaning than in the `C` locale.
      */
-    static double convert_to_double(const char* const s, char** const pe) {
-      auto e = static_cast<char*>(nullptr);
-      const auto normalised = normalise_hexadecimal_literal(s, &e);
+    static std::pair<double, std::size_t> convert_to_double(
+        const char* const s) {
+      auto [normalised, offset] = normalise_hexadecimal_literal(s);
       if (normalised.empty()) {
-        return convert_to_double_without_hexadecimal_literal(s, pe);
+        return convert_to_double_without_hexadecimal_literal(s);
       }
+      // the normalised spelling is that of a buffer this function owns, whose
+      // non const version is that which the conversions of the `C` standard
+      // library ask for, so that the constness of no address is cast away
+      auto* const p = normalised.data();
+      const auto n = normalised.size();
+      const auto [r, o] = convert_to_double_without_hexadecimal_literal(p);
+      if (o == n) {
+        return {r, offset};
+      }
+      // the conversion which takes the locale to use as an argument reads no
+      // hexadecimal number: that which takes none is used, as the spelling of
+      // the literal holds no character which a locale may give another meaning
+      // than in the `C` locale. The error flag is cleared, so that that which
+      // the rejected conversion may have raised is not that of the number.
+      errno = 0;
       auto* q = static_cast<char*>(nullptr);
-      const auto n = normalised.c_str() + normalised.size();
-      const auto r =
-          convert_to_double_without_hexadecimal_literal(normalised.c_str(), &q);
-      if (q == n) {
-        *pe = e;
-        return r;
-      }
-      const auto r2 = std::strtod(normalised.c_str(), &q);
-      if (q == n) {
-        *pe = e;
-        return r2;
+      const auto r2 = std::strtod(p, &q);
+      if (static_cast<std::size_t>(q - p) == n) {
+        return {r2, offset};
       }
       // the conversions of the platform do not read the hexadecimal floating
       // point literals: the spelling is rejected, as it is by those of the
       // other bases when they do not read them
-      *pe = const_cast<char*>(s);
       return {};
     }  // end of convert_to_double
 
     /*!
      * \return the value of the number whose spelling `strtold` reads at the
-     * given address, in the locale of the `C` locale and not in that of the
-     * process, see `convert_to_double_without_hexadecimal_literal`
-     * \param[in]     s:  spelling of a number, not that of a hexadecimal
-     *                    floating point literal, see `convert_to_long_double`
-     * \param[out]    pe: address of the first character which is not a part of
-     *                    the number
+     * given address and the offset of the first character which is not a part
+     * of that number in that spelling, both in the `C` locale and not in that
+     * of the process, see `convert_to_double_without_hexadecimal_literal`
+     *
+     * \param[in] s: spelling of a number, not that of a hexadecimal floating
+     *               point literal, see `convert_to_long_double`
      *
      * The `UC` runtime of `Windows` declares `_strtold_l` for `Visual Studio`,
      * whereas that of `MinGW` has no such conversion: the `long double` of
@@ -415,27 +433,31 @@ namespace tfel::utilities {
      * see the documentation of
      * `TFEL_UTILITIES_HAS_LOCALE_INVARIANT_LONG_DOUBLE_CONVERSIONS`
      */
-    static long double convert_to_long_double_without_hexadecimal_literal(
-        const char* const s, char** const pe) {
+    static std::pair<long double, std::size_t>
+    convert_to_long_double_without_hexadecimal_literal(const char* const s) {
+      // see convert_to_double_without_hexadecimal_literal
+      auto* e = static_cast<char*>(nullptr);
 #if defined(TFEL_UTILITIES_HAS_LOCALE_INVARIANT_LONG_DOUBLE_CONVERSIONS)
       if (const auto l = get_numeric_locale()) {
 #if defined(_MSC_VER)
-        return _strtold_l(s, pe, l);
+        const auto r = _strtold_l(s, &e, l);
 #else  /* defined(_MSC_VER) */
-        return strtold_l(s, pe, l);
+        const auto r = strtold_l(s, &e, l);
 #endif /* defined(_MSC_VER) */
+        return {r, static_cast<std::size_t>(e - s)};
       }
 #endif /* TFEL_UTILITIES_HAS_LOCALE_INVARIANT_LONG_DOUBLE_CONVERSIONS */
-      return std::strtold(s, pe);
+      const auto r = std::strtold(s, &e);
+      return {r, static_cast<std::size_t>(e - s)};
     }  // end of convert_to_long_double_without_hexadecimal_literal
 
     /*!
      * \return the value of the number whose spelling begins at the given
-     * address, in the locale of the `C` locale and not in that of the process,
-     * see `convert_to_double`
-     * \param[in]     s:  beginning of the spelling of the number
-     * \param[out]    pe: address of the first character which is not a part of
-     *                    the number
+     * address and the offset of the first character which is not a part of that
+     * number in that spelling, both in the `C` locale and not in that of the
+     * process, see `convert_to_double`
+     *
+     * \param[in] s: beginning of the spelling of the number
      *
      * The hexadecimal floating point literals are read from a normalised
      * spelling, which holds no decimal point, see the documentation of
@@ -448,27 +470,22 @@ namespace tfel::utilities {
      * used to read a number of a type whose magnitude is greater than that
      * which a `double` can hold.
      */
-    static long double convert_to_long_double(const char* const s,
-                                              char** const pe) {
-      auto e = static_cast<char*>(nullptr);
-      const auto normalised = normalise_hexadecimal_literal(s, &e);
+    static std::pair<long double, std::size_t> convert_to_long_double(
+        const char* const s) {
+      const auto [normalised, offset] = normalise_hexadecimal_literal(s);
       if (normalised.empty()) {
-        return convert_to_long_double_without_hexadecimal_literal(s, pe);
+        return convert_to_long_double_without_hexadecimal_literal(s);
       }
-      auto* q = static_cast<char*>(nullptr);
-      const auto n = normalised.c_str() + normalised.size();
-      const auto r = convert_to_long_double_without_hexadecimal_literal(
-          normalised.c_str(), &q);
-      if (q == n) {
-        *pe = e;
-        return r;
+      const auto [r, o] = convert_to_long_double_without_hexadecimal_literal(
+          normalised.c_str());
+      if (o == normalised.size()) {
+        return {r, offset};
       }
       // the conversion does not read the hexadecimal floating point
       // literals, which is that of the `mingw` runtime for the `long double`
       // numbers of `MinGW`: the spelling is rejected, as the conversion of a
       // `double` is not used to read a number of a type whose magnitude is
       // greater than that which a `double` can hold
-      *pe = const_cast<char*>(s);
       return {};
     }  // end of convert_to_long_double
   }    // namespace internals
@@ -492,15 +509,18 @@ namespace tfel::utilities {
     // convert<double>
     const auto errno_value = errno;
     errno = 0;
-    char* pe = nullptr;
-    const auto r = internals::convert_to_double(s.c_str(), &pe);
+    // the value of the number and the offset of the first character of the
+    // spelling which is not a part of it, which gives the extent of the number
+    // in the given spelling without ever casting the constness of an address
+    // away, see the coding guidelines
+    const auto [r, o] = internals::convert_to_double(s.c_str());
     // an overflow is distinguished from an underflow by the magnitude of the
     // result. Testing if the result is infinite is not reliable when the
     // compiler assumes that no infinite value exists, which is the case with
     // -ffast-math
     const auto overflow = (errno == ERANGE) && ((r > 1) || (r < -1));
     errno = errno_value;
-    throw_if((pe != s.c_str() + s.size()) || overflow);
+    throw_if((o != s.size()) || overflow);
     return r;
   }
 
@@ -518,11 +538,11 @@ namespace tfel::utilities {
     // see convert<double>
     const auto errno_value = errno;
     errno = 0;
-    char* pe = nullptr;
-    const auto r = internals::convert_to_long_double(s.c_str(), &pe);
+    // see convert<double>
+    const auto [r, o] = internals::convert_to_long_double(s.c_str());
     const auto overflow = (errno == ERANGE) && ((r > 1) || (r < -1));
     errno = errno_value;
-    throw_if((pe != s.c_str() + s.size()) || overflow);
+    throw_if((o != s.size()) || overflow);
     return r;
   }
 
