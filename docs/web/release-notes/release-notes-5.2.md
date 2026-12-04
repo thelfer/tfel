@@ -1038,12 +1038,20 @@ source file may use, are letters, as `GCC` and `Clang` do, so that `café` is a
 valid identifier and `x = 1; #é` gives the same tokens whatever the locale of
 the process is. The values of the numbers are read in the `C` locale too,
 through the conversions of a string to a floating point number which take the
-locale to use as an argument, `strtod_l` and `strtold_l`: the decimal point of a
+locale to use as an argument, `strtod_l` and `strtold_l`, or `_strtod_l` and
+`_strtold_l` on those platforms which name them so: the decimal point of a
 literal is always `.`, whereas the digit separators, as the apostrophe of
 `1'000`, are never confused with a decimal point. Those conversions are those of
 `tfel::utilities::convert`, and hence those of `CxxTokenizer::readDouble`, which
 is how the numerical literals of a `MFront` file, as those of the `@Test` blocks
-of a behaviour, and those of an `MTest` input file are read.
+of a behaviour, and those of an `MTest` input file are read. The `long double`
+numbers of `MinGW` are the only exception: the runtime of that platform provides
+no conversion of a string to a `long double` in a given locale. The hexadecimal
+floating point literals, as `0x1.8p3`, are read from a spelling of the same
+value whose mantissa holds no decimal point, as `0x18p-1`, as the conversions
+which take a locale to use as an argument read the decimal point of the mantissa
+of such a literal as that of the locale of the process on some platforms, and
+are not provided with any support for those literals on others.
 
 # New `TFEL/Config` features
 
