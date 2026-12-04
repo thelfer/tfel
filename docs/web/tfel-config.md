@@ -33,16 +33,19 @@ defined if `TFEL` is configured with a configuration of the
 `generic-parallel-configurations` variable of `cmake`:
 
 - `TFEL_GXX_COMPILER`: `stlpar-parunseq-gcc`,
-- `TFEL_CLANGXX_COMPILER`: `cuda-clang`, `hip-clang` or
-  `stlpar-parunseq-clang`,
+- `TFEL_CLANGXX_COMPILER`: `cuda-clang`, `hip-clang`,
+  `stlpar-parunseq-clang`, or `arcane` with an Arccore built with `CUDA`,
 - `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx` or `sycl-default-icpx`,
 - `TFEL_ACPP_COMPILER`: `sycl-default-acpp` or `sycl-gpu-acpp`,
 - `TFEL_NVHPC_COMPILER`: `stlpar-parunseq-nvhpc-gpu`,
 - `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS` and `TFEL_HIP_INCLUDE_DIR`:
   `hip-hipcc` or `hip-clang`,
 - `TFEL_NVCC_COMPILER`, `TFEL_CUDA_PATH` and `TFEL_CUDA_LIBRARY_DIR`:
-  `cuda-nvcc`, `cuda-clang`, or `hip-hipcc` and `hip-clang` on the
-  NVIDIA platform (`HIP_PLATFORM` set to `nvidia`).
+  `cuda-nvcc`, `cuda-clang`, `hip-hipcc` and `hip-clang` on the
+  NVIDIA platform (`HIP_PLATFORM` set to `nvidia`), or `arcane` with an
+  Arccore built with `CUDA`,
+- `TFEL_ARCANE_CXX_COMPILER`, `TFEL_ARCANE_CXX_FLAGS` and
+  `TFEL_ARCANE_LINKER_FLAGS`: `arcane`.
 
 Without such a configuration, these keys are not substituted, and the
 variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
@@ -119,3 +122,25 @@ variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
   `nvcc` is used. A version of `clang` only supports the versions of
   `CUDA` released before it.
 - `TFEL_CLANG_CUDA_LIBRARY_DIR`: path to the libraries of this toolkit.
+
+### Substitutions related to `Arcane`
+
+Those substitutions are deduced from the installation of Arccore, the
+core component of the Arcane framework, found in `Arccore_ROOT`, and from
+its accelerator mode (`arcane` configuration):
+
+- `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources:
+  `clang++` (`TFEL_CLANGXX_COMPILER`) if Arccore is built with `CUDA`,
+  `hipcc` (`TFEL_HIPCC_COMPILER`) if it is built with `HIP`, and the
+  `SYCL` compiler given by the `TFEL_ARCANE_SYCL_COMPILER` variable of
+  `cmake` (by default, `acpp` or `icpx` found by `find_program`) if it is
+  built with `SYCL`.
+- `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language (`-x cuda`,
+  `-x hip` or `-x c++`), GPU architectures given by the
+  `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake` (`native` by
+  default) with `CUDA` and `HIP`, `CUDA` toolkit of `clang`
+  (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device functions
+  from the overloads in the compilation for the host with `CUDA` and
+  `HIP`, and include directory of Arccore as a system directory.
+- `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
+  their directory, and shared `CUDA` runtime with `CUDA`.
