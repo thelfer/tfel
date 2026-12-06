@@ -185,8 +185,15 @@ namespace mfront::generic_parallel::kokkos {
     if (n == 0) {
       return s.status;
     }
+    // the instance of Kokkos tested here is the one of the library. The
+    // calling code may have initialized another one, for instance if it is
+    // linked with a static library of Kokkos
     if (!Kokkos::is_initialized()) {
-      return report(s, -7, "Kokkos is not initialized");
+      return report(s, -7,
+                    "the instance of Kokkos used by this library is not "
+                    "initialized: the calling code must initialize Kokkos "
+                    "and be linked with the same shared library of Kokkos "
+                    "as this library");
     }
     const auto p = checkBackendExecutionPolicy<ExecutionPolicy>(
         e.policy, e.statistics != nullptr);

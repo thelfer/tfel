@@ -957,7 +957,12 @@ execution space (`kokkos:Cuda`, `kokkos:OpenMP`, etc.): a policy of
 another execution space is refused.
 
 Kokkos must be initialized by the calling code: otherwise, a runtime
-error (status `-7`) is reported. A synchronous evaluation waits for the
+error (status `-7`) is reported. This error is also reported if the
+calling code has initialized another instance of Kokkos, for instance if
+it is linked with a static library of Kokkos: the calling code must be
+linked with the shared library of Kokkos used by the generated library.
+
+A synchronous evaluation waits for the
 completion of the kernels of the instance of the execution space
 (`fence`). With a `CUDA` or `HIP` execution space, the device of the
 instance is made the current device of the calling thread, as Kokkos
