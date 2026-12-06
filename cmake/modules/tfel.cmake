@@ -615,7 +615,8 @@ endif()
 # (`TFEL_ARCANE_SYCL_COMPILER`: AdaptiveCpp or the compiler of oneAPI), with
 # the flags of the SYCL sources of Arccore (`TFEL_ARCANE_SYCL_FLAGS`). With
 # nvcc (CUDA, and HIP on the NVIDIA platform), the CUDA toolkit is the one
-# of this compiler. With CUDA and HIP, the code is compiled for the GPU
+# of this compiler; with clang, by default, the one used to build Arccore.
+# With CUDA and HIP, the code is compiled for the GPU
 # architectures given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of
 # the `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
 # cmake (for instance `90`, or `gfx90a` on the AMD platform): by default,
@@ -811,13 +812,22 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     message(STATUS
             "TFEL_ARCANE_GPU_ARCHITECTURES: ${TFEL_ARCANE_GPU_ARCHITECTURES}")
   endif()
-  # The CUDA toolkit is the one of nvcc, as cmake deduces it from the
-  # compiler for the codes built on Arccore: it is searched there, unless
-  # the user requests one (which shall be the same, see below).
-  if(_arcane_nvcc_compiler AND IS_ABSOLUTE "${_arcane_nvcc_compiler}" AND
-     (NOT CUDAToolkit_ROOT) AND (NOT DEFINED ENV{CUDAToolkit_ROOT}))
-    cmake_path(GET _arcane_nvcc_compiler PARENT_PATH _arcane_cuda_toolkit)
-    cmake_path(GET _arcane_cuda_toolkit PARENT_PATH _arcane_cuda_toolkit)
+  # The CUDA toolkit is by default the one of Arccore, as for the codes
+  # built on it: the one of nvcc, which cmake deduces from the compiler (a
+  # toolkit requested by the user shall be the same, see below), or, with
+  # clang, the one that Arccore gives, unless the user gives another one.
+  set(_arcane_cuda_toolkit)
+  if(_arcane_nvcc_compiler)
+    if(IS_ABSOLUTE "${_arcane_nvcc_compiler}")
+      cmake_path(GET _arcane_nvcc_compiler PARENT_PATH _arcane_cuda_toolkit)
+      cmake_path(GET _arcane_cuda_toolkit PARENT_PATH _arcane_cuda_toolkit)
+    endif()
+  elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
+    tfel_get_arccore_configuration_variable(_arcane_cuda_toolkit
+                                            ARCCORE_CUDA_TOOLKIT_ROOT_HINT)
+  endif()
+  if(_arcane_cuda_toolkit AND (NOT CUDAToolkit_ROOT) AND
+     (NOT DEFINED ENV{CUDAToolkit_ROOT}))
     set(CUDAToolkit_ROOT "${_arcane_cuda_toolkit}")
   endif()
 endif()
