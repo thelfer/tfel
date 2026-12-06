@@ -1203,8 +1203,20 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   # must be a shared library: the calling code and the generated libraries
   # share the same instance of Kokkos. The sources of TFEL do not use
   # Kokkos: the `separable_compilation` component prevents Kokkos from
-  # redirecting their compilation to its compiler.
+  # redirecting their compilation to its compiler. Kokkos built without
+  # the extensions of the C++ language disables them for the codes using
+  # it: they are declared disabled while Kokkos is searched, so that the
+  # choice of TFEL is kept.
+  if(DEFINED CMAKE_CXX_EXTENSIONS)
+    set(_tfel_cxx_extensions "${CMAKE_CXX_EXTENSIONS}")
+  endif()
+  set(CMAKE_CXX_EXTENSIONS OFF)
   find_package(Kokkos REQUIRED COMPONENTS separable_compilation)
+  if(DEFINED _tfel_cxx_extensions)
+    set(CMAKE_CXX_EXTENSIONS "${_tfel_cxx_extensions}")
+  else()
+    unset(CMAKE_CXX_EXTENSIONS)
+  endif()
   # the version is checked here: given to `find_package`, it would let
   # `cmake` silently select another installation of Kokkos
   if(Kokkos_VERSION VERSION_LESS "5.0")
