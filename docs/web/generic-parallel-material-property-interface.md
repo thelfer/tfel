@@ -801,8 +801,9 @@ must be built as shared libraries, with `CUDA`, `HIP` or `SYCL`. The
 backend has been tested with Arcane 4.2.4.0 (with the PR #2871 for
 `HIP`) built with `CUDA` (`clang++` 20 and `CUDA` 12.9), `HIP` on the
 AMD platform (`hipcc` of ROCm 10.1) and `SYCL` (AdaptiveCpp 25.10), and
-with the main branch of Arcane built with `HIP` on the NVIDIA platform
-(`hipcc` of `HIP` 7.2 calling `nvcc` of `CUDA` 12.9).
+with the main branch of Arcane built with `CUDA` (`nvcc` of `CUDA` 12.9)
+and with `HIP` on the NVIDIA platform (`hipcc` of `HIP` 7.2 calling
+`nvcc` of `CUDA` 12.9).
 
 ### Example of usage
 
@@ -812,11 +813,11 @@ $ mfront --obuild --configuration-file=config-arcane.json \
 ~~~~
 
 The source files are `C++` files (`.cxx` files), as with the `stlpar`
-and `sycl` backends. They are compiled by `clang++` as a `CUDA`
-compiler, by `hipcc` (which calls `clang++` on the AMD platform and
-`nvcc` on the NVIDIA platform), or by the `SYCL` compiler of Arccore,
-depending on its accelerator mode, and linked with the shared libraries
-of Arccore
+and `sycl` backends. They are compiled by the `CUDA` compiler that
+built Arccore (`clang++` or `nvcc`), by `hipcc` (which calls `clang++`
+on the AMD platform and `nvcc` on the NVIDIA platform), or by the `SYCL`
+compiler of Arccore, depending on its accelerator mode, and linked with
+the shared libraries of Arccore
 (see the `config-arcane.json` configuration file and the substitutions
 related to Arcane of [`tfel-config`](tfel-config.html)).
 
@@ -938,8 +939,9 @@ The following tests configurations are currently supported:
   compiler on the CPU.
 - `sycl-gpu-acpp`: compilation of `SYCL` files using the `acpp`
   compiler on the GPU using the `generic` target.
-- `arcane`: compilation by `clang++` as a `CUDA` compiler, by `hipcc` or
-  by the `SYCL` compiler of Arccore, depending on its accelerator mode,
+- `arcane`: compilation by the `CUDA` compiler that built Arccore
+  (`clang++` or `nvcc`), by `hipcc` or by the `SYCL` compiler of Arccore,
+  depending on its accelerator mode,
   tests with a queue of this accelerator, a `Thread` queue and a
   `Sequential` queue.
 
@@ -953,8 +955,13 @@ so that a reconfiguration does not depend on the environment.
 
 For the `arcane` configuration, Arccore is searched in `Arccore_ROOT`,
 passed to `cmake` or defined in the environment. Its accelerator mode is
-read in its configuration header. With `CUDA`, the `CUDA` of the
-`cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `HIP`,
+read in its configuration header. With `CUDA`, the compiler is the one
+that built Arccore (`clang++` or `nvcc`), read in the `cmake`
+configuration file of Arccore: another one may be given by
+`TFEL_ARCANE_CUDA_COMPILER`. With `clang++`, the `CUDA` of the
+`cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `nvcc`,
+the `CUDA` toolkit found by `cmake` shall be the one of this compiler.
+With `HIP`,
 `hipcc`, the `HIP` platform and the flags of `hipcc` are the ones of the
 `hip-hipcc` configuration: `HIP_PLATFORM` must be defined and the `HIP`
 package must be found by `cmake`. With `CUDA` and `HIP`, the code is

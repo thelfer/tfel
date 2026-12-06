@@ -865,6 +865,9 @@ sanitizers.
   `CUDA` released before it.
 - `Arccore_ROOT`: installation directory of Arccore, the core component
   of the Arcane framework (`arcane` configuration).
+- `TFEL_ARCANE_CUDA_COMPILER`: `CUDA` compiler of the `arcane`
+  configuration with `CUDA` (`clang++` or `nvcc`; by default, the one
+  that built Arccore).
 - `TFEL_ARCANE_GPU_ARCHITECTURES`: GPU architectures of the `arcane`
   configuration with `CUDA` and `HIP` (`native` by default).
 - `TFEL_ARCANE_SYCL_COMPILER`: `SYCL` compiler of the `arcane`
@@ -1148,8 +1151,9 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 ### Substitutions related to `Arcane`
 
 - `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources of the
-  `arcane` configuration (`clang++`, `hipcc` or the `SYCL` compiler of
-  Arccore, depending on its accelerator mode).
+  `arcane` configuration (the `CUDA` compiler that built Arccore,
+  `hipcc` or the `SYCL` compiler of Arccore, depending on its
+  accelerator mode).
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags of those sources.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags (libraries of Arccore).
 
@@ -2048,7 +2052,8 @@ properties evaluates a material property on a queue of Arccore, the core
 component of the Arcane framework, given by the calling code: a `CUDA`,
 `HIP` or `SYCL` queue, as Arccore is built, or a `Thread` or `Sequential`
 queue on the host. The `arcane` configuration follows the accelerator
-mode of Arccore.
+mode of Arccore and, with `CUDA`, the `CUDA` compiler that built it
+(`clang++` or `nvcc`).
 
 For more details, see <https://github.com/thelfer/tfel/issues/1517>.
 

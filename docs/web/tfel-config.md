@@ -33,8 +33,8 @@ defined if `TFEL` is configured with a configuration of the
 `generic-parallel-configurations` variable of `cmake`:
 
 - `TFEL_GXX_COMPILER`: `stlpar-parunseq-gcc`,
-- `TFEL_CLANGXX_COMPILER`: `cuda-clang`, `hip-clang`,
-  `stlpar-parunseq-clang`, or `arcane` with an Arccore built with `CUDA`,
+- `TFEL_CLANGXX_COMPILER`: `cuda-clang`, `hip-clang` or
+  `stlpar-parunseq-clang`,
 - `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx` or `sycl-default-icpx`,
 - `TFEL_ACPP_COMPILER`: `sycl-default-acpp` or `sycl-gpu-acpp`,
 - `TFEL_NVHPC_COMPILER`: `stlpar-parunseq-nvhpc-gpu`,
@@ -129,8 +129,10 @@ Those substitutions are deduced from the installation of Arccore, the
 core component of the Arcane framework, found in `Arccore_ROOT`, and from
 its accelerator mode (`arcane` configuration):
 
-- `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources:
-  `clang++` (`TFEL_CLANGXX_COMPILER`) if Arccore is built with `CUDA`,
+- `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources: the
+  `CUDA` compiler that built Arccore (`clang++` or `nvcc`), or the one
+  given by the `TFEL_ARCANE_CUDA_COMPILER` variable of `cmake`, if
+  Arccore is built with `CUDA`,
   `hipcc` (`TFEL_HIPCC_COMPILER`) if it is built with `HIP`, and the
   `SYCL` compiler given by the `TFEL_ARCANE_SYCL_COMPILER` variable of
   `cmake` (by default, `acpp` or `icpx` found by `find_program`) if it is
@@ -143,9 +145,10 @@ its accelerator mode (`arcane` configuration):
   (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device functions
   from the overloads in the compilation for the host with `clang++`
   (`CUDA`, and `HIP` on the AMD platform), and include directory of
-  Arccore as a system directory. With `HIP` on the NVIDIA platform,
-  `hipcc` calls `nvcc`: the flags are the ones of the `hip-hipcc`
-  configuration (`TFEL_HIPCC_FLAGS`), the support of lambdas as template
+  Arccore as a system directory. With `nvcc`, called directly (`CUDA`)
+  or by `hipcc` (`HIP` on the NVIDIA platform, with the flags of the
+  `hip-hipcc` configuration, `TFEL_HIPCC_FLAGS`), the flags are the
+  language of the sources (`-x cu`), the support of lambdas as template
   arguments (`--extended-lambda`) and the GPU architectures.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
   their directory, and shared `CUDA` runtime with `CUDA` and with `HIP`
