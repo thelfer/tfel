@@ -1141,10 +1141,47 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
     list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
   endif()
   if(Kokkos_ENABLE_CUDA)
+    # The CUDA toolkit is the one used to build Kokkos: its configuration
+    # file gives it to cmake, unless `CUDAToolkit_ROOT` is defined or
+    # another configuration has already found a toolkit. Another toolkit
+    # is an error. Kokkos gives the version of its `nvcc` compiler, or the
+    # toolkit of its `clang++` compiler (`--cuda-path` flag).
+    set(_kokkos_cuda_toolkit)
+    if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+      string(REGEX MATCH "^[0-9]+\\.[0-9]+" _kokkos_cuda_version
+             "${Kokkos_CXX_COMPILER_VERSION}")
+      if(NOT "${CUDAToolkit_VERSION_MAJOR}.${CUDAToolkit_VERSION_MINOR}"
+         VERSION_EQUAL "${_kokkos_cuda_version}")
+        set(_kokkos_cuda_toolkit "version ${Kokkos_CXX_COMPILER_VERSION}")
+      endif()
+    else()
+      foreach(_flag IN LISTS _kokkos_flags)
+        if(_flag MATCHES "^--cuda-path=(.+)$")
+          set(_kokkos_cuda_path "${CMAKE_MATCH_1}")
+          file(REAL_PATH "${_kokkos_cuda_path}" _kokkos_cuda_real_path)
+          file(REAL_PATH "${CUDAToolkit_BIN_DIR}/.." _cuda_toolkit_real_path)
+          if(NOT _kokkos_cuda_real_path STREQUAL _cuda_toolkit_real_path)
+            set(_kokkos_cuda_toolkit "'${_kokkos_cuda_path}'")
+          endif()
+        endif()
+      endforeach()
+    endif()
+    if(_kokkos_cuda_toolkit)
+      message(FATAL_ERROR "the CUDA toolkit found by cmake (version "
+              "${CUDAToolkit_VERSION}, '${CUDAToolkit_LIBRARY_DIR}') is not "
+              "the one used to build Kokkos (${_kokkos_cuda_toolkit})")
+    endif()
     # Kokkos uses the shared CUDA runtime: the generated libraries and the
-    # calling code must use the same one
-    list(APPEND _kokkos_linker_flags "-cudart" "shared"
+    # calling code must use the same one. `nvcc` links the static one by
+    # default, and `clang++` links none.
+    if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+      list(APPEND _kokkos_linker_flags "-cudart" "shared")
+    endif()
+    list(APPEND _kokkos_linker_flags
          "-L${CUDAToolkit_LIBRARY_DIR}" "-Wl,-rpath,${CUDAToolkit_LIBRARY_DIR}")
+    if(NOT Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+      list(APPEND _kokkos_linker_flags "-lcudart")
+    endif()
   endif()
   if(Kokkos_ENABLE_HIP AND TARGET Kokkos::ROCM)
     # libraries of the HIP runtime, given by the imported target of Kokkos.
