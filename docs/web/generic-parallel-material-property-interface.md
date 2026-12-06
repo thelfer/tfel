@@ -972,11 +972,13 @@ build of Arccore, read in its `cmake` configuration file.
 - With `CUDA` and `HIP`, the code is compiled for the GPU architectures
   given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of the
   `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
-  `cmake` (for instance `90`, or `gfx90a` on the AMD platform). By
-  default, with `HIP`, those architectures are the ones of Arccore. With
-  `CUDA`, Arccore does not give its architectures: the default is
-  `native` (the GPU of the machine), and the architectures must be given
-  on a machine without GPU.
+  `cmake` (for instance `90`, or `gfx90a` on the AMD platform). On
+  NVIDIA GPUs, `90` also gives the intermediate code, which a more recent
+  GPU compiles when the library is loaded, and `90-real` the code of this
+  architecture only. By default, with `HIP`, those architectures are the
+  ones of Arccore. With `CUDA`, Arccore does not give its architectures:
+  the default is `native` (the GPU of the machine), and the architectures
+  must be given on a machine without GPU.
 - With `SYCL`, the compiler (`acpp` or `icpx`) and the flags of the
   `SYCL` sources are the ones of Arccore: others may be given by
   `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.
