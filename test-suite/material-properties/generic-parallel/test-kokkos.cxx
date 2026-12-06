@@ -133,6 +133,7 @@ struct KokkosTest : public tfel::tests::TestCase {
     this->test2();
     this->test3();
     this->test4();
+    this->test5();
     return this->result;
   }  // end of execute
 
@@ -294,6 +295,68 @@ struct KokkosTest : public tfel::tests::TestCase {
       TFEL_TESTS_ASSERT(std::abs(E[i] - fct(T[i])) < eps);
     }
   }
+  void test5() {
+#if defined(KOKKOS_ENABLE_SYCL)
+    this->testQueue<TestExecutionSpace>();
+#endif /* defined(KOKKOS_ENABLE_SYCL) */
+  }
+#if defined(KOKKOS_ENABLE_SYCL)
+  /*!
+   * \brief instance of the SYCL execution space on a queue of the calling
+   * code, in a context which is not the one of the default instance: the
+   * values are allocated in this context, as is the block holding the
+   * statistics of the device. The second temperature is out of its physical
+   * bounds: the second evaluation uses a block reset after an event.
+   * \tparam ExecutionSpace: execution space of the tested libraries, the
+   * test being performed if it is `Kokkos::SYCL`
+   */
+  template <typename ExecutionSpace>
+  void testQueue() {
+    if constexpr (std::is_same_v<ExecutionSpace, Kokkos::SYCL>) {
+      constexpr auto eps = double{1e-2};
+      const auto device = ExecutionSpace{}.sycl_queue().get_device();
+      auto q = sycl::queue{sycl::context{device}, device,
+                           sycl::property::queue::in_order{}};
+      TFEL_TESTS_ASSERT(q.get_context() !=
+                        ExecutionSpace{}.sycl_queue().get_context());
+      const auto execution_policy =
+          mfront::generic_parallel::makeKokkosBackendExecutionPolicy(
+              mfront::generic_parallel::KokkosBackendExecutionOptions<
+                  ExecutionSpace>{.execution_space = ExecutionSpace{q}});
+      const auto options = TestExecution{.policy = &execution_policy};
+      auto* const E = sycl::malloc_shared<double>(4, q);
+      auto* const T = sycl::malloc_shared<double>(4, q);
+      TFEL_TESTS_ASSERT((E != nullptr) && (T != nullptr));
+      if ((E != nullptr) && (T != nullptr)) {
+        const auto values = std::array<double, 4u>{300, -1, 500, 800};
+        for (std::size_t i = 0; i != values.size(); ++i) {
+          T[i] = values[i];
+        }
+        const auto args = std::array<const double*, 1u>{T};
+        for (int n = 0; n != 2; ++n) {
+          auto output = mfront_gpmp_OutputStatus{};
+          TFEL_TESTS_CHECK_EQUAL(
+              evaluate(Inconel600_YoungModulus_generic_parallel, output, E, 1,
+                       args, contiguous<1>(), 4, mfront_gmp_OutOfBoundsPolicy{},
+                       options),
+              -1);
+          TFEL_TESTS_CHECK_EQUAL(output.status, -1);
+          TFEL_TESTS_CHECK_EQUAL(output.bounds_status, -1);
+          TFEL_TESTS_CHECK_EQUAL(output.number_of_failures,
+                                 mfront_gmp_size_type{1});
+          TFEL_TESTS_CHECK_EQUAL(output.first_failure_index,
+                                 mfront_gmp_size_type{1});
+          TFEL_TESTS_ASSERT(std::isnan(E[1]));
+          for (const auto i : {0, 2, 3}) {
+            TFEL_TESTS_ASSERT(std::abs(E[i] - fct(T[i])) < eps);
+          }
+        }
+      }
+      sycl::free(E, q);
+      sycl::free(T, q);
+    }
+  }
+#endif /* defined(KOKKOS_ENABLE_SYCL) */
 };
 
 TFEL_TESTS_GENERATE_PROXY(KokkosTest, "KokkosTest");
