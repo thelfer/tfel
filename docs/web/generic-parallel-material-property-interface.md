@@ -939,6 +939,11 @@ to 5.3.1 and with its development branch (December 2026):
   `OpenCL` device of the processor, and by the open-source `DPC++`
   compiler, these kernels running on an NVIDIA GPU (Kokkos 5.0.2 is not
   built with `SYCL` by these compilers),
+- built with `SYCL` by `icpx` 2026.1 for an Intel GPU (Kokkos 5.3.1,
+  `Kokkos_ARCH_INTEL_GEN` and `Kokkos_ARCH_INTEL_PVC`): the generated
+  sources and the tests are compiled and linked, ahead of time by the
+  offline compiler of Intel with `Kokkos_ARCH_INTEL_PVC`, but are not
+  run, for lack of such a GPU,
 - installed by Trilinos 17.3.0 (Kokkos 5.2.2), for the host only and
   with `CUDA`,
 - not installed, found in its build directory (Kokkos 5.3.1), for the
@@ -1175,9 +1180,11 @@ and of the libraries it links, for instance the `HIP` runtime, `HPX` or
 an external `mdspan`). The requirements which depend on the target using
 Kokkos or on its configuration are ignored. As `cmake` does, the include
 directories are given as system directories, and the implicit include
-directories of the compiler are not given. The generated sources are
-compiled with the `C++` standard of `TFEL`, which may be lower than the
-one used to build Kokkos.
+directories of the compiler are not given. An option which holds a blank
+is quoted, so that the shell reads it as one argument (for instance the
+device that Kokkos gives to the offline compiler of Intel for its GPUs).
+The generated sources are compiled with the `C++` standard of `TFEL`,
+which may be lower than the one used to build Kokkos.
 
 - If Kokkos is built by `nvcc`, the compiler is the `nvcc_wrapper`
   installed with Kokkos, to which Kokkos redirects the codes using it
