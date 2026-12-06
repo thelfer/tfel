@@ -880,6 +880,8 @@ sanitizers.
   built Arccore).
 - `TFEL_ARCANE_SYCL_FLAGS`: flags of the `SYCL` sources of the `arcane`
   configuration with `SYCL` (by default, the ones of Arccore).
+- `Kokkos_ROOT`: installation directory of Kokkos (`kokkos`
+  configuration).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 
@@ -917,6 +919,9 @@ The following configurations are supported for parallel computations:
 - `arcane`: configuration associated with the accelerator API of
   Arccore, the core component of the Arcane framework, built with `CUDA`,
   `HIP` or `SYCL` (Arcane 4.2.5.0 or later).
+- `kokkos`: configuration associated with Kokkos (5.0 or later, built as
+  a shared library), using the compiler and the flags of the installation
+  of Kokkos found by `cmake`.
 
 ## Add a `build-tests` target
 
@@ -1163,6 +1168,13 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
   built Arccore, depending on its accelerator mode).
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags of those sources.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags (libraries of Arccore).
+
+### Substitutions related to `Kokkos`
+
+- `TFEL_KOKKOS_CXX_COMPILER`: compiler used to build Kokkos (for instance
+  `nvcc_wrapper` if Kokkos is built with `CUDA`).
+- `TFEL_KOKKOS_CXX_FLAGS`: compilation flags of Kokkos.
+- `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos.
 
 ## The `--cmake-prefix-path` option of `tfel-config`
 
@@ -1695,7 +1707,10 @@ page for details](generic-parallel-material-property-interface.html).
 - `sycl`;
 - `arcane`: accelerator API of Arccore, the core component of the Arcane
   framework, on the queue of the calling code (`CUDA`, `HIP` or `SYCL`
-  queue, or `Thread` and `Sequential` queues on the host).
+  queue, or `Thread` and `Sequential` queues on the host);
+- `kokkos`: `Kokkos::parallel_for` on an instance of an execution space
+  of the calling code (`Kokkos::Cuda`, `Kokkos::HIP`, or an execution
+  space of the host such as `Kokkos::OpenMP` or `Kokkos::Serial`).
 
 ### Generated functions
 
@@ -1738,8 +1753,8 @@ int S_generic_parallel_report(mfront_gpmp_OutputStatus* const,
   backend, including the exceptions thrown on the host by its runtime).
   An empty batch is accepted without any check.
 - the kernels only update the statistics of the evaluation when an event
-  occurs at a point: with atomic operations (`cuda`, `hip`, `sycl` and
-  `arcane` backends), the cost of the error reporting is null when the evaluation
+  occurs at a point: with atomic operations (`cuda`, `hip`, `sycl`,
+  `arcane` and `kokkos` backends), the cost of the error reporting is null when the evaluation
   succeeds. Without statistics given by the calling code, those backends
   only copy the statistics to the host if an event occurred. The `stlpar`
   backend merges the statuses of the points by a reduction.
@@ -1750,9 +1765,9 @@ int S_generic_parallel_report(mfront_gpmp_OutputStatus* const,
   the backends with a queue may return before the end of the
   computations.
 - the `stlpar` and `sycl` backends have a `device_stack_size` option. The
-  `cuda` and `hip` backends, and the `arcane` backend with a `CUDA` or
-  `HIP` queue, increase the stack size of the threads if the kernel
-  requires it.
+  `cuda` and `hip` backends, the `arcane` backend with a `CUDA` or `HIP`
+  queue and the `kokkos` backend with a `CUDA` or `HIP` execution space
+  increase the stack size of the threads if the kernel requires it.
 - the automatic data transfers of the `sycl` backend also copy the
   statuses of the points and the statistics.
 - the default number of threads per block of the `cuda` and `hip`
@@ -1761,8 +1776,8 @@ int S_generic_parallel_report(mfront_gpmp_OutputStatus* const,
   loaded in the same process: each library has its own parameters.
 - the generated code mostly depends on the material property. The
   backend selects the header and the expression of its primitive
-  (`MFront/GenericParallel/GPU.hxx`, `ParallelSTL.hxx`, `SYCL.hxx` or
-  `Arcane.hxx`),
+  (`MFront/GenericParallel/GPU.hxx`, `ParallelSTL.hxx`, `SYCL.hxx`,
+  `Arcane.hxx` or `Kokkos.hxx`),
   the function of the runtime which is called and the symbols describing
   the backend. The generated code holds a function object evaluating
   the material property at one point, the report function and the
@@ -1786,6 +1801,9 @@ headers of `MFront/GenericParallel`:
   no default policy;
 - `ArcaneBackendExecutionPolicy`, which holds a queue of Arccore. The
   `arcane` backend has no default policy;
+- `KokkosBackendExecutionPolicy<ExecutionSpace>`, which holds an instance
+  of the execution space of the library (its default instance by
+  default);
 - `ParallelSTLBackendExecutionPolicy`.
 
 All the policies have two common options (`BackendExecutionCommonPolicy`):
@@ -2051,6 +2069,18 @@ France) and Framatome. Homogenization developments were conducted within
 the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
+
+## Issue 1519: [mfront] generic-parallel: no backend for the codes built on Kokkos
+
+The `kokkos` backend of the `generic-parallel` interface for material
+properties evaluates a material property with `Kokkos::parallel_for` on
+an instance of an execution space of Kokkos given by the calling code:
+`Kokkos::Cuda`, `Kokkos::HIP`, or an execution space of the host. The
+execution space is selected by the `execution_space` option of the
+backend. The `kokkos` configuration uses the compiler and the flags of
+the installation of Kokkos found by `cmake`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1519>.
 
 ## Issue 1517: [mfront] generic-parallel: no backend for the codes built on Arcane
 

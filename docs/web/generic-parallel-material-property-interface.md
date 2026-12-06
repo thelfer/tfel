@@ -63,7 +63,8 @@ In addition, the `generic-parallel` interface also exports:
   changes with an incompatible change of those functions: a calling code
   must refuse any version it does not know;
 - the `S_generic_parallel_backend` symbol, which gives the backend of the
-  library (`arcane`, `cuda`, `hip`, `stlpar` or `sycl`), for information;
+  library (`arcane`, `cuda`, `hip`, `kokkos`, `stlpar` or `sycl`), for
+  information;
 - the `S_generic_parallel_execution_policy` symbol (a `const char*`),
   which gives the identifier of the execution policy expected by the
   generated function (see below);
@@ -143,7 +144,8 @@ have the same meaning on all the backends:
 - `execution_policy`: execution policy of the backend of the library
   (`mfront::generic_parallel::CUDABackendExecutionPolicy`, etc., declared
   in the headers of `MFront/GenericParallel`), or null for the default
-  policy of the backend: the default stream for `CUDA` and `HIP`. The
+  policy of the backend: the default stream for `CUDA` and `HIP`, the
+  default instance of the execution space for `Kokkos`. The
   `SYCL` and `Arcane` backends have no default policy: a null policy is
   refused (status `-5`), as a null queue, or a queue not supported by the
   library with `Arcane`. A policy of another backend is refused
@@ -164,8 +166,9 @@ The common options of the policies (`BackendExecutionCommonPolicy`) are:
 
 - `preserve_stack_size`: if true, the stack size of the threads of the
   device is never modified and a runtime error (status `-7`) is reported
-  if it is too small. Otherwise, the `CUDA` and `HIP` backends, and the
-  `Arcane` backend with a `CUDA` or `HIP` queue, increase the stack size if
+  if it is too small. Otherwise, the `CUDA` and `HIP` backends, the
+  `Arcane` backend with a `CUDA` or `HIP` queue and the `Kokkos` backend
+  with a `CUDA` or `HIP` execution space increase the stack size if
   the kernel requires it. The other backends increase it if the
   `device_stack_size` option is given.
 - `asynchronous`: if true, the function may return before the end of the
@@ -180,8 +183,8 @@ of the batch (statuses `-5`, `-6` and `-7`), and the
 `S_generic_parallel_report` function gives the result once the
 computations are completed, whether the evaluation is asynchronous or not.
 If the `asynchronous` option of the policy is true, the backends with a
-queue (`CUDA`, `HIP`, `SYCL` and `Arcane`) may return once the computations are
-submitted to the queue: the calling code synchronizes its queue before
+queue (`CUDA`, `HIP`, `SYCL`, `Arcane` and `Kokkos`) may return once the
+computations are submitted to the queue: the calling code synchronizes its queue before
 calling the report function. Otherwise, and always with the C++ parallel
 algorithms, the function returns once the computations are completed. The statistics
 (`mfront_gpmp_Statistics`) are initialized by
@@ -224,9 +227,10 @@ The report function is only meaningful if the evaluation returned `0`.
 An evaluation without statistics calls the same report function on
 statistics held by blocks of device memory reused from one call to
 another and copied to the host if an event occurred (`CUDA`, `HIP`,
-`SYCL` and `Arcane` backends), or by a local variable (C++ parallel
-algorithms, and the `Arcane` backend with a `Thread` or `Sequential`
-queue): the output status is the same.
+`SYCL`, `Arcane` and `Kokkos` backends), or by a local variable (C++
+parallel algorithms, the `Arcane` backend with a `Thread` or `Sequential`
+queue and the `Kokkos` backend with an execution space of the host): the
+output status is the same.
 
 The statistics give the number of points where the evaluation failed, the
 number of points where a bound is violated with the warning policy, and
@@ -236,7 +240,7 @@ point, whatever the order of the computations, and only the report
 function of the same library decodes them. A structure of statistics is
 used for one material property and one batch. The kernels compute the
 status of each point and merge it in the statistics only when an event
-occurs: with integer atomic operations (`CUDA`, `HIP`, `SYCL` and `Arcane` backends,
+occurs: with integer atomic operations (`CUDA`, `HIP`, `SYCL`, `Arcane` and `Kokkos` backends,
 the `CUDA` and `HIP` backends first combining the statuses of the points
 of a warp), or by a reduction (C++ parallel algorithms). With the atomic
 operations, the reporting of the errors costs nothing when the evaluation
@@ -274,7 +278,8 @@ computed:
   \(2^{48}-1\) points, more blocks of threads than the grid of the device
   can hold with the `CUDA` and `HIP` backends (\(2^{31}-1\) blocks, and
   at most \(2^{32}-1\) threads on AMD devices), an
-  execution policy of another backend, no execution policy given to the
+  execution policy of another backend, or of another execution space with
+  `Kokkos`, no execution policy given to the
   `SYCL` or `Arcane` backend, a null queue, a queue of Arccore not
   supported by the library, an asynchronous evaluation without statistics or with
   an out-of-order `SYCL` queue, or no statistics given to the report
@@ -284,7 +289,7 @@ computed:
   submission or execution of a kernel, stack size of the threads of the
   device, or exceptions thrown on the host by the runtimes of the backends
   based on C++ programming models (`SYCL`, C++ parallel algorithms,
-  `Arcane`). No
+  `Arcane`, `Kokkos`). No
   exception goes through the
   generated functions: an unexpected exception also gives `-7`.
 
@@ -356,7 +361,8 @@ transfers the fields) and the symbols describing the backend. It holds:
 
 The primitive of a backend, declared in `MFront/GenericParallel/GPU.hxx`
 (`CUDA` and `HIP`), `MFront/GenericParallel/ParallelSTL.hxx`,
-`MFront/GenericParallel/SYCL.hxx` or `MFront/GenericParallel/Arcane.hxx`,
+`MFront/GenericParallel/SYCL.hxx`, `MFront/GenericParallel/Arcane.hxx` or
+`MFront/GenericParallel/Kokkos.hxx`,
 applies a function at the points of a
 batch, checks the execution policy, combines the statuses of the points
 and reports the statistics (see `MFront/GenericParallel/Batch.hxx`).
@@ -868,6 +874,110 @@ with the `Thread` and `Sequential` queues, by a local variable.
 
 This backend has no option.
 
+## `Kokkos` backend
+
+[`Kokkos`](https://kokkos.org) is a programming model for performance
+portability. Its loops (`Kokkos::parallel_for`) run in an execution space
+(`Kokkos::Cuda`, `Kokkos::HIP`, `Kokkos::OpenMP`, `Kokkos::Serial`, etc.),
+as chosen when Kokkos is built, on arrays allocated in the memory space of
+this execution space.
+
+The `Kokkos` backend evaluates the material property with
+`Kokkos::parallel_for` on an instance of an execution space of the
+calling code, so that the material property is evaluated on the device
+and in the memory already used by this code.
+
+The `Kokkos` backend requires Kokkos 5.0 or later, built as a shared
+library: the calling code and the generated libraries share the same
+instance of Kokkos. The backend has been tested with Kokkos 5.2.2
+built with `CUDA` (`nvcc_wrapper` and `CUDA` 13.0), with Kokkos 5.0.2
+built with `HIP` on the AMD platform (`clang++` of ROCm 10.1) and with
+Kokkos 5.0.2 built for the host only, with the `Kokkos::Cuda`,
+`Kokkos::HIP`, `Kokkos::OpenMP` and `Kokkos::Serial` execution spaces.
+
+### Example of usage
+
+~~~~{.bash}
+$ mfront --obuild --configuration-file=config-kokkos.json \
+         --interface=generic-parallel Inconel600_YoungModulus.mfront
+~~~~
+
+The source files are `C++` files (`.cxx` files), as with the `arcane`
+backend. They are compiled with the compiler and the flags used to build
+Kokkos (for instance `nvcc_wrapper` if Kokkos is built with `CUDA`) and
+linked with Kokkos (see the `config-kokkos.json` and
+`config-kokkos-host.json` configuration files and the substitutions
+related to Kokkos of [`tfel-config`](tfel-config.html)).
+
+~~~~{.cxx}
+#include "MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx"
+// Kokkos is initialized by the calling code. The temperatures and the
+// output are in the memory space of the execution space
+auto T = Kokkos::View<double*>("T", 4);
+auto E = Kokkos::View<double*>("E", 4);
+// instance of the execution space used by the calling code
+using ExecutionSpace = Kokkos::DefaultExecutionSpace;
+const auto space = ExecutionSpace{};
+// execution policy holding this instance (see
+// MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx)
+const auto policy =
+    mfront::generic_parallel::makeKokkosBackendExecutionPolicy(
+        mfront::generic_parallel::KokkosBackendExecutionOptions<
+            ExecutionSpace>{.execution_space = space});
+const auto args = std::array<mfront_gpmp_ConstField, 1u>{
+    mfront_gpmp_ConstField{.values = T.data(), .point_stride = 1}};
+const auto d = mfront_gpmp_BatchData{
+    .number_of_points = 4,
+    .output = mfront_gpmp_Field{.values = E.data(), .point_stride = 1},
+    .arguments = args.data(),
+    .number_of_arguments = args.size(),
+    .out_of_bounds_policy = GENERIC_MATERIALPROPERTY_NONE_POLICY,
+    .statuses = nullptr,
+    .statistics = nullptr,
+    .execution_policy = &policy};
+auto output = mfront_gpmp_OutputStatus{};
+Inconel600_YoungModulus_generic_parallel(&output, &d);
+~~~~
+
+### Execution space
+
+The execution space is selected by the `execution_space` option of the
+backend when the library is generated. The supported execution spaces are
+the ones which access the memory of the host (`Kokkos::OpenMP`,
+`Kokkos::Serial`, etc.), `Kokkos::Cuda` and `Kokkos::HIP`. The arguments
+and the output must be accessible by the execution space: the memory
+space of the library is `host` if the execution space accesses the memory
+of the host, and `device` otherwise.
+
+The execution policy
+(`KokkosBackendExecutionPolicy<ExecutionSpace>`) holds an instance of
+this execution space. The default policy uses its default instance. The
+identifier of the policy is made of `kokkos:` and of the name of the
+execution space (`kokkos:Cuda`, `kokkos:OpenMP`, etc.): a policy of
+another execution space is refused.
+
+Kokkos must be initialized by the calling code: otherwise, a runtime
+error (status `-7`) is reported. A synchronous evaluation waits for the
+completion of the kernels of the instance of the execution space
+(`fence`). With a `CUDA` or `HIP` execution space, the device of the
+instance is made the current device of the calling thread, as Kokkos
+does, and the stack size of its threads is increased if the kernel
+requires it. The statuses of the points are merged with the atomic
+operations of Kokkos. Without statistics given by the calling code, the
+statistics are held, with a `CUDA` or `HIP` execution space, by a block
+of a pool allocated in the memory of the device of the instance and in
+the pinned memory of the host (`Kokkos::SharedHostPinnedSpace`), and kept
+until the end of the process, and, with an execution space of the host,
+by a local variable.
+
+### Backend options
+
+- `execution_space`: execution space, `Kokkos::DefaultExecutionSpace` by
+  default (`Kokkos::DefaultHostExecutionSpace` in the
+  `config-kokkos-host.json` configuration file). The execution space is
+  written in the generated code: it must be the name of a type, made of
+  identifiers separated by `::`.
+
 # Tests
 
 Unlike other material property interfaces, the tests for the
@@ -907,7 +1017,8 @@ Each configuration runs:
   reorders the floating point operations by default (`g++`, `clang++`,
   `acpp` on the host), and
   up to a relative tolerance of \(10^{-13}\) otherwise (`icpx`, `arcane`
-  configuration and computations on a device). The comparisons include a material property with bounds and
+  configuration, `kokkos` configuration with the default execution space
+  and computations on a device). The comparisons include a material property with bounds and
   physical bounds on two arguments and on its output
   (`BoundsOrderTest.mfront`), which checks the retained check.
 
@@ -936,6 +1047,9 @@ The following tests configurations are currently supported:
   `HIP` or `SYCL` compiler, depending on its accelerator mode),
   tests with a queue of this accelerator, a `Thread` queue and a
   `Sequential` queue.
+- `kokkos`: compilation with the compiler and the flags used to build
+  Kokkos, tests with the default execution space and with the default
+  execution space of the host.
 
 ### Notes
 
@@ -980,3 +1094,8 @@ build of Arccore, read in its `cmake` configuration file.
 - With `SYCL`, the compiler (`acpp` or `icpx`) and the flags of the
   `SYCL` sources are the ones of Arccore: others may be given by
   `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.
+
+For the `kokkos` configuration, Kokkos is found by `find_package`: its
+installation directory is given by `Kokkos_ROOT`, passed to `cmake` or
+defined in the environment. The compiler, the compilation flags and the
+linker flags are read in its imported target.

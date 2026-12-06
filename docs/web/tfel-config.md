@@ -45,7 +45,9 @@ defined if `TFEL` is configured with a configuration of the
   NVIDIA platform (`HIP_PLATFORM` set to `nvidia`), or `arcane` with an
   Arccore built with `CUDA`, or with `HIP` on the NVIDIA platform,
 - `TFEL_ARCANE_CXX_COMPILER`, `TFEL_ARCANE_CXX_FLAGS` and
-  `TFEL_ARCANE_LINKER_FLAGS`: `arcane`.
+  `TFEL_ARCANE_LINKER_FLAGS`: `arcane`,
+- `TFEL_KOKKOS_CXX_COMPILER`, `TFEL_KOKKOS_CXX_FLAGS` and
+  `TFEL_KOKKOS_LINKER_FLAGS`: `kokkos`.
 
 Without such a configuration, these keys are not substituted, and the
 variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
@@ -152,3 +154,17 @@ its accelerator mode (`arcane` configuration):
   their directory, shared `CUDA` runtime with `nvcc` and with `clang++`
   (`CUDA`), `HIP` runtime on the AMD platform (`--hip-link`), and flags
   of the `SYCL` sources with `SYCL`.
+
+### Substitutions related to `Kokkos`
+
+Those substitutions are read in the `Kokkos::kokkoscore` target of the
+installation of Kokkos found by `cmake` (`kokkos` configuration):
+
+- `TFEL_KOKKOS_CXX_COMPILER`: compiler used to build Kokkos (for instance
+  `nvcc_wrapper` if Kokkos is built with `CUDA`).
+- `TFEL_KOKKOS_CXX_FLAGS`: compilation flags of Kokkos: include
+  directories, flags of `OpenMP` if Kokkos is built with `OpenMP`, and
+  the `C++` compiler of `TFEL` as host compiler of `nvcc_wrapper`.
+- `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos: `kokkoscore` library
+  and its directory, and shared `CUDA` runtime if Kokkos is built with
+  `CUDA`.
