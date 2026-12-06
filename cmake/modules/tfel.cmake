@@ -820,16 +820,16 @@ if((_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration) OR
 endif()
 
 if(_tfel-enable-generic-parallel-arcane-configuration)
-  # the generated sources are compiled by clang as a CUDA compiler, with
+  # the generated sources are C++ sources, as the ones of the `sycl` and
+  # `stlpar` backends. They are compiled by clang as a CUDA compiler, with
   # the CUDA of the `cuda-clang` configuration, and the libraries linked
   # with the shared libraries of Arccore and with the shared CUDA runtime,
   # as Arccore; or by hipcc, which calls clang on the AMD platform (HIP
   # sources, `-x hip`) and links the HIP runtime, and nvcc on the NVIDIA
   # platform (flags of the `hip-hipcc` configuration), where the libraries
-  # are linked with the shared CUDA runtime; or by the SYCL compiler as C++
-  # sources (`-x c++`, the generated source being a `.cu` file), the
-  # compiler linking the SYCL runtime. The code of the material properties
-  # is also executed on the host by the `Thread` and `Sequential` queues:
+  # are linked with the shared CUDA runtime; or by the SYCL compiler, which
+  # links the SYCL runtime. The code of the material properties is also
+  # executed on the host by the `Thread` and `Sequential` queues:
   # with clang (CUDA, and HIP on the AMD platform), the device functions
   # are excluded from the overloads in the compilation for the host, so
   # that an unqualified call to a function of the standard library
@@ -890,7 +890,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     endif()
   else()
     set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_SYCL_COMPILER}")
-    set(_arcane_flags "-x" "c++")
+    set(_arcane_flags)
     set(_arcane_runtime_flags)
     get_filename_component(_arcane_sycl_compiler_name
                            "${TFEL_ARCANE_SYCL_COMPILER}" NAME)

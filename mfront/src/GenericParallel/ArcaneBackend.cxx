@@ -25,10 +25,11 @@ namespace mfront::generic_parallel {
   std::string ArcaneBackend::getName() const { return "arcane"; }
 
   std::string ArcaneBackend::getSourceFileExtension() const {
-    // same extension as with the `cuda` backend: the generated source is
-    // compiled with the `cuda` compilation options, whose flags set the
-    // language (CUDA, HIP or SYCL, see the `arcane` configuration)
-    return "cu";
+    // C++ source, written with the accelerator API of Arccore: the compiler
+    // of the accelerator mode of Arccore (CUDA, HIP or SYCL) and its flags
+    // are given by the `cxx` compilation options (see the `arcane`
+    // configuration)
+    return "cxx";
   }  // end of getSourceFileExtension
 
   void ArcaneBackend::writeSpecificIncludes(std::ostream& os) const {

@@ -811,7 +811,8 @@ $ mfront --obuild --configuration-file=config-arcane.json \
          --interface=generic-parallel Inconel600_YoungModulus.mfront
 ~~~~
 
-The source files (`.cu` files) are compiled by `clang++` as a `CUDA`
+The source files are `C++` files (`.cxx` files), as with the `stlpar`
+and `sycl` backends. They are compiled by `clang++` as a `CUDA`
 compiler, by `hipcc` (which calls `clang++` on the AMD platform and
 `nvcc` on the NVIDIA platform), or by the `SYCL` compiler of Arccore,
 depending on its accelerator mode, and linked with the shared libraries

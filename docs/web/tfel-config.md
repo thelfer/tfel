@@ -135,10 +135,11 @@ its accelerator mode (`arcane` configuration):
   `SYCL` compiler given by the `TFEL_ARCANE_SYCL_COMPILER` variable of
   `cmake` (by default, `acpp` or `icpx` found by `find_program`) if it is
   built with `SYCL`.
-- `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language (`-x cuda`,
-  `-x hip` or `-x c++`), GPU architectures given by the
-  `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake` (`native` by
-  default) with `CUDA` and `HIP`, `CUDA` toolkit of `clang`
+- `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language of the `C++`
+  sources with `CUDA` and `HIP` (`-x cuda` or `-x hip`), GPU
+  architectures given by the `TFEL_ARCANE_GPU_ARCHITECTURES` variable of
+  `cmake` (`native` by default) with `CUDA` and `HIP`, `CUDA` toolkit of
+  `clang`
   (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device functions
   from the overloads in the compilation for the host with `clang++`
   (`CUDA`, and `HIP` on the AMD platform), and include directory of

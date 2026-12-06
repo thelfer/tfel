@@ -24,13 +24,13 @@ namespace mfront::generic_parallel {
    * \brief backend based on the accelerator API of Arccore, the core
    * component of the Arcane framework.
    *
-   * The generated source (`.cu` file) must be compiled with the compiler of
-   * the accelerator mode of Arccore (`clang` with `-x cuda` if Arccore is
-   * built with CUDA, `hipcc` if it is built with HIP, with `-x hip` on the
-   * AMD platform and `-x cu` on the NVIDIA platform, the SYCL compiler of
-   * Arccore with `-x c++` if it is built with SYCL, see the `cuda`
-   * compilation options of the `arcane` configuration) and the library
-   * linked with the libraries of Arccore.
+   * The generated source is a C++ source (`.cxx` file), which must be
+   * compiled with the compiler of the accelerator mode of Arccore (`clang`
+   * with `-x cuda` if Arccore is built with CUDA, `hipcc` if it is built
+   * with HIP, with `-x hip` on the AMD platform and `-x cu` on the NVIDIA
+   * platform, the SYCL compiler of Arccore if it is built with SYCL, see
+   * the `cxx` compilation options of the `arcane` configuration) and the
+   * library linked with the libraries of Arccore.
    *
    * The execution policy of the backend (`ArcaneBackendExecutionPolicy`)
    * holds a queue of Arccore, which is required. The execution policy of
