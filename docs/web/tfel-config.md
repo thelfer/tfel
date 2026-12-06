@@ -140,7 +140,12 @@ its accelerator mode (`arcane` configuration):
   `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake` (`native` by
   default) with `CUDA` and `HIP`, `CUDA` toolkit of `clang`
   (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device functions
-  from the overloads in the compilation for the host with `CUDA` and
-  `HIP`, and include directory of Arccore as a system directory.
+  from the overloads in the compilation for the host with `clang++`
+  (`CUDA`, and `HIP` on the AMD platform), and include directory of
+  Arccore as a system directory. With `HIP` on the NVIDIA platform,
+  `hipcc` calls `nvcc`: the flags are the ones of the `hip-hipcc`
+  configuration (`TFEL_HIPCC_FLAGS`), the support of lambdas as template
+  arguments (`--extended-lambda`) and the GPU architectures.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
-  their directory, and shared `CUDA` runtime with `CUDA`.
+  their directory, and shared `CUDA` runtime with `CUDA` and with `HIP`
+  on the NVIDIA platform.

@@ -795,12 +795,14 @@ The `Arcane` backend requires Arcane 4.2.4.0 or later, for
 `RunQueue::deviceId()` and the atomic operations of the accelerators on
 `unsigned long long`. With `HIP`, Arccore must also include the PR
 [#2871](https://github.com/arcaneframework/framework/pull/2871) of
-Arcane, merged after this version. Arccore must be built as shared
-libraries, with `CUDA`, `HIP` on the AMD platform, or `SYCL`. `HIP` on
-the NVIDIA platform is not supported. The backend has been tested with
-Arcane 4.2.4.0 (with the PR #2871 for `HIP`) built with `CUDA`
-(`clang++` 20 and `CUDA` 12.9), `HIP` (`hipcc` of ROCm 10.1) and `SYCL`
-(AdaptiveCpp 25.10).
+Arcane, merged after this version, and, on the NVIDIA platform, the PR
+[#2869](https://github.com/arcaneframework/framework/pull/2869). Arccore
+must be built as shared libraries, with `CUDA`, `HIP` or `SYCL`. The
+backend has been tested with Arcane 4.2.4.0 (with the PR #2871 for
+`HIP`) built with `CUDA` (`clang++` 20 and `CUDA` 12.9), `HIP` on the
+AMD platform (`hipcc` of ROCm 10.1) and `SYCL` (AdaptiveCpp 25.10), and
+with the main branch of Arcane built with `HIP` on the NVIDIA platform
+(`hipcc` of `HIP` 7.2 calling `nvcc` of `CUDA` 12.9).
 
 ### Example of usage
 
@@ -810,8 +812,10 @@ $ mfront --obuild --configuration-file=config-arcane.json \
 ~~~~
 
 The source files (`.cu` files) are compiled by `clang++` as a `CUDA`
-compiler, by `hipcc`, or by the `SYCL` compiler of Arccore, depending on
-its accelerator mode, and linked with the shared libraries of Arccore
+compiler, by `hipcc` (which calls `clang++` on the AMD platform and
+`nvcc` on the NVIDIA platform), or by the `SYCL` compiler of Arccore,
+depending on its accelerator mode, and linked with the shared libraries
+of Arccore
 (see the `config-arcane.json` configuration file and the substitutions
 related to Arcane of [`tfel-config`](tfel-config.html)).
 
@@ -949,8 +953,11 @@ so that a reconfiguration does not depend on the environment.
 For the `arcane` configuration, Arccore is searched in `Arccore_ROOT`,
 passed to `cmake` or defined in the environment. Its accelerator mode is
 read in its configuration header. With `CUDA`, the `CUDA` of the
-`cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `CUDA`
-and `HIP`, the code is compiled for the GPU architectures given by
+`cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `HIP`,
+`hipcc`, the `HIP` platform and the flags of `hipcc` are the ones of the
+`hip-hipcc` configuration: `HIP_PLATFORM` must be defined and the `HIP`
+package must be found by `cmake`. With `CUDA` and `HIP`, the code is
+compiled for the GPU architectures given by
 `TFEL_ARCANE_GPU_ARCHITECTURES` (`native` by default, for instance
 `sm_90` or `gfx90a` on a machine without GPU). With `SYCL`, the compiler
 is given by `TFEL_ARCANE_SYCL_COMPILER` (`acpp` or `icpx`).
