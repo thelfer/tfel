@@ -908,21 +908,45 @@ versions 5.0 and 5.3 are refused, whatever the version of Kokkos
 These builds are refused when `TFEL` is configured and when the
 generated sources are compiled.
 
-The backend has been tested with Kokkos 5.0.2, 5.1.1, 5.2.2 and 5.3.1:
+The `kokkos` configuration also refuses Kokkos built with `CUDA` or
+`HIP` as a language of `cmake`
+(`Kokkos_ENABLE_COMPILE_AS_CMAKE_LANGUAGE`): Kokkos then leaves the
+choice of the compiler of this language to the project using it, and
+does not give it.
 
-- built with `CUDA` by `nvcc` (`CUDA` 13.0), `nvcc_wrapper` or the
-  compiler of the host code (`g++` or `nvc++`) being given as the compiler
-  of Kokkos (Kokkos 5.2.2 and 5.3.1),
-- built with `CUDA` by `clang++` 20 (`CUDA` 12.9, Kokkos 5.0.2 and 5.3.1),
-- built with `HIP` on the AMD platform (`clang++` of ROCm 10.1, Kokkos
-  5.0.2 and 5.3.1),
-- built for the host only by `g++` (Kokkos 5.0.2, 5.1.1 and 5.3.1) or by
-  `nvc++` 25.11 (Kokkos 5.3.1), and, for Kokkos 5.3.1, with `Threads` or
-  `HPX` in place of `OpenMP`, in `C++23`, in debug mode or with an
-  external `mdspan`,
-- built with `SYCL` by `icpx` 2026.1 (Kokkos 5.1.1 and 5.3.1), the
-  kernels of `Kokkos::SYCL` running on the `OpenCL` device of the
-  processor.
+The backend has been tested with all the releases of Kokkos from 5.0.0
+to 5.3.1 and with its development branch (December 2026):
+
+- built for the host only by `g++` 14 (all these versions), and, for
+  Kokkos 5.3.1, by `g++` 12 and 13, `clang++` 20, `nvc++` 25.11 and
+  `icpx` 2026.1, with `Serial` only, with `Threads` or `HPX` in place of
+  `OpenMP`, in `C++23` and `C++26`, with its `C++20` modules, in debug
+  mode, with `hwloc` or `libquadmath`, with an external `mdspan` or an
+  external `desul`, and without the code deprecated in Kokkos 5,
+- built with `CUDA` by `nvcc` (`CUDA` 13.0; Kokkos 5.0.2, 5.1.1, 5.2.2,
+  5.3.0, 5.3.1 and the development branch), `nvcc_wrapper` or the
+  compiler of the host code (`g++` or `nvc++`) being given as the
+  compiler of Kokkos, and, for Kokkos 5.3.1, with `CUDA` 12.9, with the
+  unified memory, with `Threads` in place of `OpenMP`, and with `CUDA`
+  and `C++` as languages of `cmake`
+  (`Kokkos_ENABLE_MULTIPLE_CMAKE_LANGUAGES`),
+- built with `CUDA` by `clang++` 20 (`CUDA` 12.9; Kokkos 5.0.2, 5.3.1
+  and the development branch),
+- built with `HIP` on the AMD platform (`clang++` of ROCm 10.1; Kokkos
+  5.0.2, 5.1.1, 5.3.1 and the development branch),
+- built with `SYCL` (Kokkos 5.1.1, 5.2.2, 5.3.1 and the development
+  branch) by `icpx` 2026.1, the kernels of `Kokkos::SYCL` running on the
+  `OpenCL` device of the processor, and by the open-source `DPC++`
+  compiler, these kernels running on an NVIDIA GPU (Kokkos 5.0.2 is not
+  built with `SYCL` by these compilers),
+- installed by Trilinos 17.3.0 (Kokkos 5.2.2), for the host only and
+  with `CUDA`,
+- not installed, found in its build directory (Kokkos 5.3.1), for the
+  host only and with `CUDA`: the path of `nvcc_wrapper` is then given by
+  `Kokkos_NVCC_WRAPPER`.
+
+`TFEL` was built by `g++` 14, and by `clang++` 20 with Kokkos 5.3.1
+built for the host only, with `CUDA` by `nvcc` and with `SYCL`.
 
 The execution spaces tested are `Kokkos::Cuda`, `Kokkos::HIP`,
 `Kokkos::SYCL`, `Kokkos::OpenMP`, `Kokkos::Threads`,
@@ -1149,7 +1173,11 @@ that `cmake` reads in its imported target (compile options, compile
 definitions, include directories, link options and libraries of Kokkos
 and of the libraries it links, for instance the `HIP` runtime, `HPX` or
 an external `mdspan`). The requirements which depend on the target using
-Kokkos or on its configuration are ignored.
+Kokkos or on its configuration are ignored. As `cmake` does, the include
+directories are given as system directories, and the implicit include
+directories of the compiler are not given. The generated sources are
+compiled with the `C++` standard of `TFEL`, which may be lower than the
+one used to build Kokkos.
 
 - If Kokkos is built by `nvcc`, the compiler is the `nvcc_wrapper`
   installed with Kokkos, to which Kokkos redirects the codes using it
@@ -1174,6 +1202,6 @@ Kokkos or on its configuration are ignored.
 - The sources of `TFEL` are compiled as without this configuration:
   Kokkos neither redirects their compilation to its compiler nor disables
   the extensions of the `C++` language.
-- Kokkos 4, Kokkos built as a static library, with its `OpenACC` or
-  `NextSilicon` backend, or with a backend or an option that Kokkos 5.3
-  has removed, is refused.
+- Kokkos 4, Kokkos built as a static library, with `CUDA` or `HIP` as a
+  language of `cmake`, with its `OpenACC` or `NextSilicon` backend, or
+  with a backend or an option that Kokkos 5.3 has removed, is refused.
