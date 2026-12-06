@@ -1179,6 +1179,13 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
     list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
     list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
     set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
+    # The device code of TFEL calls constexpr functions, which `nvcc` only
+    # allows with this flag, as for the `cuda-nvcc` configuration. Kokkos
+    # only gives it if it is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`,
+    # which is not its default with `nvcc_wrapper`.
+    if(NOT "-expt-relaxed-constexpr" IN_LIST _kokkos_flags)
+      list(APPEND _kokkos_flags "-expt-relaxed-constexpr")
+    endif()
   endif()
   if(Kokkos_ENABLE_OPENMP)
     # the OpenMP flags are the ones of the compiler of the host code, which
