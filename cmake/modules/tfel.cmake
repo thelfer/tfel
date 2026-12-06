@@ -605,7 +605,8 @@ endif()
 # configuration file enables the CUDA language in the calling project: its
 # headers and its libraries are searched in `Arccore_ROOT`, and its
 # accelerator mode is read in its configuration header. With CUDA, the
-# generated libraries are compiled by clang as a CUDA compiler; with HIP, by
+# generated libraries are compiled by the CUDA compiler that built Arccore
+# (`TFEL_ARCANE_CUDA_COMPILER`: clang or nvcc); with HIP, by
 # hipcc, as with the `hip-hipcc` configuration (`HIP_PLATFORM`): hipcc calls
 # clang on the AMD platform and nvcc on the NVIDIA platform; with SYCL, by
 # the SYCL compiler that built Arccore (`TFEL_ARCANE_SYCL_COMPILER`:
@@ -698,6 +699,44 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
       "GPU architectures of the 'arcane' configuration with CUDA or HIP")
   if(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
     set(TFEL_REQUIRES_CUDA ON)
+    # the generated libraries are compiled by the CUDA compiler that built
+    # Arccore, as the codes built on Arccore by default. This compiler is
+    # read in the configuration file of Arccore, which is not included (see
+    # above)
+    if(NOT TFEL_ARCANE_CUDA_COMPILER)
+      get_filename_component(_arccore_configuration_file
+                             "${TFEL_ARCCORE_ACCELERATOR_LIBRARY}" DIRECTORY)
+      string(APPEND _arccore_configuration_file
+             "/cmake/Arccore/ArccoreConfig.cmake")
+      set(_arccore_cuda_compiler)
+      if(EXISTS "${_arccore_configuration_file}")
+        file(STRINGS "${_arccore_configuration_file}" _arccore_cuda_compiler
+             REGEX "^set\\(ARCCORE_CUDA_COMPILER_HINT \"[^\"]+\"\\)")
+        string(REGEX REPLACE "^set\\(ARCCORE_CUDA_COMPILER_HINT \"([^\"]+)\"\\).*$"
+               "\\1" _arccore_cuda_compiler "${_arccore_cuda_compiler}")
+      endif()
+      if(NOT _arccore_cuda_compiler)
+        message(FATAL_ERROR "the CUDA compiler that built Arccore is not "
+                "given by '${_arccore_configuration_file}': the CUDA "
+                "compiler of the 'arcane' configuration must be given by "
+                "the TFEL_ARCANE_CUDA_COMPILER variable")
+      endif()
+      set(TFEL_ARCANE_CUDA_COMPILER "${_arccore_cuda_compiler}" CACHE FILEPATH
+          "CUDA compiler of the 'arcane' configuration (clang or nvcc)")
+    endif()
+    # the CUDA compilers supported by cmake are nvcc and clang
+    get_filename_component(_arcane_cuda_compiler_name
+                           "${TFEL_ARCANE_CUDA_COMPILER}" NAME)
+    if(_arcane_cuda_compiler_name STREQUAL "nvcc")
+      set(_arcane_cuda_nvcc ON)
+    elseif(_arcane_cuda_compiler_name MATCHES "clang")
+      set(_arcane_cuda_nvcc OFF)
+    else()
+      message(FATAL_ERROR "unsupported CUDA compiler "
+              "'${TFEL_ARCANE_CUDA_COMPILER}' for the 'arcane' "
+              "configuration. Supported compilers are clang and nvcc")
+    endif()
+    message(STATUS "TFEL_ARCANE_CUDA_COMPILER: ${TFEL_ARCANE_CUDA_COMPILER}")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
     # hipcc, the HIP platform and the flags of hipcc are the ones of the
     # `hip-hipcc` configuration
@@ -794,9 +833,7 @@ endif(TFEL_REQUIRES_HIP)
 
 if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
    (_tfel-enable-generic-parallel-hip-clang-configuration) OR
-   (_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration) OR
-   (_tfel-enable-generic-parallel-arcane-configuration AND
-    TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA"))
+   (_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration))
   define_tfel_cxx_compiler("clang++")
 endif()
 
@@ -821,18 +858,18 @@ endif()
 
 if(_tfel-enable-generic-parallel-arcane-configuration)
   # the generated sources are C++ sources, as the ones of the `sycl` and
-  # `stlpar` backends. They are compiled by clang as a CUDA compiler, with
-  # the CUDA of the `cuda-clang` configuration, and the libraries linked
-  # with the shared libraries of Arccore and with the shared CUDA runtime,
-  # as Arccore; or by hipcc, which calls clang on the AMD platform (HIP
-  # sources, `-x hip`) and links the HIP runtime, and nvcc on the NVIDIA
-  # platform (flags of the `hip-hipcc` configuration), where the libraries
-  # are linked with the shared CUDA runtime; or by the SYCL compiler, which
-  # links the SYCL runtime. The code of the material properties is also
-  # executed on the host by the `Thread` and `Sequential` queues:
-  # with clang (CUDA, and HIP on the AMD platform), the device functions
-  # are excluded from the overloads in the compilation for the host, so
-  # that an unqualified call to a function of the standard library
+  # `stlpar` backends. They are compiled by the CUDA compiler of Arccore
+  # (clang, with the CUDA of the `cuda-clang` configuration, or nvcc), and
+  # the libraries linked with the shared libraries of Arccore and with the
+  # shared CUDA runtime, as Arccore; or by hipcc, which calls clang on the
+  # AMD platform (HIP sources, `-x hip`) and links the HIP runtime, and nvcc
+  # on the NVIDIA platform (flags of the `hip-hipcc` configuration), where
+  # the libraries are linked with the shared CUDA runtime; or by the SYCL
+  # compiler, which links the SYCL runtime. The code of the material
+  # properties is also executed on the host by the `Thread` and `Sequential`
+  # queues: with clang (CUDA, and HIP on the AMD platform), the device
+  # functions are excluded from the overloads in the compilation for the
+  # host, so that an unqualified call to a function of the standard library
   # (`using namespace std`) is resolved as by a C++ compiler. The
   # compilation for the device keeps the default resolution: otherwise, the
   # constant expressions of `<format>` would select deleted functions. The
@@ -843,16 +880,37 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
                          "${TFEL_ARCCORE_ACCELERATOR_LIBRARY}" DIRECTORY)
   set(_arcane_nvcc OFF)
   if(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
-    set(TFEL_ARCANE_CXX_COMPILER "${TFEL_CLANGXX_COMPILER}")
-    set(_arcane_flags "-x" "cuda" "--cuda-compile-host-device"
-        "--cuda-path=${TFEL_CLANG_CUDA_PATH}")
-    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
-      list(APPEND _arcane_flags "--cuda-gpu-arch=${_arcane_architecture}")
-    endforeach()
-    set(_arcane_runtime_flags
-        "-L${_tfel_clang_cuda_library_dir}"
-        "-Xlinker" "-rpath" "-Xlinker" "${_tfel_clang_cuda_library_dir}"
-        "-lcudart")
+    set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_CUDA_COMPILER}")
+    if(_arcane_cuda_nvcc)
+      # the libraries are linked with the shared CUDA runtime of the toolkit
+      # found by cmake, which shall be the one of this compiler
+      if(IS_ABSOLUTE "${TFEL_ARCANE_CUDA_COMPILER}")
+        file(REAL_PATH "${TFEL_ARCANE_CUDA_COMPILER}" _arcane_nvcc_path)
+        file(REAL_PATH "${CUDAToolkit_NVCC_EXECUTABLE}" _cuda_toolkit_nvcc_path)
+        if(NOT _arcane_nvcc_path STREQUAL _cuda_toolkit_nvcc_path)
+          message(WARNING "the CUDA compiler of the 'arcane' configuration "
+                  "('${TFEL_ARCANE_CUDA_COMPILER}') is not the one of the "
+                  "CUDA toolkit found by cmake "
+                  "('${CUDAToolkit_NVCC_EXECUTABLE}'): this toolkit may be "
+                  "selected by the CUDAToolkit_ROOT variable")
+        endif()
+      endif()
+      set(_arcane_nvcc ON)
+      # flags of nvcc, as the ones of the `hip-hipcc` configuration on the
+      # NVIDIA platform
+      set(_arcane_flags "-x" "cu" "-Xcompiler" "-fPIC"
+          "--expt-relaxed-constexpr" "-diag-suppress" "20012")
+    else()
+      set(_arcane_flags "-x" "cuda" "--cuda-compile-host-device"
+          "--cuda-path=${TFEL_CLANG_CUDA_PATH}")
+      foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
+        list(APPEND _arcane_flags "--cuda-gpu-arch=${_arcane_architecture}")
+      endforeach()
+      set(_arcane_runtime_flags
+          "-L${_tfel_clang_cuda_library_dir}"
+          "-Xlinker" "-rpath" "-Xlinker" "${_tfel_clang_cuda_library_dir}"
+          "-lcudart")
+    endif()
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
     set(TFEL_ARCANE_CXX_COMPILER "${TFEL_HIPCC_COMPILER}")
     if(HIP_PLATFORM STREQUAL "nvidia")
@@ -866,21 +924,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
                 "kernels with a CUDA compiler (PR #2869 of Arcane)")
       endif()
       set(_arcane_nvcc ON)
-      # the kernels of Arccore take lambdas as template arguments
       separate_arguments(_arcane_flags UNIX_COMMAND "${TFEL_HIPCC_FLAGS}")
-      list(APPEND _arcane_flags "--extended-lambda")
-      foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
-        if(_arcane_architecture MATCHES "^sm_([0-9]+)$")
-          list(APPEND _arcane_flags "-gencode"
-               "arch=compute_${CMAKE_MATCH_1},code=sm_${CMAKE_MATCH_1}")
-        else()
-          list(APPEND _arcane_flags "-arch=${_arcane_architecture}")
-        endif()
-      endforeach()
-      # nvcc links the static CUDA runtime by default
-      set(_arcane_runtime_flags
-          "--cudart" "shared"
-          "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
     else()
       set(_arcane_flags "-x" "hip")
       foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
@@ -899,8 +943,24 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
       list(APPEND _arcane_runtime_flags "-fsycl")
     endif()
   endif()
-  # the flags of hipcc on the NVIDIA platform already give `-fPIC` to the
-  # C++ compiler called by nvcc
+  if(_arcane_nvcc)
+    # nvcc, called directly (CUDA) or by hipcc (HIP on the NVIDIA platform):
+    # the kernels of Arccore take lambdas as template arguments
+    list(APPEND _arcane_flags "--extended-lambda")
+    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
+      if(_arcane_architecture MATCHES "^sm_([0-9]+)$")
+        list(APPEND _arcane_flags "-gencode"
+             "arch=compute_${CMAKE_MATCH_1},code=sm_${CMAKE_MATCH_1}")
+      else()
+        list(APPEND _arcane_flags "-arch=${_arcane_architecture}")
+      endif()
+    endforeach()
+    # nvcc links the static CUDA runtime by default
+    set(_arcane_runtime_flags
+        "--cudart" "shared"
+        "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
+  endif()
+  # the flags of nvcc already give `-fPIC` to the C++ compiler it calls
   if(NOT _arcane_nvcc)
     if(NOT TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
       list(APPEND _arcane_flags
