@@ -1122,14 +1122,88 @@ function(tfel_get_openmp_flags variable compiler)
   set(${variable} "${_flags}" PARENT_SCOPE)
 endfunction()
 
+# values of properties of imported targets for a C++ code, in the variable
+# given: the values given for the C++ language are kept, without the
+# `SHELL:` prefix of the options. The values given by other generator
+# expressions, which depend on the target using them or on its
+# configuration, are removed, as are the libraries linked for the link only
+# (`$<LINK_ONLY:...>`).
+function(tfel_evaluate_generator_expressions variable)
+  set(_values "${${variable}}")
+  # a generator expression may hold several values separated by semicolons
+  string(REGEX REPLACE "\\$<\\$<(COMPILE|LINK)_LANGUAGE:CXX>:([^<>]*)>" "\\2"
+         _values "${_values}")
+  set(_previous_values)
+  while(NOT "${_values}" STREQUAL "${_previous_values}")
+    set(_previous_values "${_values}")
+    string(REGEX REPLACE "\\$<[^<>]*>" "" _values "${_values}")
+  endwhile()
+  string(REGEX REPLACE "(^|;)SHELL:" "\\1" _values "${_values}")
+  list(REMOVE_ITEM _values "")
+  set(${variable} "${_values}" PARENT_SCOPE)
+endfunction()
+
+# usage requirements of an imported target, as `cmake` gives them to a C++
+# code using this target: compile options, compile definitions, include
+# directories and link options of this target and of the targets it links,
+# and libraries linked by them (files of the imported libraries, and items
+# which are not targets). They are stored in the variables
+# `<prefix>_COMPILE_OPTIONS`, `<prefix>_COMPILE_DEFINITIONS`,
+# `<prefix>_INCLUDE_DIRECTORIES`, `<prefix>_LINK_OPTIONS` and
+# `<prefix>_LINK_LIBRARIES`. The targets given as additional arguments, and
+# the ones only linked by them, are not visited.
+function(tfel_get_usage_requirements prefix target)
+  set(_properties COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES
+      LINK_OPTIONS)
+  set(_visited ${ARGN})
+  set(_targets "${target}")
+  set(_LINK_LIBRARIES)
+  list(LENGTH _targets _size)
+  while(_size GREATER 0)
+    list(POP_FRONT _targets _target)
+    list(APPEND _visited "${_target}")
+    foreach(_property IN LISTS _properties)
+      get_target_property(_values "${_target}" INTERFACE_${_property})
+      if(_values)
+        list(APPEND _${_property} ${_values})
+      endif()
+    endforeach()
+    get_target_property(_type "${_target}" TYPE)
+    if((NOT _type STREQUAL "INTERFACE_LIBRARY") AND
+       (NOT _target STREQUAL target))
+      get_target_property(_location "${_target}" LOCATION)
+      list(APPEND _LINK_LIBRARIES "${_location}")
+    endif()
+    get_target_property(_libraries "${_target}" INTERFACE_LINK_LIBRARIES)
+    if(_libraries)
+      tfel_evaluate_generator_expressions(_libraries)
+      foreach(_library IN LISTS _libraries)
+        if(NOT TARGET "${_library}")
+          list(APPEND _LINK_LIBRARIES "${_library}")
+        elseif(NOT "${_library}" IN_LIST _visited)
+          list(APPEND _targets "${_library}")
+        endif()
+      endforeach()
+      list(REMOVE_DUPLICATES _targets)
+    endif()
+    list(LENGTH _targets _size)
+  endwhile()
+  foreach(_property IN LISTS _properties)
+    tfel_evaluate_generator_expressions(_${_property})
+    set(${prefix}_${_property} "${_${_property}}" PARENT_SCOPE)
+  endforeach()
+  list(REMOVE_DUPLICATES _LINK_LIBRARIES)
+  set(${prefix}_LINK_LIBRARIES "${_LINK_LIBRARIES}" PARENT_SCOPE)
+endfunction()
+
 if(_tfel-enable-generic-parallel-kokkos-configuration)
   # the generated sources are C++ sources, as the ones of the `arcane`
-  # backend. They are compiled with the compiler and the flags used to
-  # build Kokkos, read in its imported target, and the libraries linked
-  # with Kokkos, which must be a shared library: the calling code and the
-  # generated libraries share the same instance of Kokkos. The
-  # `separable_compilation` component prevents Kokkos from redirecting the
-  # compilation of TFEL to its compiler.
+  # backend. They are compiled as a code using Kokkos is: by the compiler
+  # of Kokkos, with the usage requirements of its imported target. Kokkos
+  # must be a shared library: the calling code and the generated libraries
+  # share the same instance of Kokkos. The sources of TFEL do not use
+  # Kokkos: the `separable_compilation` component prevents Kokkos from
+  # redirecting their compilation to its compiler.
   find_package(Kokkos REQUIRED COMPONENTS separable_compilation)
   # the version is checked here: given to `find_package`, it would let
   # `cmake` silently select another installation of Kokkos
@@ -1154,23 +1228,26 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
               "built with Kokkos_ENABLE_${_feature}=ON")
     endif()
   endforeach()
-  get_target_property(_kokkos_compile_options Kokkos::kokkoscore
-                      INTERFACE_COMPILE_OPTIONS)
-  get_target_property(_kokkos_link_options Kokkos::kokkoscore
-                      INTERFACE_LINK_OPTIONS)
-  get_target_property(_kokkos_include_directories Kokkos::kokkoscore
-                      INTERFACE_INCLUDE_DIRECTORIES)
+  # usage requirements of Kokkos and of the libraries it links, for instance
+  # the HIP runtime or an external `mdspan`. The `OpenMP` and `CUDA`
+  # runtimes are handled below.
+  tfel_get_usage_requirements(_kokkos Kokkos::kokkoscore
+                              OpenMP::OpenMP_CXX Kokkos::CUDA)
   get_target_property(_kokkos_library Kokkos::kokkoscore LOCATION)
-  # the options are given by generator expressions selecting the C++
-  # language, which may contain several options separated by semicolons
-  string(REGEX REPLACE "\\$<\\$<COMPILE_LANGUAGE:CXX>:([^>]*)>" "\\1"
-         _kokkos_flags "${_kokkos_compile_options}")
-  string(REGEX REPLACE "\\$<\\$<LINK_LANGUAGE:CXX>:([^>]*)>" "\\1"
-         _kokkos_linker_flags "${_kokkos_link_options}")
-  list(REMOVE_ITEM _kokkos_flags "" "_kokkos_compile_options-NOTFOUND")
-  list(REMOVE_ITEM _kokkos_linker_flags "" "_kokkos_link_options-NOTFOUND")
-  foreach(_directory IN LISTS _kokkos_include_directories)
-    list(APPEND _kokkos_flags "-I${_directory}")
+  set(_kokkos_flags ${_kokkos_COMPILE_OPTIONS})
+  set(_kokkos_linker_flags ${_kokkos_LINK_OPTIONS})
+  list(REMOVE_DUPLICATES _kokkos_COMPILE_DEFINITIONS)
+  foreach(_definition IN LISTS _kokkos_COMPILE_DEFINITIONS)
+    list(APPEND _kokkos_flags "-D${_definition}")
+  endforeach()
+  # as `cmake` does for the imported targets, the include directories are
+  # given as system directories, and the implicit include directories of
+  # the compiler are not given
+  list(REMOVE_DUPLICATES _kokkos_INCLUDE_DIRECTORIES)
+  list(REMOVE_ITEM _kokkos_INCLUDE_DIRECTORIES
+       ${CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES})
+  foreach(_directory IN LISTS _kokkos_INCLUDE_DIRECTORIES)
+    list(APPEND _kokkos_flags "-isystem" "${_directory}")
   endforeach()
   # compiler of the host code: the one of Kokkos, or, with `nvcc_wrapper`
   # (which Kokkos identifies as `NVIDIA`), the one of TFEL
@@ -1244,23 +1321,31 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
       list(APPEND _kokkos_linker_flags "-lcudart")
     endif()
   endif()
-  if(Kokkos_ENABLE_HIP AND TARGET Kokkos::ROCM)
-    # libraries of the HIP runtime, given by the imported target of Kokkos.
-    # They are given by their names: with the `-xhip` flag, the compiler
-    # would read a library given by its path as a source
-    get_target_property(_kokkos_hip_libraries Kokkos::ROCM
-                        INTERFACE_LINK_LIBRARIES)
-    foreach(_library IN LISTS _kokkos_hip_libraries)
+  # libraries linked by Kokkos, for instance the ones of the HIP runtime.
+  # The libraries given by their paths are given by the names of their
+  # files (`-l:` option of the linker): with the `-xhip` flag, the compiler
+  # would read a library given by its path as a source
+  foreach(_library IN LISTS _kokkos_LINK_LIBRARIES)
+    if(_library MATCHES "^-")
+      list(APPEND _kokkos_linker_flags "${_library}")
+    elseif(_library MATCHES "::")
+      message(FATAL_ERROR "the target '${_library}', linked by Kokkos, "
+              "is not found")
+    elseif(IS_ABSOLUTE "${_library}")
+      # as `cmake` does, the implicit link directories of the compiler are
+      # not given
       get_filename_component(_library_directory "${_library}" DIRECTORY)
-      get_filename_component(_library_name "${_library}" NAME_WE)
-      string(REGEX REPLACE "^lib" "" _library_name "${_library_name}")
-      if(NOT "-L${_library_directory}" IN_LIST _kokkos_linker_flags)
+      get_filename_component(_library_name "${_library}" NAME)
+      if((NOT "-L${_library_directory}" IN_LIST _kokkos_linker_flags) AND
+         (NOT _library_directory IN_LIST CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES))
         list(APPEND _kokkos_linker_flags "-L${_library_directory}"
              "-Wl,-rpath,${_library_directory}")
       endif()
-      list(APPEND _kokkos_linker_flags "-l${_library_name}")
-    endforeach()
-  endif()
+      list(APPEND _kokkos_linker_flags "-l:${_library_name}")
+    else()
+      list(APPEND _kokkos_linker_flags "-l${_library}")
+    endif()
+  endforeach()
   list(APPEND _kokkos_flags "-fPIC")
   get_filename_component(_kokkos_library_directory "${_kokkos_library}" DIRECTORY)
   list(APPEND _kokkos_linker_flags
