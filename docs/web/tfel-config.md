@@ -160,13 +160,17 @@ its accelerator mode (`arcane` configuration):
 Those substitutions are read in the `Kokkos::kokkoscore` target of the
 installation of Kokkos found by `cmake` (`kokkos` configuration):
 
-- `TFEL_KOKKOS_CXX_COMPILER`: compiler used to build Kokkos (for instance
-  `nvcc_wrapper` if Kokkos is built with `CUDA`).
-- `TFEL_KOKKOS_CXX_FLAGS`: compilation flags of Kokkos: include
-  directories, the `C++` compiler of `TFEL` as host compiler of
+- `TFEL_KOKKOS_CXX_COMPILER`: compiler of the codes using Kokkos: the
+  compiler used to build Kokkos, or its `nvcc_wrapper` if Kokkos is built
+  by `nvcc`.
+- `TFEL_KOKKOS_CXX_FLAGS`: compilation flags of Kokkos: compile options,
+  compile definitions and include directories of Kokkos and of the
+  libraries it links, the `C++` compiler of `TFEL` as host compiler of
+  `nvcc_wrapper` and the `-expt-relaxed-constexpr` flag of `nvcc` with
   `nvcc_wrapper`, and, if Kokkos is built with `OpenMP`, the `OpenMP`
   flags of the compiler of the host code (the one of Kokkos, or the one
   of `TFEL` with `nvcc_wrapper`).
-- `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos: `kokkoscore` library
-  and its directory, shared `CUDA` runtime if Kokkos is built with `CUDA`,
-  and libraries of the `HIP` runtime if Kokkos is built with `HIP`.
+- `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos: link options of
+  Kokkos, `kokkoscore` library and its directory, libraries linked by
+  Kokkos (for instance the ones of the `HIP` runtime), and shared `CUDA`
+  runtime if Kokkos is built with `CUDA`.

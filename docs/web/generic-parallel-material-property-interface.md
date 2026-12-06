@@ -889,12 +889,44 @@ and in the memory already used by this code.
 
 The `Kokkos` backend requires Kokkos 5.0 or later, built as a shared
 library: the calling code and the generated libraries share the same
-instance of Kokkos. The backend has been tested with Kokkos 5.2.2
-built with `CUDA` (`nvcc_wrapper` and `CUDA` 13.0), with Kokkos 5.0.2
-built with `CUDA` by `clang++` 20 (`CUDA` 12.9), with Kokkos 5.0.2 built
-with `HIP` on the AMD platform (`clang++` of ROCm 10.1) and with Kokkos
-5.0.2 built for the host only, with the `Kokkos::Cuda`, `Kokkos::HIP`,
-`Kokkos::OpenMP` and `Kokkos::Serial` execution spaces.
+instance of Kokkos. The supported builds of Kokkos are the ones of Kokkos
+5.3: the backends and the options that Kokkos has removed between its
+versions 5.0 and 5.3 are refused, whatever the version of Kokkos
+(`OpenMPTarget` backend, `Kokkos_ENABLE_IMPL_VIEW_LEGACY` and
+`Kokkos_ENABLE_DEPRECATED_CODE_4` options, the latter being required by
+`Kokkos_ENABLE_CUDA_UVM`). Two backends of Kokkos 5.3 are also refused:
+
+- the `OpenACC` backend: the atomic operations of Kokkos are then the
+  ones of `OpenACC`, on the threads of the host too, and updates of the
+  statistics are lost in the loops of `Kokkos::OpenMP` (Kokkos 5.3.1
+  built by `nvc++` 25.11, the only compiler that Kokkos 5.3 supports for
+  this backend),
+- the `NextSilicon` backend: Kokkos does not then declare
+  `Kokkos::SharedHostPinnedSpace`, in which the blocks of statistics are
+  allocated.
+
+These builds are refused when `TFEL` is configured and when the
+generated sources are compiled.
+
+The backend has been tested with Kokkos 5.0.2, 5.1.1, 5.2.2 and 5.3.1:
+
+- built with `CUDA` by `nvcc` (`CUDA` 13.0), `nvcc_wrapper` or the
+  compiler of the host code (`g++` or `nvc++`) being given as the compiler
+  of Kokkos (Kokkos 5.2.2 and 5.3.1),
+- built with `CUDA` by `clang++` 20 (`CUDA` 12.9, Kokkos 5.0.2 and 5.3.1),
+- built with `HIP` on the AMD platform (`clang++` of ROCm 10.1, Kokkos
+  5.0.2 and 5.3.1),
+- built for the host only by `g++` (Kokkos 5.0.2, 5.1.1 and 5.3.1) or by
+  `nvc++` 25.11 (Kokkos 5.3.1), and, for Kokkos 5.3.1, with `Threads` or
+  `HPX` in place of `OpenMP`, in `C++23`, in debug mode or with an
+  external `mdspan`,
+- built with `SYCL` by `icpx` 2026.1 (Kokkos 5.1.1 and 5.3.1), the
+  kernels of `Kokkos::SYCL` running on the `OpenCL` device of the
+  processor.
+
+The execution spaces tested are `Kokkos::Cuda`, `Kokkos::HIP`,
+`Kokkos::SYCL`, `Kokkos::OpenMP`, `Kokkos::Threads`,
+`Kokkos::Experimental::HPX` and `Kokkos::Serial`.
 
 ### Example of usage
 
@@ -945,7 +977,9 @@ Inconel600_YoungModulus_generic_parallel(&output, &d);
 The execution space is selected by the `execution_space` option of the
 backend when the library is generated. The supported execution spaces are
 the ones which access the memory of the host (`Kokkos::OpenMP`,
-`Kokkos::Serial`, etc.), `Kokkos::Cuda` and `Kokkos::HIP`. The arguments
+`Kokkos::Serial`, etc.), `Kokkos::Cuda`, `Kokkos::HIP` and
+`Kokkos::SYCL`: another execution space is an error when the generated
+sources are compiled. The arguments
 and the output must be accessible by the execution space: the memory
 space of the library is `host` if the execution space accesses the memory
 of the host, and `device` otherwise.
@@ -968,13 +1002,19 @@ completion of the kernels of the instance of the execution space
 (`fence`). With a `CUDA` or `HIP` execution space, the device of the
 instance is made the current device of the calling thread, as Kokkos
 does, and the stack size of its threads is increased if the kernel
-requires it. The statuses of the points are merged with the atomic
-operations of Kokkos. Without statistics given by the calling code, the
-statistics are held, with a `CUDA` or `HIP` execution space, by a block
-of a pool allocated in the memory of the device of the instance and in
-the pinned memory of the host (`Kokkos::SharedHostPinnedSpace`), and kept
-until the end of the process, and, with an execution space of the host,
-by a local variable.
+requires it. With a `SYCL` execution space, the stack size of the
+threads of the device is not modified. The statuses of the points are
+merged with the atomic operations of Kokkos. Without statistics given by
+the calling code, the statistics are held, with a `CUDA`, `HIP` or
+`SYCL` execution space, by a block of a pool allocated in the memory of
+the device of the instance and in the pinned memory of the host
+(`Kokkos::SharedHostPinnedSpace`), and kept until the end of the
+process, and, with an execution space of the host, by a local variable.
+The blocks of a `SYCL` execution space are the ones of the device and of
+the context of the queue of the instance. As with the `SYCL` backend, a
+`SYCL` device which does not support the host allocations of the unified
+shared memory can't signal its events: the statistics are then reset and
+copied back at each call.
 
 ### Backend options
 
@@ -1103,18 +1143,37 @@ build of Arccore, read in its `cmake` configuration file.
 
 For the `kokkos` configuration, Kokkos is found by `find_package`: its
 installation directory is given by `Kokkos_ROOT`, passed to `cmake` or
-defined in the environment. The compiler, the compilation flags and the
-linker flags are read in its imported target.
+defined in the environment. The generated sources are compiled as a code
+using Kokkos is: by the compiler of Kokkos, with the usage requirements
+that `cmake` reads in its imported target (compile options, compile
+definitions, include directories, link options and libraries of Kokkos
+and of the libraries it links, for instance the `HIP` runtime, `HPX` or
+an external `mdspan`). The requirements which depend on the target using
+Kokkos or on its configuration are ignored.
 
-- With `CUDA`, the compiler is the one that built Kokkos (`nvcc_wrapper`
-  or `clang++`), and the `CUDA` toolkit is the one used to build Kokkos:
+- If Kokkos is built by `nvcc`, the compiler is the `nvcc_wrapper`
+  installed with Kokkos, to which Kokkos redirects the codes using it
+  (another one may be given by `Kokkos_NVCC_WRAPPER`), whether
+  `nvcc_wrapper` or the compiler of the host code was given as the
+  compiler of Kokkos. Otherwise, the compiler is the one that built
+  Kokkos.
+- With `CUDA`, the toolkit is the one used to build Kokkos:
   `CUDAToolkit_ROOT` need not be defined, and another toolkit is an
   error.
 - `nvcc_wrapper` calls the `nvcc` compiler of the `CUDA_ROOT` environment
   variable or, by default, of the `PATH`. As for any code built on
   Kokkos, it must be the one of the toolkit used to build Kokkos when the
   generated sources are compiled.
+- With `nvcc_wrapper`, the `-expt-relaxed-constexpr` flag of `nvcc` is
+  added, as for the `cuda-nvcc` configuration: Kokkos only gives it if it
+  is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`.
 - If Kokkos is built with `OpenMP`, the `OpenMP` flags are the ones of
   the compiler of Kokkos, which may not be the compiler of `TFEL` (the
   ones of the compiler of `TFEL` with `nvcc_wrapper`, which is given this
   compiler as host compiler).
+- The sources of `TFEL` are compiled as without this configuration:
+  Kokkos neither redirects their compilation to its compiler nor disables
+  the extensions of the `C++` language.
+- Kokkos 4, Kokkos built as a static library, with its `OpenACC` or
+  `NextSilicon` backend, or with a backend or an option that Kokkos 5.3
+  has removed, is refused.

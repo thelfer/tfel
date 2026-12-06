@@ -1171,8 +1171,9 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 
 ### Substitutions related to `Kokkos`
 
-- `TFEL_KOKKOS_CXX_COMPILER`: compiler used to build Kokkos (for instance
-  `nvcc_wrapper` if Kokkos is built with `CUDA`).
+- `TFEL_KOKKOS_CXX_COMPILER`: compiler of the codes using Kokkos (the
+  compiler used to build Kokkos, or its `nvcc_wrapper` if Kokkos is built
+  by `nvcc`).
 - `TFEL_KOKKOS_CXX_FLAGS`: compilation flags of Kokkos.
 - `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos.
 
@@ -1709,8 +1710,9 @@ page for details](generic-parallel-material-property-interface.html).
   framework, on the queue of the calling code (`CUDA`, `HIP` or `SYCL`
   queue, or `Thread` and `Sequential` queues on the host);
 - `kokkos`: `Kokkos::parallel_for` on an instance of an execution space
-  of the calling code (`Kokkos::Cuda`, `Kokkos::HIP`, or an execution
-  space of the host such as `Kokkos::OpenMP` or `Kokkos::Serial`).
+  of the calling code (`Kokkos::Cuda`, `Kokkos::HIP`, `Kokkos::SYCL`,
+  or an execution space of the host such as `Kokkos::OpenMP` or
+  `Kokkos::Serial`).
 
 ### Generated functions
 
@@ -2075,10 +2077,10 @@ the framework of the AnoHonA ANR project (n° AAPG2023).
 The `kokkos` backend of the `generic-parallel` interface for material
 properties evaluates a material property with `Kokkos::parallel_for` on
 an instance of an execution space of Kokkos given by the calling code:
-`Kokkos::Cuda`, `Kokkos::HIP`, or an execution space of the host. The
-execution space is selected by the `execution_space` option of the
-backend. The `kokkos` configuration uses the compiler and the flags of
-the installation of Kokkos found by `cmake`.
+`Kokkos::Cuda`, `Kokkos::HIP`, `Kokkos::SYCL`, or an execution space of
+the host. The execution space is selected by the `execution_space` option
+of the backend. The `kokkos` configuration uses the compiler and the
+flags of the installation of Kokkos found by `cmake`.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1519>.
 
