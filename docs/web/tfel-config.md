@@ -140,15 +140,14 @@ its accelerator mode (`arcane` configuration):
   sources with `CUDA` and `HIP` (`-x cuda` or `-x hip` with `clang++`,
   `-x cu` with `nvcc`), GPU architectures given by the
   `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake` with `CUDA` and
-  `HIP` (by default, the ones of Arccore with `HIP`, and `native` with
-  `CUDA`), `CUDA` toolkit of `clang` (`TFEL_CLANG_CUDA_PATH`) with
-  `CUDA`, exclusion of the device functions from the overloads in the
-  compilation for the host with `clang++` (`CUDA`, and `HIP` on the AMD
-  platform), support of lambdas as template arguments with `nvcc`
-  (`--extended-lambda`), and include directories of Arccore and of `HIP`
-  as system directories. With `SYCL`, the flags of the `SYCL` sources of
-  Arccore, or the ones given by the `TFEL_ARCANE_SYCL_FLAGS` variable of
-  `cmake`, are added.
+  `HIP` (by default, the ones of Arccore), `CUDA` toolkit of `clang`
+  (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device
+  functions from the overloads in the compilation for the host with
+  `clang++` (`CUDA`, and `HIP` on the AMD platform), support of lambdas
+  as template arguments with `nvcc` (`--extended-lambda`), and include
+  directories of Arccore and of `HIP` as system directories. With
+  `SYCL`, the flags of the `SYCL` sources of Arccore, or the ones given
+  by the `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`, are added.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
   their directory, shared `CUDA` runtime with `nvcc` and with `clang++`
   (`CUDA`), `HIP` runtime on the AMD platform (`--hip-link`), and flags

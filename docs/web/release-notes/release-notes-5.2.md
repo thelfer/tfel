@@ -871,8 +871,7 @@ sanitizers.
 - `TFEL_ARCANE_GPU_ARCHITECTURES`: GPU architectures of the `arcane`
   configuration with `CUDA` and `HIP`, in the format of the
   `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
-  `cmake` (by default, the ones of Arccore with `HIP`, and `native` with
-  `CUDA`).
+  `cmake` (by default, the ones of Arccore).
 - `TFEL_ARCANE_HIP_COMPILER`: `HIP` compiler of the `arcane`
   configuration with `HIP` (`clang++` on the AMD platform, `nvcc` on the
   NVIDIA platform; by default, the one that built Arccore).
@@ -2063,8 +2062,8 @@ queue on the host. The `arcane` configuration follows the build of
 Arccore: its accelerator mode, the compiler that built it (`clang++` or
 `nvcc` with `CUDA`, `clang++` on the AMD platform or `nvcc` on the
 NVIDIA platform with `HIP`, `acpp` or `icpx` with `SYCL`), its `CUDA`
-toolkit, its `HIP` platform, installation and architectures, and the
-flags of its `SYCL` sources.
+toolkit, its `HIP` platform and installation, its GPU architectures, and
+the flags of its `SYCL` sources.
 Arcane 4.2.5.0 or later is required.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1517>.
