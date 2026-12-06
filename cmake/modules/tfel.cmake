@@ -612,14 +612,11 @@ endif()
 # on the NVIDIA platform; with SYCL, by the SYCL compiler that built Arccore
 # (`TFEL_ARCANE_SYCL_COMPILER`: AdaptiveCpp or the compiler of oneAPI), with
 # the flags of the SYCL sources of Arccore (`TFEL_ARCANE_SYCL_FLAGS`). Those
-# settings of Arccore are read in its configuration file. If this file does
-# not give the HIP platform, the platform is deduced from the HIP compiler
-# of Arccore. If it does not give the SYCL compiler and its flags (they are
-# added by the PR #2874 of Arcane), AdaptiveCpp or the compiler of oneAPI is
-# searched and no flag is added. With CUDA and HIP, the code is compiled for
-# the GPU architectures given by `TFEL_ARCANE_GPU_ARCHITECTURES`: `native`
-# (the GPU of the machine) by default, to be given on a machine without GPU
-# (for instance `sm_90` or `gfx90a`).
+# settings of Arccore are read in its configuration file. With CUDA and HIP,
+# the code is compiled for the GPU architectures given by
+# `TFEL_ARCANE_GPU_ARCHITECTURES`: `native` (the GPU of the machine) by
+# default, to be given on a machine without GPU (for instance `sm_90` or
+# `gfx90a`).
 
 # value of a variable of the configuration file of Arccore, which is not
 # included (see above). The value is empty if the variable is not defined.
@@ -661,9 +658,11 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
                          "${TFEL_ARCCORE_ACCELERATOR_LIBRARY}" DIRECTORY)
   string(APPEND _arccore_configuration_file
          "/cmake/Arccore/ArccoreConfig.cmake")
-  # version of Arccore, read in its version header. Arcane 4.1.16 to 4.2.4.0
-  # provide Arccore 2.8.0: older versions are refused here, and the features
-  # required by the backend are checked below
+  # version of Arccore, read in its version header. Arcane 4.2.5.0, which
+  # provides Arccore 2.8.1, is required: it provides `RunQueue::deviceId()`,
+  # the atomic operations of the accelerators on `unsigned long long`, HIP
+  # on the NVIDIA platform, SYCL with AdaptiveCpp, and the settings of its
+  # build read below in its configuration file
   set(_arccore_version_header "${TFEL_ARCCORE_INCLUDE_DIR}/arccore_version.h")
   if(NOT EXISTS "${_arccore_version_header}")
     message(FATAL_ERROR "the version header of Arccore "
@@ -682,41 +681,10 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     list(APPEND TFEL_ARCCORE_VERSION "${CMAKE_MATCH_1}")
   endforeach()
   list(JOIN TFEL_ARCCORE_VERSION "." TFEL_ARCCORE_VERSION)
-  if(TFEL_ARCCORE_VERSION VERSION_LESS "2.8.0")
-    message(FATAL_ERROR "the 'arcane' configuration requires Arcane 4.2.4.0 "
-            "or later, found Arccore ${TFEL_ARCCORE_VERSION}")
-  endif()
-  # `RunQueue::deviceId()` (PR #2859 of Arcane) and the atomic operations of
-  # the accelerators on `unsigned long long` (PR #2861) are required. They
-  # are provided since Arcane 4.2.4.0, whose Arccore is still numbered 2.8.0,
-  # and an Arccore installed alone gives no version of Arcane: their
-  # declarations are looked for in the headers of Arccore
-  file(STRINGS
-       "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/common/accelerator/RunQueue.h"
-       _arccore_device_id REGEX "DeviceId deviceId\\(\\) const")
-  file(STRINGS "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/accelerator/Atomic.h"
-       _arccore_atomic REGEX "std::same_as<T, unsigned long long>")
-  if((NOT _arccore_device_id) OR (NOT _arccore_atomic))
-    message(FATAL_ERROR "the 'arcane' configuration requires an Arccore "
-            "providing RunQueue::deviceId() and the atomic operations of the "
-            "accelerators on unsigned long long (Arcane 4.2.4.0 or later)")
-  endif()
-  # with HIP, `Atomic.h` must include the declarations of the atomic
-  # functions of HIP before using them (PR #2871 of Arcane, merged after
-  # Arcane 4.2.4.0): otherwise, the generated sources do not compile
-  if(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
-    file(STRINGS "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/accelerator/Atomic.h"
-         _arccore_atomic_includes
-         REGEX "^#include .*/(AcceleratorUtils|CommonCudaHipAtomicImpl)\\.h")
-    if(_arccore_atomic_includes)
-      list(GET _arccore_atomic_includes 0 _arccore_first_atomic_include)
-      if(_arccore_first_atomic_include MATCHES "CommonCudaHipAtomicImpl")
-        message(FATAL_ERROR "the 'arcane' configuration with HIP requires an "
-                "Arccore whose Atomic.h includes the declarations of the "
-                "atomic functions of HIP before using them (PR #2871 of "
-                "Arcane)")
-      endif()
-    endif()
+  if(TFEL_ARCCORE_VERSION VERSION_LESS "2.8.1")
+    message(FATAL_ERROR "the 'arcane' configuration requires Arcane 4.2.5.0 "
+            "or later (Arccore 2.8.1 or later), found Arccore "
+            "${TFEL_ARCCORE_VERSION}")
   endif()
   message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
           "(${TFEL_ARCCORE_ACCELERATOR})")
@@ -753,43 +721,31 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     message(STATUS "TFEL_ARCANE_CUDA_COMPILER: ${TFEL_ARCANE_CUDA_COMPILER}")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
     # hipcc and the flags of hipcc are the ones of the `hip-hipcc`
-    # configuration. The HIP platform is the one of Arccore, given by its
-    # HIP compiler if Arccore does not give its platform (nvcc on the NVIDIA
-    # platform, clang on the AMD platform).
+    # configuration. The HIP platform is the one of Arccore, which is not
+    # given by an Arccore built by a version of cmake older than 3.28: such
+    # a version only knows the AMD platform.
     set(TFEL_REQUIRES_HIP ON)
     tfel_get_arccore_configuration_variable(_arccore_hip_platform
                                             ARCCORE_HIP_PLATFORM_HINT)
     if(NOT _arccore_hip_platform)
-      tfel_get_arccore_configuration_variable(_arccore_hip_compiler
-                                              ARCCORE_HIP_COMPILER_HINT)
-      if(_arccore_hip_compiler)
-        get_filename_component(_arccore_hip_compiler_name
-                               "${_arccore_hip_compiler}" NAME)
-        if(_arccore_hip_compiler_name STREQUAL "nvcc")
-          set(_arccore_hip_platform "nvidia")
-        else()
-          set(_arccore_hip_platform "amd")
-        endif()
-      endif()
+      set(_arccore_hip_platform "amd")
     endif()
-    if(_arccore_hip_platform)
-      # platform requested by the user, as below
-      if(HIP_PLATFORM)
-        set(_requested_hip_platform "${HIP_PLATFORM}")
-      elseif(DEFINED ENV{HIP_PLATFORM})
-        set(_requested_hip_platform "$ENV{HIP_PLATFORM}")
-      else()
-        set(_requested_hip_platform)
-      endif()
-      if(NOT _requested_hip_platform)
-        set(HIP_PLATFORM "${_arccore_hip_platform}" CACHE STRING
-            "HIP platform ('amd' or 'nvidia')")
-      elseif(NOT _requested_hip_platform STREQUAL _arccore_hip_platform)
-        message(FATAL_ERROR "HIP_PLATFORM ('${_requested_hip_platform}') is "
-                "not the HIP platform of Arccore "
-                "('${_arccore_hip_platform}'), required by the 'arcane' "
-                "configuration")
-      endif()
+    # platform requested by the user, as below
+    if(HIP_PLATFORM)
+      set(_requested_hip_platform "${HIP_PLATFORM}")
+    elseif(DEFINED ENV{HIP_PLATFORM})
+      set(_requested_hip_platform "$ENV{HIP_PLATFORM}")
+    else()
+      set(_requested_hip_platform)
+    endif()
+    if(NOT _requested_hip_platform)
+      set(HIP_PLATFORM "${_arccore_hip_platform}" CACHE STRING
+          "HIP platform ('amd' or 'nvidia')")
+    elseif(NOT _requested_hip_platform STREQUAL _arccore_hip_platform)
+      message(FATAL_ERROR "HIP_PLATFORM ('${_requested_hip_platform}') is "
+              "not the HIP platform of Arccore "
+              "('${_arccore_hip_platform}'), required by the 'arcane' "
+              "configuration")
     endif()
   else()
     # the generated libraries are compiled by the SYCL compiler that built
@@ -797,12 +753,14 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     if(NOT TFEL_ARCANE_SYCL_COMPILER)
       tfel_get_arccore_configuration_variable(_arccore_sycl_compiler
                                               ARCCORE_SYCL_COMPILER_HINT)
-      if(_arccore_sycl_compiler)
-        set(TFEL_ARCANE_SYCL_COMPILER "${_arccore_sycl_compiler}" CACHE
-            FILEPATH "SYCL compiler of the 'arcane' configuration")
-      else()
-        find_program(TFEL_ARCANE_SYCL_COMPILER NAMES "acpp" "icpx" REQUIRED)
+      if(NOT _arccore_sycl_compiler)
+        message(FATAL_ERROR "the SYCL compiler that built Arccore is not "
+                "given by '${_arccore_configuration_file}': the SYCL "
+                "compiler of the 'arcane' configuration must be given by "
+                "the TFEL_ARCANE_SYCL_COMPILER variable")
       endif()
+      set(TFEL_ARCANE_SYCL_COMPILER "${_arccore_sycl_compiler}" CACHE
+          FILEPATH "SYCL compiler of the 'arcane' configuration")
     endif()
     if(NOT DEFINED TFEL_ARCANE_SYCL_FLAGS)
       tfel_get_arccore_configuration_variable(_arccore_sycl_flags
@@ -982,15 +940,6 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
     set(TFEL_ARCANE_CXX_COMPILER "${TFEL_HIPCC_COMPILER}")
     if(HIP_PLATFORM STREQUAL "nvidia")
-      # the HIP kernels of Arccore must be compiled by a CUDA compiler (PR
-      # #2869 of Arcane, merged after Arcane 4.2.4.0)
-      file(STRINGS "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/base/ArccoreGlobal.h"
-           _arccore_hip_nvidia REGEX "ARCCORE_HAS_HIP.*__CUDACC__")
-      if(NOT _arccore_hip_nvidia)
-        message(FATAL_ERROR "the 'arcane' configuration with HIP on the "
-                "NVIDIA platform requires an Arccore compiling its HIP "
-                "kernels with a CUDA compiler (PR #2869 of Arcane)")
-      endif()
       set(_arcane_nvcc ON)
       separate_arguments(_arcane_flags UNIX_COMMAND "${TFEL_HIPCC_FLAGS}")
     else()
