@@ -1098,6 +1098,30 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   message(STATUS "Arcane linker flags: ${TFEL_ARCANE_LINKER_FLAGS}")
 endif()
 
+# OpenMP flags of a C++ compiler which is not the one of TFEL: the
+# `FindOpenMP` module of cmake is run for this compiler
+function(tfel_get_openmp_flags variable compiler)
+  set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-openmp-flags")
+  file(REMOVE_RECURSE "${_directory}")
+  file(WRITE "${_directory}/CMakeLists.txt"
+       "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n"
+       "project(tfel-openmp-flags CXX)\n"
+       "find_package(OpenMP REQUIRED COMPONENTS CXX)\n"
+       "file(WRITE \"\${CMAKE_BINARY_DIR}/flags\" \"\${OpenMP_CXX_FLAGS}\")\n")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
+            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+            "-DCMAKE_CXX_COMPILER=${compiler}"
+            -S "${_directory}" -B "${_directory}/build"
+    RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _output)
+  if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "no OpenMP flags found for the compiler "
+            "'${compiler}':\n${_output}")
+  endif()
+  file(READ "${_directory}/build/flags" _flags)
+  set(${variable} "${_flags}" PARENT_SCOPE)
+endfunction()
+
 if(_tfel-enable-generic-parallel-kokkos-configuration)
   # the generated sources are C++ sources, as the ones of the `arcane`
   # backend. They are compiled with the compiler and the flags used to
@@ -1130,15 +1154,27 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   foreach(_directory IN LISTS _kokkos_include_directories)
     list(APPEND _kokkos_flags "-I${_directory}")
   endforeach()
-  if(Kokkos_ENABLE_OPENMP)
-    find_package(OpenMP REQUIRED COMPONENTS CXX)
-    list(APPEND _kokkos_flags ${OpenMP_CXX_FLAGS})
-    list(APPEND _kokkos_linker_flags ${OpenMP_CXX_FLAGS})
-  endif()
-  if(Kokkos_CXX_COMPILER MATCHES "nvcc_wrapper$")
-    # same host compiler as TFEL
+  # compiler of the host code: the one of Kokkos, or, with `nvcc_wrapper`
+  # (which Kokkos identifies as `NVIDIA`), the one of TFEL
+  set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER}")
+  if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
     list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
     list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+    set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
+  endif()
+  if(Kokkos_ENABLE_OPENMP)
+    # the OpenMP flags are the ones of the compiler of the host code, which
+    # may not be the compiler of TFEL
+    file(REAL_PATH "${_kokkos_host_compiler}" _kokkos_host_compiler_path)
+    file(REAL_PATH "${CMAKE_CXX_COMPILER}" _tfel_compiler_path)
+    if(_kokkos_host_compiler_path STREQUAL _tfel_compiler_path)
+      find_package(OpenMP REQUIRED COMPONENTS CXX)
+      set(_kokkos_openmp_flags ${OpenMP_CXX_FLAGS})
+    else()
+      tfel_get_openmp_flags(_kokkos_openmp_flags "${_kokkos_host_compiler}")
+    endif()
+    list(APPEND _kokkos_flags ${_kokkos_openmp_flags})
+    list(APPEND _kokkos_linker_flags ${_kokkos_openmp_flags})
   endif()
   if(Kokkos_ENABLE_CUDA)
     # The CUDA toolkit is the one used to build Kokkos: its configuration
