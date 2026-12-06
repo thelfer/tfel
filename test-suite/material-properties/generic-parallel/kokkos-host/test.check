@@ -1,0 +1,26 @@
+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::kokkos"};
+
+@Environment {"LD_LIBRARY_PATH": "src"};
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../PoissonRatioTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../BoundsOrderTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../Inconel600_YoungModulus.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../Inconel600_YoungModulus-qt.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../UO2_YoungModulus_Martin1989.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../LinearDataInterpolationTest.mfront";
+@Command "@mfront@ --obuild --configuration-file=config-kokkos-host.json";
+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE=Kokkos::DefaultHostExecutionSpace -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-kokkos.cxx -o test-kokkos -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-kokkos -lGenericParallelInconel600-kokkos -lGenericParallelMaterialLaw-kokkos @TFEL_KOKKOS_LINKER_FLAGS@";
+// default execution space of the host (see the `kokkos-host` configuration)
+@Command "./test-kokkos test-kokkos-kokkos-host";
+
+// comparison with the `generic` interface (see compare.cxx)
+@Command "sh ../build-libraries.sh @mfront@ config-kokkos-host.json";
+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
+@Command "sh ../compare-all.sh ./compare kokkos";
+
+// compilation with the runtime checks disabled
+@Command "sh ../build-no-runtime-checks.sh @mfront@ config-kokkos-host.json";
+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -DMFRONT_GPMP_TEST_BACKEND=kokkos -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-no-runtime-checks.cxx -o test-no-runtime-checks -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelInconel600-kokkos -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
+@Command "./test-no-runtime-checks test-no-runtime-checks-kokkos-host";
+
+@CleanFiles {"test-kokkos", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
+@CleanDirectories {"include", "src"};
