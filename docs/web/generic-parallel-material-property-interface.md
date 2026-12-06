@@ -951,7 +951,9 @@ For configurations based on HIP, the variable `HIP_PLATFORM` must be
 passed to `cmake` or defined in the environment. The value of this variable
 must be either `nvidia` or `amd`. If `HIP_PLATFORM` is `nvidia`, the
 `CUDA` platform must be available. The value of `HIP_PLATFORM` is cached,
-so that a reconfiguration does not depend on the environment.
+so that a reconfiguration does not depend on the environment. For the
+`arcane` configuration, `HIP_PLATFORM` is by default the `HIP` platform
+of Arccore.
 
 For the `arcane` configuration, Arccore is searched in `Arccore_ROOT`,
 passed to `cmake` or defined in the environment. Its accelerator mode is
@@ -962,10 +964,16 @@ configuration file of Arccore: another one may be given by
 `cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `nvcc`,
 the `CUDA` toolkit found by `cmake` shall be the one of this compiler.
 With `HIP`,
-`hipcc`, the `HIP` platform and the flags of `hipcc` are the ones of the
-`hip-hipcc` configuration: `HIP_PLATFORM` must be defined and the `HIP`
-package must be found by `cmake`. With `CUDA` and `HIP`, the code is
+`hipcc` and the flags of `hipcc` are the ones of the `hip-hipcc`
+configuration, and the `HIP` package must be found by `cmake`. The `HIP`
+platform is the one of Arccore, read in the `cmake` configuration file of
+Arccore: `HIP_PLATFORM` need not be defined, and another value is an
+error. With `CUDA` and `HIP`, the code is
 compiled for the GPU architectures given by
 `TFEL_ARCANE_GPU_ARCHITECTURES` (`native` by default, for instance
 `sm_90` or `gfx90a` on a machine without GPU). With `SYCL`, the compiler
-is given by `TFEL_ARCANE_SYCL_COMPILER` (`acpp` or `icpx`).
+(`acpp` or `icpx`) and the flags of the `SYCL` sources are the ones of
+Arccore, if the `cmake` configuration file of Arccore gives them (they
+are added by the PR #2874 of Arcane): otherwise, `acpp` or `icpx` is
+searched by `find_program` and no flag is added. Others may be given by
+`TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.

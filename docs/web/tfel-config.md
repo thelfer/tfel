@@ -134,9 +134,10 @@ its accelerator mode (`arcane` configuration):
   given by the `TFEL_ARCANE_CUDA_COMPILER` variable of `cmake`, if
   Arccore is built with `CUDA`,
   `hipcc` (`TFEL_HIPCC_COMPILER`) if it is built with `HIP`, and the
-  `SYCL` compiler given by the `TFEL_ARCANE_SYCL_COMPILER` variable of
-  `cmake` (by default, `acpp` or `icpx` found by `find_program`) if it is
-  built with `SYCL`.
+  `SYCL` compiler that built Arccore, or the one given by the
+  `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`, if it is built with
+  `SYCL` (`acpp` or `icpx` found by `find_program` if Arccore does not
+  give its `SYCL` compiler).
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language of the `C++`
   sources with `CUDA` and `HIP` (`-x cuda` or `-x hip`), GPU
   architectures given by the `TFEL_ARCANE_GPU_ARCHITECTURES` variable of
@@ -149,7 +150,9 @@ its accelerator mode (`arcane` configuration):
   or by `hipcc` (`HIP` on the NVIDIA platform, with the flags of the
   `hip-hipcc` configuration, `TFEL_HIPCC_FLAGS`), the flags are the
   language of the sources (`-x cu`), the support of lambdas as template
-  arguments (`--extended-lambda`) and the GPU architectures.
+  arguments (`--extended-lambda`) and the GPU architectures. With
+  `SYCL`, the flags of the `SYCL` sources of Arccore, or the ones given
+  by the `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`, are added.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
-  their directory, and shared `CUDA` runtime with `CUDA` and with `HIP`
-  on the NVIDIA platform.
+  their directory, shared `CUDA` runtime with `CUDA` and with `HIP`
+  on the NVIDIA platform, and flags of the `SYCL` sources with `SYCL`.

@@ -871,7 +871,12 @@ sanitizers.
 - `TFEL_ARCANE_GPU_ARCHITECTURES`: GPU architectures of the `arcane`
   configuration with `CUDA` and `HIP` (`native` by default).
 - `TFEL_ARCANE_SYCL_COMPILER`: `SYCL` compiler of the `arcane`
-  configuration with `SYCL` (`acpp` or `icpx`).
+  configuration with `SYCL` (`acpp` or `icpx`; by default, the one that
+  built Arccore if Arccore gives it, otherwise the one found by
+  `find_program`).
+- `TFEL_ARCANE_SYCL_FLAGS`: flags of the `SYCL` sources of the `arcane`
+  configuration with `SYCL` (by default, the ones of Arccore if Arccore
+  gives them).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 
@@ -2051,9 +2056,10 @@ The `arcane` backend of the `generic-parallel` interface for material
 properties evaluates a material property on a queue of Arccore, the core
 component of the Arcane framework, given by the calling code: a `CUDA`,
 `HIP` or `SYCL` queue, as Arccore is built, or a `Thread` or `Sequential`
-queue on the host. The `arcane` configuration follows the accelerator
-mode of Arccore and, with `CUDA`, the `CUDA` compiler that built it
-(`clang++` or `nvcc`).
+queue on the host. The `arcane` configuration follows the build of
+Arccore: its accelerator mode, the `CUDA` compiler that built it
+(`clang++` or `nvcc`), its `HIP` platform, and its `SYCL` compiler and
+the flags of its `SYCL` sources when Arccore gives them.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1517>.
 
