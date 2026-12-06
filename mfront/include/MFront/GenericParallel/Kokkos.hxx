@@ -16,6 +16,37 @@
 
 #include <new>
 #include <Kokkos_Core.hpp>
+
+// The supported builds of Kokkos are the ones of Kokkos 5.3. Kokkos 4 is
+// refused, as are the backends and the options that Kokkos has removed
+// between its versions 5.0 and 5.3, whatever the version of Kokkos
+// (OpenMPTarget backend, legacy implementation of the views and code
+// deprecated in Kokkos 4, which the unified memory as the default memory
+// space of CUDA requires).
+//
+// The OpenACC backend is also refused. Kokkos then performs its atomic
+// operations by the ones of OpenACC, on the threads of the host too, and
+// updates of the statistics are lost in the loops of the OpenMP execution
+// space (Kokkos 5.3.1 built by `nvc++` 25.11, the only compiler that Kokkos
+// 5.3 supports for this backend).
+//
+// The NextSilicon backend is refused too: Kokkos does not then declare
+// `Kokkos::SharedHostPinnedSpace`, in which the blocks of statistics are
+// allocated.
+#if KOKKOS_VERSION < 50000
+#error "kokkos backend: Kokkos 5.0 or later is required"
+#elif defined(KOKKOS_ENABLE_OPENMPTARGET)
+#error "kokkos backend: Kokkos_ENABLE_OPENMPTARGET is not supported"
+#elif defined(KOKKOS_ENABLE_IMPL_VIEW_LEGACY)
+#error "kokkos backend: Kokkos_ENABLE_IMPL_VIEW_LEGACY is not supported"
+#elif defined(KOKKOS_ENABLE_DEPRECATED_CODE_4)
+#error "kokkos backend: Kokkos_ENABLE_DEPRECATED_CODE_4 is not supported"
+#elif defined(KOKKOS_ENABLE_OPENACC)
+#error "kokkos backend: Kokkos_ENABLE_OPENACC is not supported"
+#elif defined(KOKKOS_ENABLE_NEXTSILICON)
+#error "kokkos backend: Kokkos_ENABLE_NEXTSILICON is not supported"
+#endif
+
 #include "MFront/GenericParallel/Batch.hxx"
 #include "MFront/GenericParallel/StatusBlockPool.hxx"
 #include "MFront/GenericParallel/KokkosUtilities.hxx"
