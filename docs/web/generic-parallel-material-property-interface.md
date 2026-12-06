@@ -955,9 +955,9 @@ build of Arccore, read in its `cmake` configuration file.
 
 - With `CUDA`, the compiler is the one that built Arccore (`clang++` or
   `nvcc`): another one may be given by `TFEL_ARCANE_CUDA_COMPILER`. With
-  `clang++`, the `CUDA` of the `cuda-clang` configuration is used
-  (`TFEL_CLANG_CUDA_PATH`): Arccore does not give the one it is built
-  with.
+  `clang++`, the `CUDA` toolkit is by default the one used to build
+  Arccore: another one may be given by `CUDAToolkit_ROOT`, or by
+  `TFEL_CLANG_CUDA_PATH`, as for the `cuda-clang` configuration.
 - With `HIP`, the compiler is the one that built Arccore (`clang++` on
   the AMD platform, `nvcc` on the NVIDIA platform): another one may be
   given by `TFEL_ARCANE_HIP_COMPILER`. It is called directly, without

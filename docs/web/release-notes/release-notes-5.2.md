@@ -2062,9 +2062,9 @@ component of the Arcane framework, given by the calling code: a `CUDA`,
 queue on the host. The `arcane` configuration follows the build of
 Arccore: its accelerator mode, the compiler that built it (`clang++` or
 `nvcc` with `CUDA`, `clang++` on the AMD platform or `nvcc` on the
-NVIDIA platform with `HIP`, `acpp` or `icpx` with `SYCL`), its `HIP`
-platform, installation and architectures, the `CUDA` toolkit of `nvcc`,
-and the flags of its `SYCL` sources.
+NVIDIA platform with `HIP`, `acpp` or `icpx` with `SYCL`), its `CUDA`
+toolkit, its `HIP` platform, installation and architectures, and the
+flags of its `SYCL` sources.
 Arcane 4.2.5.0 or later is required.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1517>.
