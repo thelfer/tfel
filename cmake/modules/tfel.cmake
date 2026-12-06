@@ -1029,11 +1029,21 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
       if(_arcane_architecture STREQUAL "native")
         list(APPEND _arcane_flags "--cuda-gpu-arch=native")
-      elseif(_arcane_architecture MATCHES "^([0-9]+)(-real|-virtual)?$")
+      elseif(_arcane_architecture MATCHES "^([0-9]+)(-real)?$")
+        # code of the device and intermediate code, unless only the first
+        # one is requested (`-real`), as with nvcc. The intermediate code is
+        # requested explicitly: clang 20 does not include it by default.
+        # clang always generates the code of the device (no `-virtual`).
         list(APPEND _arcane_flags "--cuda-gpu-arch=sm_${CMAKE_MATCH_1}")
+        if("${CMAKE_MATCH_2}" STREQUAL "-real")
+          list(APPEND _arcane_flags
+               "--no-cuda-include-ptx=sm_${CMAKE_MATCH_1}")
+        else()
+          list(APPEND _arcane_flags "--cuda-include-ptx=sm_${CMAKE_MATCH_1}")
+        endif()
       else()
         tfel_arcane_unsupported_gpu_architecture("${_arcane_architecture}"
-          "'native' and '<number>'")
+          "'native' and '<number>[-real]'")
       endif()
     endforeach()
     set(_arcane_runtime_flags
