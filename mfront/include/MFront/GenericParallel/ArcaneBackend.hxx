@@ -25,8 +25,9 @@ namespace mfront::generic_parallel {
    * component of the Arcane framework.
    *
    * The generated source is a C++ source (`.cxx` file), which must be
-   * compiled with the compiler of the accelerator mode of Arccore (`clang`
-   * with `-x cuda` if Arccore is built with CUDA, `hipcc` if it is built
+   * compiled with the compiler of the accelerator mode of Arccore (the
+   * CUDA compiler that built Arccore if it is built with CUDA, `clang`
+   * with `-x cuda` or `nvcc` with `-x cu`, `hipcc` if it is built
    * with HIP, with `-x hip` on the AMD platform and `-x cu` on the NVIDIA
    * platform, the SYCL compiler of Arccore if it is built with SYCL, see
    * the `cxx` compilation options of the `arcane` configuration) and the

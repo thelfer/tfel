@@ -254,6 +254,15 @@ namespace mfront {
       }
       return flag;
     };
+    // C++ sources may be compiled by `nvcc` (see the `arcane` backend of the
+    // `generic-parallel` interface with an Arccore built by `nvcc`)
+    auto is_nvcc = [](const std::optional<std::string>& compiler) {
+      if (!compiler.has_value()) {
+        return false;
+      }
+      const auto pos = compiler->find_last_of('/');
+      return compiler->substr(pos == std::string::npos ? 0 : pos + 1) == "nvcc";
+    };
     MFrontLockGuard lock;
     const auto c_compiler = get_compiler("CC", ConfigurationManager::C);
     const auto cxx_compiler = get_compiler("CXX", ConfigurationManager::CXX);
@@ -432,6 +441,10 @@ namespace mfront {
       }
       if ((o.sys == "win32") || (o.sys == "cygwin")) {
         m << "-DWIN32 -DMFRONT_COMPILING $(INCLUDES) \n\n";
+      } else if (is_nvcc(cxx_compiler)) {
+        // `nvcc` does not understand `-fPIC`, which is forwarded to the C++
+        // compiler it calls
+        m << "-Xcompiler -fPIC $(INCLUDES) \n\n";
       } else {
         m << "-fPIC $(INCLUDES) \n\n";
       }
