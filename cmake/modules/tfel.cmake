@@ -1123,15 +1123,17 @@ function(tfel_get_openmp_flags variable compiler)
 endfunction()
 
 # values of properties of imported targets for a C++ code, in the variable
-# given: the values given for the C++ language are kept, without the
-# `SHELL:` prefix of the options. The values given by other generator
-# expressions, which depend on the target using them or on its
-# configuration, are removed, as are the libraries linked for the link only
-# (`$<LINK_ONLY:...>`).
+# given: the values given for the C++ language, alone or among other
+# languages, are kept, without the `SHELL:` prefix of the options. The
+# values given by other generator expressions, which depend on the target
+# using them or on its configuration, are removed, as are the libraries
+# linked for the link only (`$<LINK_ONLY:...>`).
 function(tfel_evaluate_generator_expressions variable)
   set(_values "${${variable}}")
   # a generator expression may hold several values separated by semicolons
-  string(REGEX REPLACE "\\$<\\$<(COMPILE|LINK)_LANGUAGE:CXX>:([^<>]*)>" "\\2"
+  set(_languages "([A-Za-z]+,)*CXX(,[A-Za-z]+)*")
+  string(REGEX REPLACE
+         "\\$<\\$<(COMPILE|LINK)_LANGUAGE:${_languages}>:([^<>]*)>" "\\4"
          _values "${_values}")
   set(_previous_values)
   while(NOT "${_values}" STREQUAL "${_previous_values}")
@@ -1227,6 +1229,13 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   if(NOT _kokkos_library_type STREQUAL "SHARED_LIBRARY")
     message(FATAL_ERROR "the 'kokkos' configuration requires Kokkos built "
             "as a shared library (BUILD_SHARED_LIBS=ON)")
+  endif()
+  # Kokkos built with `CUDA` or `HIP` as a language of `cmake` leaves the
+  # choice of the compiler of this language to the project using it, and
+  # does not give it
+  if(Kokkos_ENABLE_COMPILE_AS_CMAKE_LANGUAGE)
+    message(FATAL_ERROR "the 'kokkos' configuration does not support Kokkos "
+            "built with Kokkos_ENABLE_COMPILE_AS_CMAKE_LANGUAGE=ON")
   endif()
   # The supported builds of Kokkos are the ones of Kokkos 5.3: the backends
   # and the options that Kokkos has removed between its versions 5.0 and
