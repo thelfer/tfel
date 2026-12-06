@@ -891,9 +891,10 @@ The `Kokkos` backend requires Kokkos 5.0 or later, built as a shared
 library: the calling code and the generated libraries share the same
 instance of Kokkos. The backend has been tested with Kokkos 5.2.2
 built with `CUDA` (`nvcc_wrapper` and `CUDA` 13.0), with Kokkos 5.0.2
-built with `HIP` on the AMD platform (`clang++` of ROCm 10.1) and with
-Kokkos 5.0.2 built for the host only, with the `Kokkos::Cuda`,
-`Kokkos::HIP`, `Kokkos::OpenMP` and `Kokkos::Serial` execution spaces.
+built with `CUDA` by `clang++` 20 (`CUDA` 12.9), with Kokkos 5.0.2 built
+with `HIP` on the AMD platform (`clang++` of ROCm 10.1) and with Kokkos
+5.0.2 built for the host only, with the `Kokkos::Cuda`, `Kokkos::HIP`,
+`Kokkos::OpenMP` and `Kokkos::Serial` execution spaces.
 
 ### Example of usage
 
@@ -1022,7 +1023,7 @@ Each configuration runs:
   reorders the floating point operations by default (`g++`, `clang++`,
   `acpp` on the host), and
   up to a relative tolerance of \(10^{-13}\) otherwise (`icpx`, `arcane`
-  configuration, `kokkos` configuration with the default execution space
+  and `kokkos` configurations, whose compiler is the one of the library,
   and computations on a device). The comparisons include a material property with bounds and
   physical bounds on two arguments and on its output
   (`BoundsOrderTest.mfront`), which checks the retained check.
@@ -1104,3 +1105,12 @@ For the `kokkos` configuration, Kokkos is found by `find_package`: its
 installation directory is given by `Kokkos_ROOT`, passed to `cmake` or
 defined in the environment. The compiler, the compilation flags and the
 linker flags are read in its imported target.
+
+- With `CUDA`, the compiler is the one that built Kokkos (`nvcc_wrapper`
+  or `clang++`), and the `CUDA` toolkit is the one used to build Kokkos:
+  `CUDAToolkit_ROOT` need not be defined, and another toolkit is an
+  error.
+- `nvcc_wrapper` calls the `nvcc` compiler of the `CUDA_ROOT` environment
+  variable or, by default, of the `PATH`. As for any code built on
+  Kokkos, it must be the one of the toolkit used to build Kokkos when the
+  generated sources are compiled.
