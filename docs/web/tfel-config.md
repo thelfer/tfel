@@ -43,7 +43,7 @@ defined if `TFEL` is configured with a configuration of the
 - `TFEL_NVCC_COMPILER`, `TFEL_CUDA_PATH` and `TFEL_CUDA_LIBRARY_DIR`:
   `cuda-nvcc`, `cuda-clang`, `hip-hipcc` and `hip-clang` on the
   NVIDIA platform (`HIP_PLATFORM` set to `nvidia`), or `arcane` with an
-  Arccore built with `CUDA`,
+  Arccore built with `CUDA`, or with `HIP` on the NVIDIA platform,
 - `TFEL_ARCANE_CXX_COMPILER`, `TFEL_ARCANE_CXX_FLAGS` and
   `TFEL_ARCANE_LINKER_FLAGS`: `arcane`.
 
@@ -130,29 +130,26 @@ core component of the Arcane framework, found in `Arccore_ROOT`, and from
 its accelerator mode (`arcane` configuration):
 
 - `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources: the
-  `CUDA` compiler that built Arccore (`clang++` or `nvcc`), or the one
-  given by the `TFEL_ARCANE_CUDA_COMPILER` variable of `cmake`, if
-  Arccore is built with `CUDA`,
-  `hipcc` of the installation of `HIP` used to build Arccore, or the
-  one given by `TFEL_HIPCC_COMPILER`, if it is built with `HIP`, and the
-  `SYCL` compiler that built Arccore (`acpp` or `icpx`), or the one
-  given by the `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`, if it is
-  built with `SYCL`.
+  compiler that built Arccore, depending on its accelerator mode: its
+  `CUDA` compiler (`clang++` or `nvcc`), its `HIP` compiler (`clang++`
+  on the AMD platform, `nvcc` on the NVIDIA platform) or its `SYCL`
+  compiler (`acpp` or `icpx`), or the one given by the
+  `TFEL_ARCANE_CUDA_COMPILER`, `TFEL_ARCANE_HIP_COMPILER` or
+  `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`.
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language of the `C++`
-  sources with `CUDA` and `HIP` (`-x cuda` or `-x hip`), GPU
-  architectures given by the `TFEL_ARCANE_GPU_ARCHITECTURES` variable of
-  `cmake` (`native` by default) with `CUDA` and `HIP`, `CUDA` toolkit of
-  `clang`
-  (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device functions
-  from the overloads in the compilation for the host with `clang++`
-  (`CUDA`, and `HIP` on the AMD platform), and include directory of
-  Arccore as a system directory. With `nvcc`, called directly (`CUDA`)
-  or by `hipcc` (`HIP` on the NVIDIA platform, with the flags of the
-  `hip-hipcc` configuration, `TFEL_HIPCC_FLAGS`), the flags are the
-  language of the sources (`-x cu`), the support of lambdas as template
-  arguments (`--extended-lambda`) and the GPU architectures. With
-  `SYCL`, the flags of the `SYCL` sources of Arccore, or the ones given
-  by the `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`, are added.
+  sources with `CUDA` and `HIP` (`-x cuda` or `-x hip` with `clang++`,
+  `-x cu` with `nvcc`), GPU architectures given by the
+  `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake` with `CUDA` and
+  `HIP` (by default, the ones of Arccore with `HIP`, and `native` with
+  `CUDA`), `CUDA` toolkit of `clang` (`TFEL_CLANG_CUDA_PATH`) with
+  `CUDA`, exclusion of the device functions from the overloads in the
+  compilation for the host with `clang++` (`CUDA`, and `HIP` on the AMD
+  platform), support of lambdas as template arguments with `nvcc`
+  (`--extended-lambda`), and include directories of Arccore and of `HIP`
+  as system directories. With `SYCL`, the flags of the `SYCL` sources of
+  Arccore, or the ones given by the `TFEL_ARCANE_SYCL_FLAGS` variable of
+  `cmake`, are added.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
-  their directory, shared `CUDA` runtime with `CUDA` and with `HIP`
-  on the NVIDIA platform, and flags of the `SYCL` sources with `SYCL`.
+  their directory, shared `CUDA` runtime with `nvcc` and with `clang++`
+  (`CUDA`), `HIP` runtime on the AMD platform (`--hip-link`), and flags
+  of the `SYCL` sources with `SYCL`.

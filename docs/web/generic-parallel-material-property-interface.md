@@ -795,9 +795,8 @@ The `Arcane` backend requires Arcane 4.2.5.0 or later, which provides
 Arccore 2.8.1. Arccore must be built as shared libraries, with `CUDA`,
 `HIP` or `SYCL`. The backend has been tested with Arccore built with
 `CUDA` (`clang++` 20 and `nvcc`, with `CUDA` 12.9), with `HIP` on the AMD
-platform (`hipcc` of ROCm 10.1) and on the NVIDIA platform (`hipcc` of
-`HIP` 7.2 calling `nvcc` of `CUDA` 12.9), and with `SYCL` (AdaptiveCpp
-25.10).
+platform (`clang++` of ROCm 10.1) and on the NVIDIA platform (`nvcc` of
+`CUDA` 12.9, with `HIP` 7.2), and with `SYCL` (AdaptiveCpp 25.10).
 
 ### Example of usage
 
@@ -807,10 +806,10 @@ $ mfront --obuild --configuration-file=config-arcane.json \
 ~~~~
 
 The source files are `C++` files (`.cxx` files), as with the `stlpar`
-and `sycl` backends. They are compiled by the `CUDA` compiler that
-built Arccore (`clang++` or `nvcc`), by `hipcc` (which calls `clang++`
-on the AMD platform and `nvcc` on the NVIDIA platform), or by the `SYCL`
-compiler of Arccore, depending on its accelerator mode, and linked with
+and `sycl` backends. They are compiled by the compiler that built
+Arccore, depending on its accelerator mode: its `CUDA` compiler
+(`clang++` or `nvcc`), its `HIP` compiler (`clang++` on the AMD platform,
+`nvcc` on the NVIDIA platform) or its `SYCL` compiler, and linked with
 the shared libraries of Arccore
 (see the `config-arcane.json` configuration file and the substitutions
 related to Arcane of [`tfel-config`](tfel-config.html)).
@@ -933,9 +932,8 @@ The following tests configurations are currently supported:
   compiler on the CPU.
 - `sycl-gpu-acpp`: compilation of `SYCL` files using the `acpp`
   compiler on the GPU using the `generic` target.
-- `arcane`: compilation by the `CUDA` compiler that built Arccore
-  (`clang++` or `nvcc`), by `hipcc` or by the `SYCL` compiler of Arccore,
-  depending on its accelerator mode,
+- `arcane`: compilation by the compiler that built Arccore (its `CUDA`,
+  `HIP` or `SYCL` compiler, depending on its accelerator mode),
   tests with a queue of this accelerator, a `Thread` queue and a
   `Sequential` queue.
 
@@ -945,29 +943,40 @@ For configurations based on HIP, the variable `HIP_PLATFORM` must be
 passed to `cmake` or defined in the environment. The value of this variable
 must be either `nvidia` or `amd`. If `HIP_PLATFORM` is `nvidia`, the
 `CUDA` platform must be available. The value of `HIP_PLATFORM` is cached,
-so that a reconfiguration does not depend on the environment. For the
-`arcane` configuration, `HIP_PLATFORM` is by default the `HIP` platform
-of Arccore.
+so that a reconfiguration does not depend on the environment. The
+`arcane` configuration does not require `HIP_PLATFORM`: its `HIP`
+platform is the one of Arccore (see below).
 
 For the `arcane` configuration, Arccore is searched in `Arccore_ROOT`,
 passed to `cmake` or defined in the environment. Its accelerator mode is
-read in its configuration header. With `CUDA`, the compiler is the one
-that built Arccore (`clang++` or `nvcc`), read in the `cmake`
-configuration file of Arccore: another one may be given by
-`TFEL_ARCANE_CUDA_COMPILER`. With `clang++`, the `CUDA` of the
-`cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `nvcc`,
-the `CUDA` toolkit found by `cmake` shall be the one of this compiler.
-With `HIP`,
-the flags of `hipcc` are the ones of the `hip-hipcc` configuration. The
-`HIP` platform is the one of Arccore, read in the `cmake` configuration
-file of Arccore: `HIP_PLATFORM` need not be defined, and another value is
-an error. `hipcc` and the `HIP` package are by default the ones of the
-installation of `HIP` used to build Arccore, read in the same file:
-others may be given by `TFEL_HIPCC_COMPILER` and `CMAKE_PREFIX_PATH`.
-With `CUDA` and `HIP`, the code is
-compiled for the GPU architectures given by
-`TFEL_ARCANE_GPU_ARCHITECTURES` (`native` by default, for instance
-`sm_90` or `gfx90a` on a machine without GPU). With `SYCL`, the compiler
-(`acpp` or `icpx`) and the flags of the `SYCL` sources are the ones of
-Arccore, read in the `cmake` configuration file of Arccore: others may
-be given by `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.
+read in its configuration header. The generated sources are compiled as
+the codes built on Arccore are by default, with the settings of the
+build of Arccore, read in its `cmake` configuration file.
+
+- With `CUDA`, the compiler is the one that built Arccore (`clang++` or
+  `nvcc`): another one may be given by `TFEL_ARCANE_CUDA_COMPILER`. With
+  `clang++`, the `CUDA` of the `cuda-clang` configuration is used
+  (`TFEL_CLANG_CUDA_PATH`): Arccore does not give the one it is built
+  with.
+- With `HIP`, the compiler is the one that built Arccore (`clang++` on
+  the AMD platform, `nvcc` on the NVIDIA platform): another one may be
+  given by `TFEL_ARCANE_HIP_COMPILER`. It is called directly, without
+  `hipcc`, so that the compilation does not depend on the environment
+  variables read by `hipcc`. The `HIP` platform is the one of Arccore:
+  `HIP_PLATFORM` need not be defined, and another value is an error. The
+  `HIP` package is by default the one of the installation of `HIP` used
+  to build Arccore: another one may be given by `CMAKE_PREFIX_PATH`.
+- With `nvcc` (`CUDA`, and `HIP` on the NVIDIA platform), the `CUDA`
+  toolkit is the one of this compiler: `CUDAToolkit_ROOT` need not be
+  defined, and another toolkit is an error.
+- With `CUDA` and `HIP`, the code is compiled for the GPU architectures
+  given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of the
+  `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
+  `cmake` (for instance `90`, or `gfx90a` on the AMD platform). By
+  default, with `HIP`, those architectures are the ones of Arccore. With
+  `CUDA`, Arccore does not give its architectures: the default is
+  `native` (the GPU of the machine), and the architectures must be given
+  on a machine without GPU.
+- With `SYCL`, the compiler (`acpp` or `icpx`) and the flags of the
+  `SYCL` sources are the ones of Arccore: others may be given by
+  `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.
