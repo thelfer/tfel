@@ -28,13 +28,15 @@ namespace mfront::generic_parallel::arcane {
 
     //! \brief atomic operations of the statistics, provided by Arccore
     struct Atomics {
-      ARCCORE_HOST_DEVICE static void add(unsigned long long* const p,
-                                          const unsigned long long v) {
+      //! \brief add a value to a counter
+      ARCCORE_HOST_DEVICE static void add(atomic_size_type* const p,
+                                          const atomic_size_type v) {
         using ::Arcane::Accelerator::eAtomicOperation;
         ::Arcane::Accelerator::doAtomic<eAtomicOperation::Add>(p, v);
       }
-      ARCCORE_HOST_DEVICE static void min(unsigned long long* const p,
-                                          const unsigned long long v) {
+      //! \brief replace a counter by the minimum of its value and a value
+      ARCCORE_HOST_DEVICE static void min(atomic_size_type* const p,
+                                          const atomic_size_type v) {
         using ::Arcane::Accelerator::eAtomicOperation;
         ::Arcane::Accelerator::doAtomic<eAtomicOperation::Min>(p, v);
       }
@@ -44,22 +46,25 @@ namespace mfront::generic_parallel::arcane {
        * device are merged in a single atomic operation by its compiler
        * \return true if the flag was already set
        */
-      ARCCORE_HOST_DEVICE static bool testAndSet(unsigned long long* const p) {
+      ARCCORE_HOST_DEVICE static bool testAndSet(atomic_size_type* const p) {
         using ::Arcane::Accelerator::eAtomicOperation;
         return ::Arcane::Accelerator::doAtomic<eAtomicOperation::Add>(
-                   p, 1ull) != 0;
+                   p, atomic_size_type{1}) != 0;
       }
     };
 
     /*!
-     * \brief function object applying a function at one point and updating
-     * the statistics of the batch by atomic operations, which are only
+     * \brief kernel applying a function at one point and updating the
+     * statistics of the batch, called by the loops of Arccore (see `launch`).
+     *
+     * The statistics are updated by atomic operations, which are only
      * performed if an event occurs at this point (see `updateStatistics`).
+     *
      * \tparam Statistics: statistics updated by the devices
      * \tparam PointFunction: function object applied at one point
      */
     template <typename Statistics, typename PointFunction>
-    struct AtomicUpdate {
+    struct Kernel {
       //! \brief apply the function at the `i`-th point
       ARCCORE_HOST_DEVICE void operator()(const size_type i) const {
         const auto r = this->f(i);
@@ -70,53 +75,60 @@ namespace mfront::generic_parallel::arcane {
       }
       //! \brief function object applied at one point
       PointFunction f;
-      /*!
-       * \brief statistics, or null if the function never reports an event
-       * (see the `hasEvents` method of the handlers of the statistics)
-       */
+      //! \brief statistics, accessible by the device, or null if the
+      //! function never reports an event
       Statistics* statistics;
       //! \brief flag set by the threads which signal an event, if the
       //! statistics are the ones of a block (see `StatisticsBlock`)
-      unsigned long long* signalled;
+      atomic_size_type* signalled;
       //! \brief flag set by the first thread which signals an event (see
       //! `signalEvents`), or null
       int* events;
       //! \brief ordered key of the initial time step scaling factor
-      unsigned long long rdt0;
+      atomic_size_type rdt0;
     };
 
     /*!
      * \return a block of statistics (see `StatisticsBlock`), allocated in
      * the pinned memory of the host, the statistics being allocated in the
      * memory of the current device, or a null pointer if an allocation
-     * failed. The block is reset before its first use. The allocations are
-     * never freed.
+     * failed
      * \tparam Statistics: statistics updated by the devices
      */
     template <typename Statistics>
-    StatisticsBlock<Statistics>* allocateStatisticsBlock() {
+    StatisticsBlock<Statistics>* allocateStatisticsBlock() noexcept {
+      using Block = StatisticsBlock<Statistics>;
+      auto* const device_allocator = getDeviceMemoryAllocator();
       auto* const device =
-          allocate<DeviceStatistics<Statistics>>(getDeviceMemoryAllocator());
+          allocate<DeviceStatistics<Statistics>>(device_allocator);
       if (device == nullptr) {
         return nullptr;
       }
-      auto* const block =
-          allocate<StatisticsBlock<Statistics>>(getPinnedMemoryAllocator());
+      auto* const block = allocate<Block>(getPinnedMemoryAllocator());
       if (block == nullptr) {
+        deallocate(device_allocator, device);
         return nullptr;
       }
-      return ::new (block) StatisticsBlock<Statistics>{
+      return ::new (block) Block{
           .device = device, .neutral = false, .events = 0, .statistics = {}};
     }  // end of allocateStatisticsBlock
 
     /*!
      * \return the pool of blocks holding the statistics of the synchronous
-     * computations on the accelerators (see `StatisticsBlock`), shared by all
-     * the functions of the library. The blocks are identified by the device
-     * of the queue and are kept until the end of the process.
+     * computations of a function of the generated library on the
+     * accelerators (see `StatisticsBlock`). The blocks are identified by the
+     * device of the queue.
      * \tparam Statistics: statistics updated by the devices
+     * \tparam PointFunction: function applied at the points, which is
+     * specific to a generated function
+     *
+     * As for the `cuda` and `hip` backends, each generated function, and
+     * thus each generated library, has its own pool: a pool shared by
+     * several libraries through the dynamic linker would be destroyed when
+     * the library which initialized it is unloaded, even if another library
+     * still uses it.
      */
-    template <typename Statistics>
+    template <typename Statistics, typename PointFunction>
     auto& getStatisticsBlocks() noexcept {
       using Pool =
           StatusBlockPool<StatisticsBlock<Statistics>, ::Arcane::Int32>;
@@ -189,7 +201,7 @@ namespace mfront::generic_parallel::arcane {
             const StatisticsHandler& h,
             const PointFunction& f) {
     using Statistics = typename StatisticsHandler::Statistics;
-    using Update = internals::AtomicUpdate<Statistics, PointFunction>;
+    using Kernel = internals::Kernel<Statistics, PointFunction>;
     if (n == 0) {
       return s.status;
     }
@@ -203,7 +215,7 @@ namespace mfront::generic_parallel::arcane {
       return report(s, -7, "unable to select the device of the queue");
     }
     const auto error =
-        ensureStackSize(queue, f, p.common_options.preserve_stack_size);
+        ensureStackSize<Kernel>(queue, p.common_options.preserve_stack_size);
     if (!error.empty()) {
       return report(s, -7, error);
     }
@@ -212,7 +224,7 @@ namespace mfront::generic_parallel::arcane {
       // statistics given by the calling code: the result is given by the
       // report function of the library. Without event, the statistics, if
       // any, are not accessed by the kernel, as for the GPU backends
-      launch(queue, n, Update{f, e.statistics, nullptr, nullptr, rdt0});
+      launch(queue, n, Kernel{f, e.statistics, nullptr, nullptr, rdt0});
       if (!p.common_options.asynchronous) {
         queue.barrier();
       }
@@ -224,16 +236,18 @@ namespace mfront::generic_parallel::arcane {
     auto statistics = Statistics{};
     h.initialize(statistics);
     if (!queue.isAcceleratorPolicy()) {
-      launch(queue, n, Update{f, &statistics, nullptr, nullptr, rdt0});
+      launch(queue, n, Kernel{f, &statistics, nullptr, nullptr, rdt0});
       queue.barrier();
       return h.report(s, statistics);
     }
-    const auto block = internals::getStatisticsBlocks<Statistics>().acquire(
-        queue.deviceId().asInt32(),
-        internals::allocateStatisticsBlock<Statistics>);
+    const auto block =
+        internals::getStatisticsBlocks<Statistics, PointFunction>().acquire(
+            queue.deviceId().asInt32(),
+            internals::allocateStatisticsBlock<Statistics>);
     auto* const b = block.get();
     if (b == nullptr) {
-      return report(s, -7, "unable to allocate the statistics of the batch");
+      return report(s, -7,
+                    "unable to allocate the statistics of the evaluation");
     }
     // the copies of Arccore are synchronous
     using ::Arcane::Accelerator::MemoryCopyArgs;
@@ -246,7 +260,7 @@ namespace mfront::generic_parallel::arcane {
     b->neutral = false;
     b->events = 0;
     launch(queue, n,
-           Update{f, &(b->device->statistics), &(b->device->signalled),
+           Kernel{f, &(b->device->statistics), &(b->device->signalled),
                   &(b->events), rdt0});
     queue.barrier();
     if (b->events == 0) {

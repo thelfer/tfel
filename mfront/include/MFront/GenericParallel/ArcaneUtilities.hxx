@@ -187,34 +187,61 @@ namespace mfront::generic_parallel::arcane {
   }  // end of getPinnedMemoryAllocator
 
   /*!
-   * \return an object allocated by an allocator of Arccore, which is never
-   * freed, or a null pointer if the allocator is null
+   * \return an object allocated by an allocator of Arccore, or a null
+   * pointer if the allocator is null or if the allocation failed
    * \tparam T: type of the object, which must be trivially copyable
    * \param[in] a: allocator
    */
   template <typename T>
-  T* allocate(::Arcane::IMemoryAllocator* const a) {
+  T* allocate(::Arcane::IMemoryAllocator* const a) noexcept {
     static_assert(std::is_trivially_copyable_v<T>,
                   "the allocated objects must be trivially copyable");
     if (a == nullptr) {
       return nullptr;
     }
-    const auto m = a->allocate(::Arcane::MemoryAllocationArgs{},
-                               static_cast<::Arcane::Int64>(sizeof(T)));
-    return static_cast<T*>(m.baseAddress());
+    try {
+      const auto m = a->allocate(::Arcane::MemoryAllocationArgs{},
+                                 static_cast<::Arcane::Int64>(sizeof(T)));
+      return static_cast<T*>(m.baseAddress());
+    } catch (...) {
+    }
+    return nullptr;
   }  // end of allocate
+
+  /*!
+   * \brief free an object allocated by `allocate`
+   * \tparam T: type of the object
+   * \param[in] a: allocator which allocated the object
+   * \param[in] p: object
+   */
+  template <typename T>
+  void deallocate(::Arcane::IMemoryAllocator* const a, T* const p) noexcept {
+    try {
+      // the allocators of Arccore take the size of the block to free it
+      a->deallocate(::Arcane::MemoryAllocationArgs{},
+                    ::Arcane::AllocatedMemoryInfo(
+                        p, static_cast<::Arcane::Int64>(sizeof(T))));
+    } catch (...) {
+    }
+  }  // end of deallocate
 
 #if defined(ARCCORE_COMPILING_CUDA_OR_HIP)
 
   /*!
    * \brief kernel which is never launched: its attributes give the stack
-   * size required to apply a function at one point. Arccore does not
-   * increase the stack size of the threads, which may be too small by
-   * default (see `gpu::ensureStackSize`).
+   * size required by the kernel of Arccore applying a function object at
+   * the points of a loop (see `launch`).
+   *
+   * Arccore does not increase the stack size of the threads, which may be
+   * too small by default (see `gpu::ensureStackSize`), and gives no access
+   * to its kernels. As them, this kernel takes the function object by value
+   * and applies it at an index computed from the coordinates of the thread.
+   *
+   * \tparam Function: function object applied at one point by the loop
    */
   template <typename Function>
   __global__ void stackSizeProbe(const Function f) {
-    f(0);
+    f(blockDim.x * blockIdx.x + threadIdx.x);
   }  // end of stackSizeProbe
 
   /*!
@@ -280,21 +307,20 @@ namespace mfront::generic_parallel::arcane {
   /*!
    * \brief increase the stack size of the threads of the current device of
    * the calling thread (made the device of the queue by
-   * `CurrentDeviceGuard`) if the given function, applied at one point on a
-   * CUDA or HIP queue, requires it.
+   * `CurrentDeviceGuard`) if the given function object, applied at the
+   * points of a loop on a CUDA or HIP queue, requires it (see
+   * `stackSizeProbe`).
    * Nothing is done for the other queues (SYCL gives no way to set it).
    * \return an error message, empty on success
+   * \tparam Function: function object applied at one point by the loop
    * \param[in] q: queue
-   * \param[in] f: function applied at one point
    * \param[in] preserve: if true, the stack size is not modified, and an
    * error is returned if it is too small
    */
   template <typename Function>
   std::string ensureStackSize(const ::Arcane::Accelerator::RunQueue& q,
-                              const Function& f,
                               const bool preserve) {
     static_cast<void>(q);
-    static_cast<void>(f);
     static_cast<void>(preserve);
 #if defined(ARCCORE_COMPILING_CUDA_OR_HIP)
     if (q.isAcceleratorPolicy()) {
