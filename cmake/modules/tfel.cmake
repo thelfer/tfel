@@ -1249,13 +1249,28 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   foreach(_directory IN LISTS _kokkos_INCLUDE_DIRECTORIES)
     list(APPEND _kokkos_flags "-isystem" "${_directory}")
   endforeach()
-  # compiler of the host code: the one of Kokkos, or, with `nvcc_wrapper`
-  # (which Kokkos identifies as `NVIDIA`), the one of TFEL
+  # compiler of the generated sources and compiler of their host code: the
+  # compiler of Kokkos. If Kokkos is built by `nvcc` (which Kokkos
+  # identifies as `NVIDIA`), they are the `nvcc_wrapper` installed with
+  # Kokkos, to which Kokkos redirects the codes using it, and the compiler
+  # of TFEL: the compiler of Kokkos is then a wrapper, or the compiler of
+  # its host code, whose commands Kokkos redirected to its wrapper.
+  set(_kokkos_compiler "${Kokkos_CXX_COMPILER}")
   set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER}")
   if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+    if(NOT Kokkos_NVCC_WRAPPER)
+      get_filename_component(Kokkos_NVCC_WRAPPER
+        "${Kokkos_DIR}/../../../bin/nvcc_wrapper" ABSOLUTE)
+    endif()
+    if(NOT EXISTS "${Kokkos_NVCC_WRAPPER}")
+      message(FATAL_ERROR "the 'nvcc_wrapper' compiler of Kokkos is not "
+              "found ('${Kokkos_NVCC_WRAPPER}'): its path can be given by "
+              "'Kokkos_NVCC_WRAPPER'")
+    endif()
+    set(_kokkos_compiler "${Kokkos_NVCC_WRAPPER}")
+    set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
     list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
     list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
-    set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
     # The device code of TFEL calls constexpr functions, which `nvcc` only
     # allows with this flag, as for the `cuda-nvcc` configuration. Kokkos
     # only gives it if it is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`,
@@ -1353,10 +1368,10 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
        "-lkokkoscore")
   list(JOIN _kokkos_flags " " TFEL_KOKKOS_CXX_FLAGS)
   list(JOIN _kokkos_linker_flags " " TFEL_KOKKOS_LINKER_FLAGS)
-  add_tfel_substitution(TFEL_KOKKOS_CXX_COMPILER "${Kokkos_CXX_COMPILER}")
+  add_tfel_substitution(TFEL_KOKKOS_CXX_COMPILER "${_kokkos_compiler}")
   add_tfel_substitution(TFEL_KOKKOS_CXX_FLAGS "${TFEL_KOKKOS_CXX_FLAGS}")
   add_tfel_substitution(TFEL_KOKKOS_LINKER_FLAGS "${TFEL_KOKKOS_LINKER_FLAGS}")
-  message(STATUS "Kokkos compiler: ${Kokkos_CXX_COMPILER}")
+  message(STATUS "Kokkos compiler: ${_kokkos_compiler}")
   message(STATUS "Kokkos flags: ${TFEL_KOKKOS_CXX_FLAGS}")
   message(STATUS "Kokkos linker flags: ${TFEL_KOKKOS_LINKER_FLAGS}")
 endif()
