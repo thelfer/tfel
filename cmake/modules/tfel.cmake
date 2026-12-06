@@ -608,8 +608,9 @@ endif()
 # generated libraries are compiled by the CUDA compiler that built Arccore
 # (`TFEL_ARCANE_CUDA_COMPILER`: clang or nvcc); with HIP, by
 # hipcc, as with the `hip-hipcc` configuration, on the HIP platform of
-# Arccore (`HIP_PLATFORM`): hipcc calls clang on the AMD platform and nvcc
-# on the NVIDIA platform; with SYCL, by the SYCL compiler that built Arccore
+# Arccore (`HIP_PLATFORM`) and with the installation of HIP used to build
+# Arccore: hipcc calls clang on the AMD platform and nvcc on the NVIDIA
+# platform; with SYCL, by the SYCL compiler that built Arccore
 # (`TFEL_ARCANE_SYCL_COMPILER`: AdaptiveCpp or the compiler of oneAPI), with
 # the flags of the SYCL sources of Arccore (`TFEL_ARCANE_SYCL_FLAGS`). Those
 # settings of Arccore are read in its configuration file. With CUDA and HIP,
@@ -747,6 +748,21 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
               "('${_arccore_hip_platform}'), required by the 'arcane' "
               "configuration")
     endif()
+    # hipcc and the HIP package are by default the ones of the installation
+    # of HIP used to build Arccore, whose cmake files are in
+    # `<prefix>/lib/cmake/hip`
+    tfel_get_arccore_configuration_variable(_arccore_hip_directory
+                                            ARCCORE_HIP_DIR_HINT)
+    set(_arccore_hip_prefix)
+    if(_arccore_hip_directory)
+      cmake_path(GET _arccore_hip_directory PARENT_PATH _arccore_hip_prefix)
+      cmake_path(GET _arccore_hip_prefix PARENT_PATH _arccore_hip_prefix)
+      cmake_path(GET _arccore_hip_prefix PARENT_PATH _arccore_hip_prefix)
+      if(NOT TFEL_HIPCC_COMPILER)
+        find_program(TFEL_HIPCC_COMPILER NAMES "hipcc"
+                     HINTS "${_arccore_hip_prefix}/bin")
+      endif()
+    endif()
   else()
     # the generated libraries are compiled by the SYCL compiler that built
     # Arccore, with the flags of its SYCL sources
@@ -840,7 +856,17 @@ if(TFEL_REQUIRES_CUDA)
 endif()
 
 if(TFEL_REQUIRES_HIP)
-  find_package(hip REQUIRED)
+  if(_arccore_hip_prefix)
+    # HIP package of Arccore (`arcane` configuration), searched after the
+    # prefixes given by the user. Its dependencies are searched in the same
+    # prefix.
+    set(_tfel_cmake_prefix_path "${CMAKE_PREFIX_PATH}")
+    list(APPEND CMAKE_PREFIX_PATH "${_arccore_hip_prefix}")
+    find_package(hip REQUIRED)
+    set(CMAKE_PREFIX_PATH "${_tfel_cmake_prefix_path}")
+  else()
+    find_package(hip REQUIRED)
+  endif()
   set(TFEL_HIP_INCLUDES "${HIP_INCLUDE_DIR}")
   add_tfel_substitution(TFEL_HIP_INCLUDE_DIR "${TFEL_HIP_INCLUDES}")
   # The headers of HIP are given with `-I`, not `-isystem`: when HIP is
