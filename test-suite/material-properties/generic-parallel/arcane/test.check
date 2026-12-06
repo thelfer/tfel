@@ -8,9 +8,9 @@
 @Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../UO2_YoungModulus_Martin1989.mfront";
 @Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../LinearDataInterpolationTest.mfront";
 @Command "@mfront@ --obuild --configuration-file=config-arcane.json";
-@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=arcane -DMFRONT_GPMP_TEST_USE_ARCANE -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-arcane -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-arcane -lGenericParallelInconel600-arcane -lGenericParallelMaterialLaw-arcane @TFEL_ARCANE_LINKER_FLAGS@";
+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-arcane.cxx -o test-arcane -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-arcane -lGenericParallelInconel600-arcane -lGenericParallelMaterialLaw-arcane @TFEL_ARCANE_LINKER_FLAGS@";
 // queue of the GPU (default), `Thread` and `Sequential` queues (see the
-// `ArcaneTestRuntime` structure of test-cxx.cxx)
+// `ArcaneTestRuntime` structure of test-arcane.cxx)
 @Command "./test-arcane test-arcane-arcane";
 @Command "env MFRONT_GPMP_TEST_ARCANE_QUEUE=thread ./test-arcane test-arcane-arcane-thread";
 @Command "env MFRONT_GPMP_TEST_ARCANE_QUEUE=sequential ./test-arcane test-arcane-arcane-sequential";
@@ -22,5 +22,12 @@
 @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=thread sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
 @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
 
-@CleanFiles {"test-arcane", "compare"};
+// compilation with the runtime checks disabled
+@Command "sh ../build-no-runtime-checks.sh @mfront@ config-arcane.json";
+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_ARCANE -DMFRONT_GPMP_TEST_BACKEND=arcane -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-no-runtime-checks.cxx -o test-no-runtime-checks -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelInconel600-arcane -ldl @TFEL_ARCANE_LINKER_FLAGS@";
+@Command "./test-no-runtime-checks test-no-runtime-checks-arcane";
+@Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=thread ./test-no-runtime-checks test-no-runtime-checks-arcane-thread";
+@Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential ./test-no-runtime-checks test-no-runtime-checks-arcane-sequential";
+
+@CleanFiles {"test-arcane", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
 @CleanDirectories {"include", "src"};
