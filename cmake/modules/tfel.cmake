@@ -620,8 +620,7 @@ endif()
 # architectures given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of
 # the `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
 # cmake (for instance `90`, or `gfx90a` on the AMD platform): by default,
-# the architectures that Arccore gives with HIP, and `native` (the GPU of
-# the machine) with CUDA, for which Arccore gives none.
+# the architectures used to build Arccore.
 
 # value of a variable of the configuration file of Arccore, which is not
 # included (see above). The value is empty if the variable is not defined.
@@ -796,15 +795,14 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     message(STATUS "TFEL_ARCANE_SYCL_FLAGS: ${TFEL_ARCANE_SYCL_FLAGS}")
   endif()
   if(NOT TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
-    # With HIP, Arccore gives the architectures it is built for as the
-    # default ones of the codes built on it. With CUDA, it gives none.
-    set(_arcane_gpu_architectures "native")
-    if(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
-      tfel_get_arccore_configuration_variable(_arccore_hip_architectures
-        ARCCORE_DEFAULT_HIP_ARCHITECTURES)
-      if(_arccore_hip_architectures)
-        set(_arcane_gpu_architectures "${_arccore_hip_architectures}")
-      endif()
+    # Arccore gives the architectures it is built for as the default ones
+    # of the codes built on it (`ARCCORE_DEFAULT_CUDA_ARCHITECTURES` or
+    # `ARCCORE_DEFAULT_HIP_ARCHITECTURES`). If it gives none, the default is
+    # the GPU of the machine.
+    tfel_get_arccore_configuration_variable(_arcane_gpu_architectures
+      ARCCORE_DEFAULT_${TFEL_ARCCORE_ACCELERATOR}_ARCHITECTURES)
+    if(NOT _arcane_gpu_architectures)
+      set(_arcane_gpu_architectures "native")
     endif()
     set(TFEL_ARCANE_GPU_ARCHITECTURES "${_arcane_gpu_architectures}" CACHE
         STRING
