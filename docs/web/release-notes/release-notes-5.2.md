@@ -2041,6 +2041,17 @@ the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
 
+## Issue 1517: [mfront] generic-parallel: no backend for the codes built on Arcane
+
+The `arcane` backend of the `generic-parallel` interface for material
+properties evaluates a material property on a queue of Arccore, the core
+component of the Arcane framework, given by the calling code: a `CUDA`,
+`HIP` or `SYCL` queue, as Arccore is built, or a `Thread` or `Sequential`
+queue on the host. The `arcane` configuration follows the accelerator
+mode of Arccore.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1517>.
+
 ## Issue 1502: [mfront] data races on the files generated for external mfront files in parallel builds
 
 The files generated for an external mfront file (used through the
