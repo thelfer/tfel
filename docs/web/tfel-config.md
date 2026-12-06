@@ -166,5 +166,5 @@ installation of Kokkos found by `cmake` (`kokkos` configuration):
   directories, flags of `OpenMP` if Kokkos is built with `OpenMP`, and
   the `C++` compiler of `TFEL` as host compiler of `nvcc_wrapper`.
 - `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos: `kokkoscore` library
-  and its directory, and shared `CUDA` runtime if Kokkos is built with
-  `CUDA`.
+  and its directory, shared `CUDA` runtime if Kokkos is built with `CUDA`,
+  and libraries of the `HIP` runtime if Kokkos is built with `HIP`.
