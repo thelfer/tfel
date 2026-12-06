@@ -1285,13 +1285,19 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   set(_kokkos_compiler "${Kokkos_CXX_COMPILER}")
   set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER}")
   if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
-    if(NOT Kokkos_NVCC_WRAPPER)
-      get_filename_component(Kokkos_NVCC_WRAPPER
-        "${Kokkos_DIR}/../../../bin/nvcc_wrapper" ABSOLUTE)
-    endif()
+    # Kokkos installs its configuration files in a subdirectory of its
+    # library directory, which has one or two levels (`lib`, `lib64` or
+    # `lib/<architecture>`)
+    foreach(_prefix "${Kokkos_DIR}/../../.." "${Kokkos_DIR}/../../../..")
+      if((NOT Kokkos_NVCC_WRAPPER) AND (EXISTS "${_prefix}/bin/nvcc_wrapper"))
+        get_filename_component(Kokkos_NVCC_WRAPPER
+          "${_prefix}/bin/nvcc_wrapper" ABSOLUTE)
+      endif()
+    endforeach()
     if(NOT EXISTS "${Kokkos_NVCC_WRAPPER}")
       message(FATAL_ERROR "the 'nvcc_wrapper' compiler of Kokkos is not "
-              "found ('${Kokkos_NVCC_WRAPPER}'): its path can be given by "
+              "found (Kokkos_NVCC_WRAPPER='${Kokkos_NVCC_WRAPPER}', "
+              "Kokkos_DIR='${Kokkos_DIR}'): its path can be given by "
               "'Kokkos_NVCC_WRAPPER'")
     endif()
     set(_kokkos_compiler "${Kokkos_NVCC_WRAPPER}")
