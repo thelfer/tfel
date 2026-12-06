@@ -15,7 +15,7 @@
 // comparison with the `generic` interface (see compare.cxx)
 @Command "sh ../build-libraries.sh @mfront@ config-kokkos-host.json";
 @Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
-@Command "sh ../compare-all.sh ./compare kokkos";
+@Command "sh ../compare-all.sh ./compare kokkos --tolerance=1e-13";
 
 // compilation with the runtime checks disabled
 @Command "sh ../build-no-runtime-checks.sh @mfront@ config-kokkos-host.json";
