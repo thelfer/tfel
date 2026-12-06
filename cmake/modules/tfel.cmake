@@ -1137,12 +1137,28 @@ function(tfel_get_compiler_variables prefix compiler openmp)
   endforeach()
 endfunction()
 
+# arguments of a command line, in the variable `variable`: an argument
+# holding a blank is quoted, so that the shell reads it as one argument
+function(tfel_join_command_line_arguments variable)
+  set(_arguments)
+  foreach(_argument IN LISTS ARGN)
+    if(_argument MATCHES "[ \t]")
+      set(_argument "'${_argument}'")
+    endif()
+    list(APPEND _arguments "${_argument}")
+  endforeach()
+  list(JOIN _arguments " " _command_line)
+  set(${variable} "${_command_line}" PARENT_SCOPE)
+endfunction()
+
 # values of properties of imported targets for a C++ code, in the variable
 # given: the values given for the C++ language, alone or among other
-# languages, are kept, without the `SHELL:` prefix of the options. The
-# values given by other generator expressions, which depend on the target
-# using them or on its configuration, are removed, as are the libraries
-# linked for the link only (`$<LINK_ONLY:...>`).
+# languages, are kept. The values given by other generator expressions,
+# which depend on the target using them or on its configuration, are
+# removed, as are the libraries linked for the link only
+# (`$<LINK_ONLY:...>`). Each value is then one argument of a command line:
+# an option given with the `SHELL:` prefix, which holds several arguments,
+# is split as the shell does.
 function(tfel_evaluate_generator_expressions variable)
   set(_values "${${variable}}")
   # a generator expression may hold several values separated by semicolons
@@ -1155,9 +1171,14 @@ function(tfel_evaluate_generator_expressions variable)
     set(_previous_values "${_values}")
     string(REGEX REPLACE "\\$<[^<>]*>" "" _values "${_values}")
   endwhile()
-  string(REGEX REPLACE "(^|;)SHELL:" "\\1" _values "${_values}")
-  list(REMOVE_ITEM _values "")
-  set(${variable} "${_values}" PARENT_SCOPE)
+  set(_arguments)
+  foreach(_value IN LISTS _values)
+    if(_value MATCHES "^SHELL:(.*)$")
+      separate_arguments(_value UNIX_COMMAND "${CMAKE_MATCH_1}")
+    endif()
+    list(APPEND _arguments ${_value})
+  endforeach()
+  set(${variable} "${_arguments}" PARENT_SCOPE)
 endfunction()
 
 # usage requirements of an imported target, as `cmake` gives them to a C++
@@ -1434,8 +1455,9 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   list(APPEND _kokkos_linker_flags
        "-L${_kokkos_library_directory}" "-Wl,-rpath,${_kokkos_library_directory}"
        "-lkokkoscore")
-  list(JOIN _kokkos_flags " " TFEL_KOKKOS_CXX_FLAGS)
-  list(JOIN _kokkos_linker_flags " " TFEL_KOKKOS_LINKER_FLAGS)
+  tfel_join_command_line_arguments(TFEL_KOKKOS_CXX_FLAGS ${_kokkos_flags})
+  tfel_join_command_line_arguments(TFEL_KOKKOS_LINKER_FLAGS
+                                   ${_kokkos_linker_flags})
   add_tfel_substitution(TFEL_KOKKOS_CXX_COMPILER "${_kokkos_compiler}")
   add_tfel_substitution(TFEL_KOKKOS_CXX_FLAGS "${TFEL_KOKKOS_CXX_FLAGS}")
   add_tfel_substitution(TFEL_KOKKOS_LINKER_FLAGS "${TFEL_KOKKOS_LINKER_FLAGS}")
