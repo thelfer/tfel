@@ -872,11 +872,9 @@ sanitizers.
   configuration with `CUDA` and `HIP` (`native` by default).
 - `TFEL_ARCANE_SYCL_COMPILER`: `SYCL` compiler of the `arcane`
   configuration with `SYCL` (`acpp` or `icpx`; by default, the one that
-  built Arccore if Arccore gives it, otherwise the one found by
-  `find_program`).
+  built Arccore).
 - `TFEL_ARCANE_SYCL_FLAGS`: flags of the `SYCL` sources of the `arcane`
-  configuration with `SYCL` (by default, the ones of Arccore if Arccore
-  gives them).
+  configuration with `SYCL` (by default, the ones of Arccore).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 
@@ -913,7 +911,7 @@ The following configurations are supported for parallel computations:
   on the GPU.
 - `arcane`: configuration associated with the accelerator API of
   Arccore, the core component of the Arcane framework, built with `CUDA`,
-  `HIP` or `SYCL` (Arcane 4.2.4.0 or later).
+  `HIP` or `SYCL` (Arcane 4.2.5.0 or later).
 
 ## Add a `build-tests` target
 
@@ -2059,7 +2057,7 @@ component of the Arcane framework, given by the calling code: a `CUDA`,
 queue on the host. The `arcane` configuration follows the build of
 Arccore: its accelerator mode, the `CUDA` compiler that built it
 (`clang++` or `nvcc`), its `HIP` platform, and its `SYCL` compiler and
-the flags of its `SYCL` sources when Arccore gives them.
+the flags of its `SYCL` sources. Arcane 4.2.5.0 or later is required.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1517>.
 

@@ -134,10 +134,9 @@ its accelerator mode (`arcane` configuration):
   given by the `TFEL_ARCANE_CUDA_COMPILER` variable of `cmake`, if
   Arccore is built with `CUDA`,
   `hipcc` (`TFEL_HIPCC_COMPILER`) if it is built with `HIP`, and the
-  `SYCL` compiler that built Arccore, or the one given by the
-  `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`, if it is built with
-  `SYCL` (`acpp` or `icpx` found by `find_program` if Arccore does not
-  give its `SYCL` compiler).
+  `SYCL` compiler that built Arccore (`acpp` or `icpx`), or the one
+  given by the `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`, if it is
+  built with `SYCL`.
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language of the `C++`
   sources with `CUDA` and `HIP` (`-x cuda` or `-x hip`), GPU
   architectures given by the `TFEL_ARCANE_GPU_ARCHITECTURES` variable of

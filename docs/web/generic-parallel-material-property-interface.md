@@ -791,19 +791,13 @@ the accelerator API of Arccore (`RUNCOMMAND_LOOP1`) on the queue of the
 calling code, so that the material property is evaluated on the device
 and in the memory already used by this code.
 
-The `Arcane` backend requires Arcane 4.2.4.0 or later, for
-`RunQueue::deviceId()` and the atomic operations of the accelerators on
-`unsigned long long`. With `HIP`, Arccore must also include the PR
-[#2871](https://github.com/arcaneframework/framework/pull/2871) of
-Arcane, merged after this version, and, on the NVIDIA platform, the PR
-[#2869](https://github.com/arcaneframework/framework/pull/2869). Arccore
-must be built as shared libraries, with `CUDA`, `HIP` or `SYCL`. The
-backend has been tested with Arcane 4.2.4.0 (with the PR #2871 for
-`HIP`) built with `CUDA` (`clang++` 20 and `CUDA` 12.9), `HIP` on the
-AMD platform (`hipcc` of ROCm 10.1) and `SYCL` (AdaptiveCpp 25.10), and
-with the main branch of Arcane built with `CUDA` (`nvcc` of `CUDA` 12.9)
-and with `HIP` on the NVIDIA platform (`hipcc` of `HIP` 7.2 calling
-`nvcc` of `CUDA` 12.9).
+The `Arcane` backend requires Arcane 4.2.5.0 or later, which provides
+Arccore 2.8.1. Arccore must be built as shared libraries, with `CUDA`,
+`HIP` or `SYCL`. The backend has been tested with Arccore built with
+`CUDA` (`clang++` 20 and `nvcc`, with `CUDA` 12.9), with `HIP` on the AMD
+platform (`hipcc` of ROCm 10.1) and on the NVIDIA platform (`hipcc` of
+`HIP` 7.2 calling `nvcc` of `CUDA` 12.9), and with `SYCL` (AdaptiveCpp
+25.10).
 
 ### Example of usage
 
@@ -973,7 +967,5 @@ compiled for the GPU architectures given by
 `TFEL_ARCANE_GPU_ARCHITECTURES` (`native` by default, for instance
 `sm_90` or `gfx90a` on a machine without GPU). With `SYCL`, the compiler
 (`acpp` or `icpx`) and the flags of the `SYCL` sources are the ones of
-Arccore, if the `cmake` configuration file of Arccore gives them (they
-are added by the PR #2874 of Arcane): otherwise, `acpp` or `icpx` is
-searched by `find_program` and no flag is added. Others may be given by
-`TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.
+Arccore, read in the `cmake` configuration file of Arccore: others may
+be given by `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.
