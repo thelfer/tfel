@@ -302,6 +302,10 @@ add_test(NAME generic-IntegrationDriversTest
 set_property(TEST generic-IntegrationDriversTest
   PROPERTY ENVIRONMENT
   MFrontGenericIntegrationDriversBehavioursBuildPath=$<TARGET_FILE:MFrontGenericIntegrationDriversBehaviours>)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST generic-IntegrationDriversTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 
 add_executable(generic-CompatibilityModeTest EXCLUDE_FROM_ALL
   CompatibilityModeTest.cxx)
@@ -314,6 +318,10 @@ add_test(NAME generic-CompatibilityModeTest
 set_property(TEST generic-CompatibilityModeTest
   PROPERTY ENVIRONMENT
   MFrontGenericBehavioursBuildPath=$<TARGET_FILE:MFrontGenericBehaviours>)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST generic-CompatibilityModeTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 
 if(WIN32)
   if(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
