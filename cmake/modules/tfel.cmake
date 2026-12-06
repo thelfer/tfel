@@ -1130,12 +1130,30 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   # generated libraries share the same instance of Kokkos. The
   # `separable_compilation` component prevents Kokkos from redirecting the
   # compilation of TFEL to its compiler.
-  find_package(Kokkos 5.0 REQUIRED COMPONENTS separable_compilation)
+  find_package(Kokkos REQUIRED COMPONENTS separable_compilation)
+  # the version is checked here: given to `find_package`, it would let
+  # `cmake` silently select another installation of Kokkos
+  if(Kokkos_VERSION VERSION_LESS "5.0")
+    message(FATAL_ERROR "the 'kokkos' configuration requires Kokkos 5.0 or "
+            "later (Kokkos ${Kokkos_VERSION} found in '${Kokkos_DIR}')")
+  endif()
   get_target_property(_kokkos_library_type Kokkos::kokkoscore TYPE)
   if(NOT _kokkos_library_type STREQUAL "SHARED_LIBRARY")
     message(FATAL_ERROR "the 'kokkos' configuration requires Kokkos built "
             "as a shared library (BUILD_SHARED_LIBS=ON)")
   endif()
+  # The supported builds of Kokkos are the ones of Kokkos 5.3: the backends
+  # and the options that Kokkos has removed between its versions 5.0 and
+  # 5.3 are refused, whatever the version of Kokkos. Its OpenACC and
+  # NextSilicon backends are also refused (see
+  # `MFront/GenericParallel/Kokkos.hxx`).
+  foreach(_feature OPENMPTARGET IMPL_VIEW_LEGACY DEPRECATED_CODE_4 OPENACC
+          NEXTSILICON)
+    if(Kokkos_ENABLE_${_feature})
+      message(FATAL_ERROR "the 'kokkos' configuration does not support Kokkos "
+              "built with Kokkos_ENABLE_${_feature}=ON")
+    endif()
+  endforeach()
   get_target_property(_kokkos_compile_options Kokkos::kokkoscore
                       INTERFACE_COMPILE_OPTIONS)
   get_target_property(_kokkos_link_options Kokkos::kokkoscore
