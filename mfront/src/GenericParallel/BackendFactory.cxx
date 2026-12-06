@@ -16,6 +16,7 @@
 #include "TFEL/Raise.hxx"
 #include "MFront/GenericParallel/ArcaneBackend.hxx"
 #include "MFront/GenericParallel/GPUBackend.hxx"
+#include "MFront/GenericParallel/KokkosBackend.hxx"
 #include "MFront/GenericParallel/ParallelSTLBackend.hxx"
 #include "MFront/GenericParallel/SYCLBackend.hxx"
 #include "MFront/GenericParallel/BackendFactory.hxx"
@@ -36,6 +37,9 @@ namespace mfront::generic_parallel {
     });
     this->add("hip", [](const DataMap& opts) {
       return std::make_unique<HIPBackend>(opts);
+    });
+    this->add("kokkos", [](const DataMap& opts) {
+      return std::make_unique<KokkosBackend>(opts);
     });
     this->add("stlpar", [](const DataMap& opts) {
       return std::make_unique<ParallelSTLBackend>(opts);
