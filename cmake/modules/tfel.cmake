@@ -573,7 +573,8 @@ set(_tfel-generic-parallel_supported_configurations
     "sycl-default-icpx"
     "sycl-default-acpp"
     "sycl-gpu-acpp"
-    "arcane")
+    "arcane"
+    "kokkos")
 
 foreach(conf ${generic-parallel-configurations})
   if(NOT "${conf}" IN_LIST _tfel-generic-parallel_supported_configurations)
@@ -1095,4 +1096,84 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   add_tfel_substitution(TFEL_ARCANE_LINKER_FLAGS "${TFEL_ARCANE_LINKER_FLAGS}")
   message(STATUS "Arcane flags: ${TFEL_ARCANE_CXX_FLAGS}")
   message(STATUS "Arcane linker flags: ${TFEL_ARCANE_LINKER_FLAGS}")
+endif()
+
+if(_tfel-enable-generic-parallel-kokkos-configuration)
+  # the generated sources are C++ sources, as the ones of the `arcane`
+  # backend. They are compiled with the compiler and the flags used to
+  # build Kokkos, read in its imported target, and the libraries linked
+  # with Kokkos, which must be a shared library: the calling code and the
+  # generated libraries share the same instance of Kokkos. The
+  # `separable_compilation` component prevents Kokkos from redirecting the
+  # compilation of TFEL to its compiler.
+  find_package(Kokkos 5.0 REQUIRED COMPONENTS separable_compilation)
+  get_target_property(_kokkos_library_type Kokkos::kokkoscore TYPE)
+  if(NOT _kokkos_library_type STREQUAL "SHARED_LIBRARY")
+    message(FATAL_ERROR "the 'kokkos' configuration requires Kokkos built "
+            "as a shared library (BUILD_SHARED_LIBS=ON)")
+  endif()
+  get_target_property(_kokkos_compile_options Kokkos::kokkoscore
+                      INTERFACE_COMPILE_OPTIONS)
+  get_target_property(_kokkos_link_options Kokkos::kokkoscore
+                      INTERFACE_LINK_OPTIONS)
+  get_target_property(_kokkos_include_directories Kokkos::kokkoscore
+                      INTERFACE_INCLUDE_DIRECTORIES)
+  get_target_property(_kokkos_library Kokkos::kokkoscore LOCATION)
+  # the options are given by generator expressions selecting the C++
+  # language, which may contain several options separated by semicolons
+  string(REGEX REPLACE "\\$<\\$<COMPILE_LANGUAGE:CXX>:([^>]*)>" "\\1"
+         _kokkos_flags "${_kokkos_compile_options}")
+  string(REGEX REPLACE "\\$<\\$<LINK_LANGUAGE:CXX>:([^>]*)>" "\\1"
+         _kokkos_linker_flags "${_kokkos_link_options}")
+  list(REMOVE_ITEM _kokkos_flags "" "_kokkos_compile_options-NOTFOUND")
+  list(REMOVE_ITEM _kokkos_linker_flags "" "_kokkos_link_options-NOTFOUND")
+  foreach(_directory IN LISTS _kokkos_include_directories)
+    list(APPEND _kokkos_flags "-I${_directory}")
+  endforeach()
+  if(Kokkos_ENABLE_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+    list(APPEND _kokkos_flags ${OpenMP_CXX_FLAGS})
+    list(APPEND _kokkos_linker_flags ${OpenMP_CXX_FLAGS})
+  endif()
+  if(Kokkos_CXX_COMPILER MATCHES "nvcc_wrapper$")
+    # same host compiler as TFEL
+    list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+    list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+  endif()
+  if(Kokkos_ENABLE_CUDA)
+    # Kokkos uses the shared CUDA runtime: the generated libraries and the
+    # calling code must use the same one
+    list(APPEND _kokkos_linker_flags "-cudart" "shared"
+         "-L${CUDAToolkit_LIBRARY_DIR}" "-Wl,-rpath,${CUDAToolkit_LIBRARY_DIR}")
+  endif()
+  if(Kokkos_ENABLE_HIP AND TARGET Kokkos::ROCM)
+    # libraries of the HIP runtime, given by the imported target of Kokkos.
+    # They are given by their names: with the `-xhip` flag, the compiler
+    # would read a library given by its path as a source
+    get_target_property(_kokkos_hip_libraries Kokkos::ROCM
+                        INTERFACE_LINK_LIBRARIES)
+    foreach(_library IN LISTS _kokkos_hip_libraries)
+      get_filename_component(_library_directory "${_library}" DIRECTORY)
+      get_filename_component(_library_name "${_library}" NAME_WE)
+      string(REGEX REPLACE "^lib" "" _library_name "${_library_name}")
+      if(NOT "-L${_library_directory}" IN_LIST _kokkos_linker_flags)
+        list(APPEND _kokkos_linker_flags "-L${_library_directory}"
+             "-Wl,-rpath,${_library_directory}")
+      endif()
+      list(APPEND _kokkos_linker_flags "-l${_library_name}")
+    endforeach()
+  endif()
+  list(APPEND _kokkos_flags "-fPIC")
+  get_filename_component(_kokkos_library_directory "${_kokkos_library}" DIRECTORY)
+  list(APPEND _kokkos_linker_flags
+       "-L${_kokkos_library_directory}" "-Wl,-rpath,${_kokkos_library_directory}"
+       "-lkokkoscore")
+  list(JOIN _kokkos_flags " " TFEL_KOKKOS_CXX_FLAGS)
+  list(JOIN _kokkos_linker_flags " " TFEL_KOKKOS_LINKER_FLAGS)
+  add_tfel_substitution(TFEL_KOKKOS_CXX_COMPILER "${Kokkos_CXX_COMPILER}")
+  add_tfel_substitution(TFEL_KOKKOS_CXX_FLAGS "${TFEL_KOKKOS_CXX_FLAGS}")
+  add_tfel_substitution(TFEL_KOKKOS_LINKER_FLAGS "${TFEL_KOKKOS_LINKER_FLAGS}")
+  message(STATUS "Kokkos compiler: ${Kokkos_CXX_COMPILER}")
+  message(STATUS "Kokkos flags: ${TFEL_KOKKOS_CXX_FLAGS}")
+  message(STATUS "Kokkos linker flags: ${TFEL_KOKKOS_LINKER_FLAGS}")
 endif()
