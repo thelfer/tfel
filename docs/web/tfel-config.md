@@ -133,7 +133,8 @@ its accelerator mode (`arcane` configuration):
   `CUDA` compiler that built Arccore (`clang++` or `nvcc`), or the one
   given by the `TFEL_ARCANE_CUDA_COMPILER` variable of `cmake`, if
   Arccore is built with `CUDA`,
-  `hipcc` (`TFEL_HIPCC_COMPILER`) if it is built with `HIP`, and the
+  `hipcc` of the installation of `HIP` used to build Arccore, or the
+  one given by `TFEL_HIPCC_COMPILER`, if it is built with `HIP`, and the
   `SYCL` compiler that built Arccore (`acpp` or `icpx`), or the one
   given by the `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`, if it is
   built with `SYCL`.

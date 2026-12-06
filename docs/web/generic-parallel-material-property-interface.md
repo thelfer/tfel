@@ -958,11 +958,13 @@ configuration file of Arccore: another one may be given by
 `cuda-clang` configuration is used (`TFEL_CLANG_CUDA_PATH`). With `nvcc`,
 the `CUDA` toolkit found by `cmake` shall be the one of this compiler.
 With `HIP`,
-`hipcc` and the flags of `hipcc` are the ones of the `hip-hipcc`
-configuration, and the `HIP` package must be found by `cmake`. The `HIP`
-platform is the one of Arccore, read in the `cmake` configuration file of
-Arccore: `HIP_PLATFORM` need not be defined, and another value is an
-error. With `CUDA` and `HIP`, the code is
+the flags of `hipcc` are the ones of the `hip-hipcc` configuration. The
+`HIP` platform is the one of Arccore, read in the `cmake` configuration
+file of Arccore: `HIP_PLATFORM` need not be defined, and another value is
+an error. `hipcc` and the `HIP` package are by default the ones of the
+installation of `HIP` used to build Arccore, read in the same file:
+others may be given by `TFEL_HIPCC_COMPILER` and `CMAKE_PREFIX_PATH`.
+With `CUDA` and `HIP`, the code is
 compiled for the GPU architectures given by
 `TFEL_ARCANE_GPU_ARCHITECTURES` (`native` by default, for instance
 `sm_90` or `gfx90a` on a machine without GPU). With `SYCL`, the compiler
