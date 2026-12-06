@@ -18,6 +18,7 @@
 
 #include <string>
 #include <cstddef>
+#include <utility>
 #include <type_traits>
 #include <Kokkos_Core.hpp>
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP)
@@ -42,24 +43,101 @@ namespace mfront::generic_parallel::kokkos {
 #endif
 
   /*!
+   * \brief true if an execution space is `Kokkos::SYCL`, whose kernels run
+   * on the device of a queue
+   * \tparam ExecutionSpace: execution space
+   */
+  template <typename ExecutionSpace>
+  inline constexpr bool is_sycl_execution_space =
+#if defined(KOKKOS_ENABLE_SYCL)
+      std::is_same_v<ExecutionSpace, Kokkos::SYCL>;
+#else
+      false;
+#endif
+
+  /*!
+   * \brief true if the kernels of an execution space run on a device whose
+   * statistics are held by a block (see `StatisticsBlock`): `Kokkos::Cuda`,
+   * `Kokkos::HIP` or `Kokkos::SYCL`
+   * \tparam ExecutionSpace: execution space
+   */
+  template <typename ExecutionSpace>
+  inline constexpr bool is_device_execution_space =
+      is_gpu_execution_space<ExecutionSpace> ||
+      is_sycl_execution_space<ExecutionSpace>;
+
+  /*!
    * \return the device of an instance of an execution space. The instances
-   * of the CUDA and HIP execution spaces may be on different devices. The
-   * other execution spaces have a single device.
+   * of the CUDA and HIP execution spaces may be on different devices, and
+   * the ones of the SYCL execution space on different devices and contexts:
+   * the device of an instance of the SYCL execution space is identified by
+   * the device and the context of its queue. The other execution spaces
+   * have a single device.
    * \param[in] s: instance of the execution space
    */
   template <typename ExecutionSpace>
-  int getDevice(const ExecutionSpace& s) {
+  auto getDevice(const ExecutionSpace& s) {
     if constexpr (is_gpu_execution_space<ExecutionSpace>) {
 #if defined(KOKKOS_ENABLE_CUDA)
       return s.cuda_device();
 #elif defined(KOKKOS_ENABLE_HIP)
       return s.hip_device();
 #endif
+    } else if constexpr (is_sycl_execution_space<ExecutionSpace>) {
+#if defined(KOKKOS_ENABLE_SYCL)
+      const auto& q = s.sycl_queue();
+      return std::pair{q.get_device(), q.get_context()};
+#endif
     } else {
       static_cast<void>(s);
       return 0;
     }
   }  // end of getDevice
+
+  /*!
+   * \return true if the device of an instance of an execution space
+   * accesses the pinned memory of the host
+   * (`Kokkos::SharedHostPinnedSpace`), which the CUDA and HIP devices do. A
+   * SYCL device may not support the host allocations of the unified shared
+   * memory.
+   * \param[in] s: instance of the execution space
+   */
+  template <typename ExecutionSpace>
+  bool accessesHostPinnedMemory(const ExecutionSpace& s) {
+    if constexpr (is_sycl_execution_space<ExecutionSpace>) {
+#if defined(KOKKOS_ENABLE_SYCL)
+      return s.sycl_queue().get_device().has(
+          ::sycl::aspect::usm_host_allocations);
+#endif
+    } else {
+      static_cast<void>(s);
+      return true;
+    }
+  }  // end of accessesHostPinnedMemory
+
+  /*!
+   * \return a memory space of Kokkos for the objects used by an instance
+   * of an execution space. The allocations of SYCL belong to the context of
+   * a queue: the memory spaces of SYCL are the ones of the queue of the
+   * instance.
+   * \tparam MemorySpace: memory space
+   * \param[in] s: instance of the execution space
+   */
+  template <typename MemorySpace, typename ExecutionSpace>
+  MemorySpace getMemorySpace(const ExecutionSpace& s) {
+#if defined(KOKKOS_ENABLE_SYCL)
+    if constexpr (is_sycl_execution_space<ExecutionSpace> &&
+                  std::is_constructible_v<MemorySpace, ::sycl::queue>) {
+      return MemorySpace{s.sycl_queue()};
+    } else {
+      static_cast<void>(s);
+      return MemorySpace{};
+    }
+#else
+    static_cast<void>(s);
+    return MemorySpace{};
+#endif
+  }  // end of getMemorySpace
 
   /*!
    * \return an object allocated in a memory space of Kokkos, on the device
@@ -74,7 +152,7 @@ namespace mfront::generic_parallel::kokkos {
     static_assert(std::is_trivially_copyable_v<T>,
                   "the allocated objects must be trivially copyable");
     try {
-      return static_cast<T*>(MemorySpace{}.allocate(
+      return static_cast<T*>(getMemorySpace<MemorySpace>(s).allocate(
           s, "mfront::generic_parallel::kokkos::allocate", sizeof(T)));
     } catch (...) {
     }
@@ -85,14 +163,15 @@ namespace mfront::generic_parallel::kokkos {
    * \brief free an object allocated by `allocate`
    * \tparam MemorySpace: memory space in which the object was allocated
    * \tparam T: type of the object
+   * \param[in] s: instance of the execution space
    * \param[in] p: object
    */
-  template <typename MemorySpace, typename T>
-  void deallocate(T* const p) noexcept {
+  template <typename MemorySpace, typename ExecutionSpace, typename T>
+  void deallocate(const ExecutionSpace& s, T* const p) noexcept {
     try {
       // the memory spaces of Kokkos take the size of the block to free it
-      MemorySpace{}.deallocate("mfront::generic_parallel::kokkos::allocate", p,
-                               sizeof(T));
+      getMemorySpace<MemorySpace>(s).deallocate(
+          "mfront::generic_parallel::kokkos::allocate", p, sizeof(T));
     } catch (...) {
     }
   }  // end of deallocate

@@ -15,6 +15,7 @@
 #define LIB_MFRONT_GENERICPARALLEL_KOKKOS_HXX
 
 #include <new>
+#include <utility>
 #include <Kokkos_Core.hpp>
 
 // The supported builds of Kokkos are the ones of Kokkos 5.3. Kokkos 4 is
@@ -117,17 +118,19 @@ namespace mfront::generic_parallel::kokkos {
     };
 
     /*!
-     * \return a block of statistics (see `StatisticsBlock`), allocated in
-     * the pinned memory of the host (`Kokkos::SharedHostPinnedSpace`), the
-     * statistics being allocated in the memory space of the execution space,
-     * on the device of the given instance, or a null pointer if an
-     * allocation failed
+     * \return a block of statistics (see `StatisticsBlock`), the statistics
+     * being allocated in the memory space of the execution space, on the
+     * device of the given instance, or a null pointer if an allocation
+     * failed
      * \tparam Statistics: statistics updated by the devices
      * \param[in] space: instance of the execution space
+     * \param[in] shared: if true, the block is allocated in the pinned
+     * memory of the host (`Kokkos::SharedHostPinnedSpace`), which the device
+     * accesses
      */
     template <typename Statistics, typename ExecutionSpace>
     StatisticsBlock<Statistics>* allocateStatisticsBlock(
-        const ExecutionSpace& space) noexcept {
+        const ExecutionSpace& space, const bool shared) noexcept {
       using Block = StatisticsBlock<Statistics>;
       using MemorySpace = typename ExecutionSpace::memory_space;
       auto* const device =
@@ -135,9 +138,11 @@ namespace mfront::generic_parallel::kokkos {
       if (device == nullptr) {
         return nullptr;
       }
-      auto* const block = allocate<Block, Kokkos::SharedHostPinnedSpace>(space);
+      auto* const block =
+          shared ? allocate<Block, Kokkos::SharedHostPinnedSpace>(space)
+                 : allocate<Block, Kokkos::HostSpace>(space);
       if (block == nullptr) {
-        deallocate<MemorySpace>(device);
+        deallocate<MemorySpace>(space, device);
         return nullptr;
       }
       return ::new (block) Block{
@@ -146,12 +151,13 @@ namespace mfront::generic_parallel::kokkos {
 
     /*!
      * \return the pool of blocks holding the statistics of the synchronous
-     * computations of a function of the generated library on the GPUs (see
-     * `StatisticsBlock`). The blocks are identified by the device of the
-     * instance of the execution space.
+     * computations of a function of the generated library on the devices
+     * (see `StatisticsBlock`). The blocks are identified by the device of
+     * the instance of the execution space (see `getDevice`).
      * \tparam Statistics: statistics updated by the devices
      * \tparam PointFunction: function applied at the points, which is
      * specific to a generated function
+     * \tparam ExecutionSpace: execution space
      *
      * As for the `cuda` and `hip` backends, each generated function, and
      * thus each generated library, has its own pool: a pool shared by
@@ -159,9 +165,12 @@ namespace mfront::generic_parallel::kokkos {
      * the library which initialized it is unloaded, even if another library
      * still uses it.
      */
-    template <typename Statistics, typename PointFunction>
+    template <typename Statistics,
+              typename PointFunction,
+              typename ExecutionSpace>
     auto& getStatisticsBlocks() noexcept {
-      using Pool = StatusBlockPool<StatisticsBlock<Statistics>, int>;
+      using Device = decltype(getDevice(std::declval<const ExecutionSpace&>()));
+      using Pool = StatusBlockPool<StatisticsBlock<Statistics>, Device>;
       static auto pool = Pool{};
       return pool;
     }  // end of getStatisticsBlocks
@@ -180,14 +189,17 @@ namespace mfront::generic_parallel::kokkos {
    * if the execution space accesses the memory of the host, and otherwise by
    * a block of a pool, the statistics being in the memory of the device of
    * the instance of the execution space (see `StatisticsBlock`), as by the
-   * GPU backends: a call without event performs neither copy nor additional
-   * synchronization. A synchronous computation waits for the completion of
-   * the kernels of the instance of the execution space. The device of an
-   * instance of a CUDA or HIP execution space is made the current device of
-   * the calling thread, as Kokkos does.
+   * GPU and SYCL backends: a call without event performs neither copy nor
+   * additional synchronization. As for the SYCL backend, a SYCL device
+   * which can't access the pinned memory of the host can't signal events:
+   * the statistics are then reset and copied back at each call. A
+   * synchronous computation waits for the completion of the kernels of the
+   * instance of the execution space. The device of an instance of a CUDA or
+   * HIP execution space is made the current device of the calling thread,
+   * as Kokkos does.
    *
    * \tparam ExecutionSpace: execution space, which accesses the memory of
-   * the host, or is `Kokkos::Cuda` or `Kokkos::HIP`
+   * the host, or is `Kokkos::Cuda`, `Kokkos::HIP` or `Kokkos::SYCL`
    * \tparam StatisticsHandler: handler of the statistics (see
    * `MFront/GenericParallel/Batch.hxx`)
    * \tparam PointFunction: function object taking the index of a point and
@@ -265,18 +277,23 @@ namespace mfront::generic_parallel::kokkos {
       space.fence();
       return h.report(s, statistics);
     } else {
-      static_assert(is_gpu_execution_space<ExecutionSpace>,
+      static_assert(is_device_execution_space<ExecutionSpace>,
                     "the kokkos backend supports the execution spaces which "
-                    "access the memory of the host, Kokkos::Cuda and "
-                    "Kokkos::HIP");
+                    "access the memory of the host, Kokkos::Cuda, "
+                    "Kokkos::HIP and Kokkos::SYCL");
       using MemorySpace = typename ExecutionSpace::memory_space;
       using Bytes = Kokkos::View<char*, MemorySpace, Kokkos::MemoryUnmanaged>;
       using HostBytes =
           Kokkos::View<char*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>;
+      // a device which can't access the pinned memory of the host can't
+      // signal events: the flag of the block is then left set
+      const auto shared = accessesHostPinnedMemory(space);
       const auto block =
-          internals::getStatisticsBlocks<Statistics, PointFunction>().acquire(
-              getDevice(space), [&space]() noexcept {
-                return internals::allocateStatisticsBlock<Statistics>(space);
+          internals::getStatisticsBlocks<Statistics, PointFunction,
+                                         ExecutionSpace>()
+              .acquire(getDevice(space), [&space, shared]() noexcept {
+                return internals::allocateStatisticsBlock<Statistics>(space,
+                                                                      shared);
               });
       auto* const b = block.get();
       if (b == nullptr) {
@@ -292,10 +309,11 @@ namespace mfront::generic_parallel::kokkos {
             HostBytes(reinterpret_cast<char*>(&neutral), sizeof(neutral)));
       }
       b->neutral = false;
-      b->events = 0;
+      b->events = shared ? 0 : 1;
       Kokkos::parallel_for(label, range,
                            Kernel{f, &(b->device->statistics),
-                                  &(b->device->signalled), &(b->events), rdt0});
+                                  &(b->device->signalled),
+                                  shared ? &(b->events) : nullptr, rdt0});
       space.fence();
       if (b->events == 0) {
         b->neutral = true;
