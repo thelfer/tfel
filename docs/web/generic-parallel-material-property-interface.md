@@ -1114,3 +1114,7 @@ linker flags are read in its imported target.
   variable or, by default, of the `PATH`. As for any code built on
   Kokkos, it must be the one of the toolkit used to build Kokkos when the
   generated sources are compiled.
+- If Kokkos is built with `OpenMP`, the `OpenMP` flags are the ones of
+  the compiler of Kokkos, which may not be the compiler of `TFEL` (the
+  ones of the compiler of `TFEL` with `nvcc_wrapper`, which is given this
+  compiler as host compiler).
