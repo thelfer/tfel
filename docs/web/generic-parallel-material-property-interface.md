@@ -937,8 +937,8 @@ to 5.3.1 and with its development branch (December 2026):
 - built with `SYCL` (Kokkos 5.1.1, 5.2.2, 5.3.1 and the development
   branch) by `icpx` 2026.1, the kernels of `Kokkos::SYCL` running on the
   `OpenCL` device of the processor, and by the open-source `DPC++`
-  compiler, these kernels running on an NVIDIA GPU (Kokkos 5.0.2 is not
-  built with `SYCL` by these compilers),
+  compiler, these kernels running on an NVIDIA GPU or on an AMD GPU
+  (Kokkos 5.0.2 is not built with `SYCL` by these compilers),
 - built with `SYCL` by `icpx` 2026.1 for an Intel GPU (Kokkos 5.3.1,
   `Kokkos_ARCH_INTEL_GEN` and `Kokkos_ARCH_INTEL_PVC`): the generated
   sources and the tests are compiled and linked, ahead of time by the
@@ -951,7 +951,8 @@ to 5.3.1 and with its development branch (December 2026):
   `Kokkos_NVCC_WRAPPER`.
 
 `TFEL` was built by `g++` 14, and by `clang++` 20 with Kokkos 5.3.1
-built for the host only, with `CUDA` by `nvcc` and with `SYCL`.
+built for the host only, with `CUDA` by `nvcc`, with `HIP` and with
+`SYCL`.
 
 The execution spaces tested are `Kokkos::Cuda`, `Kokkos::HIP`,
 `Kokkos::SYCL`, `Kokkos::OpenMP`, `Kokkos::Threads`,
@@ -1180,9 +1181,12 @@ and of the libraries it links, for instance the `HIP` runtime, `HPX` or
 an external `mdspan`). The requirements which depend on the target using
 Kokkos or on its configuration are ignored. As `cmake` does, the include
 directories are given as system directories, and the implicit include
-directories of the compiler are not given. An option which holds a blank
-is quoted, so that the shell reads it as one argument (for instance the
-device that Kokkos gives to the offline compiler of Intel for its GPUs).
+directories of the compiler are not given. The libraries are linked by
+their paths: a library of the same name, for instance another library of
+Kokkos, is not found in the directory of another library. An option which
+holds a blank is quoted, so that the shell reads it as one argument (for
+instance the device that Kokkos gives to the offline compiler of Intel
+for its GPUs).
 The generated sources are compiled with the `C++` standard of `TFEL`,
 which may be lower than the one used to build Kokkos.
 
