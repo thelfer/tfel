@@ -1506,7 +1506,15 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   # Kokkos, is then not found in the directory of another library. The path
   # is given to the linker (`-Wl,` option): with the `-xhip` flag, the
   # compiler would read it as a source. As `cmake` does, the implicit link
-  # directories of the compiler are not added to the run path.
+  # directories of the compiler are not added to the run path. On macOS,
+  # neither is the library directory of TFEL: `mfront` adds it to the run
+  # path of the libraries it builds, which can't hold a directory twice.
+  set(_kokkos_skipped_run_path_directories
+      ${_kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES})
+  if(APPLE)
+    list(APPEND _kokkos_skipped_run_path_directories
+         "${CMAKE_INSTALL_PREFIX}/lib${LIB_SUFFIX}")
+  endif()
   foreach(_library IN LISTS _kokkos_library _kokkos_LINK_LIBRARIES)
     if(_library MATCHES "^-")
       list(APPEND _kokkos_linker_flags "${_library}")
@@ -1518,7 +1526,7 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
       set(_library_run_path "-Wl,-rpath,${_library_directory}")
       if((NOT _library_run_path IN_LIST _kokkos_linker_flags) AND
          (NOT _library_directory IN_LIST
-              _kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES))
+              _kokkos_skipped_run_path_directories))
         list(APPEND _kokkos_linker_flags "${_library_run_path}")
       endif()
       list(APPEND _kokkos_linker_flags "-Wl,${_library}")
