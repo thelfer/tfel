@@ -1106,12 +1106,16 @@ endif()
 # flags and the include directories and libraries of its OpenMP runtime
 # (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
 # given by the `FindOpenMP` module. The value of a variable is stored in the
-# variable `<prefix>_<variable>`.
+# variable `<prefix>_<variable>`. The OpenMP runtime of some compilers, as
+# the `clang++` compiler of Apple, is a library searched in the locations
+# given to `cmake` (`OpenMP_ROOT` and `CMAKE_PREFIX_PATH`), which are given
+# to this project.
 function(tfel_get_compiler_variables prefix compiler openmp)
   set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
   file(REMOVE_RECURSE "${_directory}")
   set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
       CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+  set(_locations)
   set(_project
       "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n")
   string(APPEND _project "project(tfel-compiler-variables CXX)\n")
@@ -1119,6 +1123,12 @@ function(tfel_get_compiler_variables prefix compiler openmp)
     list(APPEND _variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
          OpenMP_CXX_LIBRARIES)
     string(APPEND _project "find_package(OpenMP REQUIRED COMPONENTS CXX)\n")
+    foreach(_variable OpenMP_ROOT CMAKE_PREFIX_PATH)
+      if(DEFINED ${_variable})
+        string(REPLACE ";" "\\;" _value "${${_variable}}")
+        list(APPEND _locations "-D${_variable}=${_value}")
+      endif()
+    endforeach()
   endif()
   foreach(_variable IN LISTS _variables)
     string(APPEND _project "file(WRITE \"\${CMAKE_BINARY_DIR}/${_variable}\" "
@@ -1128,7 +1138,7 @@ function(tfel_get_compiler_variables prefix compiler openmp)
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
             "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
-            "-DCMAKE_CXX_COMPILER=${compiler}"
+            "-DCMAKE_CXX_COMPILER=${compiler}" ${_locations}
             -S "${_directory}" -B "${_directory}/build"
     RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _output)
   if(NOT _result EQUAL 0)
