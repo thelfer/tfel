@@ -1151,6 +1151,23 @@ function(tfel_get_compiler_variables prefix compiler openmp)
   endforeach()
 endfunction()
 
+# real path of a compiler, in the variable `variable`. On macOS, a compiler
+# of `/usr/bin` launches the compiler that `xcrun` gives, which `cmake`
+# selected in its place before its version 4.0: both paths give the same
+# compiler.
+function(tfel_get_compiler_real_path variable compiler)
+  if(CMAKE_HOST_APPLE AND (compiler MATCHES "^/usr/bin/(.+)$"))
+    execute_process(COMMAND xcrun --find "${CMAKE_MATCH_1}"
+                    OUTPUT_VARIABLE _path OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
+    if(EXISTS "${_path}")
+      set(compiler "${_path}")
+    endif()
+  endif()
+  file(REAL_PATH "${compiler}" _path)
+  set(${variable} "${_path}" PARENT_SCOPE)
+endfunction()
+
 # arguments of a command line, in the variable `variable`: an argument
 # holding a blank is quoted, so that the shell reads it as one argument
 function(tfel_join_command_line_arguments variable)
@@ -1370,8 +1387,9 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   endif()
   # the implicit directories and the OpenMP runtime are the ones of the
   # compiler of the host code, which may not be the compiler of TFEL
-  file(REAL_PATH "${_kokkos_host_compiler}" _kokkos_host_compiler_path)
-  file(REAL_PATH "${CMAKE_CXX_COMPILER}" _tfel_compiler_path)
+  tfel_get_compiler_real_path(_kokkos_host_compiler_path
+                              "${_kokkos_host_compiler}")
+  tfel_get_compiler_real_path(_tfel_compiler_path "${CMAKE_CXX_COMPILER}")
   if(_kokkos_host_compiler_path STREQUAL _tfel_compiler_path)
     if(Kokkos_ENABLE_OPENMP)
       find_package(OpenMP REQUIRED COMPONENTS CXX)
