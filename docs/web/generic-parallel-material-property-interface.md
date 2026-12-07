@@ -792,7 +792,7 @@ calling code, so that the material property is evaluated on the device
 and in the memory already used by this code.
 
 The `Arcane` backend requires Arcane 4.2.5.0 or later, which provides
-Arccore 2.8.1. Arccore must be built as shared libraries, with `CUDA`,
+Arccore 2.9.0. Arccore must be built as shared libraries, with `CUDA`,
 `HIP` or `SYCL`. The backend has been tested with Arccore built with
 `CUDA` (`clang++` 20 and `nvcc`, with `CUDA` 12.9), with `HIP` on the AMD
 platform (`clang++` of ROCm 10.1) and on the NVIDIA platform (`nvcc` of

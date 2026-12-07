@@ -680,7 +680,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   string(APPEND _arccore_configuration_file
          "/cmake/Arccore/ArccoreConfig.cmake")
   # version of Arccore, read in its version header. Arcane 4.2.5.0, which
-  # provides Arccore 2.8.1, is required: it provides `RunQueue::deviceId()`,
+  # provides Arccore 2.9.0, is required: it provides `RunQueue::deviceId()`,
   # the atomic operations of the accelerators on `unsigned long long`, HIP
   # on the NVIDIA platform, SYCL with AdaptiveCpp, and the settings of its
   # build read below in its configuration file
@@ -702,9 +702,9 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     list(APPEND TFEL_ARCCORE_VERSION "${CMAKE_MATCH_1}")
   endforeach()
   list(JOIN TFEL_ARCCORE_VERSION "." TFEL_ARCCORE_VERSION)
-  if(TFEL_ARCCORE_VERSION VERSION_LESS "2.8.1")
+  if(TFEL_ARCCORE_VERSION VERSION_LESS "2.9.0")
     message(FATAL_ERROR "the 'arcane' configuration requires Arcane 4.2.5.0 "
-            "or later (Arccore 2.8.1 or later), found Arccore "
+            "or later (Arccore 2.9.0 or later), found Arccore "
             "${TFEL_ARCCORE_VERSION}")
   endif()
   message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
