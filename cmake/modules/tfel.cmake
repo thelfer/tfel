@@ -1102,8 +1102,10 @@ endif()
 # TFEL, for which a project is configured: its implicit include and link
 # directories (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
 # `CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES`) and, if `openmp` is true, its OpenMP
-# flags (`OpenMP_CXX_FLAGS`), given by the `FindOpenMP` module. The value of
-# a variable is stored in the variable `<prefix>_<variable>`.
+# flags and the include directories and libraries of its OpenMP runtime
+# (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
+# given by the `FindOpenMP` module. The value of a variable is stored in the
+# variable `<prefix>_<variable>`.
 function(tfel_get_compiler_variables prefix compiler openmp)
   set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
   file(REMOVE_RECURSE "${_directory}")
@@ -1113,7 +1115,8 @@ function(tfel_get_compiler_variables prefix compiler openmp)
       "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n")
   string(APPEND _project "project(tfel-compiler-variables CXX)\n")
   if(openmp)
-    list(APPEND _variables OpenMP_CXX_FLAGS)
+    list(APPEND _variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
+         OpenMP_CXX_LIBRARIES)
     string(APPEND _project "find_package(OpenMP REQUIRED COMPONENTS CXX)\n")
   endif()
   foreach(_variable IN LISTS _variables)
@@ -1333,7 +1336,7 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
       list(APPEND _kokkos_flags "-expt-relaxed-constexpr")
     endif()
   endif()
-  # the implicit directories and the OpenMP flags are the ones of the
+  # the implicit directories and the OpenMP runtime are the ones of the
   # compiler of the host code, which may not be the compiler of TFEL
   file(REAL_PATH "${_kokkos_host_compiler}" _kokkos_host_compiler_path)
   file(REAL_PATH "${CMAKE_CXX_COMPILER}" _tfel_compiler_path)
@@ -1342,12 +1345,27 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
       find_package(OpenMP REQUIRED COMPONENTS CXX)
     endif()
     foreach(_variable CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
-            CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES OpenMP_CXX_FLAGS)
+            CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES OpenMP_CXX_FLAGS
+            OpenMP_CXX_INCLUDE_DIRS OpenMP_CXX_LIBRARIES)
       set(_kokkos_${_variable} "${${_variable}}")
     endforeach()
   else()
     tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
                                 "${Kokkos_ENABLE_OPENMP}")
+  endif()
+  if(Kokkos_ENABLE_OPENMP)
+    # as the `OpenMP::OpenMP_CXX` target of `cmake` does, the OpenMP flags,
+    # which may hold several arguments, are split as the shell does, and the
+    # include directories and the libraries of the OpenMP runtime are given:
+    # the flags of the `clang++` compiler of Apple (`-Xclang -fopenmp`)
+    # neither find its header nor link it. The flags are also given to the
+    # linker, as some compilers require.
+    separate_arguments(_kokkos_openmp_flags UNIX_COMMAND
+                       "${_kokkos_OpenMP_CXX_FLAGS}")
+    list(APPEND _kokkos_flags ${_kokkos_openmp_flags})
+    list(APPEND _kokkos_linker_flags ${_kokkos_openmp_flags})
+    list(APPEND _kokkos_INCLUDE_DIRECTORIES ${_kokkos_OpenMP_CXX_INCLUDE_DIRS})
+    list(APPEND _kokkos_LINK_LIBRARIES ${_kokkos_OpenMP_CXX_LIBRARIES})
   endif()
   # as `cmake` does for the imported targets, the include directories are
   # given as system directories, and the implicit include directories of
@@ -1377,10 +1395,6 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   foreach(_directory IN LISTS _kokkos_include_directories)
     list(APPEND _kokkos_flags "-isystem" "${_directory}")
   endforeach()
-  if(Kokkos_ENABLE_OPENMP)
-    list(APPEND _kokkos_flags ${_kokkos_OpenMP_CXX_FLAGS})
-    list(APPEND _kokkos_linker_flags ${_kokkos_OpenMP_CXX_FLAGS})
-  endif()
   if(Kokkos_ENABLE_CUDA)
     # The CUDA toolkit is the one used to build Kokkos: its configuration
     # file gives it to cmake, unless `CUDAToolkit_ROOT` is defined or
