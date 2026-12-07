@@ -1099,8 +1099,9 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
 endif()
 
 # values of variables of `cmake` for a C++ compiler which is not the one of
-# TFEL, for which a project is configured: its implicit include and link
-# directories (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
+# TFEL, for which a project is configured: its identifier
+# (`CMAKE_CXX_COMPILER_ID`), its implicit include and link directories
+# (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
 # `CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES`) and, if `openmp` is true, its OpenMP
 # flags and the include directories and libraries of its OpenMP runtime
 # (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
@@ -1109,7 +1110,7 @@ endif()
 function(tfel_get_compiler_variables prefix compiler openmp)
   set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
   file(REMOVE_RECURSE "${_directory}")
-  set(_variables CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
+  set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
       CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
   set(_project
       "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n")
@@ -1308,6 +1309,7 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   # its host code, whose commands Kokkos redirected to its wrapper.
   set(_kokkos_compiler "${Kokkos_CXX_COMPILER}")
   set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER}")
+  set(_kokkos_compiler_searched OFF)
   if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
     # Kokkos installs its configuration files in a subdirectory of its
     # library directory, which has one or two levels (`lib`, `lib64` or
@@ -1335,6 +1337,26 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
     if(NOT "-expt-relaxed-constexpr" IN_LIST _kokkos_flags)
       list(APPEND _kokkos_flags "-expt-relaxed-constexpr")
     endif()
+  elseif(NOT EXISTS "${Kokkos_CXX_COMPILER}")
+    # Kokkos may give the path of a compiler which does not exist: Kokkos
+    # built on another machine, or installed by Homebrew, whose formula
+    # removes the directory of its compiler wrappers from this path. The
+    # compiler is then searched by its name, unless its path is given.
+    if(NOT Kokkos_CXX_COMPILER_PATH)
+      get_filename_component(_kokkos_compiler_name
+                             "${Kokkos_CXX_COMPILER}" NAME)
+      find_program(Kokkos_CXX_COMPILER_PATH NAMES "${_kokkos_compiler_name}"
+                   DOC "compiler of Kokkos, if its path does not exist")
+      set(_kokkos_compiler_searched ON)
+    endif()
+    if(NOT EXISTS "${Kokkos_CXX_COMPILER_PATH}")
+      message(FATAL_ERROR "the compiler of Kokkos is not found "
+              "(Kokkos_CXX_COMPILER='${Kokkos_CXX_COMPILER}', "
+              "Kokkos_CXX_COMPILER_PATH='${Kokkos_CXX_COMPILER_PATH}'): its "
+              "path can be given by 'Kokkos_CXX_COMPILER_PATH'")
+    endif()
+    set(_kokkos_compiler "${Kokkos_CXX_COMPILER_PATH}")
+    set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER_PATH}")
   endif()
   # the implicit directories and the OpenMP runtime are the ones of the
   # compiler of the host code, which may not be the compiler of TFEL
@@ -1344,7 +1366,8 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
     if(Kokkos_ENABLE_OPENMP)
       find_package(OpenMP REQUIRED COMPONENTS CXX)
     endif()
-    foreach(_variable CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
+    foreach(_variable CMAKE_CXX_COMPILER_ID
+            CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
             CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES OpenMP_CXX_FLAGS
             OpenMP_CXX_INCLUDE_DIRS OpenMP_CXX_LIBRARIES)
       set(_kokkos_${_variable} "${${_variable}}")
@@ -1352,6 +1375,17 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   else()
     tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
                                 "${Kokkos_ENABLE_OPENMP}")
+  endif()
+  # a compiler found by its name must be of the kind of the one that built
+  # Kokkos: another one may not use the same OpenMP runtime. It is not kept
+  # in the cache, where it would stand for a path given by the user.
+  if(_kokkos_compiler_searched AND
+     (NOT _kokkos_CMAKE_CXX_COMPILER_ID STREQUAL Kokkos_CXX_COMPILER_ID))
+    unset(Kokkos_CXX_COMPILER_PATH CACHE)
+    message(FATAL_ERROR "the compiler found for Kokkos ('${_kokkos_compiler}', "
+            "${_kokkos_CMAKE_CXX_COMPILER_ID}) is not of the kind of the one "
+            "that built it (${Kokkos_CXX_COMPILER_ID}): its path can be given "
+            "by 'Kokkos_CXX_COMPILER_PATH'")
   endif()
   if(Kokkos_ENABLE_OPENMP)
     # as the `OpenMP::OpenMP_CXX` target of `cmake` does, the OpenMP flags,
