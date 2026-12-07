@@ -922,7 +922,10 @@ to 5.3.1 and with its development branch (December 2026):
   `icpx` 2026.1, with `Serial` only, with `Threads` or `HPX` in place of
   `OpenMP`, in `C++23` and `C++26`, with its `C++20` modules, in debug
   mode, with `hwloc` or `libquadmath`, with an external `mdspan` or an
-  external `desul`, and without the code deprecated in Kokkos 5,
+  external `desul`, without the code deprecated in Kokkos 5, and, by
+  `clang++` 20, with the `OpenMP` flags of the `clang++` compiler of
+  Apple (`-Xclang -fopenmp`) and an `OpenMP` runtime in a separate
+  directory,
 - built with `CUDA` by `nvcc` (`CUDA` 13.0; Kokkos 5.0.2, 5.1.1, 5.2.2,
   5.3.0, 5.3.1 and the development branch), `nvcc_wrapper` or the
   compiler of the host code (`g++` or `nvc++`) being given as the
@@ -1206,10 +1209,13 @@ which may be lower than the one used to build Kokkos.
 - With `nvcc_wrapper`, the `-expt-relaxed-constexpr` flag of `nvcc` is
   added, as for the `cuda-nvcc` configuration: Kokkos only gives it if it
   is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`.
-- If Kokkos is built with `OpenMP`, the `OpenMP` flags are the ones of
-  the compiler of Kokkos, which may not be the compiler of `TFEL` (the
-  ones of the compiler of `TFEL` with `nvcc_wrapper`, which is given this
-  compiler as host compiler).
+- If Kokkos is built with `OpenMP`, the `OpenMP` flags, and the include
+  directories and the libraries of the `OpenMP` runtime, are the ones
+  that `cmake` gives for the compiler of Kokkos, which may not be the
+  compiler of `TFEL` (the ones of the compiler of `TFEL` with
+  `nvcc_wrapper`, which is given this compiler as host compiler). The
+  runtime may be a separate library, which the flags do not link, as
+  with the `clang++` compiler of Apple.
 - The sources of `TFEL` are compiled as without this configuration:
   Kokkos neither redirects their compilation to its compiler nor disables
   the extensions of the `C++` language.

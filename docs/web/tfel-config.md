@@ -169,8 +169,10 @@ installation of Kokkos found by `cmake` (`kokkos` configuration):
   `nvcc_wrapper` and the `-expt-relaxed-constexpr` flag of `nvcc` with
   `nvcc_wrapper`, and, if Kokkos is built with `OpenMP`, the `OpenMP`
   flags of the compiler of the host code (the one of Kokkos, or the one
-  of `TFEL` with `nvcc_wrapper`).
+  of `TFEL` with `nvcc_wrapper`) and the include directories of its
+  `OpenMP` runtime.
 - `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos: link options of
   Kokkos, `kokkoscore` library and its directory, libraries linked by
-  Kokkos (for instance the ones of the `HIP` runtime), and shared `CUDA`
-  runtime if Kokkos is built with `CUDA`.
+  Kokkos (for instance the ones of the `HIP` runtime), `OpenMP` flags
+  and libraries of the `OpenMP` runtime if Kokkos is built with
+  `OpenMP`, and shared `CUDA` runtime if Kokkos is built with `CUDA`.
