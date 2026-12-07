@@ -300,13 +300,15 @@ namespace mfront::generic_parallel::kokkos {
         return report(s, -7,
                       "unable to allocate the statistics of the evaluation");
       }
-      // reset, after an event or at the first use, by a copy performed
-      // before the kernels, whose source is kept until their completion
-      auto neutral = getNeutralStatistics(statistics);
       if (!b->neutral) {
+        // reset, after an event or at the first use. The copy is completed
+        // before the kernels are launched: its source would not outlive an
+        // exception thrown by their launch
+        auto neutral = getNeutralStatistics(statistics);
         Kokkos::deep_copy(
             space, Bytes(reinterpret_cast<char*>(b->device), sizeof(neutral)),
             HostBytes(reinterpret_cast<char*>(&neutral), sizeof(neutral)));
+        space.fence();
       }
       b->neutral = false;
       b->events = shared ? 0 : 1;
