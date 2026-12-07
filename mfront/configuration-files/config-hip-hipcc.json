@@ -12,6 +12,6 @@ interfaces_options: {
 compilation_options : {
   hip: {
     compiler: "@TFEL_HIPCC_COMPILER@",
-    compilation_flags: "@TFEL_HIPCC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@"
+    compilation_flags: "@TFEL_HIPCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@"
   }
 }
