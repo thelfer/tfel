@@ -914,8 +914,8 @@ The `kokkos` configuration also refuses Kokkos built with `CUDA` or
 choice of the compiler of this language to the project using it, and
 does not give it.
 
-The backend has been tested with all the releases of Kokkos from 5.0.0
-to 5.3.1 and with its development branch (December 2026):
+The backend has been tested on Linux with all the releases of Kokkos
+from 5.0.0 to 5.3.1 and with its development branch (December 2026):
 
 - built for the host only by `g++` 14 (all these versions), and, for
   Kokkos 5.3.1, by `g++` 12 and 13, `clang++` 20, `nvc++` 25.11 and
@@ -951,11 +951,18 @@ to 5.3.1 and with its development branch (December 2026):
   with `CUDA`,
 - not installed, found in its build directory (Kokkos 5.3.1), for the
   host only and with `CUDA`: the path of `nvcc_wrapper` is then given by
-  `Kokkos_NVCC_WRAPPER`.
+  `Kokkos_NVCC_WRAPPER`,
+- installed with the path of a compiler which does not exist, as the
+  Kokkos of Homebrew (Kokkos 5.3.1, for the host only).
 
 `TFEL` was built by `g++` 14, and by `clang++` 20 with Kokkos 5.3.1
 built for the host only, with `CUDA` by `nvcc`, with `HIP` and with
 `SYCL`.
+
+The backend has not been run on macOS. The cases specific to this
+system (`OpenMP` flags and runtime of the `clang++` compiler of Apple,
+Kokkos of Homebrew, run path of the generated libraries) were reproduced
+on Linux.
 
 The execution spaces tested are `Kokkos::Cuda`, `Kokkos::HIP`,
 `Kokkos::SYCL`, `Kokkos::OpenMP`, `Kokkos::Threads`,
@@ -1186,7 +1193,9 @@ Kokkos or on its configuration are ignored. As `cmake` does, the include
 directories are given as system directories, and the implicit include
 directories of the compiler are not given. The libraries are linked by
 their paths: a library of the same name, for instance another library of
-Kokkos, is not found in the directory of another library. An option which
+Kokkos, is not found in the directory of another library. On macOS, the
+library directory of `TFEL` is not given as a run path: `mfront` adds it
+to the libraries it builds. An option which
 holds a blank is quoted, so that the shell reads it as one argument (for
 instance the device that Kokkos gives to the offline compiler of Intel
 for its GPUs).
@@ -1199,6 +1208,12 @@ which may be lower than the one used to build Kokkos.
   `nvcc_wrapper` or the compiler of the host code was given as the
   compiler of Kokkos. Otherwise, the compiler is the one that built
   Kokkos.
+- Kokkos may give the path of a compiler which does not exist: Kokkos
+  built on another machine, or installed by Homebrew, whose formula
+  removes the directory of its compiler wrappers from this path. The
+  compiler is then searched by its name: the one found must be of the
+  kind of the one that built Kokkos (`Kokkos_CXX_COMPILER_ID`). Its path
+  may also be given by `Kokkos_CXX_COMPILER_PATH`.
 - With `CUDA`, the toolkit is the one used to build Kokkos:
   `CUDAToolkit_ROOT` need not be defined, and another toolkit is an
   error.
@@ -1215,7 +1230,11 @@ which may be lower than the one used to build Kokkos.
   compiler of `TFEL` (the ones of the compiler of `TFEL` with
   `nvcc_wrapper`, which is given this compiler as host compiler). The
   runtime may be a separate library, which the flags do not link, as
-  with the `clang++` compiler of Apple.
+  with the `clang++` compiler of Apple. For a compiler which is not the
+  one of `TFEL`, it is searched in the locations given to `cmake` by
+  `OpenMP_ROOT` and `CMAKE_PREFIX_PATH`. On macOS, a compiler of
+  `/usr/bin` and the compiler of the toolchain that it launches are the
+  same compiler.
 - The sources of `TFEL` are compiled as without this configuration:
   Kokkos neither redirects their compilation to its compiler nor disables
   the extensions of the `C++` language.
