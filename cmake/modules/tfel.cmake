@@ -1424,37 +1424,33 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
       list(APPEND _kokkos_linker_flags "-lcudart")
     endif()
   endif()
-  # libraries linked by Kokkos, for instance the ones of the HIP runtime.
-  # The libraries given by their paths are given by the names of their
-  # files (`-l:` option of the linker): with the `-xhip` flag, the compiler
-  # would read a library given by its path as a source
-  foreach(_library IN LISTS _kokkos_LINK_LIBRARIES)
+  # library of Kokkos and libraries it links, for instance the ones of the
+  # HIP runtime. As `cmake` does, a library given by its path is linked by
+  # this path: a library of the same name, for instance another library of
+  # Kokkos, is then not found in the directory of another library. The path
+  # is given to the linker (`-Wl,` option): with the `-xhip` flag, the
+  # compiler would read it as a source. As `cmake` does, the implicit link
+  # directories of the compiler are not added to the run path.
+  foreach(_library IN LISTS _kokkos_library _kokkos_LINK_LIBRARIES)
     if(_library MATCHES "^-")
       list(APPEND _kokkos_linker_flags "${_library}")
     elseif(_library MATCHES "::")
       message(FATAL_ERROR "the target '${_library}', linked by Kokkos, "
               "is not found")
     elseif(IS_ABSOLUTE "${_library}")
-      # as `cmake` does, the implicit link directories of the compiler are
-      # not given
       get_filename_component(_library_directory "${_library}" DIRECTORY)
-      get_filename_component(_library_name "${_library}" NAME)
-      if((NOT "-L${_library_directory}" IN_LIST _kokkos_linker_flags) AND
+      set(_library_run_path "-Wl,-rpath,${_library_directory}")
+      if((NOT _library_run_path IN_LIST _kokkos_linker_flags) AND
          (NOT _library_directory IN_LIST
               _kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES))
-        list(APPEND _kokkos_linker_flags "-L${_library_directory}"
-             "-Wl,-rpath,${_library_directory}")
+        list(APPEND _kokkos_linker_flags "${_library_run_path}")
       endif()
-      list(APPEND _kokkos_linker_flags "-l:${_library_name}")
+      list(APPEND _kokkos_linker_flags "-Wl,${_library}")
     else()
       list(APPEND _kokkos_linker_flags "-l${_library}")
     endif()
   endforeach()
   list(APPEND _kokkos_flags "-fPIC")
-  get_filename_component(_kokkos_library_directory "${_kokkos_library}" DIRECTORY)
-  list(APPEND _kokkos_linker_flags
-       "-L${_kokkos_library_directory}" "-Wl,-rpath,${_kokkos_library_directory}"
-       "-lkokkoscore")
   tfel_join_command_line_arguments(TFEL_KOKKOS_CXX_FLAGS ${_kokkos_flags})
   tfel_join_command_line_arguments(TFEL_KOKKOS_LINKER_FLAGS
                                    ${_kokkos_linker_flags})
