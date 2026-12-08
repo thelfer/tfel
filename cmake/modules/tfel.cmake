@@ -620,7 +620,11 @@ endif()
 # architectures given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of
 # the `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
 # cmake (for instance `90`, or `gfx90a` on the AMD platform): by default,
-# the architectures used to build Arccore.
+# the architectures used to build Arccore. If Arccore is built without
+# accelerator, its queues are the `Thread` and `Sequential` queues of the
+# host, and it gives no compiler to the codes built on it, which use their
+# own: the generated libraries are compiled by the C++ compiler of TFEL,
+# unless another one is given (`TFEL_ARCANE_HOST_COMPILER`).
 
 # value of a variable of the configuration file of Arccore, which is not
 # included (see above). The value is empty if the variable is not defined.
@@ -665,9 +669,11 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
        _arccore_accelerator REGEX "^#define ARCCORE_HAS_(CUDA|HIP|SYCL) *$")
   string(REGEX REPLACE "#define ARCCORE_HAS_([A-Z]+) *" "\\1"
          TFEL_ARCCORE_ACCELERATOR "${_arccore_accelerator}")
-  if(NOT TFEL_ARCCORE_ACCELERATOR MATCHES "^(CUDA|HIP|SYCL)$")
-    message(FATAL_ERROR "the 'arcane' configuration requires Arccore built "
-            "with CUDA, HIP or SYCL")
+  # the accelerator mode is empty if Arccore is built without accelerator
+  if(TFEL_ARCCORE_ACCELERATOR AND
+     (NOT TFEL_ARCCORE_ACCELERATOR MATCHES "^(CUDA|HIP|SYCL)$"))
+    message(FATAL_ERROR "unsupported accelerator mode of Arccore "
+            "'${TFEL_ARCCORE_ACCELERATOR}' for the 'arcane' configuration")
   endif()
   # the generated libraries and the calling code share the same instance of
   # Arccore (runtimes and allocators registered in global variables)
@@ -707,8 +713,13 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
             "or later (Arccore 2.9.0 or later), found Arccore "
             "${TFEL_ARCCORE_VERSION}")
   endif()
-  message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
-          "(${TFEL_ARCCORE_ACCELERATOR})")
+  if(TFEL_ARCCORE_ACCELERATOR)
+    message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
+            "(${TFEL_ARCCORE_ACCELERATOR})")
+  else()
+    message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
+            "(no accelerator)")
+  endif()
   # nvcc, if it is the compiler of the `arcane` configuration
   set(_arcane_nvcc_compiler)
   if(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
@@ -781,7 +792,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     find_package(hip REQUIRED)
     set(CMAKE_PREFIX_PATH "${_tfel_cmake_prefix_path}")
     set(_arcane_hip_include_directory "${HIP_INCLUDE_DIR}")
-  else()
+  elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     tfel_define_arcane_compiler(TFEL_ARCANE_SYCL_COMPILER
       ARCCORE_SYCL_COMPILER_HINT
       "SYCL compiler of the 'arcane' configuration")
@@ -793,8 +804,17 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
           "flags of the SYCL sources of the 'arcane' configuration")
     endif()
     message(STATUS "TFEL_ARCANE_SYCL_FLAGS: ${TFEL_ARCANE_SYCL_FLAGS}")
+  else()
+    # Arccore gives no compiler to the codes built on it without
+    # accelerator, which use their own: the C++ compiler of TFEL, unless
+    # the user gives another one
+    if(NOT TFEL_ARCANE_HOST_COMPILER)
+      set(TFEL_ARCANE_HOST_COMPILER "${CMAKE_CXX_COMPILER}" CACHE FILEPATH
+          "C++ compiler of the 'arcane' configuration without accelerator")
+    endif()
+    message(STATUS "TFEL_ARCANE_HOST_COMPILER: ${TFEL_ARCANE_HOST_COMPILER}")
   endif()
-  if(NOT TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
+  if(TFEL_ARCCORE_ACCELERATOR MATCHES "^(CUDA|HIP)$")
     # Arccore gives the architectures it is built for as the default ones
     # of the codes built on it (`ARCCORE_DEFAULT_CUDA_ARCHITECTURES` or
     # `ARCCORE_DEFAULT_HIP_ARCHITECTURES`). If it gives none, the default is
@@ -957,7 +977,8 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   # HIP sources (`-x hip`) linked with the HIP runtime (`--hip-link`), as
   # the HIP package states for the device code; or by the SYCL compiler,
   # with the flags of the SYCL sources of Arccore, which links the SYCL
-  # runtime. The architectures are translated as cmake does. The code of
+  # runtime. Without accelerator, they are compiled as C++ sources by a C++
+  # compiler. The architectures are translated as cmake does. The code of
   # the material properties is also executed on the host by the `Thread`
   # and `Sequential` queues: with clang (CUDA, and HIP on the AMD platform),
   # the device functions are excluded from the overloads in the compilation
@@ -978,8 +999,10 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_HIP_COMPILER}")
     list(APPEND _arcane_include_directories
          "${_arcane_hip_include_directory}")
-  else()
+  elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_SYCL_COMPILER}")
+  else()
+    set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_HOST_COMPILER}")
   endif()
   if(_arcane_nvcc_compiler)
     if(IS_ABSOLUTE "${_arcane_nvcc_compiler}")
@@ -1054,7 +1077,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
       list(APPEND _arcane_flags "--offload-arch=${_arcane_architecture}")
     endforeach()
     set(_arcane_runtime_flags "--hip-link")
-  else()
+  elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     # the flags of the SYCL sources are given to the compiler and to the
     # linker, as Arccore does
     set(_arcane_flags ${TFEL_ARCANE_SYCL_FLAGS})
@@ -1066,10 +1089,13 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
       list(APPEND _arcane_flags "-fsycl")
       list(APPEND _arcane_runtime_flags "-fsycl")
     endif()
+  else()
+    set(_arcane_flags)
+    set(_arcane_runtime_flags)
   endif()
   # the flags of nvcc already give `-fPIC` to the C++ compiler it calls
   if(NOT _arcane_nvcc_compiler)
-    if(NOT TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
+    if(TFEL_ARCCORE_ACCELERATOR MATCHES "^(CUDA|HIP)$")
       list(APPEND _arcane_flags
            "-Xarch_host" "-fgpu-exclude-wrong-side-overloads")
     endif()
