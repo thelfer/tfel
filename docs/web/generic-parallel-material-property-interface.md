@@ -793,10 +793,11 @@ and in the memory already used by this code.
 
 The `Arcane` backend requires Arcane 4.2.5.0 or later, which provides
 Arccore 2.9.0. Arccore must be built as shared libraries, with `CUDA`,
-`HIP` or `SYCL`. The backend has been tested with Arccore built with
-`CUDA` (`clang++` 20 and `nvcc`, with `CUDA` 12.9), with `HIP` on the AMD
-platform (`clang++` of ROCm 10.1) and on the NVIDIA platform (`nvcc` of
-`CUDA` 12.9, with `HIP` 7.2), and with `SYCL` (AdaptiveCpp 25.10).
+`HIP` or `SYCL`, or without accelerator. The backend has been tested
+with Arccore built with `CUDA` (`clang++` 20 and `nvcc`, with `CUDA`
+12.9), with `HIP` on the AMD platform (`clang++` of ROCm 10.1) and on
+the NVIDIA platform (`nvcc` of `CUDA` 12.9, with `HIP` 7.2), with `SYCL`
+(AdaptiveCpp 25.10), and without accelerator (`g++` 14).
 
 ### Example of usage
 
@@ -809,8 +810,9 @@ The source files are `C++` files (`.cxx` files), as with the `stlpar`
 and `sycl` backends. They are compiled by the compiler that built
 Arccore, depending on its accelerator mode: its `CUDA` compiler
 (`clang++` or `nvcc`), its `HIP` compiler (`clang++` on the AMD platform,
-`nvcc` on the NVIDIA platform) or its `SYCL` compiler, and linked with
-the shared libraries of Arccore
+`nvcc` on the NVIDIA platform) or its `SYCL` compiler, or, if Arccore is
+built without accelerator, by the `C++` compiler of `TFEL`, and linked
+with the shared libraries of Arccore
 (see the `config-arcane.json` configuration file and the substitutions
 related to Arcane of [`tfel-config`](tfel-config.html)).
 
@@ -847,7 +849,9 @@ The queue must be given by the execution policy
 default policy. The execution policy of the queue (`CUDA`, `HIP`,
 `SYCL`, `Thread` or `Sequential`) is selected at runtime: a library
 compiled for `CUDA` accepts the `CUDA`, `Thread` and `Sequential` queues,
-and likewise for `HIP` and `SYCL`. The arguments and the output must be
+and likewise for `HIP` and `SYCL`. A library compiled with an Arccore
+built without accelerator accepts the `Thread` and `Sequential` queues.
+The arguments and the output must be
 accessible by the device of the queue, and the memory space of the
 library is `device`.
 
@@ -933,8 +937,9 @@ The following tests configurations are currently supported:
 - `sycl-gpu-acpp`: compilation of `SYCL` files using the `acpp`
   compiler on the GPU using the `generic` target.
 - `arcane`: compilation by the compiler that built Arccore (its `CUDA`,
-  `HIP` or `SYCL` compiler, depending on its accelerator mode),
-  tests with a queue of this accelerator, a `Thread` queue and a
+  `HIP` or `SYCL` compiler, depending on its accelerator mode, or the
+  `C++` compiler of `TFEL` if Arccore is built without accelerator),
+  tests with a queue of this accelerator, if any, a `Thread` queue and a
   `Sequential` queue.
 
 ### Notes
@@ -953,6 +958,9 @@ read in its configuration header. The generated sources are compiled as
 the codes built on Arccore are by default, with the settings of the
 build of Arccore, read in its `cmake` configuration file.
 
+- Without accelerator, Arccore gives no compiler to the codes built on
+  it, which use their own: the compiler is the `C++` compiler of `TFEL`.
+  Another one may be given by `TFEL_ARCANE_HOST_COMPILER`.
 - With `CUDA`, the compiler is the one that built Arccore (`clang++` or
   `nvcc`): another one may be given by `TFEL_ARCANE_CUDA_COMPILER`. With
   `clang++`, the `CUDA` toolkit is by default the one used to build

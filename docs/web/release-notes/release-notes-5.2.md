@@ -875,6 +875,9 @@ sanitizers.
 - `TFEL_ARCANE_HIP_COMPILER`: `HIP` compiler of the `arcane`
   configuration with `HIP` (`clang++` on the AMD platform, `nvcc` on the
   NVIDIA platform; by default, the one that built Arccore).
+- `TFEL_ARCANE_HOST_COMPILER`: `C++` compiler of the `arcane`
+  configuration with an Arccore built without accelerator (by default,
+  the one of `TFEL`).
 - `TFEL_ARCANE_SYCL_COMPILER`: `SYCL` compiler of the `arcane`
   configuration with `SYCL` (`acpp` or `icpx`; by default, the one that
   built Arccore).
@@ -915,7 +918,8 @@ The following configurations are supported for parallel computations:
   programming model and AdaptiveCpp's `acpp` compiler, with offloading
   on the GPU.
 - `arcane`: configuration associated with the accelerator API of
-  Arccore, the core component of the Arcane framework, built with `CUDA`,
+  Arccore, the core component of the Arcane framework, built without
+  accelerator (`Thread` and `Sequential` queues only) or with `CUDA`,
   `HIP` or `SYCL` (Arcane 4.2.5.0 or later).
 
 ## Add a `build-tests` target
@@ -1160,7 +1164,8 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 
 - `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources of the
   `arcane` configuration (the `CUDA`, `HIP` or `SYCL` compiler that
-  built Arccore, depending on its accelerator mode).
+  built Arccore, depending on its accelerator mode, or the `C++`
+  compiler of `TFEL` if Arccore is built without accelerator).
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags of those sources.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags (libraries of Arccore).
 
@@ -2063,7 +2068,9 @@ Arccore: its accelerator mode, the compiler that built it (`clang++` or
 `nvcc` with `CUDA`, `clang++` on the AMD platform or `nvcc` on the
 NVIDIA platform with `HIP`, `acpp` or `icpx` with `SYCL`), its `CUDA`
 toolkit, its `HIP` platform and installation, its GPU architectures, and
-the flags of its `SYCL` sources.
+the flags of its `SYCL` sources. With an Arccore built without
+accelerator, the libraries are compiled by the `C++` compiler of `TFEL`
+and run on the `Thread` and `Sequential` queues.
 Arcane 4.2.5.0 or later is required.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1517>.

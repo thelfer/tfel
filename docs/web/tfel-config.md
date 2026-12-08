@@ -135,7 +135,9 @@ its accelerator mode (`arcane` configuration):
   on the AMD platform, `nvcc` on the NVIDIA platform) or its `SYCL`
   compiler (`acpp` or `icpx`), or the one given by the
   `TFEL_ARCANE_CUDA_COMPILER`, `TFEL_ARCANE_HIP_COMPILER` or
-  `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`.
+  `TFEL_ARCANE_SYCL_COMPILER` variable of `cmake`. If Arccore is built
+  without accelerator, the `C++` compiler of `TFEL`, or the one given by
+  the `TFEL_ARCANE_HOST_COMPILER` variable of `cmake`.
 - `TFEL_ARCANE_CXX_FLAGS`: compilation flags: language of the `C++`
   sources with `CUDA` and `HIP` (`-x cuda` or `-x hip` with `clang++`,
   `-x cu` with `nvcc`), GPU architectures given by the
