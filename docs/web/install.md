@@ -217,6 +217,12 @@ Various other options can be passed to `cmake`:
   if the [pybind11-stubgen](https://github.com/pybind/pybind11-stubgen)
   tool is available. This behaviour can be turned off using the
   `-Denable-pybind11-stubgen=OFF` option.
+- To enable the `arcane` configuration of the [`generic-parallel`
+  interface](generic-parallel-material-property-interface.html), one
+  may use the `-Dgeneric-parallel-configurations=arcane
+  -DArccore_ROOT=$ARCCOREPATH` option, where `$ARCCOREPATH` points to
+  the installation directory of Arccore, the core component of the
+  Arcane framework.
 
 Some default compiler settings are detected by `cmake`, depending on
 your system. To explicitly specify the compilers to be used, one may
