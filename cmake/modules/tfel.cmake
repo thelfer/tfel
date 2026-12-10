@@ -573,7 +573,8 @@ set(_tfel-generic-parallel_supported_configurations
     "sycl-default-icpx"
     "sycl-default-acpp"
     "sycl-gpu-acpp"
-    "arcane")
+    "arcane"
+    "kokkos")
 
 foreach(conf ${generic-parallel-configurations})
   if(NOT "${conf}" IN_LIST _tfel-generic-parallel_supported_configurations)
@@ -1121,4 +1122,452 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   add_tfel_substitution(TFEL_ARCANE_LINKER_FLAGS "${TFEL_ARCANE_LINKER_FLAGS}")
   message(STATUS "Arcane flags: ${TFEL_ARCANE_CXX_FLAGS}")
   message(STATUS "Arcane linker flags: ${TFEL_ARCANE_LINKER_FLAGS}")
+endif()
+
+# values of variables of `cmake` for a C++ compiler which is not the one of
+# TFEL, for which a project is configured: its identifier
+# (`CMAKE_CXX_COMPILER_ID`), its implicit include and link directories
+# (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
+# `CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES`) and, if `openmp` is true, its OpenMP
+# flags and the include directories and libraries of its OpenMP runtime
+# (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
+# given by the `FindOpenMP` module. The value of a variable is stored in the
+# variable `<prefix>_<variable>`. The OpenMP runtime of some compilers, as
+# the `clang++` compiler of Apple, is a library searched in the locations
+# given to `cmake` (`OpenMP_ROOT` and `CMAKE_PREFIX_PATH`), which are given
+# to this project.
+function(tfel_get_compiler_variables prefix compiler openmp)
+  set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
+  file(REMOVE_RECURSE "${_directory}")
+  set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
+      CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+  set(_locations)
+  set(_project
+      "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n")
+  string(APPEND _project "project(tfel-compiler-variables CXX)\n")
+  if(openmp)
+    list(APPEND _variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
+         OpenMP_CXX_LIBRARIES)
+    string(APPEND _project "find_package(OpenMP REQUIRED COMPONENTS CXX)\n")
+    foreach(_variable OpenMP_ROOT CMAKE_PREFIX_PATH)
+      if(DEFINED ${_variable})
+        string(REPLACE ";" "\\;" _value "${${_variable}}")
+        list(APPEND _locations "-D${_variable}=${_value}")
+      endif()
+    endforeach()
+  endif()
+  foreach(_variable IN LISTS _variables)
+    string(APPEND _project "file(WRITE \"\${CMAKE_BINARY_DIR}/${_variable}\" "
+           "\"\${${_variable}}\")\n")
+  endforeach()
+  file(WRITE "${_directory}/CMakeLists.txt" "${_project}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
+            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+            "-DCMAKE_CXX_COMPILER=${compiler}" ${_locations}
+            -S "${_directory}" -B "${_directory}/build"
+    RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _output)
+  if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "the variables of cmake are not found for the "
+            "compiler '${compiler}':\n${_output}")
+  endif()
+  foreach(_variable IN LISTS _variables)
+    file(READ "${_directory}/build/${_variable}" _value)
+    set(${prefix}_${_variable} "${_value}" PARENT_SCOPE)
+  endforeach()
+endfunction()
+
+# real path of a compiler, in the variable `variable`. On macOS, a compiler
+# of `/usr/bin` launches the compiler that `xcrun` gives, which `cmake`
+# selected in its place before its version 4.0: both paths give the same
+# compiler.
+function(tfel_get_compiler_real_path variable compiler)
+  if(CMAKE_HOST_APPLE AND (compiler MATCHES "^/usr/bin/(.+)$"))
+    execute_process(COMMAND xcrun --find "${CMAKE_MATCH_1}"
+                    OUTPUT_VARIABLE _path OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
+    if(EXISTS "${_path}")
+      set(compiler "${_path}")
+    endif()
+  endif()
+  file(REAL_PATH "${compiler}" _path)
+  set(${variable} "${_path}" PARENT_SCOPE)
+endfunction()
+
+# arguments of a command line, in the variable `variable`: an argument
+# holding a blank is quoted, so that the shell reads it as one argument
+function(tfel_join_command_line_arguments variable)
+  set(_arguments)
+  foreach(_argument IN LISTS ARGN)
+    if(_argument MATCHES "[ \t]")
+      set(_argument "'${_argument}'")
+    endif()
+    list(APPEND _arguments "${_argument}")
+  endforeach()
+  list(JOIN _arguments " " _command_line)
+  set(${variable} "${_command_line}" PARENT_SCOPE)
+endfunction()
+
+# values of properties of imported targets for a C++ code, in the variable
+# given: the values given for the C++ language, alone or among other
+# languages, are kept. The values given by other generator expressions,
+# which depend on the target using them or on its configuration, are
+# removed, as are the libraries linked for the link only
+# (`$<LINK_ONLY:...>`). Each value is then one argument of a command line:
+# an option given with the `SHELL:` prefix, which holds several arguments,
+# is split as the shell does.
+function(tfel_evaluate_generator_expressions variable)
+  set(_values "${${variable}}")
+  # a generator expression may hold several values separated by semicolons
+  set(_languages "([A-Za-z]+,)*CXX(,[A-Za-z]+)*")
+  string(REGEX REPLACE
+         "\\$<\\$<(COMPILE|LINK)_LANGUAGE:${_languages}>:([^<>]*)>" "\\4"
+         _values "${_values}")
+  set(_previous_values)
+  while(NOT "${_values}" STREQUAL "${_previous_values}")
+    set(_previous_values "${_values}")
+    string(REGEX REPLACE "\\$<[^<>]*>" "" _values "${_values}")
+  endwhile()
+  set(_arguments)
+  foreach(_value IN LISTS _values)
+    if(_value MATCHES "^SHELL:(.*)$")
+      separate_arguments(_value UNIX_COMMAND "${CMAKE_MATCH_1}")
+    endif()
+    list(APPEND _arguments ${_value})
+  endforeach()
+  set(${variable} "${_arguments}" PARENT_SCOPE)
+endfunction()
+
+# usage requirements of an imported target, as `cmake` gives them to a C++
+# code using this target: compile options, compile definitions, include
+# directories and link options of this target and of the targets it links,
+# and libraries linked by them (files of the imported libraries, and items
+# which are not targets). They are stored in the variables
+# `<prefix>_COMPILE_OPTIONS`, `<prefix>_COMPILE_DEFINITIONS`,
+# `<prefix>_INCLUDE_DIRECTORIES`, `<prefix>_LINK_OPTIONS` and
+# `<prefix>_LINK_LIBRARIES`. The targets given as additional arguments, and
+# the ones only linked by them, are not visited.
+function(tfel_get_usage_requirements prefix target)
+  set(_properties COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES
+      LINK_OPTIONS)
+  set(_visited ${ARGN})
+  set(_targets "${target}")
+  set(_LINK_LIBRARIES)
+  list(LENGTH _targets _size)
+  while(_size GREATER 0)
+    list(POP_FRONT _targets _target)
+    list(APPEND _visited "${_target}")
+    foreach(_property IN LISTS _properties)
+      get_target_property(_values "${_target}" INTERFACE_${_property})
+      if(_values)
+        list(APPEND _${_property} ${_values})
+      endif()
+    endforeach()
+    get_target_property(_type "${_target}" TYPE)
+    if((NOT _type STREQUAL "INTERFACE_LIBRARY") AND
+       (NOT _target STREQUAL target))
+      get_target_property(_location "${_target}" LOCATION)
+      list(APPEND _LINK_LIBRARIES "${_location}")
+    endif()
+    get_target_property(_libraries "${_target}" INTERFACE_LINK_LIBRARIES)
+    if(_libraries)
+      tfel_evaluate_generator_expressions(_libraries)
+      foreach(_library IN LISTS _libraries)
+        if(NOT TARGET "${_library}")
+          list(APPEND _LINK_LIBRARIES "${_library}")
+        elseif(NOT "${_library}" IN_LIST _visited)
+          list(APPEND _targets "${_library}")
+        endif()
+      endforeach()
+      list(REMOVE_DUPLICATES _targets)
+    endif()
+    list(LENGTH _targets _size)
+  endwhile()
+  foreach(_property IN LISTS _properties)
+    tfel_evaluate_generator_expressions(_${_property})
+    set(${prefix}_${_property} "${_${_property}}" PARENT_SCOPE)
+  endforeach()
+  list(REMOVE_DUPLICATES _LINK_LIBRARIES)
+  set(${prefix}_LINK_LIBRARIES "${_LINK_LIBRARIES}" PARENT_SCOPE)
+endfunction()
+
+if(_tfel-enable-generic-parallel-kokkos-configuration)
+  # the generated sources are C++ sources, as the ones of the `arcane`
+  # backend. They are compiled as a code using Kokkos is: by the compiler
+  # of Kokkos, with the usage requirements of its imported target. Kokkos
+  # must be a shared library: the calling code and the generated libraries
+  # share the same instance of Kokkos. The sources of TFEL do not use
+  # Kokkos: the `separable_compilation` component prevents Kokkos from
+  # redirecting their compilation to its compiler. Kokkos built without
+  # the extensions of the C++ language disables them for the codes using
+  # it: they are declared disabled while Kokkos is searched, so that the
+  # choice of TFEL is kept.
+  if(DEFINED CMAKE_CXX_EXTENSIONS)
+    set(_tfel_cxx_extensions "${CMAKE_CXX_EXTENSIONS}")
+  endif()
+  set(CMAKE_CXX_EXTENSIONS OFF)
+  find_package(Kokkos REQUIRED COMPONENTS separable_compilation)
+  if(DEFINED _tfel_cxx_extensions)
+    set(CMAKE_CXX_EXTENSIONS "${_tfel_cxx_extensions}")
+  else()
+    unset(CMAKE_CXX_EXTENSIONS)
+  endif()
+  # the version is checked here: given to `find_package`, it would let
+  # `cmake` silently select another installation of Kokkos
+  if(Kokkos_VERSION VERSION_LESS "5.0")
+    message(FATAL_ERROR "the 'kokkos' configuration requires Kokkos 5.0 or "
+            "later (Kokkos ${Kokkos_VERSION} found in '${Kokkos_DIR}')")
+  endif()
+  get_target_property(_kokkos_library_type Kokkos::kokkoscore TYPE)
+  if(NOT _kokkos_library_type STREQUAL "SHARED_LIBRARY")
+    message(FATAL_ERROR "the 'kokkos' configuration requires Kokkos built "
+            "as a shared library (BUILD_SHARED_LIBS=ON)")
+  endif()
+  # Kokkos built with `CUDA` or `HIP` as a language of `cmake` leaves the
+  # choice of the compiler of this language to the project using it, and
+  # does not give it
+  if(Kokkos_ENABLE_COMPILE_AS_CMAKE_LANGUAGE)
+    message(FATAL_ERROR "the 'kokkos' configuration does not support Kokkos "
+            "built with Kokkos_ENABLE_COMPILE_AS_CMAKE_LANGUAGE=ON")
+  endif()
+  # The supported builds of Kokkos are the ones of Kokkos 5.3: the backends
+  # and the options that Kokkos has removed between its versions 5.0 and
+  # 5.3 are refused, whatever the version of Kokkos. Its OpenACC and
+  # NextSilicon backends are also refused (see
+  # `MFront/GenericParallel/Kokkos.hxx`).
+  foreach(_feature OPENMPTARGET IMPL_VIEW_LEGACY DEPRECATED_CODE_4 OPENACC
+          NEXTSILICON)
+    if(Kokkos_ENABLE_${_feature})
+      message(FATAL_ERROR "the 'kokkos' configuration does not support Kokkos "
+              "built with Kokkos_ENABLE_${_feature}=ON")
+    endif()
+  endforeach()
+  # usage requirements of Kokkos and of the libraries it links, for instance
+  # the HIP runtime or an external `mdspan`. The `OpenMP` and `CUDA`
+  # runtimes are handled below.
+  tfel_get_usage_requirements(_kokkos Kokkos::kokkoscore
+                              OpenMP::OpenMP_CXX Kokkos::CUDA)
+  get_target_property(_kokkos_library Kokkos::kokkoscore LOCATION)
+  set(_kokkos_flags ${_kokkos_COMPILE_OPTIONS})
+  set(_kokkos_linker_flags ${_kokkos_LINK_OPTIONS})
+  list(REMOVE_DUPLICATES _kokkos_COMPILE_DEFINITIONS)
+  foreach(_definition IN LISTS _kokkos_COMPILE_DEFINITIONS)
+    list(APPEND _kokkos_flags "-D${_definition}")
+  endforeach()
+  # compiler of the generated sources and compiler of their host code: the
+  # compiler of Kokkos. If Kokkos is built by `nvcc` (which Kokkos
+  # identifies as `NVIDIA`), they are the `nvcc_wrapper` installed with
+  # Kokkos, to which Kokkos redirects the codes using it, and the compiler
+  # of TFEL: the compiler of Kokkos is then a wrapper, or the compiler of
+  # its host code, whose commands Kokkos redirected to its wrapper.
+  set(_kokkos_compiler "${Kokkos_CXX_COMPILER}")
+  set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER}")
+  set(_kokkos_compiler_searched OFF)
+  if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+    # Kokkos installs its configuration files in a subdirectory of its
+    # library directory, which has one or two levels (`lib`, `lib64` or
+    # `lib/<architecture>`)
+    foreach(_prefix "${Kokkos_DIR}/../../.." "${Kokkos_DIR}/../../../..")
+      if((NOT Kokkos_NVCC_WRAPPER) AND (EXISTS "${_prefix}/bin/nvcc_wrapper"))
+        get_filename_component(Kokkos_NVCC_WRAPPER
+          "${_prefix}/bin/nvcc_wrapper" ABSOLUTE)
+      endif()
+    endforeach()
+    if(NOT EXISTS "${Kokkos_NVCC_WRAPPER}")
+      message(FATAL_ERROR "the 'nvcc_wrapper' compiler of Kokkos is not "
+              "found (Kokkos_NVCC_WRAPPER='${Kokkos_NVCC_WRAPPER}', "
+              "Kokkos_DIR='${Kokkos_DIR}'): its path can be given by "
+              "'Kokkos_NVCC_WRAPPER'")
+    endif()
+    set(_kokkos_compiler "${Kokkos_NVCC_WRAPPER}")
+    set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
+    list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+    list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+    # The device code of TFEL calls constexpr functions, which `nvcc` only
+    # allows with this flag, as for the `cuda-nvcc` configuration. Kokkos
+    # only gives it if it is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`,
+    # which is not its default with `nvcc_wrapper`.
+    if(NOT "-expt-relaxed-constexpr" IN_LIST _kokkos_flags)
+      list(APPEND _kokkos_flags "-expt-relaxed-constexpr")
+    endif()
+  elseif(NOT EXISTS "${Kokkos_CXX_COMPILER}")
+    # Kokkos may give the path of a compiler which does not exist: Kokkos
+    # built on another machine, or installed by Homebrew, whose formula
+    # removes the directory of its compiler wrappers from this path. The
+    # compiler is then searched by its name, unless its path is given.
+    if(NOT Kokkos_CXX_COMPILER_PATH)
+      get_filename_component(_kokkos_compiler_name
+                             "${Kokkos_CXX_COMPILER}" NAME)
+      find_program(Kokkos_CXX_COMPILER_PATH NAMES "${_kokkos_compiler_name}"
+                   DOC "compiler of Kokkos, if its path does not exist")
+      set(_kokkos_compiler_searched ON)
+    endif()
+    if(NOT EXISTS "${Kokkos_CXX_COMPILER_PATH}")
+      message(FATAL_ERROR "the compiler of Kokkos is not found "
+              "(Kokkos_CXX_COMPILER='${Kokkos_CXX_COMPILER}', "
+              "Kokkos_CXX_COMPILER_PATH='${Kokkos_CXX_COMPILER_PATH}'): its "
+              "path can be given by 'Kokkos_CXX_COMPILER_PATH'")
+    endif()
+    set(_kokkos_compiler "${Kokkos_CXX_COMPILER_PATH}")
+    set(_kokkos_host_compiler "${Kokkos_CXX_COMPILER_PATH}")
+  endif()
+  # the implicit directories and the OpenMP runtime are the ones of the
+  # compiler of the host code, which may not be the compiler of TFEL
+  tfel_get_compiler_real_path(_kokkos_host_compiler_path
+                              "${_kokkos_host_compiler}")
+  tfel_get_compiler_real_path(_tfel_compiler_path "${CMAKE_CXX_COMPILER}")
+  if(_kokkos_host_compiler_path STREQUAL _tfel_compiler_path)
+    if(Kokkos_ENABLE_OPENMP)
+      find_package(OpenMP REQUIRED COMPONENTS CXX)
+    endif()
+    foreach(_variable CMAKE_CXX_COMPILER_ID
+            CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
+            CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES OpenMP_CXX_FLAGS
+            OpenMP_CXX_INCLUDE_DIRS OpenMP_CXX_LIBRARIES)
+      set(_kokkos_${_variable} "${${_variable}}")
+    endforeach()
+  else()
+    tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
+                                "${Kokkos_ENABLE_OPENMP}")
+  endif()
+  # a compiler found by its name must be of the kind of the one that built
+  # Kokkos: another one may not use the same OpenMP runtime. It is not kept
+  # in the cache, where it would stand for a path given by the user.
+  if(_kokkos_compiler_searched AND
+     (NOT _kokkos_CMAKE_CXX_COMPILER_ID STREQUAL Kokkos_CXX_COMPILER_ID))
+    unset(Kokkos_CXX_COMPILER_PATH CACHE)
+    message(FATAL_ERROR "the compiler found for Kokkos ('${_kokkos_compiler}', "
+            "${_kokkos_CMAKE_CXX_COMPILER_ID}) is not of the kind of the one "
+            "that built it (${Kokkos_CXX_COMPILER_ID}): its path can be given "
+            "by 'Kokkos_CXX_COMPILER_PATH'")
+  endif()
+  if(Kokkos_ENABLE_OPENMP)
+    # as the `OpenMP::OpenMP_CXX` target of `cmake` does, the OpenMP flags,
+    # which may hold several arguments, are split as the shell does, and the
+    # include directories and the libraries of the OpenMP runtime are given:
+    # the flags of the `clang++` compiler of Apple (`-Xclang -fopenmp`)
+    # neither find its header nor link it. The flags are also given to the
+    # linker, as some compilers require.
+    separate_arguments(_kokkos_openmp_flags UNIX_COMMAND
+                       "${_kokkos_OpenMP_CXX_FLAGS}")
+    list(APPEND _kokkos_flags ${_kokkos_openmp_flags})
+    list(APPEND _kokkos_linker_flags ${_kokkos_openmp_flags})
+    list(APPEND _kokkos_INCLUDE_DIRECTORIES ${_kokkos_OpenMP_CXX_INCLUDE_DIRS})
+    list(APPEND _kokkos_LINK_LIBRARIES ${_kokkos_OpenMP_CXX_LIBRARIES})
+  endif()
+  # as `cmake` does for the imported targets, the include directories are
+  # given as system directories, and the implicit include directories of
+  # the compiler are not given, unless the `CPATH` environment variable
+  # gives them
+  set(_kokkos_implicit_include_directories)
+  foreach(_directory IN LISTS _kokkos_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+    file(REAL_PATH "${_directory}" _directory)
+    list(APPEND _kokkos_implicit_include_directories "${_directory}")
+  endforeach()
+  set(_kokkos_cpath)
+  file(TO_CMAKE_PATH "$ENV{CPATH}" _kokkos_cpath_directories)
+  foreach(_directory IN LISTS _kokkos_cpath_directories)
+    get_filename_component(_directory "${_directory}" ABSOLUTE)
+    list(APPEND _kokkos_cpath "${_directory}")
+  endforeach()
+  set(_kokkos_include_directories)
+  foreach(_directory IN LISTS _kokkos_INCLUDE_DIRECTORIES)
+    get_filename_component(_directory "${_directory}" ABSOLUTE)
+    file(REAL_PATH "${_directory}" _real_directory)
+    if((NOT _real_directory IN_LIST _kokkos_implicit_include_directories) OR
+       (_directory IN_LIST _kokkos_cpath))
+      list(APPEND _kokkos_include_directories "${_directory}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES _kokkos_include_directories)
+  foreach(_directory IN LISTS _kokkos_include_directories)
+    list(APPEND _kokkos_flags "-isystem" "${_directory}")
+  endforeach()
+  if(Kokkos_ENABLE_CUDA)
+    # The CUDA toolkit is the one used to build Kokkos: its configuration
+    # file gives it to cmake, unless `CUDAToolkit_ROOT` is defined or
+    # another configuration has already found a toolkit. Another toolkit
+    # is an error. Kokkos gives the version of its `nvcc` compiler, or the
+    # toolkit of its `clang++` compiler (`--cuda-path` flag).
+    set(_kokkos_cuda_toolkit)
+    if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+      string(REGEX MATCH "^[0-9]+\\.[0-9]+" _kokkos_cuda_version
+             "${Kokkos_CXX_COMPILER_VERSION}")
+      if(NOT "${CUDAToolkit_VERSION_MAJOR}.${CUDAToolkit_VERSION_MINOR}"
+         VERSION_EQUAL "${_kokkos_cuda_version}")
+        set(_kokkos_cuda_toolkit "version ${Kokkos_CXX_COMPILER_VERSION}")
+      endif()
+    else()
+      foreach(_flag IN LISTS _kokkos_flags)
+        if(_flag MATCHES "^--cuda-path=(.+)$")
+          set(_kokkos_cuda_path "${CMAKE_MATCH_1}")
+          file(REAL_PATH "${_kokkos_cuda_path}" _kokkos_cuda_real_path)
+          file(REAL_PATH "${CUDAToolkit_BIN_DIR}/.." _cuda_toolkit_real_path)
+          if(NOT _kokkos_cuda_real_path STREQUAL _cuda_toolkit_real_path)
+            set(_kokkos_cuda_toolkit "'${_kokkos_cuda_path}'")
+          endif()
+        endif()
+      endforeach()
+    endif()
+    if(_kokkos_cuda_toolkit)
+      message(FATAL_ERROR "the CUDA toolkit found by cmake (version "
+              "${CUDAToolkit_VERSION}, '${CUDAToolkit_LIBRARY_DIR}') is not "
+              "the one used to build Kokkos (${_kokkos_cuda_toolkit})")
+    endif()
+    # Kokkos uses the shared CUDA runtime: the generated libraries and the
+    # calling code must use the same one. `nvcc` links the static one by
+    # default, and `clang++` links none.
+    if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+      list(APPEND _kokkos_linker_flags "-cudart" "shared")
+    endif()
+    list(APPEND _kokkos_linker_flags
+         "-L${CUDAToolkit_LIBRARY_DIR}" "-Wl,-rpath,${CUDAToolkit_LIBRARY_DIR}")
+    if(NOT Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
+      list(APPEND _kokkos_linker_flags "-lcudart")
+    endif()
+  endif()
+  # library of Kokkos and libraries it links, for instance the ones of the
+  # HIP runtime. As `cmake` does, a library given by its path is linked by
+  # this path: a library of the same name, for instance another library of
+  # Kokkos, is then not found in the directory of another library. The path
+  # is given to the linker (`-Wl,` option): with the `-xhip` flag, the
+  # compiler would read it as a source. As `cmake` does, the implicit link
+  # directories of the compiler are not added to the run path. On macOS,
+  # neither is the library directory of TFEL: `mfront` adds it to the run
+  # path of the libraries it builds, which can't hold a directory twice.
+  set(_kokkos_skipped_run_path_directories
+      ${_kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES})
+  if(APPLE)
+    list(APPEND _kokkos_skipped_run_path_directories
+         "${CMAKE_INSTALL_PREFIX}/lib${LIB_SUFFIX}")
+  endif()
+  foreach(_library IN LISTS _kokkos_library _kokkos_LINK_LIBRARIES)
+    if(_library MATCHES "^-")
+      list(APPEND _kokkos_linker_flags "${_library}")
+    elseif(_library MATCHES "::")
+      message(FATAL_ERROR "the target '${_library}', linked by Kokkos, "
+              "is not found")
+    elseif(IS_ABSOLUTE "${_library}")
+      get_filename_component(_library_directory "${_library}" DIRECTORY)
+      set(_library_run_path "-Wl,-rpath,${_library_directory}")
+      if((NOT _library_run_path IN_LIST _kokkos_linker_flags) AND
+         (NOT _library_directory IN_LIST
+              _kokkos_skipped_run_path_directories))
+        list(APPEND _kokkos_linker_flags "${_library_run_path}")
+      endif()
+      list(APPEND _kokkos_linker_flags "-Wl,${_library}")
+    else()
+      list(APPEND _kokkos_linker_flags "-l${_library}")
+    endif()
+  endforeach()
+  list(APPEND _kokkos_flags "-fPIC")
+  tfel_join_command_line_arguments(TFEL_KOKKOS_CXX_FLAGS ${_kokkos_flags})
+  tfel_join_command_line_arguments(TFEL_KOKKOS_LINKER_FLAGS
+                                   ${_kokkos_linker_flags})
+  add_tfel_substitution(TFEL_KOKKOS_CXX_COMPILER "${_kokkos_compiler}")
+  add_tfel_substitution(TFEL_KOKKOS_CXX_FLAGS "${TFEL_KOKKOS_CXX_FLAGS}")
+  add_tfel_substitution(TFEL_KOKKOS_LINKER_FLAGS "${TFEL_KOKKOS_LINKER_FLAGS}")
+  message(STATUS "Kokkos compiler: ${_kokkos_compiler}")
+  message(STATUS "Kokkos flags: ${TFEL_KOKKOS_CXX_FLAGS}")
+  message(STATUS "Kokkos linker flags: ${TFEL_KOKKOS_LINKER_FLAGS}")
 endif()

@@ -18,7 +18,11 @@
  * launched on a queue whose execution policy is given by the
  * `MFRONT_GPMP_COMPARE_ARCANE_QUEUE` environment variable (see
  * `getArcaneExecutionPolicy`) and the data are allocated in the unified
- * memory of Arccore. Otherwise, the data are allocated in host memory.
+ * memory of Arccore. If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is
+ * defined, Kokkos is initialized, the computations are launched on the
+ * default instance of the execution space of the tested library and the data
+ * are allocated in the shared memory space of Kokkos. Otherwise, the data
+ * are allocated in host memory.
  *
  * \date   20/10/2026
  */
@@ -44,6 +48,9 @@
 #include <arccore/common/AllocatedMemoryInfo.h>
 #include <arccore/common/MemoryAllocationArgs.h>
 #include "MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx"
+#elif defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
+#include <Kokkos_Core.hpp>
+#include "MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx"
 #elif defined(__HIP__) || defined(MFRONT_GPMP_COMPARE_USE_HIP)
 #include <hip/hip_runtime.h>
 #include "MFront/GenericParallel/HIPBackendExecutionPolicy.hxx"
@@ -248,6 +255,40 @@ static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
   return &(Runtime::current->policy);
 }
 
+#elif defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
+
+//! \brief initialization of Kokkos, finalized at destruction
+struct Runtime {
+  Kokkos::ScopeGuard guard;
+};
+
+//! \brief data in the shared memory space of Kokkos, accessible by the host
+//! and by all the execution spaces
+template <typename T>
+static T* allocate(const std::size_t n) {
+  auto* const p = static_cast<T*>(Kokkos::kokkos_malloc<Kokkos::SharedSpace>(
+      std::max<std::size_t>(n, 1) * sizeof(T)));
+  if (p == nullptr) {
+    fail("allocation failed");
+  }
+  return p;
+}
+
+template <typename T>
+static void deallocate(T* const p, const std::size_t) {
+  Kokkos::kokkos_free<Kokkos::SharedSpace>(p);
+}
+
+static void synchronize() { Kokkos::fence(); }
+
+/*!
+ * \return the execution policy of the synchronous computations: the default
+ * policy (default instance of the execution space of the library)
+ */
+static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
+  return nullptr;
+}
+
 #elif defined(GPU_API)
 
 //! \brief nothing to initialize
@@ -316,9 +357,11 @@ static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
 /*!
  * \return an execution policy whose identifier is the one expected by the
  * tested library (`<name>_generic_parallel_execution_policy` symbol), with
- * the given common options, on the queue of the tests with SYCL and Arcane
- * and on the default queue otherwise. The program fails if the identifier is
- * not the one of a policy available in this program.
+ * the given common options, on the queue of the tests with SYCL and Arcane,
+ * on the default instance of the execution space with Kokkos (default
+ * execution space or default execution space of the host) and on the default
+ * queue otherwise. The program fails if the identifier is not the one of a
+ * policy available in this program.
  * \param[in] identifier: identifier of the policy
  * \param[in] o: common options
  */
@@ -337,6 +380,17 @@ makeExecutionPolicy(
 #elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
   if (identifier == mgp::ArcaneBackendExecutionPolicy::identifier()) {
     return std::make_unique<mgp::ArcaneBackendExecutionPolicy>(getQueue(), o);
+  }
+#elif defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
+  using Default = Kokkos::DefaultExecutionSpace;
+  using Host = Kokkos::DefaultHostExecutionSpace;
+  if (identifier == mgp::KokkosBackendExecutionPolicy<Default>::identifier()) {
+    return std::make_unique<mgp::KokkosBackendExecutionPolicy<Default>>(
+        mgp::KokkosBackendExecutionOptions<Default>{.common_options = o});
+  }
+  if (identifier == mgp::KokkosBackendExecutionPolicy<Host>::identifier()) {
+    return std::make_unique<mgp::KokkosBackendExecutionPolicy<Host>>(
+        mgp::KokkosBackendExecutionOptions<Host>{.common_options = o});
   }
 #elif defined(__HIP__) || defined(MFRONT_GPMP_COMPARE_USE_HIP)
   if (identifier == mgp::HIPBackendExecutionPolicy::identifier()) {

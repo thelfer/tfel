@@ -763,7 +763,8 @@ int main(const int argc, const char* const* const argv) {
 #if (defined __clang__) || (defined __INTEL_COMPILER)
 #if defined _WIN32 || defined _WIN64
         std::cout << "-Qstd=c++20 ";
-#else
+#elif !(defined __GNUC__)
+        // clang also defines `__GNUC__`: the flag is given once
         std::cout << "-std=c++20 ";
 #endif
 #endif
