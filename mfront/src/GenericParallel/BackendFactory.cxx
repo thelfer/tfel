@@ -14,6 +14,7 @@
 
 #include <utility>
 #include "TFEL/Raise.hxx"
+#include "MFront/GenericParallel/ArcaneBackend.hxx"
 #include "MFront/GenericParallel/GPUBackend.hxx"
 #include "MFront/GenericParallel/ParallelSTLBackend.hxx"
 #include "MFront/GenericParallel/SYCLBackend.hxx"
@@ -27,6 +28,9 @@ namespace mfront::generic_parallel {
   }  // end of get
 
   BackendFactory::BackendFactory() {
+    this->add("arcane", [](const DataMap& opts) {
+      return std::make_unique<ArcaneBackend>(opts);
+    });
     this->add("cuda", [](const DataMap& opts) {
       return std::make_unique<CUDABackend>(opts);
     });

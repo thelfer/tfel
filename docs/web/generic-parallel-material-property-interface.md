@@ -63,7 +63,7 @@ In addition, the `generic-parallel` interface also exports:
   changes with an incompatible change of those functions: a calling code
   must refuse any version it does not know;
 - the `S_generic_parallel_backend` symbol, which gives the backend of the
-  library (`cuda`, `hip`, `stlpar` or `sycl`), for information;
+  library (`arcane`, `cuda`, `hip`, `stlpar` or `sycl`), for information;
 - the `S_generic_parallel_execution_policy` symbol (a `const char*`),
   which gives the identifier of the execution policy expected by the
   generated function (see below);
@@ -144,8 +144,9 @@ have the same meaning on all the backends:
   (`mfront::generic_parallel::CUDABackendExecutionPolicy`, etc., declared
   in the headers of `MFront/GenericParallel`), or null for the default
   policy of the backend: the default stream for `CUDA` and `HIP`. The
-  `SYCL` backend has no default policy: a null policy is refused (status
-  `-5`), as a null queue. A policy of another backend is refused
+  `SYCL` and `Arcane` backends have no default policy: a null policy is
+  refused (status `-5`), as a null queue, or a queue not supported by the
+  library with `Arcane`. A policy of another backend is refused
   (status `-5`): the identifier of the expected policy is given by the
   `S_generic_parallel_execution_policy` symbol. The generated function
   copies what it needs from the policy, which does not have to outlive
@@ -163,9 +164,10 @@ The common options of the policies (`BackendExecutionCommonPolicy`) are:
 
 - `preserve_stack_size`: if true, the stack size of the threads of the
   device is never modified and a runtime error (status `-7`) is reported
-  if it is too small. Otherwise, the `CUDA` and `HIP` backends increase
-  the stack size if the kernel requires it. The other backends increase it
-  if the `device_stack_size` option is given.
+  if it is too small. Otherwise, the `CUDA` and `HIP` backends, and the
+  `Arcane` backend with a `CUDA` or `HIP` queue, increase the stack size if
+  the kernel requires it. The other backends increase it if the
+  `device_stack_size` option is given.
 - `asynchronous`: if true, the function may return before the end of the
   computations (see below). An asynchronous evaluation requires
   statistics (status `-5` otherwise).
@@ -178,7 +180,7 @@ of the batch (statuses `-5`, `-6` and `-7`), and the
 `S_generic_parallel_report` function gives the result once the
 computations are completed, whether the evaluation is asynchronous or not.
 If the `asynchronous` option of the policy is true, the backends with a
-queue (`CUDA`, `HIP` and `SYCL`) may return once the computations are
+queue (`CUDA`, `HIP`, `SYCL` and `Arcane`) may return once the computations are
 submitted to the queue: the calling code synchronizes its queue before
 calling the report function. Otherwise, and always with the C++ parallel
 algorithms, the function returns once the computations are completed. The statistics
@@ -221,9 +223,10 @@ const auto status =
 The report function is only meaningful if the evaluation returned `0`.
 An evaluation without statistics calls the same report function on
 statistics held by blocks of device memory reused from one call to
-another and copied to the host if an event occurred (`CUDA`, `HIP` and
-`SYCL` backends), or by a local variable (C++ parallel algorithms): the
-output status is the same.
+another and copied to the host if an event occurred (`CUDA`, `HIP`,
+`SYCL` and `Arcane` backends), or by a local variable (C++ parallel
+algorithms, and the `Arcane` backend with a `Thread` or `Sequential`
+queue): the output status is the same.
 
 The statistics give the number of points where the evaluation failed, the
 number of points where a bound is violated with the warning policy, and
@@ -233,7 +236,7 @@ point, whatever the order of the computations, and only the report
 function of the same library decodes them. A structure of statistics is
 used for one material property and one batch. The kernels compute the
 status of each point and merge it in the statistics only when an event
-occurs: with integer atomic operations (`CUDA`, `HIP` and `SYCL` backends,
+occurs: with integer atomic operations (`CUDA`, `HIP`, `SYCL` and `Arcane` backends,
 the `CUDA` and `HIP` backends first combining the statuses of the points
 of a warp), or by a reduction (C++ parallel algorithms). With the atomic
 operations, the reporting of the errors costs nothing when the evaluation
@@ -272,14 +275,16 @@ computed:
   can hold with the `CUDA` and `HIP` backends (\(2^{31}-1\) blocks, and
   at most \(2^{32}-1\) threads on AMD devices), an
   execution policy of another backend, no execution policy given to the
-  `SYCL` backend, an asynchronous evaluation without statistics or with
+  `SYCL` or `Arcane` backend, a null queue, a queue of Arccore not
+  supported by the library, an asynchronous evaluation without statistics or with
   an out-of-order `SYCL` queue, or no statistics given to the report
   function;
 - `-6`: invalid parameters;
 - `-7`: runtime error of the backend: allocation, data transfer,
   submission or execution of a kernel, stack size of the threads of the
   device, or exceptions thrown on the host by the runtimes of the backends
-  based on C++ programming models (`SYCL`, C++ parallel algorithms). No
+  based on C++ programming models (`SYCL`, C++ parallel algorithms,
+  `Arcane`). No
   exception goes through the
   generated functions: an unexpected exception also gives `-7`.
 
@@ -350,8 +355,9 @@ transfers the fields) and the symbols describing the backend. It holds:
   each point with the primitive of the backend.
 
 The primitive of a backend, declared in `MFront/GenericParallel/GPU.hxx`
-(`CUDA` and `HIP`), `MFront/GenericParallel/ParallelSTL.hxx` or
-`MFront/GenericParallel/SYCL.hxx`, applies a function at the points of a
+(`CUDA` and `HIP`), `MFront/GenericParallel/ParallelSTL.hxx`,
+`MFront/GenericParallel/SYCL.hxx` or `MFront/GenericParallel/Arcane.hxx`,
+applies a function at the points of a
 batch, checks the execution policy, combines the statuses of the points
 and reports the statistics (see `MFront/GenericParallel/Batch.hxx`).
 These headers are installed with `TFEL`: the rest of the generated code
@@ -771,6 +777,101 @@ throws them, as the handlers of most calling codes do.
 > another queue, the user is responsible for ensuring that the data are
 > effectively copied before calling `MFront`'s generated functions.
 
+## `Arcane` backend
+
+[`Arcane`](https://github.com/arcaneframework/framework) is a framework
+for numerical simulation codes. Its core component, Arccore, provides an
+accelerator API: loops launched on queues
+(`Arcane::Accelerator::RunQueue`) whose execution policy is `CUDA`,
+`HIP` or `SYCL`, as chosen when Arccore is built, or `Thread` and
+`Sequential` on the host.
+
+The `Arcane` backend evaluates the material property with a command of
+the accelerator API of Arccore (`RUNCOMMAND_LOOP1`) on the queue of the
+calling code, so that the material property is evaluated on the device
+and in the memory already used by this code.
+
+The `Arcane` backend requires Arcane 4.2.5.0 or later, which provides
+Arccore 2.9.0. Arccore must be built as shared libraries, with `CUDA`,
+`HIP` or `SYCL`, or without accelerator. The backend has been tested
+with Arccore built with `CUDA` (`clang++` 20 and `nvcc`, with `CUDA`
+12.9), with `HIP` on the AMD platform (`clang++` of ROCm 10.1) and on
+the NVIDIA platform (`nvcc` of `CUDA` 12.9, with `HIP` 7.2), with `SYCL`
+(AdaptiveCpp 25.10), and without accelerator (`g++` 14).
+
+### Example of usage
+
+~~~~{.bash}
+$ mfront --obuild --configuration-file=config-arcane.json \
+         --interface=generic-parallel Inconel600_YoungModulus.mfront
+~~~~
+
+The source files are `C++` files (`.cxx` files), as with the `stlpar`
+and `sycl` backends. They are compiled by the compiler that built
+Arccore, depending on its accelerator mode: its `CUDA` compiler
+(`clang++` or `nvcc`), its `HIP` compiler (`clang++` on the AMD platform,
+`nvcc` on the NVIDIA platform) or its `SYCL` compiler, or, if Arccore is
+built without accelerator, by the `C++` compiler of `TFEL`, and linked
+with the shared libraries of Arccore
+(see the `config-arcane.json` configuration file and the substitutions
+related to Arcane of [`tfel-config`](tfel-config.html)).
+
+~~~~{.cxx}
+#include "MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx"
+// queue of the calling code, created from its runner
+// (`Arcane::Accelerator::Runner`)
+auto queue = Arcane::Accelerator::makeQueue(runner);
+// execution policy (see
+// MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx)
+const auto policy =
+    mfront::generic_parallel::makeArcaneBackendExecutionPolicy(queue);
+// temperatures and output accessible by the device of the queue, for
+// instance in the unified memory of Arccore
+const auto args = std::array<mfront_gpmp_ConstField, 1u>{
+    mfront_gpmp_ConstField{.values = T, .point_stride = 1}};
+const auto d = mfront_gpmp_BatchData{
+    .number_of_points = 4,
+    .output = mfront_gpmp_Field{.values = E, .point_stride = 1},
+    .arguments = args.data(),
+    .number_of_arguments = args.size(),
+    .out_of_bounds_policy = GENERIC_MATERIALPROPERTY_NONE_POLICY,
+    .statuses = nullptr,
+    .statistics = nullptr,
+    .execution_policy = &policy};
+auto output = mfront_gpmp_OutputStatus{};
+Inconel600_YoungModulus_generic_parallel(&output, &d);
+~~~~
+
+### Queue
+
+The queue must be given by the execution policy
+(`ArcaneBackendExecutionPolicy`), which is required: the backend has no
+default policy. The execution policy of the queue (`CUDA`, `HIP`,
+`SYCL`, `Thread` or `Sequential`) is selected at runtime: a library
+compiled for `CUDA` accepts the `CUDA`, `Thread` and `Sequential` queues,
+and likewise for `HIP` and `SYCL`. A library compiled with an Arccore
+built without accelerator accepts the `Thread` and `Sequential` queues.
+The arguments and the output must be
+accessible by the device of the queue, and the memory space of the
+library is `device`.
+
+The commands are launched asynchronously, whatever the asynchronous
+state of the queue: a synchronous evaluation waits for the completion of
+the commands of the queue (`barrier`). The queue has a reference
+semantics: it must not be used by another thread during the call. With a
+`CUDA` or `HIP` queue, the device of the queue is made the current device
+of the calling thread during the call, and the stack size of its threads
+is increased if the kernel requires it. The statuses of the points are
+merged with the atomic operations of Arccore. Without statistics given
+by the calling code, the statistics are held, on an accelerator, by a
+block of a pool allocated in the memory of the device of the queue and in
+the pinned memory of Arccore, and kept until the end of the process, and,
+with the `Thread` and `Sequential` queues, by a local variable.
+
+### Backend options
+
+This backend has no option.
+
 # Tests
 
 Unlike other material property interfaces, the tests for the
@@ -809,8 +910,8 @@ Each configuration runs:
   are performed on the host by a compiler which neither contracts nor
   reorders the floating point operations by default (`g++`, `clang++`,
   `acpp` on the host), and
-  up to a relative tolerance of \(10^{-13}\) otherwise (`icpx` and
-  computations on a device). The comparisons include a material property with bounds and
+  up to a relative tolerance of \(10^{-13}\) otherwise (`icpx`, `arcane`
+  configuration and computations on a device). The comparisons include a material property with bounds and
   physical bounds on two arguments and on its output
   (`BoundsOrderTest.mfront`), which checks the retained check.
 
@@ -835,6 +936,11 @@ The following tests configurations are currently supported:
   compiler on the CPU.
 - `sycl-gpu-acpp`: compilation of `SYCL` files using the `acpp`
   compiler on the GPU using the `generic` target.
+- `arcane`: compilation by the compiler that built Arccore (its `CUDA`,
+  `HIP` or `SYCL` compiler, depending on its accelerator mode, or the
+  `C++` compiler of `TFEL` if Arccore is built without accelerator),
+  tests with a queue of this accelerator, if any, a `Thread` queue and a
+  `Sequential` queue.
 
 ### Notes
 
@@ -842,4 +948,43 @@ For configurations based on HIP, the variable `HIP_PLATFORM` must be
 passed to `cmake` or defined in the environment. The value of this variable
 must be either `nvidia` or `amd`. If `HIP_PLATFORM` is `nvidia`, the
 `CUDA` platform must be available. The value of `HIP_PLATFORM` is cached,
-so that a reconfiguration does not depend on the environment.
+so that a reconfiguration does not depend on the environment. The
+`arcane` configuration does not require `HIP_PLATFORM`: its `HIP`
+platform is the one of Arccore (see below).
+
+For the `arcane` configuration, Arccore is searched in `Arccore_ROOT`,
+passed to `cmake` or defined in the environment. Its accelerator mode is
+read in its configuration header. The generated sources are compiled as
+the codes built on Arccore are by default, with the settings of the
+build of Arccore, read in its `cmake` configuration file.
+
+- Without accelerator, Arccore gives no compiler to the codes built on
+  it, which use their own: the compiler is the `C++` compiler of `TFEL`.
+  Another one may be given by `TFEL_ARCANE_HOST_COMPILER`.
+- With `CUDA`, the compiler is the one that built Arccore (`clang++` or
+  `nvcc`): another one may be given by `TFEL_ARCANE_CUDA_COMPILER`. With
+  `clang++`, the `CUDA` toolkit is by default the one used to build
+  Arccore: another one may be given by `CUDAToolkit_ROOT`, or by
+  `TFEL_CLANG_CUDA_PATH`, as for the `cuda-clang` configuration.
+- With `HIP`, the compiler is the one that built Arccore (`clang++` on
+  the AMD platform, `nvcc` on the NVIDIA platform): another one may be
+  given by `TFEL_ARCANE_HIP_COMPILER`. It is called directly, without
+  `hipcc`, so that the compilation does not depend on the environment
+  variables read by `hipcc`. The `HIP` platform is the one of Arccore:
+  `HIP_PLATFORM` need not be defined, and another value is an error. The
+  `HIP` package is by default the one of the installation of `HIP` used
+  to build Arccore: another one may be given by `CMAKE_PREFIX_PATH`.
+- With `nvcc` (`CUDA`, and `HIP` on the NVIDIA platform), the `CUDA`
+  toolkit is the one of this compiler: `CUDAToolkit_ROOT` need not be
+  defined, and another toolkit is an error.
+- With `CUDA` and `HIP`, the code is compiled for the GPU architectures
+  given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of the
+  `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
+  `cmake` (for instance `90`, or `gfx90a` on the AMD platform). On
+  NVIDIA GPUs, `90` also gives the intermediate code, which a more recent
+  GPU compiles when the library is loaded, and `90-real` the code of this
+  architecture only. By default, those architectures are the ones used
+  to build Arccore.
+- With `SYCL`, the compiler (`acpp` or `icpx`) and the flags of the
+  `SYCL` sources are the ones of Arccore: others may be given by
+  `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.

@@ -863,6 +863,26 @@ sanitizers.
   the `cuda-clang` and `hip-clang` configurations (by default, the
   toolkit of `nvcc`). A version of `clang` only supports the versions of
   `CUDA` released before it.
+- `Arccore_ROOT`: installation directory of Arccore, the core component
+  of the Arcane framework (`arcane` configuration).
+- `TFEL_ARCANE_CUDA_COMPILER`: `CUDA` compiler of the `arcane`
+  configuration with `CUDA` (`clang++` or `nvcc`; by default, the one
+  that built Arccore).
+- `TFEL_ARCANE_GPU_ARCHITECTURES`: GPU architectures of the `arcane`
+  configuration with `CUDA` and `HIP`, in the format of the
+  `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
+  `cmake` (by default, the ones of Arccore).
+- `TFEL_ARCANE_HIP_COMPILER`: `HIP` compiler of the `arcane`
+  configuration with `HIP` (`clang++` on the AMD platform, `nvcc` on the
+  NVIDIA platform; by default, the one that built Arccore).
+- `TFEL_ARCANE_HOST_COMPILER`: `C++` compiler of the `arcane`
+  configuration with an Arccore built without accelerator (by default,
+  the one of `TFEL`).
+- `TFEL_ARCANE_SYCL_COMPILER`: `SYCL` compiler of the `arcane`
+  configuration with `SYCL` (`acpp` or `icpx`; by default, the one that
+  built Arccore).
+- `TFEL_ARCANE_SYCL_FLAGS`: flags of the `SYCL` sources of the `arcane`
+  configuration with `SYCL` (by default, the ones of Arccore).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 
@@ -897,6 +917,10 @@ The following configurations are supported for parallel computations:
 - `sycl-gpu-acpp`: configuration associated with the `SYCL`
   programming model and AdaptiveCpp's `acpp` compiler, with offloading
   on the GPU.
+- `arcane`: configuration associated with the accelerator API of
+  Arccore, the core component of the Arcane framework, built without
+  accelerator (`Thread` and `Sequential` queues only) or with `CUDA`,
+  `HIP` or `SYCL` (Arcane 4.2.5.0 or later).
 
 ## Add a `build-tests` target
 
@@ -1135,6 +1159,15 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 - `TFEL_CLANG_CUDA_PATH`: path to the `CUDA` toolkit used by `clang`
   (`cuda-clang` and `hip-clang` configurations).
 - `TFEL_CLANG_CUDA_LIBRARY_DIR`: path to the libraries of this toolkit.
+
+### Substitutions related to `Arcane`
+
+- `TFEL_ARCANE_CXX_COMPILER`: compiler of the generated sources of the
+  `arcane` configuration (the `CUDA`, `HIP` or `SYCL` compiler that
+  built Arccore, depending on its accelerator mode, or the `C++`
+  compiler of `TFEL` if Arccore is built without accelerator).
+- `TFEL_ARCANE_CXX_FLAGS`: compilation flags of those sources.
+- `TFEL_ARCANE_LINKER_FLAGS`: linker flags (libraries of Arccore).
 
 ## The `--cmake-prefix-path` option of `tfel-config`
 
@@ -1664,7 +1697,10 @@ page for details](generic-parallel-material-property-interface.html).
 - `stlpar`: parallel algorithms of the C++ standard library, on CPUs or on
   NVIDIA GPUs with `nvc++ -stdpar=gpu`;
 - `cuda` and `hip`;
-- `sycl`.
+- `sycl`;
+- `arcane`: accelerator API of Arccore, the core component of the Arcane
+  framework, on the queue of the calling code (`CUDA`, `HIP` or `SYCL`
+  queue, or `Thread` and `Sequential` queues on the host).
 
 ### Generated functions
 
@@ -1707,8 +1743,8 @@ int S_generic_parallel_report(mfront_gpmp_OutputStatus* const,
   backend, including the exceptions thrown on the host by its runtime).
   An empty batch is accepted without any check.
 - the kernels only update the statistics of the evaluation when an event
-  occurs at a point: with atomic operations (`cuda`, `hip` and `sycl`
-  backends), the cost of the error reporting is null when the evaluation
+  occurs at a point: with atomic operations (`cuda`, `hip`, `sycl` and
+  `arcane` backends), the cost of the error reporting is null when the evaluation
   succeeds. Without statistics given by the calling code, those backends
   only copy the statistics to the host if an event occurred. The `stlpar`
   backend merges the statuses of the points by a reduction.
@@ -1719,8 +1755,9 @@ int S_generic_parallel_report(mfront_gpmp_OutputStatus* const,
   the backends with a queue may return before the end of the
   computations.
 - the `stlpar` and `sycl` backends have a `device_stack_size` option. The
-  `cuda` and `hip` backends increase the stack size of the threads if the
-  kernel requires it.
+  `cuda` and `hip` backends, and the `arcane` backend with a `CUDA` or
+  `HIP` queue, increase the stack size of the threads if the kernel
+  requires it.
 - the automatic data transfers of the `sycl` backend also copy the
   statuses of the points and the statistics.
 - the default number of threads per block of the `cuda` and `hip`
@@ -1729,7 +1766,8 @@ int S_generic_parallel_report(mfront_gpmp_OutputStatus* const,
   loaded in the same process: each library has its own parameters.
 - the generated code mostly depends on the material property. The
   backend selects the header and the expression of its primitive
-  (`MFront/GenericParallel/GPU.hxx`, `ParallelSTL.hxx` or `SYCL.hxx`),
+  (`MFront/GenericParallel/GPU.hxx`, `ParallelSTL.hxx`, `SYCL.hxx` or
+  `Arcane.hxx`),
   the function of the runtime which is called and the symbols describing
   the backend. The generated code holds a function object evaluating
   the material property at one point, the report function and the
@@ -1751,6 +1789,8 @@ headers of `MFront/GenericParallel`:
   a stream;
 - `SyclBackendExecutionPolicy`, which holds a queue. The `sycl` backend has
   no default policy;
+- `ArcaneBackendExecutionPolicy`, which holds a queue of Arccore. The
+  `arcane` backend has no default policy;
 - `ParallelSTLBackendExecutionPolicy`.
 
 All the policies have two common options (`BackendExecutionCommonPolicy`):
@@ -2016,6 +2056,24 @@ France) and Framatome. Homogenization developments were conducted within
 the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
+
+## Issue 1517: [mfront] generic-parallel: no backend for the codes built on Arcane
+
+The `arcane` backend of the `generic-parallel` interface for material
+properties evaluates a material property on a queue of Arccore, the core
+component of the Arcane framework, given by the calling code: a `CUDA`,
+`HIP` or `SYCL` queue, as Arccore is built, or a `Thread` or `Sequential`
+queue on the host. The `arcane` configuration follows the build of
+Arccore: its accelerator mode, the compiler that built it (`clang++` or
+`nvcc` with `CUDA`, `clang++` on the AMD platform or `nvcc` on the
+NVIDIA platform with `HIP`, `acpp` or `icpx` with `SYCL`), its `CUDA`
+toolkit, its `HIP` platform and installation, its GPU architectures, and
+the flags of its `SYCL` sources. With an Arccore built without
+accelerator, the libraries are compiled by the `C++` compiler of `TFEL`
+and run on the `Thread` and `Sequential` queues.
+Arcane 4.2.5.0 or later is required.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1517>.
 
 ## Issue 1502: [mfront] data races on the files generated for external mfront files in parallel builds
 
