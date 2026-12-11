@@ -1694,8 +1694,9 @@ compilation_options : {
 #### The `compiler` option
 
 The `compiler` option specifies the compiler used for the given
-language. The environment variables `CC`, `CXX`, `CUDA_COMPILER` and
-`HIP_COMPILER` take precedence over this option.
+language. The blanks around the compiler are ignored, and an empty
+compiler is rejected. The environment variables `CC`, `CXX`,
+`CUDA_COMPILER` and `HIP_COMPILER` take precedence over this option.
 
 #### The `compilation_flags` option
 
