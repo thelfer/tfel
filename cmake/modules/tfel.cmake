@@ -898,6 +898,40 @@ if(TFEL_REQUIRES_HIP)
  endif()
 endif(TFEL_REQUIRES_HIP)
 
+# host compiler of nvcc for the language `language` (`CUDA` or `HIP`),
+# stored in `variable`. It is given by `CMAKE_<language>_HOST_COMPILER`
+# or, by default, by the `<language>HOSTCXX` environment variable, as for
+# the `HIP` language of `cmake` (its `CUDA` language prefers
+# `CUDAHOSTCXX`). When it is given by this environment variable, its path
+# is cached in `CMAKE_<language>_HOST_COMPILER`. An empty environment
+# variable is ignored. A compiler given by its name is searched for in
+# `PATH`, and `cmake` stops if the compiler is not found. Without a host
+# compiler, `variable` is empty: nvcc then uses its default one when the
+# generated sources are compiled.
+function(tfel_get_nvcc_host_compiler variable language)
+  set(_cache_variable "CMAKE_${language}_HOST_COMPILER")
+  set(_environment_variable "${language}HOSTCXX")
+  set(_host_compiler "${${_cache_variable}}")
+  if(NOT _host_compiler)
+    set(_host_compiler "$ENV{${_environment_variable}}")
+  endif()
+  set(_host_compiler_path)
+  if(_host_compiler)
+    get_filename_component(_host_compiler_path "${_host_compiler}" PROGRAM)
+    if(NOT EXISTS "${_host_compiler_path}")
+      message(FATAL_ERROR "could not find the host compiler of nvcc "
+              "('${_host_compiler}', given by ${_cache_variable} or by the "
+              "${_environment_variable} environment variable)")
+    endif()
+    if(NOT ${_cache_variable})
+      # `FORCE` replaces an empty value given to `cmake`
+      set(${_cache_variable} "${_host_compiler_path}" CACHE FILEPATH
+          "host compiler of nvcc" FORCE)
+    endif()
+  endif()
+  set(${variable} "${_host_compiler_path}" PARENT_SCOPE)
+endfunction()
+
 if(TFEL_REQUIRES_CUDA)
   find_package(CUDAToolkit REQUIRED)
   if(NOT CMAKE_CUDA_COMPILER)
@@ -906,6 +940,21 @@ if(TFEL_REQUIRES_CUDA)
   message(STATUS "nvcc compiler: ${CUDAToolkit_NVCC_EXECUTABLE}")
   set(TFEL_NVCC_COMPILER "${CUDAToolkit_NVCC_EXECUTABLE}")
   add_tfel_substitution(TFEL_NVCC_COMPILER "${TFEL_NVCC_COMPILER}")
+  # host compiler of nvcc, given with `-ccbin` by the `cuda-nvcc`
+  # configuration and by the `hip-hipcc` configuration on the NVIDIA
+  # platform, whose hipcc gives the generated sources to nvcc as CUDA
+  # sources. The `arcane` configuration reads the host compiler of the
+  # language of the accelerator of Arccore (`CUDA` or `HIP`).
+  set(TFEL_NVCC_FLAGS "")
+  if((_tfel-enable-generic-parallel-cuda-nvcc-configuration) OR
+     ((_tfel-enable-generic-parallel-hip-hipcc-configuration) AND
+      (HIP_PLATFORM STREQUAL "nvidia")))
+    tfel_get_nvcc_host_compiler(_tfel_nvcc_host_compiler CUDA)
+    if(_tfel_nvcc_host_compiler)
+      set(TFEL_NVCC_FLAGS "-ccbin ${_tfel_nvcc_host_compiler}")
+    endif()
+  endif()
+  add_tfel_substitution(TFEL_NVCC_FLAGS "${TFEL_NVCC_FLAGS}")
   if(CUDAToolkit_LIBRARY_ROOT)
     set(TFEL_CUDA_PATH "${CUDAToolkit_LIBRARY_ROOT}")
   else(CUDAToolkit_LIBRARY_ROOT)
@@ -1170,11 +1219,16 @@ if(TFEL_REQUIRES_HIP)
     foreach(_hip_include_directory IN LISTS _hip_include_directories)
       string(APPEND TFEL_HIPCC_FLAGS " -I${_hip_include_directory}")
     endforeach()
+    # flags of nvcc, which hipcc calls (see `TFEL_NVCC_FLAGS`), appended to
+    # the compiler, for the compilation and for the link: the flags of
+    # `TFEL_HIPCC_FLAGS` (`-x cu`) can't be given to the link
+    set(TFEL_HIPCC_NVCC_FLAGS "${TFEL_NVCC_FLAGS}")
     # run path of the CUDA runtime linked by hipcc (`-Xlinker`: nvcc, which
     # hipcc calls, does not understand `-Wl`)
     tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
       "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
   else()
+    set(TFEL_HIPCC_NVCC_FLAGS "")
     # clang, which hipcc calls, searches the include directory of HIP after
     # the default ones, where another HIP may be installed (packages of
     # Ubuntu), and ignores `-I` for it: it is given as a system directory
@@ -1193,6 +1247,7 @@ if(TFEL_REQUIRES_HIP)
       "-Xlinker" "-rpath" "-Xlinker" "${_hip_library_directory}")
   endif()
   add_tfel_substitution(TFEL_HIPCC_FLAGS "${TFEL_HIPCC_FLAGS}")
+  add_tfel_substitution(TFEL_HIPCC_NVCC_FLAGS "${TFEL_HIPCC_NVCC_FLAGS}")
   add_tfel_substitution(TFEL_HIPCC_LINKER_FLAGS "${TFEL_HIPCC_LINKER_FLAGS}")
 endif(TFEL_REQUIRES_HIP)
 
@@ -1307,6 +1362,17 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
         "--cudart" "shared"
         "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}"
         "-Wno-deprecated-gpu-targets")
+    # host compiler of nvcc for the language of the accelerator of Arccore
+    # (`CUDA` or `HIP`), as for the codes built on Arccore, given for the
+    # compilation and for the link: nvcc, the C++ compiler of this
+    # configuration, links all its libraries
+    tfel_get_nvcc_host_compiler(_arcane_nvcc_host_compiler
+                                "${TFEL_ARCCORE_ACCELERATOR}")
+    if(_arcane_nvcc_host_compiler)
+      list(APPEND _arcane_flags "-ccbin" "${_arcane_nvcc_host_compiler}")
+      list(APPEND _arcane_runtime_flags
+           "-ccbin" "${_arcane_nvcc_host_compiler}")
+    endif()
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
     set(_arcane_flags "-x" "cuda" "--cuda-compile-host-device"
         "--cuda-path=${TFEL_CLANG_CUDA_PATH}")
