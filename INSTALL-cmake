@@ -129,6 +129,11 @@ cmake usefull variables
   `CMAKE_CXX_COMPILER`). Another path must be given if
   `CMAKE_CXX_COMPILER` only works in the build environment, as with the
   compiler wrappers of Spack.
+- `CMAKE_CUDA_HOST_COMPILER`: host compiler of `nvcc` (by default, the
+  `CUDAHOSTCXX` environment variable).
+- `CMAKE_HIP_HOST_COMPILER`: host compiler of `nvcc` for the `arcane`
+  configuration with `HIP` on the NVIDIA platform (by default, the
+  `HIPHOSTCXX` environment variable).
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to INTEL's `icpx` compiler.

@@ -1193,6 +1193,28 @@ compilers (`TFEL_GXX_COMPILER`, `TFEL_CLANGXX_COMPILER`,
 an environment may also put compiler wrappers: the paths of the real
 compilers must then be given too.
 
+When `nvcc` is called by the `cuda-nvcc` configuration, by `hipcc` on
+the NVIDIA platform or by the `arcane` configuration, its host compiler
+is given by the `CMAKE_CUDA_HOST_COMPILER` variable of `cmake` or, by
+default, by the `CUDAHOSTCXX` environment variable, which the `cuda`
+package of Spack defines for its dependents. When it is given by this
+environment variable, its path is cached. For the `arcane` configuration
+with `HIP` on the NVIDIA platform, those variables are
+`CMAKE_HIP_HOST_COMPILER` and `HIPHOSTCXX`, as for the codes built on
+Arccore. The host compiler is given to `nvcc` with `-ccbin`, for the
+compilation and for the link. The `cuda-nvcc` and `hip-hipcc`
+configurations append it to the compiler (`TFEL_NVCC_FLAGS` and
+`TFEL_HIPCC_NVCC_FLAGS`): the `MFRONT_CUDA_COMPILER` and
+`MFRONT_HIP_COMPILER` environment variables, which replace the compiler
+of a configuration file, then also replace the flags appended to this
+compiler (`-ccbin`), which they must then give themselves. Another
+configuration file combined with those files must give the same
+compiler, with the same flags, or no compiler. Without a host compiler,
+`nvcc` uses its default one when the generated sources are compiled: the
+one given by the `NVCC_CCBIN` environment variable with recent versions
+of `nvcc`, or the one found in `PATH`. The `kokkos` configuration gives
+the `C++` compiler of `TFEL` as host compiler to `nvcc_wrapper`.
+
 For the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
 `stlpar-parunseq-icpx` configurations, TBB is found by its `cmake`
 configuration file (`TBBConfig.cmake`): its installation directory may

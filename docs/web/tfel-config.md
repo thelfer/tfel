@@ -38,13 +38,15 @@ defined if `TFEL` is configured with a configuration of the
 - `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx` or `sycl-default-icpx`,
 - `TFEL_ACPP_COMPILER`: `sycl-default-acpp` or `sycl-gpu-acpp`,
 - `TFEL_NVHPC_COMPILER`: `stlpar-parunseq-nvhpc-gpu`,
-- `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS`, `TFEL_HIPCC_LINKER_FLAGS`
-  and `TFEL_HIP_INCLUDE_DIR`: `hip-hipcc` or `hip-clang`,
-- `TFEL_NVCC_COMPILER`, `TFEL_CUDA_PATH`, `TFEL_CUDA_LIBRARY_DIR`,
-  `TFEL_CLANG_CUDA_PATH` and `TFEL_CLANG_CUDA_LIBRARY_DIR`:
-  `cuda-nvcc`, `cuda-clang`, `hip-hipcc` and `hip-clang` on the
-  NVIDIA platform (`HIP_PLATFORM` set to `nvidia`), or `arcane` with an
-  Arccore built with `CUDA`, or with `HIP` on the NVIDIA platform,
+- `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS`, `TFEL_HIPCC_NVCC_FLAGS`,
+  `TFEL_HIPCC_LINKER_FLAGS` and `TFEL_HIP_INCLUDE_DIR`: `hip-hipcc` or
+  `hip-clang`,
+- `TFEL_NVCC_COMPILER`, `TFEL_NVCC_FLAGS`, `TFEL_CUDA_PATH`,
+  `TFEL_CUDA_LIBRARY_DIR`, `TFEL_CLANG_CUDA_PATH` and
+  `TFEL_CLANG_CUDA_LIBRARY_DIR`: `cuda-nvcc`, `cuda-clang`, `hip-hipcc`
+  and `hip-clang` on the NVIDIA platform (`HIP_PLATFORM` set to
+  `nvidia`), or `arcane` with an Arccore built with `CUDA`, or with
+  `HIP` on the NVIDIA platform,
 - `TFEL_ARCANE_CXX_COMPILER`, `TFEL_ARCANE_CXX_FLAGS` and
   `TFEL_ARCANE_LINKER_FLAGS`: `arcane`,
 - `TFEL_KOKKOS_CXX_COMPILER`, `TFEL_KOKKOS_CXX_FLAGS` and
@@ -124,6 +126,10 @@ given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
   compiler. They also give the include directory of the `HIP` package
   found by `cmake`: to `nvcc`, which `hipcc` calls, on the NVIDIA
   platform, and as a system directory on the AMD platform.
+- `TFEL_HIPCC_NVCC_FLAGS`: flags of `nvcc` appended to the compiler by
+  the `hip-hipcc` configuration, for the compilation and for the link:
+  on the NVIDIA platform, the flags of `TFEL_NVCC_FLAGS`. Empty on the
+  AMD platform.
 - `TFEL_HIPCC_LINKER_FLAGS`: linker flags of the `hipcc` compiler: the
   directory of the runtime that `hipcc` links, as a run path. On the
   NVIDIA platform, this directory is `TFEL_CUDA_LIBRARY_DIR`: the toolkit
@@ -134,6 +140,12 @@ given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
 
 ### Substitutions related to the `CUDA` platform
 
+- `TFEL_NVCC_FLAGS`: flags of `nvcc` appended to the compiler by the
+  `cuda-nvcc` configuration: host compiler of `nvcc` (`-ccbin`) given by
+  the `CMAKE_CUDA_HOST_COMPILER` variable of `cmake` or, by default, by
+  the `CUDAHOSTCXX` environment variable. Without host compiler, `nvcc`
+  uses its default one. Empty if neither the `cuda-nvcc` configuration
+  nor the `hip-hipcc` configuration on the NVIDIA platform is enabled.
 - `TFEL_CUDA_PATH`: path to NVIDIA's `CUDA` toolkit as found by
   `CMake`'s `FindCUDAToolkit` module.
 - `TFEL_CUDA_LIBRARY_DIR`: path to the libraries of the NVIDIA's `CUDA`
@@ -170,16 +182,24 @@ its accelerator mode (`arcane` configuration):
   versions of `HIP`), exclusion of the device functions from the
   overloads in the compilation for the host with `clang++` (`CUDA`, and
   `HIP` on the AMD platform), support of lambdas as template arguments
-  with `nvcc` (`--extended-lambda`), and include directories of Arccore
-  and of `HIP` as system directories. With `SYCL`, the flags of the
-  `SYCL` sources of Arccore, or the ones given by the
-  `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`, are added.
+  with `nvcc` (`--extended-lambda`), host compiler of `nvcc` (see
+  below), and include directories of Arccore and of `HIP` as system
+  directories. With `SYCL`, the flags of the `SYCL` sources of Arccore,
+  or the ones given by the `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`,
+  are added.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
   their directory, shared `CUDA` runtime with `nvcc` and with `clang++`
-  (`CUDA`), runtime of the `HIP` package found by `cmake` on the AMD
-  platform (`--hip-link`, `--hip-path`, and its directory as a link
-  directory and as a run path), and flags of the `SYCL` sources with
-  `SYCL`.
+  (`CUDA`), host compiler of `nvcc` (see below), runtime of the `HIP`
+  package found by `cmake` on the AMD platform (`--hip-link`,
+  `--hip-path`, and its directory as a link directory and as a run
+  path), and flags of the `SYCL` sources with `SYCL`.
+
+With `CUDA`, the host compiler of `nvcc` (`-ccbin`) is given by the
+`CMAKE_CUDA_HOST_COMPILER` variable of `cmake` or, by default, by the
+`CUDAHOSTCXX` environment variable. With `HIP` on the NVIDIA platform,
+it is given by `CMAKE_HIP_HOST_COMPILER` or, by default, by
+`HIPHOSTCXX`. Without such a compiler, `nvcc` uses its default host
+compiler.
 
 ### Substitutions related to `Kokkos`
 

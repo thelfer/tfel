@@ -868,6 +868,19 @@ sanitizers.
   `nvcc_wrapper`. Another path to this compiler must be given if
   `CMAKE_CXX_COMPILER` only works in the build environment, as with the
   compiler wrappers of Spack.
+- `CMAKE_CUDA_HOST_COMPILER`: host compiler of `nvcc` (`cuda-nvcc`,
+  `hip-hipcc` on the NVIDIA platform, `arcane` with `CUDA` and `nvcc`).
+  By default, it is given by the `CUDAHOSTCXX` environment variable, if
+  this variable is not empty: the path of this compiler is then cached.
+  A compiler given by its name is searched for in `PATH` when `cmake` is
+  run, and `cmake` stops if the compiler is not found. Without a host
+  compiler, `nvcc` uses its default one when the generated sources are
+  compiled.
+- `CMAKE_HIP_HOST_COMPILER`: host compiler of `nvcc` for the `arcane`
+  configuration with `HIP` on the NVIDIA platform, as for the `HIP`
+  language of `cmake`. By default, it is given by the `HIPHOSTCXX`
+  environment variable, as `CMAKE_CUDA_HOST_COMPILER` is by
+  `CUDAHOSTCXX`.
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to Intel's `icpx` compiler.
@@ -1176,6 +1189,9 @@ given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
   compiler. They also give the include directory of the `HIP` package
   found by `cmake`: to `nvcc`, which `hipcc` calls, on the NVIDIA
   platform, and as a system directory on the AMD platform.
+- `TFEL_HIPCC_NVCC_FLAGS`: flags of `nvcc` appended to the compiler by
+  the `hip-hipcc` configuration: on the NVIDIA platform, the flags of
+  `TFEL_NVCC_FLAGS`.
 - `TFEL_HIPCC_LINKER_FLAGS`: linker flags of the `hipcc` compiler: the
   directory of the runtime that `hipcc` links, as a run path, and as a
   link directory on the AMD platform.
@@ -1183,6 +1199,10 @@ given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
 
 ### Substitutions related to the `CUDA` platform
 
+- `TFEL_NVCC_FLAGS`: flags of `nvcc` appended to the compiler by the
+  `cuda-nvcc` configuration: host compiler of `nvcc` (`-ccbin`) given by
+  the `CMAKE_CUDA_HOST_COMPILER` variable of `cmake` or, by default, by
+  the `CUDAHOSTCXX` environment variable.
 - `TFEL_CUDA_PATH`: path to NVIDIA's `CUDA` toolkit as found by
   `CMake`'s `FindCUDAToolkit` module.
 - `TFEL_CUDA_LIBRARY_DIR`: path to the libraries of NVIDIA's `CUDA`
@@ -1698,7 +1718,10 @@ The `compiler` option specifies the compiler used for the given
 language. The blanks around the compiler are ignored, and an empty
 compiler is rejected. The `MFRONT_C_COMPILER`, `MFRONT_CXX_COMPILER`,
 `MFRONT_CUDA_COMPILER` and `MFRONT_HIP_COMPILER` environment variables,
-if not blank, take precedence over this option. The `CC` and `CXX`
+if not blank, take precedence over this option. `MFRONT_CUDA_COMPILER`
+and `MFRONT_HIP_COMPILER` also replace the flags that the `cuda-nvcc`
+configuration, and the `hip-hipcc` configuration on the NVIDIA platform,
+append to the compiler (host compiler of `nvcc`). The `CC` and `CXX`
 environment variables, which environments such as Spack define for other
 purposes, do not replace this option. When no compiler is given for a
 language, the generated `Makefile` uses the `CC`, `CXX`, `CUDACXX` or
