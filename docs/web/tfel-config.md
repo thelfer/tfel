@@ -59,6 +59,11 @@ defined if `TFEL` is configured with a configuration of the
 Without such a configuration, these keys are not substituted, and the
 variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
 
+In the descriptions below, the `C++` compiler of `TFEL`, or its main
+compiler, is the compiler which builds `TFEL`. Its recorded path is
+given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
+`CMAKE_CXX_COMPILER`): this path must point to that compiler.
+
 ### General substitutions
 
 - `TFEL_CXX_STANDARD`: the `C++` standard used by the project.

@@ -1173,6 +1173,22 @@ so that a reconfiguration does not depend on the environment. The
 `arcane` configuration does not require `HIP_PLATFORM`: its `HIP`
 platform is the one of Arccore (see below).
 
+The `C++` compiler of `TFEL` used by some configurations (`arcane`
+without accelerator, `kokkos` with `nvcc_wrapper`, and the ones calling
+`g++`, `clang++`, `icpx` or `nvc++` if `TFEL` is built by that compiler)
+is the one given by the `TFEL_CXX_COMPILER` variable of `cmake` (by
+default, `CMAKE_CXX_COMPILER`). Its default include directories are left
+out of the flags of the `hip-hipcc` and `arcane` configurations, and of
+the `kokkos` configuration with `nvcc_wrapper` (see below). Another path
+to this compiler must be given if `CMAKE_CXX_COMPILER` only works in the
+build environment, as with the compiler wrappers of Spack. The other
+compilers (`TFEL_GXX_COMPILER`, `TFEL_CLANGXX_COMPILER`,
+`TFEL_ICPX_COMPILER`, `TFEL_NVHPC_COMPILER`, `TFEL_ACPP_COMPILER` and
+`TFEL_HIPCC_COMPILER`), unless they are given, are searched for by the
+`find_program` function of `cmake`, in particular in `PATH`, where such
+an environment may also put compiler wrappers: the paths of the real
+compilers must then be given too.
+
 For the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
 `stlpar-parunseq-icpx` configurations, TBB is found by its `cmake`
 configuration file (`TBBConfig.cmake`): its installation directory may

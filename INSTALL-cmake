@@ -124,6 +124,11 @@ cmake usefull variables
 - `generic-parallel-configurations`: list of configurations to be
   supported. See next paragraph for details and the list of supported
   configurations.
+- `TFEL_CXX_COMPILER`: path to the `C++` compiler of `TFEL` recorded by
+  some `generic-parallel` configurations (by default,
+  `CMAKE_CXX_COMPILER`). Another path must be given if
+  `CMAKE_CXX_COMPILER` only works in the build environment, as with the
+  compiler wrappers of Spack.
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to INTEL's `icpx` compiler.

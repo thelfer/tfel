@@ -854,6 +854,20 @@ sanitizers.
 - `generic-parallel-configurations`: list of configurations to be
   supported. See next paragraph for details and the list of supported
   configurations.
+- `TFEL_CXX_COMPILER`: path to the `C++` compiler of `TFEL` recorded by
+  some `generic-parallel` configurations (by default,
+  `CMAKE_CXX_COMPILER`): it must name the compiler which builds `TFEL`.
+  The `kokkos` configuration records it as the host compiler of
+  `nvcc_wrapper`. Unless another compiler is given
+  (`TFEL_ARCANE_HOST_COMPILER`, `TFEL_GXX_COMPILER`, etc.), it is also
+  recorded by the `arcane` configuration with an Arccore built without
+  accelerator, and by the configurations calling `g++`, `clang++`,
+  `icpx` or `nvc++` if `TFEL` is built by that compiler. Its default
+  include directories are left out of the flags of the `hip-hipcc` and
+  `arcane` configurations, and of the `kokkos` configuration with
+  `nvcc_wrapper`. Another path to this compiler must be given if
+  `CMAKE_CXX_COMPILER` only works in the build environment, as with the
+  compiler wrappers of Spack.
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to Intel's `icpx` compiler.
@@ -1096,6 +1110,11 @@ substitutions used by `MFront` when reading configuration files and
 `tfel-check` when analysing `.check` files. The keys listed below are
 delimited by the `@` character in those files and in the map returned
 by this function, e.g. `@TFEL_CXX_STANDARD@`.
+
+In the descriptions below, the `C++` compiler of `TFEL`, or its main
+compiler, is the compiler which builds `TFEL`. Its recorded path is
+given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
+`CMAKE_CXX_COMPILER`): this path must point to that compiler.
 
 ### General substitutions
 
