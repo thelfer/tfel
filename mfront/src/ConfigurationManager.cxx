@@ -224,15 +224,22 @@ namespace mfront {
 
   void ConfigurationManager::setCompiler(const Language l,
                                          const std::string& c) {
+    // the blanks around the compiler, for instance before an empty
+    // substitution, are not significant
+    const auto b = c.find_first_not_of(" \t");
+    const auto compiler = b == std::string::npos
+                              ? std::string{}
+                              : c.substr(b, c.find_last_not_of(" \t") - b + 1);
+    tfel::raise_if(compiler.empty(), "empty compiler");
     const auto p = this->compilers.find(l);
     if (p != this->compilers.end()) {
-      if (p->second != c) {
+      if (p->second != compiler) {
         tfel::raise("inconsistent compilers ('" + p->second +
-                    "' is distinct from '" + c + "')");
+                    "' is distinct from '" + compiler + "')");
       }
       return;
     }
-    this->compilers.insert({l, c});
+    this->compilers.insert({l, compiler});
   }  // end of setCompiler
 
   std::optional<std::string> ConfigurationManager::getCompiler(
