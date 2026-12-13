@@ -16,7 +16,7 @@ compilation_options : {
     compiler: "@TFEL_CLANGXX_COMPILER@",
     compilation_flags: {"-std=c++@TFEL_CXX_STANDARD@",
       "-x cuda -I@TFEL_HIP_INCLUDE_DIR@",
-      "--cuda-compile-host-device --cuda-gpu-arch=native",
+      "--cuda-compile-host-device @TFEL_CLANG_CUDA_FLAGS@",
       "-D__HIP_PLATFORM_NVIDIA__", "--cuda-path=@TFEL_CLANG_CUDA_PATH@ -fPIC -DPIC"},
     optimisation_flags: "-O3 -march=native"
   }
