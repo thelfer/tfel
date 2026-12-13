@@ -628,15 +628,17 @@ endif()
 # unless another one is given (`TFEL_ARCANE_HOST_COMPILER`).
 
 # value of a variable of the configuration file of Arccore, which is not
-# included (see above). The value is empty if the variable is not defined.
+# included (see above), quoted or not. The value is empty if the variable
+# is not defined.
 function(tfel_get_arccore_configuration_variable variable name)
   set(_value)
   if(EXISTS "${_arccore_configuration_file}")
     file(STRINGS "${_arccore_configuration_file}" _lines
-         REGEX "^set\\(${name} \"[^\"]*\"")
+         REGEX "^set\\(${name} (\"[^\"]*\"|[^ \")]+)")
     foreach(_line IN LISTS _lines)
-      string(REGEX REPLACE "^set\\(${name} \"([^\"]*)\".*$" "\\1"
+      string(REGEX REPLACE "^set\\(${name} (\"[^\"]*\"|[^ \")]+).*$" "\\1"
              _value "${_line}")
+      string(REGEX REPLACE "^\"(.*)\"$" "\\1" _value "${_value}")
     endforeach()
   endif()
   set(${variable} "${_value}" PARENT_SCOPE)
@@ -1379,6 +1381,14 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   add_tfel_substitution(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_CXX_COMPILER}")
   add_tfel_substitution(TFEL_ARCANE_CXX_FLAGS "${TFEL_ARCANE_CXX_FLAGS}")
   add_tfel_substitution(TFEL_ARCANE_LINKER_FLAGS "${TFEL_ARCANE_LINKER_FLAGS}")
+  # threads of the `Thread` queues of the tests: several threads require
+  # an Arccore built with TBB, which Arccore states after Arcane 4.2.5.0
+  tfel_get_arccore_configuration_variable(_arccore_tbb ARCCORE_ENABLE_TBB)
+  if(_arccore_tbb)
+    add_tfel_substitution(TFEL_ARCANE_TEST_THREADS 4)
+  else()
+    add_tfel_substitution(TFEL_ARCANE_TEST_THREADS 1)
+  endif()
   message(STATUS "Arcane flags: ${TFEL_ARCANE_CXX_FLAGS}")
   message(STATUS "Arcane linker flags: ${TFEL_ARCANE_LINKER_FLAGS}")
 endif()

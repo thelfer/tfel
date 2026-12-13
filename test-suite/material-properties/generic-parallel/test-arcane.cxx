@@ -55,13 +55,13 @@
 #define MFRONT_GPMP_TEST_BACKEND_NAME "arcane"
 
 /*!
- * \brief accelerator runtime of Arccore (4 threads for the `Thread` queues),
- * runner and queue of the tests, and execution policy on this queue. The
- * execution policy of the queue is given by the
- * `MFRONT_GPMP_TEST_ARCANE_QUEUE` environment variable: `cuda`, `hip`,
- * `sycl`, `thread` or `sequential` (`cuda`, `hip` or `sycl` by default if
- * Arccore is built with CUDA, HIP or SYCL, `thread` otherwise). The members
- * are destroyed before the runtime is finalized.
+ * \brief runtime of Arccore (accelerator runtime for the queue of the
+ * accelerator, 1 or 4 threads for a `Thread` queue), runner, queue of the
+ * tests, and execution policy on this queue. The execution policy of the
+ * queue is given by the `MFRONT_GPMP_TEST_ARCANE_QUEUE` environment
+ * variable: `cuda`, `hip`, `sycl`, `thread` or `sequential` (`cuda`, `hip`
+ * or `sycl` by default if Arccore is built with CUDA, HIP or SYCL, `thread`
+ * otherwise). The members are destroyed before the runtime is finalized.
  */
 struct ArcaneTestRuntime {
   //! \return the execution policy of the queue of the tests
@@ -94,8 +94,20 @@ struct ArcaneTestRuntime {
     }
     return eExecutionPolicy::Thread;
   }
-  ArcaneTestRuntime()
-      : runner(getExecutionPolicy()),
+  ArcaneTestRuntime() : ArcaneTestRuntime(getExecutionPolicy()) {}
+  /*!
+   * \brief initialize the runtime of Arccore for a queue of the given
+   * execution policy. The accelerator runtime, which requires a device, and
+   * the multi-threaded one, which requires TBB, are only initialized for the
+   * queues using them.
+   * \param[in] p: execution policy
+   */
+  explicit ArcaneTestRuntime(const Arcane::Accelerator::eExecutionPolicy p)
+      : initializer(Arcane::Accelerator::isAcceleratorPolicy(p),
+                    p == Arcane::Accelerator::eExecutionPolicy::Thread
+                        ? MFRONT_GPMP_ARCANE_THREADS
+                        : 1),
+        runner(p),
         queue(Arcane::Accelerator::makeQueue(this->runner)),
         policy(this->queue) {
     ArcaneTestRuntime::current = this;
@@ -105,7 +117,7 @@ struct ArcaneTestRuntime {
   ArcaneTestRuntime& operator=(ArcaneTestRuntime&&) = delete;
   ArcaneTestRuntime& operator=(const ArcaneTestRuntime&) = delete;
   ~ArcaneTestRuntime() { ArcaneTestRuntime::current = nullptr; }
-  Arcane::Accelerator::AcceleratorInitializer initializer{true, 4};
+  Arcane::Accelerator::AcceleratorInitializer initializer;
   Arcane::Accelerator::Runner runner;
   Arcane::Accelerator::RunQueue queue;
   mfront::generic_parallel::ArcaneBackendExecutionPolicy policy;
@@ -114,7 +126,8 @@ struct ArcaneTestRuntime {
 };
 
 //! \brief allocator in the unified memory of Arccore, accessible by all
-//! the queues
+//! the queues (in host memory if its accelerator runtime is not
+//! initialized)
 template <typename T>
 struct TestAllocator {
   using value_type = T;

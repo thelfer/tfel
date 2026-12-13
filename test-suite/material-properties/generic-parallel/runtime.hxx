@@ -14,11 +14,12 @@
  * memory if the `MFRONT_GPMP_COMPARE_USE_HOST_MEMORY` macro is defined) and
  * the computations are performed on the device selected by the default SYCL
  * selector. If the `MFRONT_GPMP_COMPARE_USE_ARCANE` macro is defined, the
- * accelerator runtime of Arccore is initialized, the computations are
- * launched on a queue whose execution policy is given by the
+ * runtime of Arccore is initialized, the computations are launched on a
+ * queue whose execution policy is given by the
  * `MFRONT_GPMP_COMPARE_ARCANE_QUEUE` environment variable (see
  * `getArcaneExecutionPolicy`) and the data are allocated in the unified
- * memory of Arccore. If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is
+ * memory of Arccore (in host memory if its accelerator runtime is not
+ * initialized). If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is
  * defined, Kokkos is initialized, the computations are launched on the
  * default instance of the execution space of the tested library and the data
  * are allocated in the shared memory space of Kokkos. Otherwise, the data
@@ -179,14 +180,26 @@ static Arcane::Accelerator::eExecutionPolicy getArcaneExecutionPolicy() {
 }
 
 /*!
- * \brief initialization of the accelerator runtime of Arccore (4 threads
- * for the `Thread` queues), runner and queue of the tests, and execution
- * policy on this queue. The members are destroyed before the runtime is
- * finalized.
+ * \brief runtime of Arccore (accelerator runtime for the queue of the
+ * accelerator, 1 or 4 threads for a `Thread` queue), runner, queue of the
+ * tests, and execution policy on this queue. The members are destroyed
+ * before the runtime is finalized.
  */
 struct Runtime {
-  Runtime()
-      : runner(getArcaneExecutionPolicy()),
+  Runtime() : Runtime(getArcaneExecutionPolicy()) {}
+  /*!
+   * \brief initialize the runtime of Arccore for a queue of the given
+   * execution policy. The accelerator runtime, which requires a device, and
+   * the multi-threaded one, which requires TBB, are only initialized for the
+   * queues using them.
+   * \param[in] p: execution policy
+   */
+  explicit Runtime(const Arcane::Accelerator::eExecutionPolicy p)
+      : initializer(Arcane::Accelerator::isAcceleratorPolicy(p),
+                    p == Arcane::Accelerator::eExecutionPolicy::Thread
+                        ? MFRONT_GPMP_ARCANE_THREADS
+                        : 1),
+        runner(p),
         queue(Arcane::Accelerator::makeQueue(this->runner)),
         policy(this->queue) {
     Runtime::current = this;
@@ -196,7 +209,7 @@ struct Runtime {
   Runtime& operator=(Runtime&&) = delete;
   Runtime& operator=(const Runtime&) = delete;
   ~Runtime() { Runtime::current = nullptr; }
-  Arcane::Accelerator::AcceleratorInitializer initializer{true, 4};
+  Arcane::Accelerator::AcceleratorInitializer initializer;
   Arcane::Accelerator::Runner runner;
   Arcane::Accelerator::RunQueue queue;
   mfront::generic_parallel::ArcaneBackendExecutionPolicy policy;
@@ -212,7 +225,8 @@ static Arcane::Accelerator::RunQueue& getQueue() {
   return Runtime::current->queue;
 }
 
-//! \return the allocator of the unified memory of Arccore
+//! \return the allocator of the unified memory of Arccore (of host memory
+//! if its accelerator runtime is not initialized)
 static Arcane::IMemoryAllocator* getUnifiedMemoryAllocator() {
   return Arcane::MemoryUtils::getAllocator(
       Arcane::eMemoryResource::UnifiedMemory);
