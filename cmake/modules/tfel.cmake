@@ -494,12 +494,21 @@ function(add_tfel_substitution key value)
 endfunction()
 add_tfel_substitution(TFEL_CXX_STANDARD "${CMAKE_CXX_STANDARD}")
 
+# path of the C++ compiler of TFEL recorded by the configurations of the
+# generic-parallel interface which use it: by default, the one used to
+# build TFEL. Another path to this compiler must be given if this one
+# only works in the build environment, as with the compiler wrappers of
+# Spack.
+if(NOT TFEL_CXX_COMPILER)
+  set(TFEL_CXX_COMPILER "${CMAKE_CXX_COMPILER}")
+endif()
+
 # function used to search additional C++ compilers, if needed
 function(define_tfel_cxx_compiler compiler)
  if(compiler STREQUAL "g++")
    if(NOT TFEL_GXX_COMPILER)
      if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        set(TFEL_GXX_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_GXX_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_GXX_COMPILER NAMES "g++" REQUIRED)
      endif()
@@ -512,7 +521,7 @@ function(define_tfel_cxx_compiler compiler)
    if(NOT TFEL_CLANGXX_COMPILER)
      if((CMAKE_CXX_COMPILER_ID STREQUAL "Clang") OR
         (CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang"))
-        set(TFEL_CLANGXX_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_CLANGXX_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_CLANGXX_COMPILER NAMES "clang++" REQUIRED)
      endif()
@@ -524,7 +533,7 @@ function(define_tfel_cxx_compiler compiler)
  elseif(compiler STREQUAL "icpx")
    if(NOT TFEL_ICPX_COMPILER)
      if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
-        set(TFEL_ICPX_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_ICPX_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_ICPX_COMPILER NAMES "icpx" REQUIRED)
      endif()
@@ -544,7 +553,7 @@ function(define_tfel_cxx_compiler compiler)
  elseif(compiler STREQUAL "nvhpc")
    if(NOT TFEL_NVHPC_COMPILER)
      if(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
-        set(TFEL_NVHPC_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_NVHPC_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_NVHPC_COMPILER NAMES "nvc++" REQUIRED)
      endif()
@@ -813,8 +822,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     # accelerator, which use their own: the C++ compiler of TFEL, unless
     # the user gives another one
     if(NOT TFEL_ARCANE_HOST_COMPILER)
-      set(TFEL_ARCANE_HOST_COMPILER "${CMAKE_CXX_COMPILER}" CACHE FILEPATH
-          "C++ compiler of the 'arcane' configuration without accelerator")
+      set(TFEL_ARCANE_HOST_COMPILER "${TFEL_CXX_COMPILER}")
     endif()
     message(STATUS "TFEL_ARCANE_HOST_COMPILER: ${TFEL_ARCANE_HOST_COMPILER}")
   endif()
@@ -1030,6 +1038,8 @@ endfunction()
 # selected in its place before its version 4.0: both paths give the same
 # compiler.
 function(tfel_get_compiler_real_path variable compiler)
+  # a compiler may be given by its name, which is searched for in `PATH`
+  get_filename_component(compiler "${compiler}" PROGRAM)
   if(CMAKE_HOST_APPLE AND (compiler MATCHES "^/usr/bin/(.+)$"))
     execute_process(COMMAND xcrun --find "${CMAKE_MATCH_1}"
                     OUTPUT_VARIABLE _path OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -1152,7 +1162,7 @@ if(TFEL_REQUIRES_HIP)
   # compiler: `-isystem /usr/include` would place `/usr/include` before the
   # headers of the C++ standard library and break their `#include_next`
   # directives.
-  tfel_get_compiler_variables(_hip "${CMAKE_CXX_COMPILER}" OFF)
+  tfel_get_compiler_variables(_hip "${TFEL_CXX_COMPILER}" OFF)
   if(HIP_PLATFORM STREQUAL "nvidia")
     # hipcc does not give the headers of HIP to nvcc with `-x cu`
     tfel_get_include_directories(_hip_include_directories
@@ -1367,7 +1377,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   endif()
   # `-isystem /usr/include` would break the `#include_next` directives of the
   # standard library (see HIP)
-  tfel_get_compiler_variables(_arcane "${CMAKE_CXX_COMPILER}" OFF)
+  tfel_get_compiler_variables(_arcane "${TFEL_CXX_COMPILER}" OFF)
   tfel_append_include_directories_flags(_arcane_flags
     "${_arcane_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
     ${_arcane_include_directories})
@@ -1565,9 +1575,9 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
               "'Kokkos_NVCC_WRAPPER'")
     endif()
     set(_kokkos_compiler "${Kokkos_NVCC_WRAPPER}")
-    set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
-    list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
-    list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+    set(_kokkos_host_compiler "${TFEL_CXX_COMPILER}")
+    list(APPEND _kokkos_flags "-ccbin" "${TFEL_CXX_COMPILER}")
+    list(APPEND _kokkos_linker_flags "-ccbin" "${TFEL_CXX_COMPILER}")
     # The device code of TFEL calls constexpr functions, which `nvcc` only
     # allows with this flag, as for the `cuda-nvcc` configuration. Kokkos
     # only gives it if it is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`,
