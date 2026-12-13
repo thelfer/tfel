@@ -885,6 +885,8 @@ sanitizers.
   configuration with `SYCL` (by default, the ones of Arccore).
 - `Kokkos_ROOT`: installation directory of Kokkos (`kokkos`
   configuration).
+- `TBB_ROOT`: installation directory of TBB (`stlpar-parunseq-gcc`,
+  `stlpar-parunseq-clang` and `stlpar-parunseq-icpx` configurations).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 
@@ -1152,7 +1154,12 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 ### Substitutions related to the `HIPCC` compiler
 
 - `TFEL_HIPCC_FLAGS`: additional flags to be passed to the `hipcc`
-  compiler.
+  compiler. They also give the include directory of the `HIP` package
+  found by `cmake`: to `nvcc`, which `hipcc` calls, on the NVIDIA
+  platform, and as a system directory on the AMD platform.
+- `TFEL_HIPCC_LINKER_FLAGS`: linker flags of the `hipcc` compiler: the
+  directory of the runtime that `hipcc` links, as a run path, and as a
+  link directory on the AMD platform.
 - `TFEL_HIP_INCLUDE_DIR`: path to the `HIP` headers.
 
 ### Substitutions related to the `CUDA` platform
@@ -1181,6 +1188,15 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
   by `nvcc`).
 - `TFEL_KOKKOS_CXX_FLAGS`: compilation flags of Kokkos.
 - `TFEL_KOKKOS_LINKER_FLAGS`: linker flags of Kokkos.
+
+### Substitutions related to `TBB`
+
+- `TFEL_TBB_GXX_CXX_FLAGS`, `TFEL_TBB_CLANGXX_CXX_FLAGS` and
+  `TFEL_TBB_ICPX_CXX_FLAGS`: compilation flags of TBB for the compilers
+  of the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
+  `stlpar-parunseq-icpx` configurations.
+- `TFEL_TBB_GXX_LINKER_FLAGS`, `TFEL_TBB_CLANGXX_LINKER_FLAGS` and
+  `TFEL_TBB_ICPX_LINKER_FLAGS`: linker flags of TBB for those compilers.
 
 ## The `--cmake-prefix-path` option of `tfel-config`
 

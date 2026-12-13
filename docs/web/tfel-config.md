@@ -38,16 +38,23 @@ defined if `TFEL` is configured with a configuration of the
 - `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx` or `sycl-default-icpx`,
 - `TFEL_ACPP_COMPILER`: `sycl-default-acpp` or `sycl-gpu-acpp`,
 - `TFEL_NVHPC_COMPILER`: `stlpar-parunseq-nvhpc-gpu`,
-- `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS` and `TFEL_HIP_INCLUDE_DIR`:
-  `hip-hipcc` or `hip-clang`,
-- `TFEL_NVCC_COMPILER`, `TFEL_CUDA_PATH` and `TFEL_CUDA_LIBRARY_DIR`:
+- `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS`, `TFEL_HIPCC_LINKER_FLAGS`
+  and `TFEL_HIP_INCLUDE_DIR`: `hip-hipcc` or `hip-clang`,
+- `TFEL_NVCC_COMPILER`, `TFEL_CUDA_PATH`, `TFEL_CUDA_LIBRARY_DIR`,
+  `TFEL_CLANG_CUDA_PATH` and `TFEL_CLANG_CUDA_LIBRARY_DIR`:
   `cuda-nvcc`, `cuda-clang`, `hip-hipcc` and `hip-clang` on the
   NVIDIA platform (`HIP_PLATFORM` set to `nvidia`), or `arcane` with an
   Arccore built with `CUDA`, or with `HIP` on the NVIDIA platform,
 - `TFEL_ARCANE_CXX_COMPILER`, `TFEL_ARCANE_CXX_FLAGS` and
   `TFEL_ARCANE_LINKER_FLAGS`: `arcane`,
 - `TFEL_KOKKOS_CXX_COMPILER`, `TFEL_KOKKOS_CXX_FLAGS` and
-  `TFEL_KOKKOS_LINKER_FLAGS`: `kokkos`.
+  `TFEL_KOKKOS_LINKER_FLAGS`: `kokkos`,
+- `TFEL_TBB_GXX_CXX_FLAGS` and `TFEL_TBB_GXX_LINKER_FLAGS`:
+  `stlpar-parunseq-gcc`,
+- `TFEL_TBB_CLANGXX_CXX_FLAGS` and `TFEL_TBB_CLANGXX_LINKER_FLAGS`:
+  `stlpar-parunseq-clang`,
+- `TFEL_TBB_ICPX_CXX_FLAGS` and `TFEL_TBB_ICPX_LINKER_FLAGS`:
+  `stlpar-parunseq-icpx`.
 
 Without such a configuration, these keys are not substituted, and the
 variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
@@ -109,7 +116,15 @@ variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
 ### Substitutions related to the `HIPCC` compiler
 
 - `TFEL_HIPCC_FLAGS`: additional flags to be passed to the `hipcc`
-  compiler.
+  compiler. They also give the include directory of the `HIP` package
+  found by `cmake`: to `nvcc`, which `hipcc` calls, on the NVIDIA
+  platform, and as a system directory on the AMD platform.
+- `TFEL_HIPCC_LINKER_FLAGS`: linker flags of the `hipcc` compiler: the
+  directory of the runtime that `hipcc` links, as a run path. On the
+  NVIDIA platform, this directory is `TFEL_CUDA_LIBRARY_DIR`: the toolkit
+  used by `hipcc` (`CUDA_PATH`) must be this one. On the AMD platform, it
+  is the one of the runtime of the `HIP` package found by `cmake`, which
+  must be the one used by `hipcc`: it is also given as a link directory.
 - `TFEL_HIP_INCLUDE_DIR`: paths to `HIP` headers
 
 ### Substitutions related to the `CUDA` platform
@@ -145,17 +160,21 @@ its accelerator mode (`arcane` configuration):
   `-x cu` with `nvcc`), GPU architectures given by the
   `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake` with `CUDA` and
   `HIP` (by default, the ones of Arccore), `CUDA` toolkit of `clang`
-  (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, exclusion of the device
-  functions from the overloads in the compilation for the host with
-  `clang++` (`CUDA`, and `HIP` on the AMD platform), support of lambdas
-  as template arguments with `nvcc` (`--extended-lambda`), and include
-  directories of Arccore and of `HIP` as system directories. With
-  `SYCL`, the flags of the `SYCL` sources of Arccore, or the ones given
-  by the `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`, are added.
+  (`TFEL_CLANG_CUDA_PATH`) with `CUDA`, prefix of the `HIP` package
+  found by `cmake` on the AMD platform (`--hip-path`, except with old
+  versions of `HIP`), exclusion of the device functions from the
+  overloads in the compilation for the host with `clang++` (`CUDA`, and
+  `HIP` on the AMD platform), support of lambdas as template arguments
+  with `nvcc` (`--extended-lambda`), and include directories of Arccore
+  and of `HIP` as system directories. With `SYCL`, the flags of the
+  `SYCL` sources of Arccore, or the ones given by the
+  `TFEL_ARCANE_SYCL_FLAGS` variable of `cmake`, are added.
 - `TFEL_ARCANE_LINKER_FLAGS`: linker flags: libraries of Arccore and
   their directory, shared `CUDA` runtime with `nvcc` and with `clang++`
-  (`CUDA`), `HIP` runtime on the AMD platform (`--hip-link`), and flags
-  of the `SYCL` sources with `SYCL`.
+  (`CUDA`), runtime of the `HIP` package found by `cmake` on the AMD
+  platform (`--hip-link`, `--hip-path`, and its directory as a link
+  directory and as a run path), and flags of the `SYCL` sources with
+  `SYCL`.
 
 ### Substitutions related to `Kokkos`
 
@@ -177,4 +196,20 @@ installation of Kokkos found by `cmake` (`kokkos` configuration):
   Kokkos, `kokkoscore` library and its directory, libraries linked by
   Kokkos (for instance the ones of the `HIP` runtime), `OpenMP` flags
   and libraries of the `OpenMP` runtime if Kokkos is built with
-  `OpenMP`, and shared `CUDA` runtime if Kokkos is built with `CUDA`.
+  `OpenMP`, shared `CUDA` runtime if Kokkos is built with `CUDA`, and
+  directory of the runtime of the `HIP` package found by `cmake` if
+  Kokkos is built with `HIP`.
+
+### Substitutions related to `TBB`
+
+Those substitutions are read in the `TBB::tbb` target of the
+installation of TBB found by `cmake`, for the compiler of each
+configuration (`stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
+`stlpar-parunseq-icpx`):
+
+- `TFEL_TBB_GXX_CXX_FLAGS`, `TFEL_TBB_CLANGXX_CXX_FLAGS` and
+  `TFEL_TBB_ICPX_CXX_FLAGS`: compile options, compile definitions and
+  include directories of TBB and of the libraries it links.
+- `TFEL_TBB_GXX_LINKER_FLAGS`, `TFEL_TBB_CLANGXX_LINKER_FLAGS` and
+  `TFEL_TBB_ICPX_LINKER_FLAGS`: link options of TBB, `tbb` library and
+  libraries it links, with their directories as run paths.

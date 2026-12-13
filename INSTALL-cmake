@@ -131,6 +131,8 @@ cmake usefull variables
 - `TFEL_ACPP_COMPILER`: path to AdaptativeCpp's `acpp` compiler.
 - `Arccore_ROOT`: installation directory of Arccore, the core component
   of the Arcane framework (`arcane` configuration).
+- `TBB_ROOT`: installation directory of TBB (`stlpar-parunseq-gcc`,
+  `stlpar-parunseq-clang` and `stlpar-parunseq-icpx` configurations).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 
