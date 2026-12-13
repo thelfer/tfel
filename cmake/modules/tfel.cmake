@@ -1076,21 +1076,48 @@ function(tfel_append_libraries_linker_flags variable package
   set(${variable} "${${variable}}" PARENT_SCOPE)
 endfunction()
 
+# directory of the HIP runtime, in the variable `variable`
+function(tfel_get_hip_library_directory variable)
+  get_target_property(_library hip::amdhip64 LOCATION_RELEASE)
+  get_filename_component(_directory "${_library}" DIRECTORY)
+  set(${variable} "${_directory}" PARENT_SCOPE)
+endfunction()
+
 if(TFEL_REQUIRES_HIP)
   find_package(hip REQUIRED)
   set(TFEL_HIP_INCLUDES "${HIP_INCLUDE_DIR}")
   add_tfel_substitution(TFEL_HIP_INCLUDE_DIR "${TFEL_HIP_INCLUDES}")
-  # The headers of HIP are given with `-I`, not `-isystem`: when HIP is
-  # installed in `/usr`, `-isystem /usr/include` would place `/usr/include`
-  # before the headers of the C++ standard library and break their
-  # `#include_next` directives.
+  # The include directory of HIP is not given if it is a default one of the
+  # compiler: `-isystem /usr/include` would place `/usr/include` before the
+  # headers of the C++ standard library and break their `#include_next`
+  # directives.
   if(HIP_PLATFORM STREQUAL "nvidia")
     # hipcc does not give the headers of HIP to nvcc
     if(NOT "${HIP_INCLUDE_DIR}" IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
       string(APPEND TFEL_HIPCC_FLAGS " -I${HIP_INCLUDE_DIR}")
     endif()
+    # run path of the CUDA runtime linked by hipcc (`-Xlinker`: nvcc, which
+    # hipcc calls, does not understand `-Wl`)
+    tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
+      "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
+  else()
+    # clang, which hipcc calls, searches the include directory of HIP after
+    # the default ones, where another HIP may be installed (packages of
+    # Ubuntu), and ignores `-I` for it: it is given as a system directory
+    if(NOT "${HIP_INCLUDE_DIR}" IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+      tfel_join_command_line_arguments(_hip_flags
+        "-isystem" "${HIP_INCLUDE_DIR}")
+      string(APPEND TFEL_HIPCC_FLAGS " ${_hip_flags}")
+    endif()
+    # directory of the HIP runtime linked by hipcc, which may search the
+    # default link directories first and may not give the run path
+    tfel_get_hip_library_directory(_hip_library_directory)
+    tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
+      "-L${_hip_library_directory}"
+      "-Xlinker" "-rpath" "-Xlinker" "${_hip_library_directory}")
   endif()
   add_tfel_substitution(TFEL_HIPCC_FLAGS "${TFEL_HIPCC_FLAGS}")
+  add_tfel_substitution(TFEL_HIPCC_LINKER_FLAGS "${TFEL_HIPCC_LINKER_FLAGS}")
 endif(TFEL_REQUIRES_HIP)
 
 if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
@@ -1583,6 +1610,17 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   tfel_append_libraries_linker_flags(_kokkos_linker_flags Kokkos
     "${_kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES}"
     ${_kokkos_library} ${_kokkos_LINK_LIBRARIES})
+  if(Kokkos_ENABLE_HIP AND (TARGET hip::amdhip64))
+    # directory of the HIP runtime, as for the `hip-hipcc` configuration. The
+    # run path is given even if it is an implicit link directory of the
+    # compiler, as it is for hipcc
+    tfel_get_hip_library_directory(_hip_library_directory)
+    set(_kokkos_hip_run_path "-Wl,-rpath,${_hip_library_directory}")
+    list(APPEND _kokkos_linker_flags "-L${_hip_library_directory}")
+    if(NOT _kokkos_hip_run_path IN_LIST _kokkos_linker_flags)
+      list(APPEND _kokkos_linker_flags "${_kokkos_hip_run_path}")
+    endif()
+  endif()
   list(APPEND _kokkos_flags "-fPIC")
   tfel_join_command_line_arguments(TFEL_KOKKOS_CXX_FLAGS ${_kokkos_flags})
   tfel_join_command_line_arguments(TFEL_KOKKOS_LINKER_FLAGS
