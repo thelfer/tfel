@@ -918,30 +918,70 @@ if(TFEL_REQUIRES_CUDA)
                         "${_tfel_clang_cuda_library_dir}")
 endif()
 
-# values of variables of `cmake` for a C++ compiler which is not the one of
-# TFEL, for which a project is configured: its identifier
+# values of variables of `cmake` for a C++ compiler: its identifier
 # (`CMAKE_CXX_COMPILER_ID`), its implicit include and link directories
 # (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
 # `CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES`) and, if `openmp` is true, its OpenMP
 # flags and the include directories and libraries of its OpenMP runtime
 # (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
 # given by the `FindOpenMP` module. The value of a variable is stored in the
-# variable `<prefix>_<variable>`. The OpenMP runtime of some compilers, as
-# the `clang++` compiler of Apple, is a library searched in the locations
-# given to `cmake` (`OpenMP_ROOT` and `CMAKE_PREFIX_PATH`), which are given
-# to this project.
+# variable `<prefix>_<variable>`.
+# The implicit directories are read without the `CPATH`, `CPLUS_INCLUDE_PATH`,
+# `LIBRARY_PATH`, `CXXFLAGS` and `LDFLAGS` environment variables: the flags
+# are also used outside of the environment of `cmake`. The OpenMP runtime is
+# searched in this environment: by the project of TFEL for its compiler, by
+# another project for another compiler.
 function(tfel_get_compiler_variables prefix compiler openmp)
-  set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
-  file(REMOVE_RECURSE "${_directory}")
+  set(_command "${compiler}")
+  # mandatory arguments of the compiler of TFEL (`CXX="ccache g++"`)
+  if((compiler STREQUAL CMAKE_CXX_COMPILER) AND CMAKE_CXX_COMPILER_ARG1)
+    separate_arguments(_arguments NATIVE_COMMAND "${CMAKE_CXX_COMPILER_ARG1}")
+    list(APPEND _command ${_arguments})
+  endif()
   set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
       CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+  tfel_read_compiler_variables(
+    "${prefix}" "${_command}" OFF "${_variables}"
+    "${CMAKE_COMMAND}" -E env --unset=CPATH --unset=CPLUS_INCLUDE_PATH
+    --unset=LIBRARY_PATH --unset=CXXFLAGS --unset=LDFLAGS)
+  if(openmp)
+    set(_openmp_variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
+        OpenMP_CXX_LIBRARIES)
+    list(APPEND _variables ${_openmp_variables})
+    tfel_get_compiler_real_path(_compiler_path "${compiler}")
+    tfel_get_compiler_real_path(_tfel_compiler_path "${CMAKE_CXX_COMPILER}")
+    if(_compiler_path STREQUAL _tfel_compiler_path)
+      find_package(OpenMP REQUIRED COMPONENTS CXX)
+      foreach(_variable IN LISTS _openmp_variables)
+        set(${prefix}_${_variable} "${${_variable}}")
+      endforeach()
+    else()
+      tfel_read_compiler_variables("${prefix}" "${_command}" ON
+                                   "${_openmp_variables}")
+    endif()
+  endif()
+  foreach(_variable IN LISTS _variables)
+    set(${prefix}_${_variable} "${${prefix}_${_variable}}" PARENT_SCOPE)
+  endforeach()
+endfunction()
+
+# values of the variables `variables` of `cmake`, read in a project
+# configured for a C++ compiler, given with its mandatory arguments, after the
+# search of OpenMP if `openmp` is true. The value of a variable is stored in
+# the variable `<prefix>_<variable>`. The configuration of this project is
+# launched by the remaining arguments, if any. The OpenMP runtime of some
+# compilers, as the `clang++` compiler of Apple, is a library searched in the
+# locations given to `cmake` (`OpenMP_ROOT` and `CMAKE_PREFIX_PATH`), which
+# are given to this project.
+function(tfel_read_compiler_variables prefix compiler openmp variables)
+  set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
+  file(REMOVE_RECURSE "${_directory}")
   set(_locations)
-  set(_project
-      "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n")
+  # minimum version of TFEL: `CMAKE_MINIMUM_REQUIRED_VERSION` may be lowered
+  # by the configuration file of a package (3.3 for `hip` on Ubuntu)
+  set(_project "cmake_minimum_required(VERSION 3.20)\n")
   string(APPEND _project "project(tfel-compiler-variables CXX)\n")
   if(openmp)
-    list(APPEND _variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
-         OpenMP_CXX_LIBRARIES)
     string(APPEND _project "find_package(OpenMP REQUIRED COMPONENTS CXX)\n")
     foreach(_variable OpenMP_ROOT CMAKE_PREFIX_PATH)
       if(DEFINED ${_variable})
@@ -950,22 +990,31 @@ function(tfel_get_compiler_variables prefix compiler openmp)
       endif()
     endforeach()
   endif()
-  foreach(_variable IN LISTS _variables)
+  foreach(_variable IN LISTS variables)
     string(APPEND _project "file(WRITE \"\${CMAKE_BINARY_DIR}/${_variable}\" "
            "\"\${${_variable}}\")\n")
   endforeach()
   file(WRITE "${_directory}/CMakeLists.txt" "${_project}")
+  # no toolchain file: one given by the environment would replace the compiler
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
+    COMMAND ${ARGN} "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
             "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
-            "-DCMAKE_CXX_COMPILER=${compiler}" ${_locations}
-            -S "${_directory}" -B "${_directory}/build"
+            "-DCMAKE_CXX_COMPILER=${compiler}" -DCMAKE_TOOLCHAIN_FILE=
+            ${_locations} -S "${_directory}" -B "${_directory}/build"
     RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _output)
   if(NOT _result EQUAL 0)
+    set(_reason)
+    if(ARGN)
+      # project launched without the environment variables
+      string(CONCAT _reason " (run without the flags and the toolchain file "
+             "of TFEL and without the CPATH, CPLUS_INCLUDE_PATH, LIBRARY_PATH, "
+             "CXXFLAGS and LDFLAGS environment variables)")
+    endif()
+    list(JOIN compiler " " _command)
     message(FATAL_ERROR "the variables of cmake are not found for the "
-            "compiler '${compiler}':\n${_output}")
+            "compiler '${_command}'${_reason}:\n${_output}")
   endif()
-  foreach(_variable IN LISTS _variables)
+  foreach(_variable IN LISTS variables)
     file(READ "${_directory}/build/${_variable}" _value)
     set(${prefix}_${_variable} "${_value}" PARENT_SCOPE)
   endforeach()
@@ -1003,25 +1052,18 @@ function(tfel_join_command_line_arguments variable)
 endfunction()
 
 # include directories given as additional arguments, without the implicit
-# ones of the compiler, unless `CPATH` gives them, as `cmake` does
+# ones of the compiler, as `cmake` does
 function(tfel_get_include_directories variable implicit_include_directories)
   set(_implicit_include_directories)
   foreach(_directory IN LISTS implicit_include_directories)
     file(REAL_PATH "${_directory}" _directory)
     list(APPEND _implicit_include_directories "${_directory}")
   endforeach()
-  set(_cpath)
-  file(TO_CMAKE_PATH "$ENV{CPATH}" _cpath_directories)
-  foreach(_directory IN LISTS _cpath_directories)
-    get_filename_component(_directory "${_directory}" ABSOLUTE)
-    list(APPEND _cpath "${_directory}")
-  endforeach()
   set(_include_directories)
   foreach(_directory IN LISTS ARGN)
     get_filename_component(_directory "${_directory}" ABSOLUTE)
     file(REAL_PATH "${_directory}" _real_directory)
-    if((NOT _real_directory IN_LIST _implicit_include_directories) OR
-       (_directory IN_LIST _cpath))
+    if(NOT _real_directory IN_LIST _implicit_include_directories)
       list(APPEND _include_directories "${_directory}")
     endif()
   endforeach()
@@ -1527,23 +1569,8 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   endif()
   # the implicit directories and the OpenMP runtime are the ones of the
   # compiler of the host code, which may not be the compiler of TFEL
-  tfel_get_compiler_real_path(_kokkos_host_compiler_path
-                              "${_kokkos_host_compiler}")
-  tfel_get_compiler_real_path(_tfel_compiler_path "${CMAKE_CXX_COMPILER}")
-  if(_kokkos_host_compiler_path STREQUAL _tfel_compiler_path)
-    if(Kokkos_ENABLE_OPENMP)
-      find_package(OpenMP REQUIRED COMPONENTS CXX)
-    endif()
-    foreach(_variable CMAKE_CXX_COMPILER_ID
-            CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
-            CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES OpenMP_CXX_FLAGS
-            OpenMP_CXX_INCLUDE_DIRS OpenMP_CXX_LIBRARIES)
-      set(_kokkos_${_variable} "${${_variable}}")
-    endforeach()
-  else()
-    tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
-                                "${Kokkos_ENABLE_OPENMP}")
-  endif()
+  tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
+                              "${Kokkos_ENABLE_OPENMP}")
   # a compiler found by its name must be of the kind of the one that built
   # Kokkos: another one may not use the same OpenMP runtime. It is not kept
   # in the cache, where it would stand for a path given by the user.
