@@ -1686,7 +1686,8 @@ The `compilation_options` section associates a language (`c`,
 compilation_options : {
   cxx : {
     compiler: "nvc++",
-    compilation_flags: "-O2 -stdpar=gpu -std=c++20 -march=native -gpu=sm_89" 
+    compilation_flags: "-stdpar=gpu -std=c++20 -gpu=sm_89",
+    optimisation_flags: "-O2 -march=native"
   }
 }
 ~~~~
@@ -1706,9 +1707,24 @@ language, the generated `Makefile` uses the `CC`, `CXX`, `CUDACXX` or
 #### The `compilation_flags` option
 
 The `compilation_flags` option specifies the compilation flags used for
-the given language, as a string or as an array of strings. The
-environment variables `CFLAGS`, `CXXFLAGS`, `CUDAFLAGS` and `HIPFLAGS`
-take precedence over this option.
+the given language, as a string or as an array of strings. Those flags
+are always used. When the configuration files give compilation or
+optimisation flags for a language, the default flags of `mfront` for
+this language are not used.
+
+#### The `optimisation_flags` option
+
+The `optimisation_flags` option specifies the optimisation flags used
+for the given language, as a string or as an array of strings. Those
+flags are written after the compilation flags. The `CFLAGS`, `CXXFLAGS`,
+`MFRONT_CUDA_FLAGS` and `MFRONT_HIP_FLAGS` environment variables replace
+them, as `CFLAGS` and `CXXFLAGS` replace the default flags of `mfront`.
+The configurations delivered with `TFEL` give in this option their
+optimisation level and `-march=native`, if any: their other flags, for
+instance the GPU architectures, are not replaced by these variables.
+`CUDAFLAGS` and `HIPFLAGS` are not used, since `cmake` adds them to its
+own flags: the `hip` package of Spack, for instance, defines `HIPFLAGS`
+for the codes built with `cmake`.
 
 #### The `preprocessor_flags` option
 
@@ -1723,8 +1739,8 @@ The `linking_options` section defines the options passed to the linker.
 #### The `linker_flags` option
 
 The `linker_flags` option specifies the flags passed to the linker, as a
-string or as an array of strings. The environment variable `LDFLAGS`
-takes precedence over this option.
+string or as an array of strings. The flags given by the `LDFLAGS`
+environment variable follow them.
 
 ## Passing options to interfaces on the command line
 
