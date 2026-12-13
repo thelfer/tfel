@@ -53,14 +53,6 @@ macro(tfel_project tfel_version_major tfel_version_minor tfel_version_patch)
     "${PROJECT_BINARY_DIR}/tfel-config-version.cmake"
     VERSION "${VERSION}"
     COMPATIBILITY SameMinorVersion)
-  if(TFEL_APPEND_SUFFIX)
-    set(export_install_path "share/tfel-${TFEL_SUFFIX}/cmake")
-  else(TFEL_APPEND_SUFFIX)
-    set(export_install_path "share/tfel/cmake")
-  endif(TFEL_APPEND_SUFFIX)
-  install(FILES "${PROJECT_BINARY_DIR}/tfel-config-version.cmake"
-    DESTINATION "${export_install_path}"
-    COMPONENT core)
 
   if(TFEL_APPEND_SUFFIX)
     set(TFEL_DATAROOTDIR "share/tfel-${TFEL_SUFFIX}")
@@ -225,6 +217,10 @@ function(tfel_library_internal name component)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${name}Config.cmake"
           DESTINATION ${export_install_path}
           COMPONENT ${component})
+  install(FILES "${PROJECT_BINARY_DIR}/tfel-config-version.cmake"
+          DESTINATION ${export_install_path}
+          RENAME ${name}ConfigVersion.cmake
+          COMPONENT ${component})
   if(enable-static)
     add_library(${name}-static STATIC ${ARGN})
     add_library(tfel::${name}-static ALIAS ${name}-static)
@@ -274,6 +270,10 @@ function(tfel_library_internal name component)
                                   NO_CHECK_REQUIRED_COMPONENTS_MACRO)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${name}StaticConfig.cmake"
             DESTINATION ${export_install_path}
+            COMPONENT ${component})
+    install(FILES "${PROJECT_BINARY_DIR}/tfel-config-version.cmake"
+            DESTINATION ${export_install_path}
+            RENAME ${name}StaticConfigVersion.cmake
             COMPONENT ${component})
     target_compile_options (${name}-static PRIVATE "${TFEL_CXX_FLAGS}")
   endif(enable-static)
