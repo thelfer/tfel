@@ -793,6 +793,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     find_package(hip REQUIRED)
     set(CMAKE_PREFIX_PATH "${_tfel_cmake_prefix_path}")
     set(_arcane_hip_include_directory "${HIP_INCLUDE_DIR}")
+    set(_arcane_hip_path "${HIP_PACKAGE_PREFIX_DIR}")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     tfel_define_arcane_compiler(TFEL_ARCANE_SYCL_COMPILER
       ARCCORE_SYCL_COMPILER_HINT
@@ -1264,6 +1265,17 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
       list(APPEND _arcane_flags "--offload-arch=${_arcane_architecture}")
     endforeach()
     set(_arcane_runtime_flags "--hip-link")
+    # without `--hip-path`, clang may use another installation of HIP, or
+    # find none if ROCm is installed in several prefixes (Spack). Old
+    # versions of HIP do not define this prefix
+    if(_arcane_hip_path)
+      list(APPEND _arcane_flags "--hip-path=${_arcane_hip_path}")
+      list(APPEND _arcane_runtime_flags "--hip-path=${_arcane_hip_path}")
+    endif()
+    # directory of the HIP runtime, as for the `hip-hipcc` configuration
+    tfel_get_hip_library_directory(_hip_library_directory)
+    list(APPEND _arcane_runtime_flags "-L${_hip_library_directory}"
+         "-Xlinker" "-rpath" "-Xlinker" "${_hip_library_directory}")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     # the flags of the SYCL sources are given to the compiler and to the
     # linker, as Arccore does
