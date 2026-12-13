@@ -472,9 +472,10 @@ linking_options: {
 }
 ~~~~
 
-The `cuda-clang` configuration delivered with `TFEL` uses `-O2` and
-`--cuda-gpu-arch=native`, and the `CUDA`
-toolkit given by the `TFEL_CLANG_CUDA_PATH` variable of `cmake` (see the
+The `cuda-clang` configuration delivered with `TFEL` uses `-O3`, the GPU
+architectures given by `CMAKE_CUDA_ARCHITECTURES` (by default,
+`--cuda-gpu-arch=native`, see below), and the `CUDA` toolkit given by
+the `TFEL_CLANG_CUDA_PATH` variable of `cmake` (see the
 [`TFEL/Config` page](tfel-config.html)): a version of `clang` only
 supports the versions of `CUDA` released before it. The library
 directory of this toolkit is given as a run path.
@@ -1207,13 +1208,33 @@ configurations append it to the compiler (`TFEL_NVCC_FLAGS` and
 `TFEL_HIPCC_NVCC_FLAGS`): the `MFRONT_CUDA_COMPILER` and
 `MFRONT_HIP_COMPILER` environment variables, which replace the compiler
 of a configuration file, then also replace the flags appended to this
-compiler (`-ccbin`), which they must then give themselves. Another
-configuration file combined with those files must give the same
-compiler, with the same flags, or no compiler. Without a host compiler,
-`nvcc` uses its default one when the generated sources are compiled: the
-one given by the `NVCC_CCBIN` environment variable with recent versions
-of `nvcc`, or the one found in `PATH`. The `kokkos` configuration gives
-the `C++` compiler of `TFEL` as host compiler to `nvcc_wrapper`.
+compiler (`-ccbin` and the GPU architectures, see below), which they
+must then give themselves. Another configuration file combined with
+those files must give the same compiler, with the same flags, or no
+compiler. Without a host compiler, `nvcc` uses its default one when the
+generated sources are compiled: the one given by the `NVCC_CCBIN`
+environment variable with recent versions of `nvcc`, or the one found in
+`PATH`. The `kokkos` configuration gives the `C++` compiler of `TFEL` as
+host compiler to `nvcc_wrapper`.
+
+The GPU architectures of the `cuda-nvcc` and `cuda-clang`
+configurations, and of the `hip-hipcc` and `hip-clang` configurations on
+the NVIDIA platform, are given by the `CMAKE_CUDA_ARCHITECTURES`
+variable of `cmake`. The ones of the `hip-hipcc` configuration on the
+AMD platform are given by `CMAKE_HIP_ARCHITECTURES`. They follow the
+format of `cmake`, and are translated as for the `arcane` configuration,
+which reads its own variable (`TFEL_ARCANE_GPU_ARCHITECTURES`, see
+below). For NVIDIA GPUs, as with `cmake`, `native`, `all` and
+`all-major` are only accepted alone. `clang++` does not support `all`,
+`all-major` and `-virtual`. As for the `CUDA` language of `cmake`,
+`CMAKE_CUDA_ARCHITECTURES` is by default given by the `CUDAARCHS`
+environment variable, whose value is then cached. Without these
+variables, or if they are false (for instance `OFF`), `nvcc` and `hipcc`
+use their default architectures, and `clang++` targets the GPUs of the
+machine (`--cuda-gpu-arch=native`). With `cuda-nvcc`, and with
+`hip-hipcc` on the NVIDIA platform, the architectures are appended to
+the compiler, as the host compiler is. The other configurations give
+them in their compilation flags.
 
 For the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
 `stlpar-parunseq-icpx` configurations, TBB is found by its `cmake`
@@ -1256,10 +1277,12 @@ build of Arccore, read in its `cmake` configuration file.
   given by `TFEL_ARCANE_GPU_ARCHITECTURES`, in the format of the
   `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
   `cmake` (for instance `90`, or `gfx90a` on the AMD platform). On
-  NVIDIA GPUs, `90` also gives the intermediate code, which a more recent
-  GPU compiles when the library is loaded, and `90-real` the code of this
-  architecture only. By default, those architectures are the ones used
-  to build Arccore.
+  NVIDIA GPUs, `90` also gives the intermediate code, which a more
+  recent GPU compiles when the library is loaded, and `90-real` the code
+  of this architecture only. By default, those architectures are the
+  ones used to build Arccore. A false value (for instance `OFF`) gives,
+  as for the other configurations, the default architectures of `nvcc`,
+  and the GPUs of the machine with `clang++`.
 - With `SYCL`, the compiler (`acpp` or `icpx`) and the flags of the
   `SYCL` sources are the ones of Arccore: others may be given by
   `TFEL_ARCANE_SYCL_COMPILER` and `TFEL_ARCANE_SYCL_FLAGS`.

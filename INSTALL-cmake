@@ -134,6 +134,12 @@ cmake usefull variables
 - `CMAKE_HIP_HOST_COMPILER`: host compiler of `nvcc` for the `arcane`
   configuration with `HIP` on the NVIDIA platform (by default, the
   `HIPHOSTCXX` environment variable).
+- `CMAKE_CUDA_ARCHITECTURES`: GPU architectures of the `cuda-nvcc` and
+  `cuda-clang` configurations, and of the `hip-hipcc` and `hip-clang`
+  configurations on the NVIDIA platform, in the format of `cmake` (by
+  default, the `CUDAARCHS` environment variable).
+- `CMAKE_HIP_ARCHITECTURES`: GPU architectures of the `hip-hipcc`
+  configuration on the AMD platform (for instance `gfx90a`).
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to INTEL's `icpx` compiler.
