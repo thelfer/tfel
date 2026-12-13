@@ -1,0 +1,20 @@
+@DSL MaterialProperty;
+@Law EmptyFlagsTest;
+@Author Tristan Chenaille;
+@Description {
+  Checks that empty lists of compilation and optimisation flags in a
+  configuration file do not replace the default flags of `mfront`, which
+  define `TFEL_NO_RUNTIME_CHECK_BOUNDS` (see test.check).
+}
+
+@Includes{
+#ifndef TFEL_NO_RUNTIME_CHECK_BOUNDS
+#error "the default flags of mfront are not used"
+#endif
+}
+
+@Output y;
+
+@Function{
+  y = 1;
+}

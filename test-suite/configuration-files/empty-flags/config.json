@@ -1,0 +1,6 @@
+compilation_options : {
+  cxx : {
+    compilation_flags: {},
+    optimisation_flags: {}
+  }
+}

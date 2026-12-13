@@ -1,0 +1,3 @@
+@Command "@mfront@ --obuild --interface=generic --configuration-file=config.json EmptyFlagsTest.mfront";
+
+@CleanDirectories {"include", "src"};
