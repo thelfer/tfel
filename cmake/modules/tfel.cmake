@@ -1003,10 +1003,36 @@ function(tfel_get_clang_cuda_architecture_flags variable name)
   set(${variable} "${_flags}" PARENT_SCOPE)
 endfunction()
 
+# flag of nvc++ for the GPU architectures given by the variable `name` of
+# `cmake`, as for `tfel_get_nvcc_architecture_flags`. The libraries linked
+# by nvc++ only contain the code of the devices: `-virtual` is not
+# supported. nvc++ does not support the specific features either: `90a`
+# and `100f` give the code of `90` and `100`, which runs on the same
+# devices.
+function(tfel_get_nvhpc_architecture_flags variable name)
+  set(_architectures)
+  list(LENGTH ${name} _number_of_architectures)
+  foreach(_architecture IN LISTS ${name})
+    if((_architecture MATCHES "^(native|all|all-major)$") AND
+       (_number_of_architectures EQUAL 1))
+      list(APPEND _architectures "cc${_architecture}")
+    elseif(_architecture MATCHES "^([0-9]+)[af]?(-real)?$")
+      list(APPEND _architectures "cc${CMAKE_MATCH_1}")
+    else()
+      tfel_unsupported_gpu_architecture("${name}" "${_architecture}" "nvc++"
+        "'native', 'all' or 'all-major'" "[-real]")
+    endif()
+  endforeach()
+  list(JOIN _architectures "," _architectures)
+  set(${variable} "-gpu=${_architectures}" PARENT_SCOPE)
+endfunction()
+
 # as for the CUDA language of cmake, the GPU architectures given by
 # `CMAKE_CUDA_ARCHITECTURES` are by default the ones of the `CUDAARCHS`
 # environment variable
-if(TFEL_REQUIRES_CUDA AND (NOT "$ENV{CUDAARCHS}" STREQUAL ""))
+if((TFEL_REQUIRES_CUDA OR
+    _tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration) AND
+   (NOT "$ENV{CUDAARCHS}" STREQUAL ""))
   set(CMAKE_CUDA_ARCHITECTURES "$ENV{CUDAARCHS}" CACHE STRING
       "CUDA architectures")
 endif()
@@ -1370,6 +1396,15 @@ endif(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
 
 if(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
   define_tfel_cxx_compiler("nvhpc")
+  # GPU architectures, given to the compiler and to the linker, which
+  # links the code of the devices. Without architectures, nvc++ uses its
+  # default ones.
+  set(TFEL_NVHPC_FLAGS "")
+  if(CMAKE_CUDA_ARCHITECTURES)
+    tfel_get_nvhpc_architecture_flags(TFEL_NVHPC_FLAGS
+                                      CMAKE_CUDA_ARCHITECTURES)
+  endif()
+  add_tfel_substitution(TFEL_NVHPC_FLAGS "${TFEL_NVHPC_FLAGS}")
 endif(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
 
 if((_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration) OR

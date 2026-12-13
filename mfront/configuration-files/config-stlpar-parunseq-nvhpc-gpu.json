@@ -12,10 +12,10 @@ interfaces_options: {
 compilation_options : {
   cxx : {
     compiler: "@TFEL_NVHPC_COMPILER@",
-    compilation_flags: "-stdpar=gpu -std=c++@TFEL_CXX_STANDARD@",
+    compilation_flags: "-stdpar=gpu @TFEL_NVHPC_FLAGS@ -std=c++@TFEL_CXX_STANDARD@",
     optimisation_flags: "-O2 -march=native"
   }
 },
 linking_options : {
-  linker_flags: "-stdpar=gpu"
+  linker_flags: "-stdpar=gpu @TFEL_NVHPC_FLAGS@"
 }
