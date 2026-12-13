@@ -38,7 +38,11 @@ namespace mfront {
      */
     enum Language { CXX, C, FORTRAN, CUDA, HIP, SYCL };
     //! \brief list of option categories for the supported languages
-    enum LanguageOptionCategory { PREPROCESSOR_FLAGS, COMPILATION_FLAGS };
+    enum LanguageOptionCategory {
+      PREPROCESSOR_FLAGS,
+      COMPILATION_FLAGS,
+      OPTIMISATION_FLAGS
+    };
     //! \brief list of option categories for the linking the generated libraries
     enum LinkerOptionCategory { LINKER_FLAGS, LINK_PATHS, LINK_LIBRARIES };
     //! \brief a simple alias

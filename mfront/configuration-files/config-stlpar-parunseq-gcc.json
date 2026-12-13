@@ -9,7 +9,8 @@ interfaces_options: {
 compilation_options : {
   cxx : {
     compiler: "@TFEL_GXX_COMPILER@",
-    compilation_flags: "-O2 -std=c++@TFEL_CXX_STANDARD@ -march=native @TFEL_TBB_GXX_CXX_FLAGS@"
+    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ @TFEL_TBB_GXX_CXX_FLAGS@",
+    optimisation_flags: "-O2 -march=native"
   }
 },
 linking_options : {

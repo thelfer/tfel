@@ -97,6 +97,9 @@ namespace mfront {
     if (s == "preprocessor_flags") {
       return ConfigurationManager::PREPROCESSOR_FLAGS;
     }
+    if (s == "optimisation_flags") {
+      return ConfigurationManager::OPTIMISATION_FLAGS;
+    }
     if (s != "compilation_flags") {
       tfel::raise("unsupported language option category '" + std::string{s} +
                   "'");

@@ -48,6 +48,10 @@ struct ConfigurationManagerTest final : public tfel::tests::TestCase {
     TFEL_TESTS_CHECK_THROW(
         m.setCompiler(ConfigurationManager::CUDA, "nvcc -ccbin g++"),
         std::runtime_error);
+    // the optimisation flags have their own category
+    TFEL_TESTS_ASSERT(ConfigurationManager::getLanguageOptionsCategory(
+                          "optimisation_flags") ==
+                      ConfigurationManager::OPTIMISATION_FLAGS);
     return this->result;
   }  // end of execute
 };
