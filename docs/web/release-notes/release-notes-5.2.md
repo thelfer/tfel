@@ -2103,6 +2103,27 @@ require `TFEL` 5.0.2 or later.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1524>.
 
+## Issue 1522: [cmake] generic-parallel: configurations that fail when the GPU runtimes or TBB are not in the default directories
+
+The configurations delivered with `TFEL` now give the directories and
+the run paths of the installations found by `cmake`: `CUDA` and `HIP`
+runtimes, `HIP` used by `clang++` and `hipcc` on the AMD platform
+(`arcane` and `hip-hipcc` configurations) and TBB (`stlpar`
+configurations). The directories given by the `CPATH`,
+`CPLUS_INCLUDE_PATH`, `LIBRARY_PATH`, `CXXFLAGS` and `LDFLAGS`
+environment variables are no longer omitted. The libraries of Kokkos are
+linked by their symbolic link without version number.
+
+TBB must now be found by its `cmake` configuration file
+(`TBBConfig.cmake`) and be a shared library for the three `stlpar`
+configurations which use it. The compilers of these configurations and
+of `kokkos` must work without the environment variables above and
+without the flags of `TFEL` (for instance `CMAKE_CXX_FLAGS` or a
+toolchain file). So must the `C++` compiler of `TFEL` for `hip-hipcc`,
+`hip-clang` and `arcane`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1522>.
+
 ## Issue 1519: [mfront] generic-parallel: no backend for the codes built on Kokkos
 
 The `kokkos` backend of the `generic-parallel` interface for material
