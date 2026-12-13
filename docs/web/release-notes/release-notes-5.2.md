@@ -2077,6 +2077,16 @@ the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
 
+## Issue 1524: [tfel-math] PowerFunction does not build with nvc++ 25.11, and clang 16 is listed as supported
+
+The recursion of `PowerFunction<N>::differentiate` did not stop at
+`PowerFunction<1>`. `nvc++` 25.11 then rejected `PowerFunction.cxx` with
+the standard library of `gcc` 13 or 14. The installation guide now
+states that `clang` 16 is not supported, and that `clang` 14 and 15
+require `TFEL` 5.0.2 or later.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1524>.
+
 ## Issue 1519: [mfront] generic-parallel: no backend for the codes built on Kokkos
 
 The `kokkos` backend of the `generic-parallel` interface for material
