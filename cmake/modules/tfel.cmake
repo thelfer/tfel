@@ -937,6 +937,9 @@ function(tfel_get_compiler_variables prefix compiler openmp)
   if((compiler STREQUAL CMAKE_CXX_COMPILER) AND CMAKE_CXX_COMPILER_ARG1)
     separate_arguments(_arguments NATIVE_COMMAND "${CMAKE_CXX_COMPILER_ARG1}")
     list(APPEND _command ${_arguments})
+  elseif(NOT EXISTS "${compiler}")
+    # launcher or arguments given with another compiler (`ccache g++`)
+    separate_arguments(_command NATIVE_COMMAND "${compiler}")
   endif()
   set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
       CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
@@ -1686,4 +1689,58 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   message(STATUS "Kokkos compiler: ${_kokkos_compiler}")
   message(STATUS "Kokkos flags: ${TFEL_KOKKOS_CXX_FLAGS}")
   message(STATUS "Kokkos linker flags: ${TFEL_KOKKOS_LINKER_FLAGS}")
+endif()
+
+# TBB, used by the parallel algorithms of `libstdc++`, which silently runs
+# them sequentially if the headers of TBB are not found. The flags are
+# computed for each compiler (`GXX`, `CLANGXX` and `ICPX`), which may not be
+# the one of TFEL, since they depend on its implicit directories
+set(_tbb_compilers)
+if(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
+  list(APPEND _tbb_compilers GXX)
+endif()
+if(_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration)
+  list(APPEND _tbb_compilers CLANGXX)
+endif()
+if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
+  list(APPEND _tbb_compilers ICPX)
+endif()
+if(_tbb_compilers)
+  # the find module of another package (HPX) may not define `TBB::tbb`
+  find_package(TBB CONFIG REQUIRED COMPONENTS tbb)
+  # each generated library would hold its own copy of a static TBB
+  get_target_property(_tbb_library_type TBB::tbb TYPE)
+  if(NOT _tbb_library_type STREQUAL "SHARED_LIBRARY")
+    message(FATAL_ERROR "the 'stlpar-parunseq-gcc', 'stlpar-parunseq-clang' "
+            "and 'stlpar-parunseq-icpx' configurations require the TBB::tbb "
+            "target to be a shared library (TBB found in '${TBB_DIR}', "
+            "target of type ${_tbb_library_type})")
+  endif()
+  tfel_get_usage_requirements(_tbb TBB::tbb)
+  # library used by `cmake` for the `Release` build configuration
+  get_target_property(_tbb_library TBB::tbb LOCATION_RELEASE)
+  list(REMOVE_DUPLICATES _tbb_COMPILE_DEFINITIONS)
+  foreach(_tbb_compiler IN LISTS _tbb_compilers)
+    tfel_get_compiler_variables(_tbb "${TFEL_${_tbb_compiler}_COMPILER}" OFF)
+    set(_tbb_flags ${_tbb_COMPILE_OPTIONS})
+    foreach(_definition IN LISTS _tbb_COMPILE_DEFINITIONS)
+      list(APPEND _tbb_flags "-D${_definition}")
+    endforeach()
+    tfel_append_include_directories_flags(_tbb_flags
+      "${_tbb_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+      ${_tbb_INCLUDE_DIRECTORIES})
+    set(_tbb_linker_flags ${_tbb_LINK_OPTIONS})
+    tfel_append_libraries_linker_flags(_tbb_linker_flags TBB
+      "${_tbb_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES}"
+      ${_tbb_library} ${_tbb_LINK_LIBRARIES})
+    set(_tbb_key "TFEL_TBB_${_tbb_compiler}")
+    tfel_join_command_line_arguments(${_tbb_key}_CXX_FLAGS ${_tbb_flags})
+    tfel_join_command_line_arguments(${_tbb_key}_LINKER_FLAGS
+                                     ${_tbb_linker_flags})
+    add_tfel_substitution(${_tbb_key}_CXX_FLAGS "${${_tbb_key}_CXX_FLAGS}")
+    add_tfel_substitution(${_tbb_key}_LINKER_FLAGS
+                          "${${_tbb_key}_LINKER_FLAGS}")
+    message(STATUS "${_tbb_key}_CXX_FLAGS: ${${_tbb_key}_CXX_FLAGS}")
+    message(STATUS "${_tbb_key}_LINKER_FLAGS: ${${_tbb_key}_LINKER_FLAGS}")
+  endforeach()
 endif()
