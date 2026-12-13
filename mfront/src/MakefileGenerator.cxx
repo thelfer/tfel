@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ostream>
 #include <sstream>
+#include <string_view>
 #include <fstream>
 #include <iterator>
 #include <algorithm>
@@ -197,18 +198,19 @@ namespace mfront {
       getLogStream() << "generating Makefile\n";
     }
     const auto& cm = ConfigurationManager::get();
+    // compiler given by the environment variable `env`, if not blank,
+    // without the blanks around it, or by the configuration files
     auto get_compiler = [&cm](const char* const env,
                               const ConfigurationManager::Language l)
         -> std::optional<std::string> {
-      const auto* const compiler = std::getenv(env);
-      if (compiler != nullptr) {
-        return compiler;
+      const auto* const value = std::getenv(env);
+      const auto compiler = std::string_view{value != nullptr ? value : ""};
+      const auto b = compiler.find_first_not_of(" \t");
+      if (b == std::string_view::npos) {
+        return cm.getCompiler(l);
       }
-      const auto ocompiler = cm.getCompiler(l);
-      if (ocompiler.has_value()) {
-        return *ocompiler;
-      }
-      return {};
+      return std::string{
+          compiler.substr(b, compiler.find_last_not_of(" \t") - b + 1)};
     };
     auto get_compilation_flags =
         [&cm](const char* const env, const ConfigurationManager::Language l,
@@ -264,12 +266,14 @@ namespace mfront {
       return compiler->substr(pos == std::string::npos ? 0 : pos + 1) == "nvcc";
     };
     MFrontLockGuard lock;
-    const auto c_compiler = get_compiler("CC", ConfigurationManager::C);
-    const auto cxx_compiler = get_compiler("CXX", ConfigurationManager::CXX);
+    const auto c_compiler =
+        get_compiler("MFRONT_C_COMPILER", ConfigurationManager::C);
+    const auto cxx_compiler =
+        get_compiler("MFRONT_CXX_COMPILER", ConfigurationManager::CXX);
     const auto cuda_compiler =
-        get_compiler("CUDA_COMPILER", ConfigurationManager::CUDA);
+        get_compiler("MFRONT_CUDA_COMPILER", ConfigurationManager::CUDA);
     const auto hip_compiler =
-        get_compiler("HIP_COMPILER", ConfigurationManager::HIP);
+        get_compiler("MFRONT_HIP_COMPILER", ConfigurationManager::HIP);
     const auto inc = ::getenv("INCLUDES");
     const auto include_paths = cm.getIncludePaths();
     const auto cxx_preprocessor_flags =
@@ -297,8 +301,8 @@ namespace mfront {
     const auto sb = o.silentBuild ? "@" : "";
     const auto cc = c_compiler.value_or("$(CC)");
     const auto cxx = cxx_compiler.value_or("$(CXX)");
-    const auto cuda = cuda_compiler.value_or("$(CUDA_COMPILER)");
-    const auto hip = hip_compiler.value_or("$(HIP_COMPILER)");
+    const auto cuda = cuda_compiler.value_or("$(CUDACXX)");
+    const auto hip = hip_compiler.value_or("$(HIPCXX)");
     const auto tfel_config = tfel::getTFELConfigExecutableName();
     auto mfile = d + tfel::system::dirStringSeparator() + f;
     std::ofstream m(mfile);
@@ -340,10 +344,10 @@ namespace mfront {
       m << "CXX := " << *(cxx_compiler) << "\n";
     }
     if (cuda_compiler.has_value()) {
-      m << "CUDA_COMPILER := " << *(cuda_compiler) << "\n";
+      m << "CUDACXX := " << *(cuda_compiler) << "\n";
     }
     if (hip_compiler.has_value()) {
-      m << "HIP_COMPILER := " << *(hip_compiler) << "\n";
+      m << "HIPCXX := " << *(hip_compiler) << "\n";
     }
     if ((c_compiler.has_value()) || (cxx_compiler.has_value()) ||
         (cuda_compiler.has_value())) {
