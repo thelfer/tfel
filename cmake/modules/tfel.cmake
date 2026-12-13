@@ -1088,6 +1088,8 @@ endfunction()
 # - a library is linked by its path, as `cmake` does: a library of the same
 #   name in another directory is then not used. The path is given with `-Wl,`:
 #   with `-xhip`, the compiler would read it as a source
+# - this path is the one of the link without version number, if any: an
+#   update of the package may remove the file holding the full version
 # - the implicit link directories of the compiler are not given as run paths
 # - on macOS, `mfront` already adds the library directory of TFEL to the run
 #   path, which can't hold a directory twice
@@ -1105,6 +1107,17 @@ function(tfel_append_libraries_linker_flags variable package
       message(FATAL_ERROR "the target '${_library}', linked by ${package}, "
               "is not found")
     elseif(IS_ABSOLUTE "${_library}")
+      string(REGEX REPLACE "(\\.so)\\.[0-9][^/]*$" "\\1" _library_link
+                           "${_library}")
+      string(REGEX REPLACE "(\\.[0-9]+)+(\\.dylib)$" "\\2" _library_link
+                           "${_library_link}")
+      if(EXISTS "${_library_link}")
+        file(REAL_PATH "${_library}" _library_real_path)
+        file(REAL_PATH "${_library_link}" _library_link_real_path)
+        if(_library_link_real_path STREQUAL _library_real_path)
+          set(_library "${_library_link}")
+        endif()
+      endif()
       get_filename_component(_library_directory "${_library}" DIRECTORY)
       set(_library_run_path "-Wl,-rpath,${_library_directory}")
       if((NOT _library_run_path IN_LIST ${variable}) AND
