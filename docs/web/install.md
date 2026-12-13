@@ -126,7 +126,13 @@ the compilers listed in the release notes:
 | :----: | :--------: | :----------------------------------: | :---------------------------------------------------------------------------------------------------- |
 | 3.x    | `C++-11`   | `gcc` 4.7, `clang` 3.4               | `Visual Studio` 2015, `MinGW` packaged with `Cast3M` 2017                                             |
 | 4.x    | `C++-17`   |                                      | `gcc` 8.3 and 10.3, `clang` 11.0.1, Intel oneAPI 2023.2 (Linux, Windows), `MinGW` 10.3 (`TFEL` 4.2)   |
-| 5.x    | `C++-20`   | `gcc` 11 ([`std::bit_cast`](https://github.com/thelfer/tfel/issues/918)) | `gcc` 11.4 to 15.1, `clang` 14 to 21, Intel 2024.2, `Visual Studio` 2022 (17.4), `MinGW` 14.2         |
+| 5.x    | `C++-20`   | `gcc` 11 ([`std::bit_cast`](https://github.com/thelfer/tfel/issues/918)) | `gcc` 11.4 to 15.1, `clang` 14 and 17 to 21, Intel 2024.2, `Visual Studio` 2022 (17.4), `MinGW` 14.2 |
+
+`clang` 16 cannot be used with `TFEL` 5.x: it rejects the constructors of
+the quantities and of the fixed-size arrays, or crashes on them, whereas
+`clang` 15 and 17 accept the same code. `clang` 14 and 15 require `TFEL`
+5.0.2 or later. These versions are those of LLVM, not those of Apple
+`clang`.
 
 ## Third party libraries
 
