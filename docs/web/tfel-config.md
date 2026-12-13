@@ -37,7 +37,8 @@ defined if `TFEL` is configured with a configuration of the
   `stlpar-parunseq-clang`,
 - `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx` or `sycl-default-icpx`,
 - `TFEL_ACPP_COMPILER`: `sycl-default-acpp` or `sycl-gpu-acpp`,
-- `TFEL_NVHPC_COMPILER`: `stlpar-parunseq-nvhpc-gpu`,
+- `TFEL_NVHPC_COMPILER` and `TFEL_NVHPC_FLAGS`:
+  `stlpar-parunseq-nvhpc-gpu`,
 - `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS`, `TFEL_HIPCC_NVCC_FLAGS`,
   `TFEL_HIPCC_LINKER_FLAGS` and `TFEL_HIP_INCLUDE_DIR`: `hip-hipcc` or
   `hip-clang`,
@@ -110,6 +111,11 @@ given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
   `cmake`,
   2. by using `nvhpc` as the main compiler to compile `TFEL`,
   3. by searching `nvc++` using `cmake`'s `find_program` function.
+- `TFEL_NVHPC_FLAGS`: flag of `nvc++` for the GPU architectures of the
+  `stlpar-parunseq-nvhpc-gpu` configuration (for instance
+  `-gpu=cc90,cc120`), given by the `CMAKE_CUDA_ARCHITECTURES` variable of
+  `cmake` or, by default, by the `CUDAARCHS` environment variable. Empty
+  without architectures (`nvc++` then uses its default ones).
 - `TFEL_NVCC_COMPILER`: path to NVIDIA's `nvcc` as found by
   `FindCUDAToolkit`.
 - `TFEL_HIPCC_COMPILER`: path to AMD's `hipcc` compiler. The value

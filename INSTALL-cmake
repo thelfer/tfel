@@ -135,9 +135,10 @@ cmake usefull variables
   configuration with `HIP` on the NVIDIA platform (by default, the
   `HIPHOSTCXX` environment variable).
 - `CMAKE_CUDA_ARCHITECTURES`: GPU architectures of the `cuda-nvcc` and
-  `cuda-clang` configurations, and of the `hip-hipcc` and `hip-clang`
-  configurations on the NVIDIA platform, in the format of `cmake` (by
-  default, the `CUDAARCHS` environment variable).
+  `cuda-clang` configurations, of the `hip-hipcc` and `hip-clang`
+  configurations on the NVIDIA platform, and of the
+  `stlpar-parunseq-nvhpc-gpu` configuration, in the format of `cmake`
+  (by default, the `CUDAARCHS` environment variable).
 - `CMAKE_HIP_ARCHITECTURES`: GPU architectures of the `hip-hipcc`
   configuration on the AMD platform (for instance `gfx90a`).
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.

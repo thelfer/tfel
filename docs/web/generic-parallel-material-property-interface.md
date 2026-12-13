@@ -667,7 +667,8 @@ linking_options : {
 ~~~~
 
 Those options are the ones of the `stlpar-parunseq-nvhpc-gpu`
-configuration.
+configuration, which also gives the GPU architectures set by
+`CMAKE_CUDA_ARCHITECTURES`, if any (see below).
 
 ### Options
 
@@ -1218,23 +1219,29 @@ environment variable with recent versions of `nvcc`, or the one found in
 host compiler to `nvcc_wrapper`.
 
 The GPU architectures of the `cuda-nvcc` and `cuda-clang`
-configurations, and of the `hip-hipcc` and `hip-clang` configurations on
-the NVIDIA platform, are given by the `CMAKE_CUDA_ARCHITECTURES`
-variable of `cmake`. The ones of the `hip-hipcc` configuration on the
-AMD platform are given by `CMAKE_HIP_ARCHITECTURES`. They follow the
-format of `cmake`, and are translated as for the `arcane` configuration,
-which reads its own variable (`TFEL_ARCANE_GPU_ARCHITECTURES`, see
-below). For NVIDIA GPUs, as with `cmake`, `native`, `all` and
-`all-major` are only accepted alone. `clang++` does not support `all`,
-`all-major` and `-virtual`. As for the `CUDA` language of `cmake`,
+configurations, of the `hip-hipcc` and `hip-clang` configurations on the
+NVIDIA platform, and of the `stlpar-parunseq-nvhpc-gpu` configuration,
+are given by the `CMAKE_CUDA_ARCHITECTURES` variable of `cmake`. The
+ones of the `hip-hipcc` configuration on the AMD platform are given by
+`CMAKE_HIP_ARCHITECTURES`. They follow the format of `cmake`, and are
+translated for `nvcc`, `clang++` and `hipcc` as for the `arcane`
+configuration, which reads its own variable
+(`TFEL_ARCANE_GPU_ARCHITECTURES`, see below). For NVIDIA GPUs, as with
+`cmake`, `native`, `all` and `all-major` are only accepted alone.
+`clang++` does not support `all`, `all-major` and `-virtual`. `nvc++`
+does not support `-virtual`: the libraries that it links only contain
+the code of the devices. It does not support the specific features
+either: `90a` and `100f` give the code of `90` and `100`, which runs on
+the same devices. As for the `CUDA` language of `cmake`,
 `CMAKE_CUDA_ARCHITECTURES` is by default given by the `CUDAARCHS`
 environment variable, whose value is then cached. Without these
-variables, or if they are false (for instance `OFF`), `nvcc` and `hipcc`
-use their default architectures, and `clang++` targets the GPUs of the
-machine (`--cuda-gpu-arch=native`). With `cuda-nvcc`, and with
-`hip-hipcc` on the NVIDIA platform, the architectures are appended to
-the compiler, as the host compiler is. The other configurations give
-them in their compilation flags.
+variables, or if they are false (for instance `OFF`), `nvcc`, `nvc++`
+and `hipcc` use their default architectures, and `clang++` targets the
+GPUs of the machine (`--cuda-gpu-arch=native`). With `cuda-nvcc`, and
+with `hip-hipcc` on the NVIDIA platform, the architectures are appended
+to the compiler, as the host compiler is. The other configurations give
+them in their compilation flags, and also in their linker flags for
+`stlpar-parunseq-nvhpc-gpu`.
 
 For the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
 `stlpar-parunseq-icpx` configurations, TBB is found by its `cmake`
