@@ -1695,8 +1695,13 @@ compilation_options : {
 
 The `compiler` option specifies the compiler used for the given
 language. The blanks around the compiler are ignored, and an empty
-compiler is rejected. The environment variables `CC`, `CXX`,
-`CUDA_COMPILER` and `HIP_COMPILER` take precedence over this option.
+compiler is rejected. The `MFRONT_C_COMPILER`, `MFRONT_CXX_COMPILER`,
+`MFRONT_CUDA_COMPILER` and `MFRONT_HIP_COMPILER` environment variables,
+if not blank, take precedence over this option. The `CC` and `CXX`
+environment variables, which environments such as Spack define for other
+purposes, do not replace this option. When no compiler is given for a
+language, the generated `Makefile` uses the `CC`, `CXX`, `CUDACXX` or
+`HIPCXX` variable, which `make` may read in the environment.
 
 #### The `compilation_flags` option
 
