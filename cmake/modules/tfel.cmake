@@ -1134,11 +1134,14 @@ if(TFEL_REQUIRES_HIP)
   # compiler: `-isystem /usr/include` would place `/usr/include` before the
   # headers of the C++ standard library and break their `#include_next`
   # directives.
+  tfel_get_compiler_variables(_hip "${CMAKE_CXX_COMPILER}" OFF)
   if(HIP_PLATFORM STREQUAL "nvidia")
-    # hipcc does not give the headers of HIP to nvcc
-    if(NOT "${HIP_INCLUDE_DIR}" IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
-      string(APPEND TFEL_HIPCC_FLAGS " -I${HIP_INCLUDE_DIR}")
-    endif()
+    # hipcc does not give the headers of HIP to nvcc with `-x cu`
+    tfel_get_include_directories(_hip_include_directories
+      "${_hip_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}" "${HIP_INCLUDE_DIR}")
+    foreach(_hip_include_directory IN LISTS _hip_include_directories)
+      string(APPEND TFEL_HIPCC_FLAGS " -I${_hip_include_directory}")
+    endforeach()
     # run path of the CUDA runtime linked by hipcc (`-Xlinker`: nvcc, which
     # hipcc calls, does not understand `-Wl`)
     tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
@@ -1147,9 +1150,11 @@ if(TFEL_REQUIRES_HIP)
     # clang, which hipcc calls, searches the include directory of HIP after
     # the default ones, where another HIP may be installed (packages of
     # Ubuntu), and ignores `-I` for it: it is given as a system directory
-    if(NOT "${HIP_INCLUDE_DIR}" IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
-      tfel_join_command_line_arguments(_hip_flags
-        "-isystem" "${HIP_INCLUDE_DIR}")
+    set(_hip_flags)
+    tfel_append_include_directories_flags(_hip_flags
+      "${_hip_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}" "${HIP_INCLUDE_DIR}")
+    if(_hip_flags)
+      tfel_join_command_line_arguments(_hip_flags ${_hip_flags})
       string(APPEND TFEL_HIPCC_FLAGS " ${_hip_flags}")
     endif()
     # directory of the HIP runtime linked by hipcc, which may search the
@@ -1342,14 +1347,12 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     endif()
     list(APPEND _arcane_flags "-fPIC")
   endif()
-  # a standard system directory is not given (`-isystem /usr/include` would
-  # break the `#include_next` directives of the standard library, see HIP)
-  foreach(_arcane_include_directory IN LISTS _arcane_include_directories)
-    if(NOT "${_arcane_include_directory}" IN_LIST
-       CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
-      list(APPEND _arcane_flags "-isystem" "${_arcane_include_directory}")
-    endif()
-  endforeach()
+  # `-isystem /usr/include` would break the `#include_next` directives of the
+  # standard library (see HIP)
+  tfel_get_compiler_variables(_arcane "${CMAKE_CXX_COMPILER}" OFF)
+  tfel_append_include_directories_flags(_arcane_flags
+    "${_arcane_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+    ${_arcane_include_directories})
   set(_arcane_linker_flags
       "-L${_arccore_library_directory}"
       "-Xlinker" "-rpath" "-Xlinker" "${_arccore_library_directory}"
