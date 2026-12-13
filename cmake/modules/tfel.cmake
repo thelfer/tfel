@@ -56,8 +56,10 @@ macro(tfel_project tfel_version_major tfel_version_minor tfel_version_patch)
 
   if(TFEL_APPEND_SUFFIX)
     set(TFEL_DATAROOTDIR "share/tfel-${TFEL_SUFFIX}")
+    set(TFEL_INCLUDEDIR "include/TFEL-${TFEL_SUFFIX}")
   else(TFEL_APPEND_SUFFIX)
     set(TFEL_DATAROOTDIR "share/tfel")
+    set(TFEL_INCLUDEDIR "include")
   endif(TFEL_APPEND_SUFFIX)
 
 endmacro(tfel_project)
@@ -75,51 +77,27 @@ set(CPACK_COMPONENT_MFRONT_DEPENDS core)
 set(CPACK_COMPONENT_MTEST_DEPENDS  core mfront)
 
 function(install_header dir file)
-  if(TFEL_APPEND_SUFFIX)  
-    install(FILES ${dir}/${file}
-      DESTINATION "include/TFEL-${TFEL_SUFFIX}/${dir}"
-      COMPONENT core)
-  else(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/${dir}"
-      COMPONENT core)
-  endif(TFEL_APPEND_SUFFIX)
+  install(FILES ${dir}/${file}
+    DESTINATION "${TFEL_INCLUDEDIR}/${dir}"
+    COMPONENT core)
 endfunction(install_header)
 
 function(install_mfront_header dir file)
-  if(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/TFEL-${TFEL_SUFFIX}/${dir}"
-      COMPONENT mfront)
-  else(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/${dir}"
-      COMPONENT mfront)
-  endif(TFEL_APPEND_SUFFIX)
+  install(FILES ${dir}/${file}
+    DESTINATION "${TFEL_INCLUDEDIR}/${dir}"
+    COMPONENT mfront)
 endfunction(install_mfront_header)
 
 function(install_mtest_header dir file)
-  if(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/TFEL-${TFEL_SUFFIX}/${dir}"
-      COMPONENT mtest)
-  else(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/${dir}"
-      COMPONENT mtest)
-  endif(TFEL_APPEND_SUFFIX)
+  install(FILES ${dir}/${file}
+    DESTINATION "${TFEL_INCLUDEDIR}/${dir}"
+    COMPONENT mtest)
 endfunction(install_mtest_header)
 
 function(install_mfm_header dir file)
-  if(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/TFEL-${TFEL_SUFFIX}/${dir}"
-      COMPONENT mfm)
-  else(TFEL_APPEND_SUFFIX)
-    install(FILES ${dir}/${file}
-      DESTINATION "include/${dir}"
-      COMPONENT mfm)
-  endif(TFEL_APPEND_SUFFIX)
+  install(FILES ${dir}/${file}
+    DESTINATION "${TFEL_INCLUDEDIR}/${dir}"
+    COMPONENT mfm)
 endfunction(install_mfm_header)
 
 function(install_data dir file)

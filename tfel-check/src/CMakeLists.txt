@@ -25,7 +25,7 @@ tfel_library(TFELCheck
 target_include_directories(TFELCheck
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/tfel-check/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELCheck
   PUBLIC
   tfel::TFELMathCubicSpline
@@ -38,7 +38,7 @@ if(enable-static)
   target_include_directories(TFELCheck-static
      PUBLIC 
      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/tfel-check/include>
-     $<INSTALL_INTERFACE:include>)
+     $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   target_link_libraries(TFELCheck-static
     PUBLIC
     tfel::TFELMathCubicSpline-static

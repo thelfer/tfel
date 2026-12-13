@@ -49,7 +49,7 @@ target_include_directories(TFELSystem
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-   $<INSTALL_INTERFACE:include>
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>
    PRIVATE
    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
 # type of architecture
@@ -83,7 +83,7 @@ if(enable-static)
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>
     PRIVATE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
   # type of architecture

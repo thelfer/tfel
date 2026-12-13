@@ -55,7 +55,7 @@ tfel_library(TFELMath ${TFELMath_SOURCES})
 target_include_directories(TFELMath
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELMath
 	PUBLIC TFELException)
 if(enable-tdls)
@@ -66,7 +66,7 @@ if(enable-static)
   target_include_directories(TFELMath-static
       PUBLIC 
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-      $<INSTALL_INTERFACE:include>)
+      $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   target_link_libraries(TFELMath-static
      PUBLIC TFELException-static)
   if(enable-tdls)
@@ -79,7 +79,7 @@ tfel_library(TFELMathCubicSpline ${TFELMathCubicSpline_SOURCES})
 target_include_directories(TFELMathCubicSpline
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELMathCubicSpline
    PUBLIC tfel::TFELMath
    PUBLIC tfel::TFELException)
@@ -87,7 +87,7 @@ if(enable-static)
     target_include_directories(TFELMathCubicSpline-static
       PUBLIC 
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-      $<INSTALL_INTERFACE:include>)
+      $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
     target_link_libraries(TFELMathCubicSpline-static
         PUBLIC tfel::TFELMath-static
         PUBLIC tfel::TFELException-static)
@@ -97,7 +97,7 @@ tfel_library(TFELMathKriging ${TFELMathKriging_SOURCES})
 target_include_directories(TFELMathKriging
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELMathKriging
     PUBLIC tfel::TFELMath
     PUBLIC tfel::TFELException)
@@ -105,7 +105,7 @@ if(enable-static)
     target_include_directories(TFELMathKriging-static
         PUBLIC 
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>)
+        $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
     target_link_libraries(TFELMathKriging-static
         PUBLIC tfel::TFELMath-static
         PUBLIC tfel::TFELException-static)
@@ -122,7 +122,7 @@ target_include_directories(TFELMathParser
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELMathParser
 	PUBLIC tfel::TFELMathKriging
         PUBLIC tfel::TFELMath
@@ -138,7 +138,7 @@ if(enable-static)
       PUBLIC 
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-      $<INSTALL_INTERFACE:include>)
+      $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
     target_link_libraries(TFELMathParser-static
         PUBLIC tfel::TFELMathKriging-static
         PUBLIC tfel::TFELMath-static

@@ -12,10 +12,10 @@ tfel_library(TFELUtilities
 target_include_directories(TFELUtilities
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(enable-static)
   target_include_directories(TFELUtilities-static
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 endif(enable-static)
