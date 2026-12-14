@@ -2164,6 +2164,16 @@ Commands now have a `timeout` option to limit their duration:
 
 This feature requires the `timeout` utility to be available.
 
+## Components associated with the operating system
+
+`tfel-check` now automatically declares a component named after the
+operating system on which it runs: `tfel::operating_system::linux`,
+`tfel::operating_system::macos`, `tfel::operating_system::windows` or
+`tfel::operating_system::freebsd`. No component is declared on the
+other operating systems. A test can require such a component with the
+`@Requires` keyword so that it is only run on the given operating
+system.
+
 # Documentation
 
 ## New coding guidelines page
@@ -3116,6 +3126,10 @@ For more details, see <https://github.com/thelfer/tfel/issues/1003>
 ## Issue 1001: [tfel-math] Introduce the `QuantityConcept` class to allow surrogate classes to be treated as quantities
 
 For more details, see <https://github.com/thelfer/tfel/issues/1001>
+
+## Issue 997: [tfel-check] declare components associated with the operating system
+
+For more details, see <https://github.com/thelfer/tfel/issues/997>
 
 ## Issue 995: [tfel-check] Adding `@Environment` section in configuration file
 
