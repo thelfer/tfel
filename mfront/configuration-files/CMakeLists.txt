@@ -25,7 +25,6 @@ if(_tfel-enable-generic-parallel-hip-clang-configuration)
 endif(_tfel-enable-generic-parallel-hip-clang-configuration)
 
 if(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
-  find_package(TBB REQUIRED)
   install_configuration_file(config-stlpar-parunseq-gcc.json)
 endif(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
 

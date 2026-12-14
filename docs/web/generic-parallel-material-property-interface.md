@@ -474,7 +474,8 @@ The `cuda-clang` configuration delivered with `TFEL` uses `-O2` and
 `--cuda-gpu-arch=native`, and the `CUDA`
 toolkit given by the `TFEL_CLANG_CUDA_PATH` variable of `cmake` (see the
 [`TFEL/Config` page](tfel-config.html)): a version of `clang` only
-supports the versions of `CUDA` released before it.
+supports the versions of `CUDA` released before it. The library
+directory of this toolkit is given as a run path.
 
 ### Options
 
@@ -563,6 +564,16 @@ Inconel600_YoungModulus_generic_parallel(&output, &d);
 where `createManagedData` is a simple wrapper around `hipMallocManaged`
 returning an `std::unique_ptr` for RAII.
 
+The `hip-hipcc` and `hip-clang` configurations delivered with `TFEL`
+give the directory of the runtime they link as a run path. On the NVIDIA
+platform, this is the library directory of the `CUDA` toolkit given to
+`clang++` (`hip-clang`) or found by `cmake` (`hip-hipcc`: `hipcc` must
+use this toolkit). On the AMD platform (`hip-hipcc` only), this is the
+directory of the runtime of the `HIP` package found by `cmake`. It is
+also given as a link directory, since `hipcc` may first search the
+default ones, which may hold another `HIP` runtime. For the same reason,
+the include directory of this package is given as a system directory.
+
 ## Parallel STL backend (`stlpar`)
 
 ### Example of usage
@@ -623,7 +634,9 @@ linking_options : {
 ~~~~
 
 The library is marked as never unloaded (`-Wl,-z,nodelete`): unloading
-TBB while its threads are alive crashes the process.
+TBB while its threads are alive crashes the process. The configurations
+delivered with `TFEL` replace `-ltbb` by the flags of the TBB found by
+`cmake` (see the [`TFEL/Config` page](tfel-config.html)).
 
 #### Example of configuration file for `nvc++`
 
@@ -684,8 +697,10 @@ for details.
   - the parallel algorithms are executed on the device (the GPU).
 - `libstdc++` implements the parallel STL algorithms on the top of the
   Threading Building Blocks library and requires an explicit link to
-  this library. The configurations linking TBB mark the library as never
-  unloaded (`-Wl,-z,nodelete`).
+  this library. It only uses this library if the compiler finds its
+  headers: otherwise, those algorithms are executed sequentially. The
+  configurations linking TBB mark the library as never unloaded
+  (`-Wl,-z,nodelete`).
 
 ## `SYCL` backend
 
@@ -790,7 +805,10 @@ for numerical simulation codes. Its core component, Arccore, provides an
 accelerator API: loops launched on queues
 (`Arcane::Accelerator::RunQueue`) whose execution policy is `CUDA`,
 `HIP` or `SYCL`, as chosen when Arccore is built, or `Thread` and
-`Sequential` on the host.
+`Sequential` on the host. The loops of a `Thread` queue are only
+executed in parallel if the runtime of Arccore is initialized with
+several threads, which requires an Arccore built with TBB
+(`ARCCORE_ENABLE_TBB`).
 
 The `Arcane` backend evaluates the material property with a command of
 the accelerator API of Arccore (`RUNCOMMAND_LOOP1`) on the queue of the
@@ -1137,7 +1155,10 @@ The following tests configurations are currently supported:
   `HIP` or `SYCL` compiler, depending on its accelerator mode, or the
   `C++` compiler of `TFEL` if Arccore is built without accelerator),
   tests with a queue of this accelerator, if any, a `Thread` queue and a
-  `Sequential` queue.
+  `Sequential` queue. Only the tests with the queue of the accelerator
+  require a device, and only the ones with a `Thread` queue, which is
+  the default one without accelerator, require an Arccore built with
+  TBB.
 - `kokkos`: compilation with the compiler and the flags used to build
   Kokkos, tests with the default execution space and with the default
   execution space of the host.
@@ -1151,6 +1172,14 @@ must be either `nvidia` or `amd`. If `HIP_PLATFORM` is `nvidia`, the
 so that a reconfiguration does not depend on the environment. The
 `arcane` configuration does not require `HIP_PLATFORM`: its `HIP`
 platform is the one of Arccore (see below).
+
+For the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
+`stlpar-parunseq-icpx` configurations, TBB is found by its `cmake`
+configuration file (`TBBConfig.cmake`): its installation directory may
+be given by `TBB_ROOT`, passed to `cmake` or defined in the environment.
+The generated sources are compiled and linked with the usage
+requirements of the `TBB::tbb` imported target, which must be a shared
+library, as for the `kokkos` configuration (see below).
 
 For the `arcane` configuration, Arccore is searched in `Arccore_ROOT`,
 passed to `cmake` or defined in the environment. Its accelerator mode is
@@ -1174,6 +1203,10 @@ build of Arccore, read in its `cmake` configuration file.
   `HIP_PLATFORM` need not be defined, and another value is an error. The
   `HIP` package is by default the one of the installation of `HIP` used
   to build Arccore: another one may be given by `CMAKE_PREFIX_PATH`.
+  On the AMD platform, the prefix of this package is given to `clang++`
+  (`--hip-path`, except with old versions of `HIP`), which may otherwise
+  use another installation of `HIP`. The directory of its runtime is
+  given as by the `hip-hipcc` configuration.
 - With `nvcc` (`CUDA`, and `HIP` on the NVIDIA platform), the `CUDA`
   toolkit is the one of this compiler: `CUDAToolkit_ROOT` need not be
   defined, and another toolkit is an error.
@@ -1198,12 +1231,26 @@ definitions, include directories, link options and libraries of Kokkos
 and of the libraries it links, for instance the `HIP` runtime, `HPX` or
 an external `mdspan`). The requirements which depend on the target using
 Kokkos or on its configuration are ignored. As `cmake` does, the include
-directories are given as system directories, and the implicit include
-directories of the compiler are not given. The libraries are linked by
+directories are given as system directories, and the implicit
+directories of the compiler are not given. The ones given by the
+`CPATH`, `CPLUS_INCLUDE_PATH`, `LIBRARY_PATH`, `CXXFLAGS` and `LDFLAGS`
+environment variables when `cmake` is run are kept, since they are not
+implicit outside of this environment. The implicit directories are read
+without these variables and without the flags of `TFEL` (for instance
+`CMAKE_CXX_FLAGS` or a toolchain file): `cmake` stops if the compiler
+does not work without them. They are read in the same way for the
+compilers of the `stlpar` configurations using TBB, and for the `C++`
+compiler of `TFEL` by the `hip-hipcc`, `hip-clang` and `arcane`
+configurations. The header of an OpenMP runtime found through
+these variables is not given: such a runtime must be given by
+`OpenMP_ROOT`. The libraries are linked by
 their paths: a library of the same name, for instance another library of
-Kokkos, is not found in the directory of another library. On macOS, the
-library directory of `TFEL` is not given as a run path: `mfront` adds it
-to the libraries it builds. An option which
+Kokkos, is not found in the directory of another library. This path is
+the one of the symbolic link without version number, if any (for
+instance `libkokkoscore.so`), which an update of Kokkos keeps. The
+directory of the `HIP` runtime is given as by the `hip-hipcc`
+configuration. On macOS, the library directory of `TFEL` is not given as
+a run path: `mfront` adds it to the libraries it builds. An option which
 holds a blank is quoted, so that the shell reads it as one argument (for
 instance the device that Kokkos gives to the offline compiler of Intel
 for its GPUs).

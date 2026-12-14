@@ -606,15 +606,17 @@ endif()
 # unless another one is given (`TFEL_ARCANE_HOST_COMPILER`).
 
 # value of a variable of the configuration file of Arccore, which is not
-# included (see above). The value is empty if the variable is not defined.
+# included (see above), quoted or not. The value is empty if the variable
+# is not defined.
 function(tfel_get_arccore_configuration_variable variable name)
   set(_value)
   if(EXISTS "${_arccore_configuration_file}")
     file(STRINGS "${_arccore_configuration_file}" _lines
-         REGEX "^set\\(${name} \"[^\"]*\"")
+         REGEX "^set\\(${name} (\"[^\"]*\"|[^ \")]+)")
     foreach(_line IN LISTS _lines)
-      string(REGEX REPLACE "^set\\(${name} \"([^\"]*)\".*$" "\\1"
+      string(REGEX REPLACE "^set\\(${name} (\"[^\"]*\"|[^ \")]+).*$" "\\1"
              _value "${_line}")
+      string(REGEX REPLACE "^\"(.*)\"$" "\\1" _value "${_value}")
     endforeach()
   endif()
   set(${variable} "${_value}" PARENT_SCOPE)
@@ -771,6 +773,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     find_package(hip REQUIRED)
     set(CMAKE_PREFIX_PATH "${_tfel_cmake_prefix_path}")
     set(_arcane_hip_include_directory "${HIP_INCLUDE_DIR}")
+    set(_arcane_hip_path "${HIP_PACKAGE_PREFIX_DIR}")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     tfel_define_arcane_compiler(TFEL_ARCANE_SYCL_COMPILER
       ARCCORE_SYCL_COMPILER_HINT
@@ -895,21 +898,270 @@ if(TFEL_REQUIRES_CUDA)
                         "${_tfel_clang_cuda_library_dir}")
 endif()
 
+# values of variables of `cmake` for a C++ compiler: its identifier
+# (`CMAKE_CXX_COMPILER_ID`), its implicit include and link directories
+# (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
+# `CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES`) and, if `openmp` is true, its OpenMP
+# flags and the include directories and libraries of its OpenMP runtime
+# (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
+# given by the `FindOpenMP` module. The value of a variable is stored in the
+# variable `<prefix>_<variable>`.
+# The implicit directories are read without the `CPATH`, `CPLUS_INCLUDE_PATH`,
+# `LIBRARY_PATH`, `CXXFLAGS` and `LDFLAGS` environment variables: the flags
+# are also used outside of the environment of `cmake`. The OpenMP runtime is
+# searched in this environment: by the project of TFEL for its compiler, by
+# another project for another compiler.
+function(tfel_get_compiler_variables prefix compiler openmp)
+  set(_command "${compiler}")
+  # mandatory arguments of the compiler of TFEL (`CXX="ccache g++"`)
+  if((compiler STREQUAL CMAKE_CXX_COMPILER) AND CMAKE_CXX_COMPILER_ARG1)
+    separate_arguments(_arguments NATIVE_COMMAND "${CMAKE_CXX_COMPILER_ARG1}")
+    list(APPEND _command ${_arguments})
+  elseif(NOT EXISTS "${compiler}")
+    # launcher or arguments given with another compiler (`ccache g++`)
+    separate_arguments(_command NATIVE_COMMAND "${compiler}")
+  endif()
+  set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
+      CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+  tfel_read_compiler_variables(
+    "${prefix}" "${_command}" OFF "${_variables}"
+    "${CMAKE_COMMAND}" -E env --unset=CPATH --unset=CPLUS_INCLUDE_PATH
+    --unset=LIBRARY_PATH --unset=CXXFLAGS --unset=LDFLAGS)
+  if(openmp)
+    set(_openmp_variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
+        OpenMP_CXX_LIBRARIES)
+    list(APPEND _variables ${_openmp_variables})
+    tfel_get_compiler_real_path(_compiler_path "${compiler}")
+    tfel_get_compiler_real_path(_tfel_compiler_path "${CMAKE_CXX_COMPILER}")
+    if(_compiler_path STREQUAL _tfel_compiler_path)
+      find_package(OpenMP REQUIRED COMPONENTS CXX)
+      foreach(_variable IN LISTS _openmp_variables)
+        set(${prefix}_${_variable} "${${_variable}}")
+      endforeach()
+    else()
+      tfel_read_compiler_variables("${prefix}" "${_command}" ON
+                                   "${_openmp_variables}")
+    endif()
+  endif()
+  foreach(_variable IN LISTS _variables)
+    set(${prefix}_${_variable} "${${prefix}_${_variable}}" PARENT_SCOPE)
+  endforeach()
+endfunction()
+
+# values of the variables `variables` of `cmake`, read in a project
+# configured for a C++ compiler, given with its mandatory arguments, after the
+# search of OpenMP if `openmp` is true. The value of a variable is stored in
+# the variable `<prefix>_<variable>`. The configuration of this project is
+# launched by the remaining arguments, if any. The OpenMP runtime of some
+# compilers, as the `clang++` compiler of Apple, is a library searched in the
+# locations given to `cmake` (`OpenMP_ROOT` and `CMAKE_PREFIX_PATH`), which
+# are given to this project.
+function(tfel_read_compiler_variables prefix compiler openmp variables)
+  set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
+  file(REMOVE_RECURSE "${_directory}")
+  set(_locations)
+  # minimum version of TFEL: `CMAKE_MINIMUM_REQUIRED_VERSION` may be lowered
+  # by the configuration file of a package (3.3 for `hip` on Ubuntu)
+  set(_project "cmake_minimum_required(VERSION 3.20)\n")
+  string(APPEND _project "project(tfel-compiler-variables CXX)\n")
+  if(openmp)
+    string(APPEND _project "find_package(OpenMP REQUIRED COMPONENTS CXX)\n")
+    foreach(_variable OpenMP_ROOT CMAKE_PREFIX_PATH)
+      if(DEFINED ${_variable})
+        string(REPLACE ";" "\\;" _value "${${_variable}}")
+        list(APPEND _locations "-D${_variable}=${_value}")
+      endif()
+    endforeach()
+  endif()
+  foreach(_variable IN LISTS variables)
+    string(APPEND _project "file(WRITE \"\${CMAKE_BINARY_DIR}/${_variable}\" "
+           "\"\${${_variable}}\")\n")
+  endforeach()
+  file(WRITE "${_directory}/CMakeLists.txt" "${_project}")
+  # no toolchain file: one given by the environment would replace the compiler
+  execute_process(
+    COMMAND ${ARGN} "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
+            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+            "-DCMAKE_CXX_COMPILER=${compiler}" -DCMAKE_TOOLCHAIN_FILE=
+            ${_locations} -S "${_directory}" -B "${_directory}/build"
+    RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _output)
+  if(NOT _result EQUAL 0)
+    set(_reason)
+    if(ARGN)
+      # project launched without the environment variables
+      string(CONCAT _reason " (run without the flags and the toolchain file "
+             "of TFEL and without the CPATH, CPLUS_INCLUDE_PATH, LIBRARY_PATH, "
+             "CXXFLAGS and LDFLAGS environment variables)")
+    endif()
+    list(JOIN compiler " " _command)
+    message(FATAL_ERROR "the variables of cmake are not found for the "
+            "compiler '${_command}'${_reason}:\n${_output}")
+  endif()
+  foreach(_variable IN LISTS variables)
+    file(READ "${_directory}/build/${_variable}" _value)
+    set(${prefix}_${_variable} "${_value}" PARENT_SCOPE)
+  endforeach()
+endfunction()
+
+# real path of a compiler, in the variable `variable`. On macOS, a compiler
+# of `/usr/bin` launches the compiler that `xcrun` gives, which `cmake`
+# selected in its place before its version 4.0: both paths give the same
+# compiler.
+function(tfel_get_compiler_real_path variable compiler)
+  if(CMAKE_HOST_APPLE AND (compiler MATCHES "^/usr/bin/(.+)$"))
+    execute_process(COMMAND xcrun --find "${CMAKE_MATCH_1}"
+                    OUTPUT_VARIABLE _path OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
+    if(EXISTS "${_path}")
+      set(compiler "${_path}")
+    endif()
+  endif()
+  file(REAL_PATH "${compiler}" _path)
+  set(${variable} "${_path}" PARENT_SCOPE)
+endfunction()
+
+# arguments of a command line, in the variable `variable`: an argument
+# holding a blank is quoted, so that the shell reads it as one argument
+function(tfel_join_command_line_arguments variable)
+  set(_arguments)
+  foreach(_argument IN LISTS ARGN)
+    if(_argument MATCHES "[ \t]")
+      set(_argument "'${_argument}'")
+    endif()
+    list(APPEND _arguments "${_argument}")
+  endforeach()
+  list(JOIN _arguments " " _command_line)
+  set(${variable} "${_command_line}" PARENT_SCOPE)
+endfunction()
+
+# include directories given as additional arguments, without the implicit
+# ones of the compiler, as `cmake` does
+function(tfel_get_include_directories variable implicit_include_directories)
+  set(_implicit_include_directories)
+  foreach(_directory IN LISTS implicit_include_directories)
+    file(REAL_PATH "${_directory}" _directory)
+    list(APPEND _implicit_include_directories "${_directory}")
+  endforeach()
+  set(_include_directories)
+  foreach(_directory IN LISTS ARGN)
+    get_filename_component(_directory "${_directory}" ABSOLUTE)
+    file(REAL_PATH "${_directory}" _real_directory)
+    if(NOT _real_directory IN_LIST _implicit_include_directories)
+      list(APPEND _include_directories "${_directory}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES _include_directories)
+  set(${variable} "${_include_directories}" PARENT_SCOPE)
+endfunction()
+
+# append to `variable` the flags of include directories, given as system
+# directories (see `tfel_get_include_directories`)
+function(tfel_append_include_directories_flags variable
+         implicit_include_directories)
+  tfel_get_include_directories(_include_directories
+    "${implicit_include_directories}" ${ARGN})
+  foreach(_directory IN LISTS _include_directories)
+    list(APPEND ${variable} "-isystem" "${_directory}")
+  endforeach()
+  set(${variable} "${${variable}}" PARENT_SCOPE)
+endfunction()
+
+# append to `variable` the linker flags of the libraries linked by imported
+# targets of `package` (paths, names or linker flags):
+# - a library is linked by its path, as `cmake` does: a library of the same
+#   name in another directory is then not used. The path is given with `-Wl,`:
+#   with `-xhip`, the compiler would read it as a source
+# - this path is the one of the link without version number, if any: an
+#   update of the package may remove the file holding the full version
+# - the implicit link directories of the compiler are not given as run paths
+# - on macOS, `mfront` already adds the library directory of TFEL to the run
+#   path, which can't hold a directory twice
+function(tfel_append_libraries_linker_flags variable package
+         implicit_link_directories)
+  set(_skipped_run_path_directories ${implicit_link_directories})
+  if(APPLE)
+    list(APPEND _skipped_run_path_directories
+         "${CMAKE_INSTALL_PREFIX}/lib${LIB_SUFFIX}")
+  endif()
+  foreach(_library IN LISTS ARGN)
+    if(_library MATCHES "^-")
+      list(APPEND ${variable} "${_library}")
+    elseif(_library MATCHES "::")
+      message(FATAL_ERROR "the target '${_library}', linked by ${package}, "
+              "is not found")
+    elseif(IS_ABSOLUTE "${_library}")
+      string(REGEX REPLACE "(\\.so)\\.[0-9][^/]*$" "\\1" _library_link
+                           "${_library}")
+      string(REGEX REPLACE "(\\.[0-9]+)+(\\.dylib)$" "\\2" _library_link
+                           "${_library_link}")
+      if(EXISTS "${_library_link}")
+        file(REAL_PATH "${_library}" _library_real_path)
+        file(REAL_PATH "${_library_link}" _library_link_real_path)
+        if(_library_link_real_path STREQUAL _library_real_path)
+          set(_library "${_library_link}")
+        endif()
+      endif()
+      get_filename_component(_library_directory "${_library}" DIRECTORY)
+      set(_library_run_path "-Wl,-rpath,${_library_directory}")
+      if((NOT _library_run_path IN_LIST ${variable}) AND
+         (NOT _library_directory IN_LIST _skipped_run_path_directories))
+        list(APPEND ${variable} "${_library_run_path}")
+      endif()
+      list(APPEND ${variable} "-Wl,${_library}")
+    else()
+      list(APPEND ${variable} "-l${_library}")
+    endif()
+  endforeach()
+  set(${variable} "${${variable}}" PARENT_SCOPE)
+endfunction()
+
+# directory of the HIP runtime, in the variable `variable`
+function(tfel_get_hip_library_directory variable)
+  get_target_property(_library hip::amdhip64 LOCATION_RELEASE)
+  get_filename_component(_directory "${_library}" DIRECTORY)
+  set(${variable} "${_directory}" PARENT_SCOPE)
+endfunction()
+
 if(TFEL_REQUIRES_HIP)
   find_package(hip REQUIRED)
   set(TFEL_HIP_INCLUDES "${HIP_INCLUDE_DIR}")
   add_tfel_substitution(TFEL_HIP_INCLUDE_DIR "${TFEL_HIP_INCLUDES}")
-  # The headers of HIP are given with `-I`, not `-isystem`: when HIP is
-  # installed in `/usr`, `-isystem /usr/include` would place `/usr/include`
-  # before the headers of the C++ standard library and break their
-  # `#include_next` directives.
+  # The include directory of HIP is not given if it is a default one of the
+  # compiler: `-isystem /usr/include` would place `/usr/include` before the
+  # headers of the C++ standard library and break their `#include_next`
+  # directives.
+  tfel_get_compiler_variables(_hip "${CMAKE_CXX_COMPILER}" OFF)
   if(HIP_PLATFORM STREQUAL "nvidia")
-    # hipcc does not give the headers of HIP to nvcc
-    if(NOT "${HIP_INCLUDE_DIR}" IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
-      string(APPEND TFEL_HIPCC_FLAGS " -I${HIP_INCLUDE_DIR}")
+    # hipcc does not give the headers of HIP to nvcc with `-x cu`
+    tfel_get_include_directories(_hip_include_directories
+      "${_hip_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}" "${HIP_INCLUDE_DIR}")
+    foreach(_hip_include_directory IN LISTS _hip_include_directories)
+      string(APPEND TFEL_HIPCC_FLAGS " -I${_hip_include_directory}")
+    endforeach()
+    # run path of the CUDA runtime linked by hipcc (`-Xlinker`: nvcc, which
+    # hipcc calls, does not understand `-Wl`)
+    tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
+      "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
+  else()
+    # clang, which hipcc calls, searches the include directory of HIP after
+    # the default ones, where another HIP may be installed (packages of
+    # Ubuntu), and ignores `-I` for it: it is given as a system directory
+    set(_hip_flags)
+    tfel_append_include_directories_flags(_hip_flags
+      "${_hip_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}" "${HIP_INCLUDE_DIR}")
+    if(_hip_flags)
+      tfel_join_command_line_arguments(_hip_flags ${_hip_flags})
+      string(APPEND TFEL_HIPCC_FLAGS " ${_hip_flags}")
     endif()
+    # directory of the HIP runtime linked by hipcc, which may search the
+    # default link directories first and may not give the run path
+    tfel_get_hip_library_directory(_hip_library_directory)
+    tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
+      "-L${_hip_library_directory}"
+      "-Xlinker" "-rpath" "-Xlinker" "${_hip_library_directory}")
   endif()
   add_tfel_substitution(TFEL_HIPCC_FLAGS "${TFEL_HIPCC_FLAGS}")
+  add_tfel_substitution(TFEL_HIPCC_LINKER_FLAGS "${TFEL_HIPCC_LINKER_FLAGS}")
 endif(TFEL_REQUIRES_HIP)
 
 if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
@@ -1056,6 +1308,17 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
       list(APPEND _arcane_flags "--offload-arch=${_arcane_architecture}")
     endforeach()
     set(_arcane_runtime_flags "--hip-link")
+    # without `--hip-path`, clang may use another installation of HIP, or
+    # find none if ROCm is installed in several prefixes (Spack). Old
+    # versions of HIP do not define this prefix
+    if(_arcane_hip_path)
+      list(APPEND _arcane_flags "--hip-path=${_arcane_hip_path}")
+      list(APPEND _arcane_runtime_flags "--hip-path=${_arcane_hip_path}")
+    endif()
+    # directory of the HIP runtime, as for the `hip-hipcc` configuration
+    tfel_get_hip_library_directory(_hip_library_directory)
+    list(APPEND _arcane_runtime_flags "-L${_hip_library_directory}"
+         "-Xlinker" "-rpath" "-Xlinker" "${_hip_library_directory}")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "SYCL")
     # the flags of the SYCL sources are given to the compiler and to the
     # linker, as Arccore does
@@ -1080,14 +1343,12 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     endif()
     list(APPEND _arcane_flags "-fPIC")
   endif()
-  # a standard system directory is not given (`-isystem /usr/include` would
-  # break the `#include_next` directives of the standard library, see HIP)
-  foreach(_arcane_include_directory IN LISTS _arcane_include_directories)
-    if(NOT "${_arcane_include_directory}" IN_LIST
-       CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
-      list(APPEND _arcane_flags "-isystem" "${_arcane_include_directory}")
-    endif()
-  endforeach()
+  # `-isystem /usr/include` would break the `#include_next` directives of the
+  # standard library (see HIP)
+  tfel_get_compiler_variables(_arcane "${CMAKE_CXX_COMPILER}" OFF)
+  tfel_append_include_directories_flags(_arcane_flags
+    "${_arcane_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+    ${_arcane_include_directories})
   set(_arcane_linker_flags
       "-L${_arccore_library_directory}"
       "-Xlinker" "-rpath" "-Xlinker" "${_arccore_library_directory}"
@@ -1098,93 +1359,17 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   add_tfel_substitution(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_CXX_COMPILER}")
   add_tfel_substitution(TFEL_ARCANE_CXX_FLAGS "${TFEL_ARCANE_CXX_FLAGS}")
   add_tfel_substitution(TFEL_ARCANE_LINKER_FLAGS "${TFEL_ARCANE_LINKER_FLAGS}")
+  # threads of the `Thread` queues of the tests: several threads require
+  # an Arccore built with TBB, which Arccore states after Arcane 4.2.5.0
+  tfel_get_arccore_configuration_variable(_arccore_tbb ARCCORE_ENABLE_TBB)
+  if(_arccore_tbb)
+    add_tfel_substitution(TFEL_ARCANE_TEST_THREADS 4)
+  else()
+    add_tfel_substitution(TFEL_ARCANE_TEST_THREADS 1)
+  endif()
   message(STATUS "Arcane flags: ${TFEL_ARCANE_CXX_FLAGS}")
   message(STATUS "Arcane linker flags: ${TFEL_ARCANE_LINKER_FLAGS}")
 endif()
-
-# values of variables of `cmake` for a C++ compiler which is not the one of
-# TFEL, for which a project is configured: its identifier
-# (`CMAKE_CXX_COMPILER_ID`), its implicit include and link directories
-# (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` and
-# `CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES`) and, if `openmp` is true, its OpenMP
-# flags and the include directories and libraries of its OpenMP runtime
-# (`OpenMP_CXX_FLAGS`, `OpenMP_CXX_INCLUDE_DIRS` and `OpenMP_CXX_LIBRARIES`),
-# given by the `FindOpenMP` module. The value of a variable is stored in the
-# variable `<prefix>_<variable>`. The OpenMP runtime of some compilers, as
-# the `clang++` compiler of Apple, is a library searched in the locations
-# given to `cmake` (`OpenMP_ROOT` and `CMAKE_PREFIX_PATH`), which are given
-# to this project.
-function(tfel_get_compiler_variables prefix compiler openmp)
-  set(_directory "${CMAKE_BINARY_DIR}/CMakeFiles/tfel-compiler-variables")
-  file(REMOVE_RECURSE "${_directory}")
-  set(_variables CMAKE_CXX_COMPILER_ID CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
-      CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
-  set(_locations)
-  set(_project
-      "cmake_minimum_required(VERSION ${CMAKE_MINIMUM_REQUIRED_VERSION})\n")
-  string(APPEND _project "project(tfel-compiler-variables CXX)\n")
-  if(openmp)
-    list(APPEND _variables OpenMP_CXX_FLAGS OpenMP_CXX_INCLUDE_DIRS
-         OpenMP_CXX_LIBRARIES)
-    string(APPEND _project "find_package(OpenMP REQUIRED COMPONENTS CXX)\n")
-    foreach(_variable OpenMP_ROOT CMAKE_PREFIX_PATH)
-      if(DEFINED ${_variable})
-        string(REPLACE ";" "\\;" _value "${${_variable}}")
-        list(APPEND _locations "-D${_variable}=${_value}")
-      endif()
-    endforeach()
-  endif()
-  foreach(_variable IN LISTS _variables)
-    string(APPEND _project "file(WRITE \"\${CMAKE_BINARY_DIR}/${_variable}\" "
-           "\"\${${_variable}}\")\n")
-  endforeach()
-  file(WRITE "${_directory}/CMakeLists.txt" "${_project}")
-  execute_process(
-    COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}"
-            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
-            "-DCMAKE_CXX_COMPILER=${compiler}" ${_locations}
-            -S "${_directory}" -B "${_directory}/build"
-    RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _output)
-  if(NOT _result EQUAL 0)
-    message(FATAL_ERROR "the variables of cmake are not found for the "
-            "compiler '${compiler}':\n${_output}")
-  endif()
-  foreach(_variable IN LISTS _variables)
-    file(READ "${_directory}/build/${_variable}" _value)
-    set(${prefix}_${_variable} "${_value}" PARENT_SCOPE)
-  endforeach()
-endfunction()
-
-# real path of a compiler, in the variable `variable`. On macOS, a compiler
-# of `/usr/bin` launches the compiler that `xcrun` gives, which `cmake`
-# selected in its place before its version 4.0: both paths give the same
-# compiler.
-function(tfel_get_compiler_real_path variable compiler)
-  if(CMAKE_HOST_APPLE AND (compiler MATCHES "^/usr/bin/(.+)$"))
-    execute_process(COMMAND xcrun --find "${CMAKE_MATCH_1}"
-                    OUTPUT_VARIABLE _path OUTPUT_STRIP_TRAILING_WHITESPACE
-                    ERROR_QUIET)
-    if(EXISTS "${_path}")
-      set(compiler "${_path}")
-    endif()
-  endif()
-  file(REAL_PATH "${compiler}" _path)
-  set(${variable} "${_path}" PARENT_SCOPE)
-endfunction()
-
-# arguments of a command line, in the variable `variable`: an argument
-# holding a blank is quoted, so that the shell reads it as one argument
-function(tfel_join_command_line_arguments variable)
-  set(_arguments)
-  foreach(_argument IN LISTS ARGN)
-    if(_argument MATCHES "[ \t]")
-      set(_argument "'${_argument}'")
-    endif()
-    list(APPEND _arguments "${_argument}")
-  endforeach()
-  list(JOIN _arguments " " _command_line)
-  set(${variable} "${_command_line}" PARENT_SCOPE)
-endfunction()
 
 # values of properties of imported targets for a C++ code, in the variable
 # given: the values given for the C++ language, alone or among other
@@ -1391,23 +1576,8 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   endif()
   # the implicit directories and the OpenMP runtime are the ones of the
   # compiler of the host code, which may not be the compiler of TFEL
-  tfel_get_compiler_real_path(_kokkos_host_compiler_path
-                              "${_kokkos_host_compiler}")
-  tfel_get_compiler_real_path(_tfel_compiler_path "${CMAKE_CXX_COMPILER}")
-  if(_kokkos_host_compiler_path STREQUAL _tfel_compiler_path)
-    if(Kokkos_ENABLE_OPENMP)
-      find_package(OpenMP REQUIRED COMPONENTS CXX)
-    endif()
-    foreach(_variable CMAKE_CXX_COMPILER_ID
-            CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
-            CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES OpenMP_CXX_FLAGS
-            OpenMP_CXX_INCLUDE_DIRS OpenMP_CXX_LIBRARIES)
-      set(_kokkos_${_variable} "${${_variable}}")
-    endforeach()
-  else()
-    tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
-                                "${Kokkos_ENABLE_OPENMP}")
-  endif()
+  tfel_get_compiler_variables(_kokkos "${_kokkos_host_compiler}"
+                              "${Kokkos_ENABLE_OPENMP}")
   # a compiler found by its name must be of the kind of the one that built
   # Kokkos: another one may not use the same OpenMP runtime. It is not kept
   # in the cache, where it would stand for a path given by the user.
@@ -1433,34 +1603,11 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
     list(APPEND _kokkos_INCLUDE_DIRECTORIES ${_kokkos_OpenMP_CXX_INCLUDE_DIRS})
     list(APPEND _kokkos_LINK_LIBRARIES ${_kokkos_OpenMP_CXX_LIBRARIES})
   endif()
-  # as `cmake` does for the imported targets, the include directories are
-  # given as system directories, and the implicit include directories of
-  # the compiler are not given, unless the `CPATH` environment variable
-  # gives them
-  set(_kokkos_implicit_include_directories)
-  foreach(_directory IN LISTS _kokkos_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
-    file(REAL_PATH "${_directory}" _directory)
-    list(APPEND _kokkos_implicit_include_directories "${_directory}")
-  endforeach()
-  set(_kokkos_cpath)
-  file(TO_CMAKE_PATH "$ENV{CPATH}" _kokkos_cpath_directories)
-  foreach(_directory IN LISTS _kokkos_cpath_directories)
-    get_filename_component(_directory "${_directory}" ABSOLUTE)
-    list(APPEND _kokkos_cpath "${_directory}")
-  endforeach()
-  set(_kokkos_include_directories)
-  foreach(_directory IN LISTS _kokkos_INCLUDE_DIRECTORIES)
-    get_filename_component(_directory "${_directory}" ABSOLUTE)
-    file(REAL_PATH "${_directory}" _real_directory)
-    if((NOT _real_directory IN_LIST _kokkos_implicit_include_directories) OR
-       (_directory IN_LIST _kokkos_cpath))
-      list(APPEND _kokkos_include_directories "${_directory}")
-    endif()
-  endforeach()
-  list(REMOVE_DUPLICATES _kokkos_include_directories)
-  foreach(_directory IN LISTS _kokkos_include_directories)
-    list(APPEND _kokkos_flags "-isystem" "${_directory}")
-  endforeach()
+  # include directories of Kokkos, of the libraries it links and of the
+  # OpenMP runtime, as system directories
+  tfel_append_include_directories_flags(_kokkos_flags
+    "${_kokkos_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+    ${_kokkos_INCLUDE_DIRECTORIES})
   if(Kokkos_ENABLE_CUDA)
     # The CUDA toolkit is the one used to build Kokkos: its configuration
     # file gives it to cmake, unless `CUDAToolkit_ROOT` is defined or
@@ -1505,39 +1652,21 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
     endif()
   endif()
   # library of Kokkos and libraries it links, for instance the ones of the
-  # HIP runtime. As `cmake` does, a library given by its path is linked by
-  # this path: a library of the same name, for instance another library of
-  # Kokkos, is then not found in the directory of another library. The path
-  # is given to the linker (`-Wl,` option): with the `-xhip` flag, the
-  # compiler would read it as a source. As `cmake` does, the implicit link
-  # directories of the compiler are not added to the run path. On macOS,
-  # neither is the library directory of TFEL: `mfront` adds it to the run
-  # path of the libraries it builds, which can't hold a directory twice.
-  set(_kokkos_skipped_run_path_directories
-      ${_kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES})
-  if(APPLE)
-    list(APPEND _kokkos_skipped_run_path_directories
-         "${CMAKE_INSTALL_PREFIX}/lib${LIB_SUFFIX}")
-  endif()
-  foreach(_library IN LISTS _kokkos_library _kokkos_LINK_LIBRARIES)
-    if(_library MATCHES "^-")
-      list(APPEND _kokkos_linker_flags "${_library}")
-    elseif(_library MATCHES "::")
-      message(FATAL_ERROR "the target '${_library}', linked by Kokkos, "
-              "is not found")
-    elseif(IS_ABSOLUTE "${_library}")
-      get_filename_component(_library_directory "${_library}" DIRECTORY)
-      set(_library_run_path "-Wl,-rpath,${_library_directory}")
-      if((NOT _library_run_path IN_LIST _kokkos_linker_flags) AND
-         (NOT _library_directory IN_LIST
-              _kokkos_skipped_run_path_directories))
-        list(APPEND _kokkos_linker_flags "${_library_run_path}")
-      endif()
-      list(APPEND _kokkos_linker_flags "-Wl,${_library}")
-    else()
-      list(APPEND _kokkos_linker_flags "-l${_library}")
+  # HIP runtime
+  tfel_append_libraries_linker_flags(_kokkos_linker_flags Kokkos
+    "${_kokkos_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES}"
+    ${_kokkos_library} ${_kokkos_LINK_LIBRARIES})
+  if(Kokkos_ENABLE_HIP AND (TARGET hip::amdhip64))
+    # directory of the HIP runtime, as for the `hip-hipcc` configuration. The
+    # run path is given even if it is an implicit link directory of the
+    # compiler, as it is for hipcc
+    tfel_get_hip_library_directory(_hip_library_directory)
+    set(_kokkos_hip_run_path "-Wl,-rpath,${_hip_library_directory}")
+    list(APPEND _kokkos_linker_flags "-L${_hip_library_directory}")
+    if(NOT _kokkos_hip_run_path IN_LIST _kokkos_linker_flags)
+      list(APPEND _kokkos_linker_flags "${_kokkos_hip_run_path}")
     endif()
-  endforeach()
+  endif()
   list(APPEND _kokkos_flags "-fPIC")
   tfel_join_command_line_arguments(TFEL_KOKKOS_CXX_FLAGS ${_kokkos_flags})
   tfel_join_command_line_arguments(TFEL_KOKKOS_LINKER_FLAGS
@@ -1548,4 +1677,58 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   message(STATUS "Kokkos compiler: ${_kokkos_compiler}")
   message(STATUS "Kokkos flags: ${TFEL_KOKKOS_CXX_FLAGS}")
   message(STATUS "Kokkos linker flags: ${TFEL_KOKKOS_LINKER_FLAGS}")
+endif()
+
+# TBB, used by the parallel algorithms of `libstdc++`, which silently runs
+# them sequentially if the headers of TBB are not found. The flags are
+# computed for each compiler (`GXX`, `CLANGXX` and `ICPX`), which may not be
+# the one of TFEL, since they depend on its implicit directories
+set(_tbb_compilers)
+if(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
+  list(APPEND _tbb_compilers GXX)
+endif()
+if(_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration)
+  list(APPEND _tbb_compilers CLANGXX)
+endif()
+if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
+  list(APPEND _tbb_compilers ICPX)
+endif()
+if(_tbb_compilers)
+  # the find module of another package (HPX) may not define `TBB::tbb`
+  find_package(TBB CONFIG REQUIRED COMPONENTS tbb)
+  # each generated library would hold its own copy of a static TBB
+  get_target_property(_tbb_library_type TBB::tbb TYPE)
+  if(NOT _tbb_library_type STREQUAL "SHARED_LIBRARY")
+    message(FATAL_ERROR "the 'stlpar-parunseq-gcc', 'stlpar-parunseq-clang' "
+            "and 'stlpar-parunseq-icpx' configurations require the TBB::tbb "
+            "target to be a shared library (TBB found in '${TBB_DIR}', "
+            "target of type ${_tbb_library_type})")
+  endif()
+  tfel_get_usage_requirements(_tbb TBB::tbb)
+  # library used by `cmake` for the `Release` build configuration
+  get_target_property(_tbb_library TBB::tbb LOCATION_RELEASE)
+  list(REMOVE_DUPLICATES _tbb_COMPILE_DEFINITIONS)
+  foreach(_tbb_compiler IN LISTS _tbb_compilers)
+    tfel_get_compiler_variables(_tbb "${TFEL_${_tbb_compiler}_COMPILER}" OFF)
+    set(_tbb_flags ${_tbb_COMPILE_OPTIONS})
+    foreach(_definition IN LISTS _tbb_COMPILE_DEFINITIONS)
+      list(APPEND _tbb_flags "-D${_definition}")
+    endforeach()
+    tfel_append_include_directories_flags(_tbb_flags
+      "${_tbb_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+      ${_tbb_INCLUDE_DIRECTORIES})
+    set(_tbb_linker_flags ${_tbb_LINK_OPTIONS})
+    tfel_append_libraries_linker_flags(_tbb_linker_flags TBB
+      "${_tbb_CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES}"
+      ${_tbb_library} ${_tbb_LINK_LIBRARIES})
+    set(_tbb_key "TFEL_TBB_${_tbb_compiler}")
+    tfel_join_command_line_arguments(${_tbb_key}_CXX_FLAGS ${_tbb_flags})
+    tfel_join_command_line_arguments(${_tbb_key}_LINKER_FLAGS
+                                     ${_tbb_linker_flags})
+    add_tfel_substitution(${_tbb_key}_CXX_FLAGS "${${_tbb_key}_CXX_FLAGS}")
+    add_tfel_substitution(${_tbb_key}_LINKER_FLAGS
+                          "${${_tbb_key}_LINKER_FLAGS}")
+    message(STATUS "${_tbb_key}_CXX_FLAGS: ${${_tbb_key}_CXX_FLAGS}")
+    message(STATUS "${_tbb_key}_LINKER_FLAGS: ${${_tbb_key}_LINKER_FLAGS}")
+  endforeach()
 endif()

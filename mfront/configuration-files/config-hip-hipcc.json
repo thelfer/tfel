@@ -14,4 +14,7 @@ compilation_options : {
     compiler: "@TFEL_HIPCC_COMPILER@",
     compilation_flags: "@TFEL_HIPCC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@"
   }
+},
+linking_options: {
+  linker_flags: "@TFEL_HIPCC_LINKER_FLAGS@"
 }
