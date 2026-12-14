@@ -1,0 +1,25 @@
+@DSL MaterialProperty;
+@Law OptimisationFlagsTest;
+@Author Tristan Chenaille;
+@Description {
+  Checks that the compilation flags of a configuration file are used, and
+  that its optimisation flags are replaced by `CXXFLAGS` (see test.check).
+}
+
+@Includes{
+#ifndef TFEL_CONFIGURATION_FILE_COMPILATION_FLAGS
+#error "the compilation flags of the configuration file are not used"
+#endif
+#ifdef TFEL_CONFIGURATION_FILE_OPTIMISATION_FLAGS
+#error "the optimisation flags of the configuration file are not replaced"
+#endif
+#ifndef TFEL_CXXFLAGS
+#error "the CXXFLAGS environment variable is not used"
+#endif
+}
+
+@Output y;
+
+@Function{
+  y = 1;
+}

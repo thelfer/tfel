@@ -12,6 +12,7 @@
  */
 
 #include "TFEL/Raise.hxx"
+#include "TFEL/Utilities/CxxTokenizer.hxx"
 #include "MFront/GenericParallel/BackendOptions.hxx"
 
 namespace mfront::generic_parallel {
@@ -68,5 +69,32 @@ namespace mfront::generic_parallel {
     }
     return p != "none";
   }  // end of areDataTransfersAutomatic
+
+  void declareKokkosExecutionSpaceOption(tfel::utilities::DataMapValidator& v) {
+    v.addDataTypeValidator<std::string>("execution_space");
+  }  // end of declareKokkosExecutionSpaceOption
+
+  std::string getKokkosExecutionSpace(const tfel::utilities::DataMap& opts) {
+    if (!contains(opts, "execution_space")) {
+      return "Kokkos::DefaultExecutionSpace";
+    }
+    const auto s = get<std::string>(opts, "execution_space");
+    auto valid = !s.empty();
+    for (auto p = std::string::size_type{}; valid;) {
+      const auto e = s.find("::", p);
+      const auto n = s.substr(p, e == std::string::npos ? e : e - p);
+      valid = tfel::utilities::CxxTokenizer::isValidIdentifier(n, false);
+      if (e == std::string::npos) {
+        break;
+      }
+      p = e + 2;
+    }
+    if (!valid) {
+      tfel::raise("getKokkosExecutionSpace: invalid execution space '" + s +
+                  "'. The execution space must be the name of a type, made "
+                  "of identifiers separated by '::'");
+    }
+    return s;
+  }  // end of getKokkosExecutionSpace
 
 }  // end of namespace mfront::generic_parallel

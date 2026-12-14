@@ -1,0 +1,4 @@
+@Environment {"CXX": "false"};
+@Command "@mfront@ --obuild --interface=generic --configuration-file=config.json CompilerTest.mfront";
+
+@CleanDirectories {"include", "src"};

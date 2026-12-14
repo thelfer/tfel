@@ -134,6 +134,7 @@ set(mfront_tests_SOURCES
   GursonTvergaardNeedlemanViscoPlasticFlow_NumericalJacobian
   Hayhurst
   ImplicitHayhurst
+  TensorialIntegrationVariablesPartialJacobianInvert
   Burger
   AgeingBurger
   Tvergaard
@@ -178,7 +179,11 @@ set(mfront_tests_SOURCES
   BarBehaviour
   BarBehaviour3
   PhysicalConstants_v5_2_0
-  PhysicalConstants_v6_0_0)
+  PhysicalConstants_v6_0_0
+  PowellDogLegNewtonRaphson_v5_2_0
+  PowellDogLegNewtonRaphson_v6_0_0
+  PowellDogLegBroyden_v5_2_0
+  PowellDogLegBroyden_v6_0_0)
 
 if(enable-mfront-quantity-tests)
   list(APPEND mfront_tests_SOURCES
@@ -297,6 +302,10 @@ add_test(NAME generic-IntegrationDriversTest
 set_property(TEST generic-IntegrationDriversTest
   PROPERTY ENVIRONMENT
   MFrontGenericIntegrationDriversBehavioursBuildPath=$<TARGET_FILE:MFrontGenericIntegrationDriversBehaviours>)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST generic-IntegrationDriversTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 
 add_executable(generic-CompatibilityModeTest EXCLUDE_FROM_ALL
   CompatibilityModeTest.cxx)
@@ -309,6 +318,10 @@ add_test(NAME generic-CompatibilityModeTest
 set_property(TEST generic-CompatibilityModeTest
   PROPERTY ENVIRONMENT
   MFrontGenericBehavioursBuildPath=$<TARGET_FILE:MFrontGenericBehaviours>)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST generic-CompatibilityModeTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 
 if(WIN32)
   if(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
@@ -548,6 +561,7 @@ test_generic(plasticity3)
 # test_generic(ddif2-4)
 test_generic(lorentz)
 test_generic(lorentz2)
+test_generic(tensorialintegrationvariablespartialjacobianinvert)
 # test_generic(mazars)
 # test_generic(mazars2)
 # test_generic(druckerprager)
@@ -806,6 +820,10 @@ test_generic(PoroElasticity)
 test_generic(PoroPlasticity PoroPlasticity.ref)
 test_generic(physical-constants-5.2.0)
 test_generic(physical-constants-6.0.0)
+test_generic(powell-dog-leg-newton-raphson-5.2.0)
+test_generic(powell-dog-leg-newton-raphson-6.0.0)
+test_generic(powell-dog-leg-broyden-5.2.0)
+test_generic(powell-dog-leg-broyden-6.0.0)
 
 test_generic(LogarithmicStrainPlasticity2)
 test_generic(ThermoElasticity)

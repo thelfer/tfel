@@ -167,7 +167,7 @@ target_include_directories(TFELMTest
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mtest/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELMTest PUBLIC ${TFELMTest_LDADD})
 if(TFEL_HAVE_MADNEX)
   target_compile_definitions(TFELMTest
@@ -181,7 +181,7 @@ if(enable-static)
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mtest/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   target_link_libraries(TFELMTest-static
     PUBLIC
     tfel::MFrontLogStream-static

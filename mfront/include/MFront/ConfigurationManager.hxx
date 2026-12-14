@@ -38,7 +38,11 @@ namespace mfront {
      */
     enum Language { CXX, C, FORTRAN, CUDA, HIP, SYCL };
     //! \brief list of option categories for the supported languages
-    enum LanguageOptionCategory { PREPROCESSOR_FLAGS, COMPILATION_FLAGS };
+    enum LanguageOptionCategory {
+      PREPROCESSOR_FLAGS,
+      COMPILATION_FLAGS,
+      OPTIMISATION_FLAGS
+    };
     //! \brief list of option categories for the linking the generated libraries
     enum LinkerOptionCategory { LINKER_FLAGS, LINK_PATHS, LINK_LIBRARIES };
     //! \brief a simple alias
@@ -155,9 +159,10 @@ namespace mfront {
     /*!
      * \brief set the compiler for the given language
      *
-     * \param[in] c: compiler
-     * \note an exception is thrown if the compiler is already set for the given
-     * language
+     * \param[in] c: compiler. The blanks around it are ignored, and an
+     * empty compiler is rejected.
+     * \note an exception is thrown if another compiler is already set for
+     * the given language
      */
     void setCompiler(const Language, const std::string&);
     //! \return the compiler for the given language, if set

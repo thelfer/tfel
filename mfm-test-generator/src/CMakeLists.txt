@@ -21,7 +21,7 @@ target_include_directories(MFMTestGenerator
   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfm-test-generator/include>
-  $<INSTALL_INTERFACE:include>)
+  $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(MFMTestGenerator
   PUBLIC
   MFrontLogStream
@@ -34,7 +34,7 @@ if(enable-static)
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfm-test-generator/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   target_link_libraries(MFMTestGenerator-static
     PUBLIC
     MFrontLogStream-static
