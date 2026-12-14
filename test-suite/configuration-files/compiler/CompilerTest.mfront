@@ -1,0 +1,13 @@
+@DSL MaterialProperty;
+@Law CompilerTest;
+@Author Tristan Chenaille;
+@Description {
+  Checks that the compiler of a configuration file is not replaced by the
+  `CXX` environment variable (see test.check).
+}
+
+@Output y;
+
+@Function{
+  y = 1;
+}

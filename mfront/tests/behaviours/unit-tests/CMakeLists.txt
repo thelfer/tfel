@@ -20,8 +20,10 @@ macro(mfront_unit_test file)
   if(_WARNING_ERROR)
     list(APPEND _mfront_args "-Werror")
   endif(_WARNING_ERROR)
+  # `mfront_launcher` is empty except when cross-compiling: `add_test` only runs
+  # the emulator for a test command given by target name, not for a path
   add_test(NAME mfront-unit-tests-${file}
-    COMMAND ${_mfront_executable} ${_mfront_args} ${_mfront_file})
+    COMMAND ${mfront_launcher} ${_mfront_executable} ${_mfront_args} ${_mfront_file})
   if((CMAKE_HOST_WIN32) AND (NOT MSYS))
     set_property(TEST mfront-unit-tests-${file}
  	         APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:TFELMFront>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
@@ -156,6 +158,13 @@ mfront_unit_test(WarningTest82            WARNING_ERROR WILL_FAIL)
 mfront_unit_test(WarningTest83            WARNING_ERROR WILL_FAIL)
 mfront_unit_test(WarningTest84            WARNING_ERROR WILL_FAIL)
 mfront_unit_test(WarningTest85            WARNING_ERROR)
+if(enable-tdls)
+  mfront_unit_test(WarningTest86          WARNING_ERROR)
+else(enable-tdls)
+  mfront_unit_test(WarningTest86          WARNING_ERROR WILL_FAIL)
+endif(enable-tdls)
+mfront_unit_test(WarningTest87            WARNING_ERROR)
+mfront_unit_test(WarningTest88            WARNING_ERROR WILL_FAIL)
 
 mfront_unit_test(Plasticity1)
 mfront_unit_test(Plasticity2 WILL_FAIL)

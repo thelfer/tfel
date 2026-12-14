@@ -30,13 +30,20 @@ of the following *optional* environment variables:
 - `CXX`: this variable defines the `C++` compiler to be used. Note
   that this choice must be consistent with the compiler used to
   compile `mfront` if the compiler flags defined by default by
-  ``mfront` are used (see below).
+  `mfront` are used (see below). With the `make` generator, the
+  compiler given by the configuration files or by `MFRONT_CXX_COMPILER`
+  takes precedence over it.
   
 - `CXXFLAGS`: this variable defines the compiler flags to be used. If
   this variable is not defined, `mfront` will use the following outputs
   of `tfel-config` (see `tfel-config --help` for details): `tfel-config
-  --warnings --compiler-flags --cppflags --cxx-standard`
-- `LDFLAGS`: this variable defines flags passed to the linker.
+  --warning --compiler-flags --cppflags --cxx-standard`. When the
+  configuration files give compilation or optimisation flags for the
+  `C++` sources, the default flags of `mfront` (`-Wall -Wfatal-errors
+  -ansi`, and the flags of `--obuild` and `-g` below) are not used, and
+  `CXXFLAGS` replaces the optimisation flags of the files.
+- `LDFLAGS`: this variable defines flags passed to the linker, after the
+  ones given by the configuration files.
 
 Those compiler flags are completed by the following outputs of
 `tfel-config` depending on the level of optimisation requested by the
@@ -53,6 +60,14 @@ completed by the following output of `tfel-config`: `tfel-config
 # Variables affecting the `make` generator
 
 - `MAKE`:  executable to be used 
+- `MFRONT_C_COMPILER`, `MFRONT_CXX_COMPILER`, `MFRONT_CUDA_COMPILER` and
+  `MFRONT_HIP_COMPILER`: compilers of the `C`, `C++`, `CUDA` and `HIP`
+  sources, if not blank. They take precedence over the compilers given
+  by the configuration files (see the `--configuration-file` option),
+  which take precedence over `CC`, `CXX`, `CUDACXX` and `HIPCXX`.
+- `MFRONT_CUDA_FLAGS` and `MFRONT_HIP_FLAGS`: flags of the `CUDA` and
+  `HIP` sources. They replace the optimisation flags given by the
+  configuration files, as `CXXFLAGS` does for the `C++` sources.
 
 # Variables affecting the `cmake` generator
 

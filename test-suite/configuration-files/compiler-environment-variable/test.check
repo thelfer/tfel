@@ -1,0 +1,4 @@
+@Environment {"MFRONT_CXX_COMPILER": "c++"};
+@Command "@mfront@ --obuild --interface=generic --configuration-file=config.json CompilerEnvironmentVariableTest.mfront";
+
+@CleanDirectories {"include", "src"};
