@@ -83,6 +83,16 @@ namespace tfel::check {
 #ifdef TFEL_HAVE_MADNEX
     c.addComponent("tfel::madnex");
 #endif
+    // operating system
+#if defined(__linux__)
+    c.addComponent("tfel::operating_system::linux");
+#elif defined(__APPLE__)
+    c.addComponent("tfel::operating_system::macos");
+#elif defined(_WIN32) || defined(_WIN64)
+    c.addComponent("tfel::operating_system::windows");
+#elif defined(__FreeBSD__)
+    c.addComponent("tfel::operating_system::freebsd");
+#endif
     // registring mfront interface
     for (const auto& i : mpf.getRegistredInterfaces()) {
       c.addComponent("mfront::material_property::" + i + "_interface");

@@ -743,9 +743,17 @@ environment_variables: {"CXXFLAGS": "-Wall", "MPI_ROOT": "/path/to/mpi"};
 
 - If `TFEL`'s Python bindings are enabled: `tfel::python` and `mfront::python`.
 - If `madnex` support is enabled: `tfel::madnex`.
+- The operating system on which `tfel-check` runs: `tfel::operating_system::linux`,
+  `tfel::operating_system::macos`, `tfel::operating_system::windows` or
+  `tfel::operating_system::freebsd`. No component is declared on the other
+  operating systems.
 - For each `MFront` material property interface: `mfront::material_property::<name>_interface`.
 - For each `MFront` behaviour interface: `mfront::behaviour::<name>_interface`.
 - For each `MFront` model interface: `mfront::model::<name>_interface`.
+
+A test can require the component of the operating system with the
+`@Requires` keyword so that it is only run on the given operating system,
+see Section @sec:tfel_check:input_files.
 
 To list all default components, use:
 
@@ -754,6 +762,7 @@ $ tfel-check --list-default-components
 - tfel::python
 - mfront::python
 - tfel::madnex
+- tfel::operating_system::linux
 - mfront::material_property::C++_interface
 - mfront::material_property::c_interface
 - mfront::behaviour::generic_interface
