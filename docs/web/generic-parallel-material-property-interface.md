@@ -1136,6 +1136,22 @@ Each configuration runs:
   physical bounds on two arguments and on its output
   (`BoundsOrderTest.mfront`), which checks the retained check.
 
+The tests of the configurations which evaluate the material properties on
+the GPUs (`cuda-nvcc`, `cuda-clang`, `hip-hipcc`, `hip-clang` on the
+NVIDIA platform, `sycl-gpu-acpp` and `stlpar-parunseq-nvhpc-gpu`) are run
+only if the execution of the tests on the GPUs is enabled, which is the
+case by default: the `cmake` option `enable-tests-execution-on-gpus` is
+set to `ON`. Its state is reported to `tfel-check` by the components
+`tfel::material_environment::gpu_runner` (`ON`) and `tfel::material_environment::no_gpu_runner` (`OFF`). The tests which evaluate
+the material properties on the GPUs declare the `tfel::material_environment::gpu_runner` component:
+they are skipped when the option is set to `OFF`, as on the machines
+without GPU, such as the ones of the continuous integration. Each of
+these configurations also delivers a test of the compilation of its tests
+(`test-compile-only.check`), which declares the `tfel::material_environment::no_gpu_runner` component:
+the generated libraries and the test programs are compiled, but not run.
+The two tests of a configuration being exclusive, they are stored in the
+same directory.
+
 The following tests configurations are currently supported:
 
 - `cuda-nvcc`: compilation of `CUDA` files using the `nvcc` compiler.

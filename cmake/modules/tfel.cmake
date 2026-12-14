@@ -575,6 +575,25 @@ foreach(conf ${generic-parallel-configurations})
   endif()
 endforeach()
 
+# Execution of the tests of the generic-parallel interface on the GPUs. When
+# it is enabled, the tests which evaluate material properties on the GPUs
+# are run. When it is disabled, only their compilation is tested, as on the
+# machines without GPU, such as the ones of the continuous integration. It
+# is enabled by default. Its state is reported to tfel-check through the
+# `tfel::material_environment::gpu_runner` and `tfel::material_environment::no_gpu_runner` components, which the tests of the
+# configurations that require a GPU declare exclusively: the tests which
+# evaluate the material properties on the GPUs require `tfel::material_environment::gpu_runner`, and the
+# tests which only compile them require `tfel::material_environment::no_gpu_runner`. Since the two tests
+# of a configuration are never run simultaneously, they can share the same
+# directory.
+option(enable-tests-execution-on-gpus
+       "enable the execution of the tests of the generic-parallel interface on the GPUs" ON)
+if(enable-tests-execution-on-gpus)
+  list(APPEND tfel-check-components "tfel::material_environment::gpu_runner")
+else()
+  list(APPEND tfel-check-components "tfel::material_environment::no_gpu_runner")
+endif()
+
 set(TFEL_REQUIRES_CUDA OFF)
 set(TFEL_REQUIRES_HIP OFF)
 

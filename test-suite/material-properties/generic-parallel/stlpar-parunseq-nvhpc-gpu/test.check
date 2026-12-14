@@ -1,4 +1,5 @@
 @Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::stlpar-parunseq-nvhpc-gpu"};
+@Requires {"tfel::material_environment::gpu_runner"};
 
 @Environment {"LD_LIBRARY_PATH": "src"};
 @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../PoissonRatioTest.mfront";
