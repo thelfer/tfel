@@ -139,8 +139,8 @@ The following `CMakeLists.txt` file declares a simple executable relying on
 the `TFELMathCubicSpline` library:
 
 ~~~~{.cmake}
-project(Test)
 cmake_minimum_required(VERSION 3.13)
+project(Test)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(TFELMathCubicSpline REQUIRED HINTS "${TFEL_DIR}/share/tfel/cmake")

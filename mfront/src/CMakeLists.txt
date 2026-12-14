@@ -16,13 +16,13 @@ target_include_directories(MFrontLogStream
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(enable-static)
   target_include_directories(MFrontLogStream-static
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 endif(enable-static)
 
 # MFrontGenericParallelRuntime: base class of the execution policies of the
@@ -34,13 +34,13 @@ target_include_directories(MFrontGenericParallelRuntime
    PUBLIC
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(enable-static)
   target_include_directories(MFrontGenericParallelRuntime-static
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 endif(enable-static)
 
 # MFrontLogProfiling
@@ -50,7 +50,7 @@ target_include_directories(MFrontProfiling
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(UNIX AND (NOT APPLE) AND (NOT HAIKU) AND (NOT (CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")))
    target_link_libraries(MFrontProfiling PRIVATE rt)
 endif(UNIX AND (NOT APPLE) AND (NOT HAIKU) AND (NOT (CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")))
@@ -59,7 +59,7 @@ if(enable-static)
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   if(UNIX AND (NOT APPLE) AND (NOT HAIKU) AND (NOT (CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")))
     target_link_libraries(MFrontProfiling-static PRIVATE rt)
   endif(UNIX AND (NOT APPLE) AND (NOT HAIKU) AND (NOT (CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")))
@@ -76,7 +76,7 @@ target_include_directories(MTestFileGenerator
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(MTestFileGenerator
   PUBLIC tfel::TFELMaterial
   PUBLIC tfel::TFELMath
@@ -87,7 +87,7 @@ if(enable-static)
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   target_link_libraries(MTestFileGenerator-static
     PUBLIC tfel::TFELMaterial
     PUBLIC tfel::TFELMath
@@ -560,13 +560,13 @@ target_include_directories(TFELMFront
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(enable-static)
   target_include_directories(TFELMFront-static
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 endif(enable-static)
 target_link_libraries(TFELMFront
   PUBLIC
@@ -666,7 +666,7 @@ target_include_directories(TFELMFrontDatabase
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/mfront/include>
-   $<INSTALL_INTERFACE:include>
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>
    PRIVATE
    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
 target_link_libraries(TFELMFrontDatabase 
@@ -675,7 +675,7 @@ if(enable-static)
   target_include_directories(TFELMFrontDatabase-static
     PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>
     PRIVATE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
   # type of architecture
