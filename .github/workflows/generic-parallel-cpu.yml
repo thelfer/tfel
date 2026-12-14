@@ -110,6 +110,7 @@ jobs:
               -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}               \
               -Denable-portable-build=ON                           \
               -Denable-website=OFF                                 \
+              -Denable-tests-execution-on-gpus=OFF                 \
               -Dgeneric-parallel-configurations="stlpar-parunseq-gcc;arcane;kokkos" \
               -DArccore_ROOT=${{github.workspace}}/arccore-install \
               -DKokkos_ROOT=${{github.workspace}}/kokkos-install   \
