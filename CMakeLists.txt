@@ -103,14 +103,14 @@ if((NOT DEFINED CMAKE_INSTALL_RPATH) AND ("${isSystemDir}" STREQUAL "-1"))
 endif()
 
 #extraction git hash
-if(NOT TFEL_GIT_HASH)
+if((NOT TFEL_GIT_HASH) AND (EXISTS "${PROJECT_SOURCE_DIR}/.git"))
 execute_process(
   COMMAND git log -1 --format=%h
   WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
   OUTPUT_VARIABLE TFEL_GIT_HASH
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 message("Abbreviated commit hash: ${TFEL_GIT_HASH}")
-endif(NOT TFEL_GIT_HASH)
+endif((NOT TFEL_GIT_HASH) AND (EXISTS "${PROJECT_SOURCE_DIR}/.git"))
 tfel_add_c_cxx_definitions("TFEL_CMAKE_GENERATOR=\"${CMAKE_GENERATOR}\"")
 
 # testing

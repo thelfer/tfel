@@ -8,14 +8,14 @@ tfel_library(TFELConfig
 target_include_directories(TFELConfig
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>
    PRIVATE
    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>)
 if(enable-static)
    target_include_directories(TFELConfig-static
      PUBLIC 
      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>
     PRIVATE
     $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>)
 endif(enable-static)

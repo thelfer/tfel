@@ -11,10 +11,10 @@ tfel_library(TFELTests
 target_include_directories(TFELTests
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(enable-static)
    target_include_directories(TFELTests-static
      PUBLIC 
      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-     $<INSTALL_INTERFACE:include>)
+     $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
  endif(enable-static)

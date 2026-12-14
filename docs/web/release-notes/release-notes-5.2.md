@@ -2087,6 +2087,22 @@ require `TFEL` 5.0.2 or later.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1524>.
 
+## Issue 1523: [cmake] CMake packages and environment script of the installation: version refused, wrong directories
+
+- A version may be given to `find_package`, for instance
+  `find_package(TFELMaterial 5.2 REQUIRED)` (same major and minor
+  numbers).
+- The `cmake` packages of an installation with a suffix
+  (`TFEL_APPEND_VERSION` or `TFEL_VERSION_FLAVOUR`) give the right
+  include directory.
+- The `env.sh` script may be sourced from `zsh`.
+- `tfel-config --version` no longer gives the commit of another `git`
+  repository holding the sources of `TFEL`.
+- The `python` modules are stripped with the default build type of the
+  single-configuration generators.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1523>.
+
 ## Issue 1519: [mfront] generic-parallel: no backend for the codes built on Kokkos
 
 The `kokkos` backend of the `generic-parallel` interface for material

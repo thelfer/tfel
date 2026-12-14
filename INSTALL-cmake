@@ -33,7 +33,7 @@ Options
 - `enable-static`: compiles static libraries
 - `enable-fortran`: enables fortran support
 - `enable-python`: enables python support
-- `enable-numpy-support: enables numpy support. This is activated by
+- `enable-numpy-support`: enables numpy support. This is activated by
   default if enable-python is set
 - `enable-java`: enables java support
 - `enable-aster`: enables aster support
@@ -48,8 +48,8 @@ Options
 - `enable-lsdyna`: enables LS-DYNA support (not functional yet: mfront
   rejects the `lsdyna` interface)
 - `enable-libcxx`: enable libc++ on Linux and clang
-- `enable-cxx-17`: enable c++-17 features (requires `gcc` >= 7.2)
-- `enable-random-tests: enable tests based on a random choice of
+- `enable-random-tests`: enable tests based on a random choice of the
+  rounding mode
 - `enable-developer-warnings`: enable additionnal compiler warnings
 - `enable-advanced-developer-warnings`: enable additional compiler
   warnings
@@ -90,9 +90,8 @@ cmake usefull variables
   installed
 - `CMAKE_TOOLCHAIN_FILE`: specify a tool chain file
 - `TFEL_GIT_HASH`: git revision
-- `Python_ADDITIONAL_VERSIONS`: select the `python` version to use.
-  Note that only the major and minor version of python shall be passed,
-  not the revision version or the detection fails.
+- `Python_EXECUTABLE` or `Python_ROOT_DIR`: select the `python`
+  interpreter to use
 - `Madnex_DIR`: path where the `MadnexConfig.cmake` file has been
   installed. This information is required when compiling `TFEL` with
   support of `madnex` files. This path is usually given by
@@ -100,10 +99,10 @@ cmake usefull variables
   installation directory of the `Madnex` library.
 - `TFEL_APPEND_VERSION`: append the `TFEL` version to the libraries
   names and `python` modules (except if the
-  `unversioned-python-module-names` option is set to `OFF`) .
+  `unversioned-python-module-names` option is set to `ON`).
 - `TFEL_VERSION_FLAVOUR`: append the given string to the libraries names
   and `python` modules (except if the `unversioned-python-module-names`
-  option is set to `OFF`). Typical values for `TFEL_VERSION_FLAVOUR` are
+  option is set to `ON`). Typical values for `TFEL_VERSION_FLAVOUR` are
   `release` and `debug`.
 - `unversioned-python-module-names`: if set to `ON`, do not modify
   the names of the `python` modules if `TFEL_APPEND_VERSION` is
