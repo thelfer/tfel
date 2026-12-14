@@ -1,0 +1,150 @@
+name: Generic-parallel interface on CPU
+
+# CI of the generic-parallel interface for material properties on the CPU.
+# The GitHub Actions runners have no access to GPUs: only the
+# configurations which run on the CPU are tested here:
+#
+# - stlpar-parunseq-gcc: the parallel algorithms of the standard library,
+#   with the par_unseq execution policy, on the threads of the host;
+# - arcane: Arccore built without accelerator, whose queues are the Thread
+#   and Sequential queues of the host;
+# - kokkos: Kokkos built for the host only, with the Serial execution
+#   space.
+#
+# The configurations which require a GPU (cuda-nvcc, cuda-clang, hip-hipcc,
+# hip-clang, sycl-default-icpx, sycl-gpu-acpp and
+# stlpar-parunseq-nvhpc-gpu) are not tested.
+#
+# The tests of the generic-parallel interface are run in the installation
+# directory (see docs/web/generic-parallel-material-property-interface.md):
+# only the tests of the configurations tested here are run.
+
+on:
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+env:
+  # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
+  BUILD_TYPE: Release
+  # Version of the caches of the builds of Arccore and of Kokkos: it is
+  # incremented when the recipe of these builds changes, so that the caches
+  # of the previous recipe are not restored
+  DEPS_CACHE_VERSION: 1
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        path: tfel
+
+    - name: Install the dependencies of Arccore and of the stlpar configuration
+      run: |
+        sudo apt-get update
+        # glib: required by Arccore; ninja: generator of the build of
+        # Arccore, of Kokkos and of TFEL; TBB: used by the parallel
+        # algorithms of libstdc++ (stlpar-parunseq-gcc) and by the Thread
+        # queues of Arccore (arcane)
+        sudo apt-get install -y ninja-build libglib2.0-dev libtbb-dev
+
+    - name: Cache the build of Arccore
+      id: cache-arccore
+      uses: actions/cache@v6
+      with:
+        path: ${{github.workspace}}/arccore-install
+        key: arccore-4.2.5.0-${{runner.os}}-v${{env.DEPS_CACHE_VERSION}}
+
+    - name: Build Arccore
+      if: steps.cache-arccore.outputs.cache-hit != 'true'
+      # Arccore 2.9.0, provided by Arcane 4.2.5.0, is required by the
+      # 'arcane' configuration. It is built without accelerator: its queues
+      # are the Thread and Sequential queues of the host, and the generated
+      # libraries are compiled by the C++ compiler of TFEL. TBB is enabled
+      # for the Thread queues. The libraries are installed with a run path
+      # relative to their own directory, so that the libraries they depend
+      # on are found at run time.
+      run: |
+        curl --proto '=https' -sSfL -O https://github.com/arcaneframework/framework/releases/download/arcane-v4.2.5.0/framework-4.2.5.0.src.tar.gz
+        tar xzf framework-4.2.5.0.src.tar.gz
+        cmake -S framework-4.2.5.0 -B arccore-build -G Ninja                \
+              -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}                         \
+              -DARCANEFRAMEWORK_BUILD_COMPONENTS=Arccore                     \
+              -DARCCORE_ENABLE_MPI=OFF                                       \
+              -DARCCORE_ENABLE_TBB=ON                                        \
+              -DBUILD_SHARED_LIBS=ON                                         \
+              -DCMAKE_INSTALL_RPATH='$ORIGIN'                                \
+              -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/arccore-install
+        cmake --build arccore-build -j $(nproc) --target install
+
+    - name: Cache the build of Kokkos
+      id: cache-kokkos
+      uses: actions/cache@v6
+      with:
+        path: ${{github.workspace}}/kokkos-install
+        key: kokkos-5.3.1-${{runner.os}}-v${{env.DEPS_CACHE_VERSION}}
+
+    - name: Build Kokkos
+      if: steps.cache-kokkos.outputs.cache-hit != 'true'
+      # Kokkos 5.3.1, built for the host only with the Serial execution
+      # space, as a shared library: the calling code and the generated
+      # libraries share the same instance of Kokkos.
+      run: |
+        curl --proto '=https' -sSfL -O https://github.com/kokkos/kokkos/releases/download/5.3.1/kokkos-5.3.1.tar.gz
+        tar xzf kokkos-5.3.1.tar.gz
+        cmake -S kokkos-5.3.1 -B kokkos-build -G Ninja                       \
+              -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}                         \
+              -DKokkos_ENABLE_SERIAL=ON                                      \
+              -DBUILD_SHARED_LIBS=ON                                         \
+              -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/kokkos-install
+        cmake --build kokkos-build -j $(nproc) --target install
+
+    - name: Configure CMake
+      run: |
+        cmake ${{github.workspace}}/tfel                           \
+              -B ${{github.workspace}}/build -G Ninja              \
+              -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}               \
+              -Denable-portable-build=ON                           \
+              -Denable-website=OFF                                 \
+              -Dgeneric-parallel-configurations="stlpar-parunseq-gcc;arcane;kokkos" \
+              -DArccore_ROOT=${{github.workspace}}/arccore-install \
+              -DKokkos_ROOT=${{github.workspace}}/kokkos-install   \
+              -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/install
+
+    - name: Build
+      run: |
+        cmake --build ${{github.workspace}}/build -j $(nproc)
+
+    - name: Install
+      run: |
+        cmake --build ${{github.workspace}}/build --target install -j $(nproc)
+
+    - name: Run the tests of the generic-parallel interface
+      run: |
+        source ${{github.workspace}}/install/share/tfel/env/env.sh
+        cd ${{github.workspace}}/install/share/tfel/test-suite
+        tfel-check -j $(nproc)                                               \
+          material-properties/generic-parallel/stlpar-parunseq-gcc/test.check \
+          material-properties/generic-parallel/arcane/test.check              \
+          material-properties/generic-parallel/kokkos/test.check              \
+          material-properties/generic-parallel/kokkos-host/test.check
+
+    - name: Print tfel-check logs on failure
+      if: ${{ failure() }}
+      run: |
+        [ -d ${{github.workspace}}/install/share/tfel/test-suite ] || exit 0
+        cd ${{github.workspace}}/install/share/tfel/test-suite
+        for f in $(grep -rli 'failed' --include='*.checklog' .); do
+          d=$(dirname "$f")
+          echo "==== $f"
+          cat "$f"
+          for o in "$d"/*.out; do
+            [ -e "$o" ] || continue
+            echo "---- $o"
+            cat "$o"
+          done
+        done
