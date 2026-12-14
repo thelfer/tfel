@@ -123,6 +123,23 @@ cmake usefull variables
 - `generic-parallel-configurations`: list of configurations to be
   supported. See next paragraph for details and the list of supported
   configurations.
+- `TFEL_CXX_COMPILER`: path to the `C++` compiler of `TFEL` recorded by
+  some `generic-parallel` configurations (by default,
+  `CMAKE_CXX_COMPILER`). Another path must be given if
+  `CMAKE_CXX_COMPILER` only works in the build environment, as with the
+  compiler wrappers of Spack.
+- `CMAKE_CUDA_HOST_COMPILER`: host compiler of `nvcc` (by default, the
+  `CUDAHOSTCXX` environment variable).
+- `CMAKE_HIP_HOST_COMPILER`: host compiler of `nvcc` for the `arcane`
+  configuration with `HIP` on the NVIDIA platform (by default, the
+  `HIPHOSTCXX` environment variable).
+- `CMAKE_CUDA_ARCHITECTURES`: GPU architectures of the `cuda-nvcc` and
+  `cuda-clang` configurations, of the `hip-hipcc` and `hip-clang`
+  configurations on the NVIDIA platform, and of the
+  `stlpar-parunseq-nvhpc-gpu` configuration, in the format of `cmake`
+  (by default, the `CUDAARCHS` environment variable).
+- `CMAKE_HIP_ARCHITECTURES`: GPU architectures of the `hip-hipcc`
+  configuration on the AMD platform (for instance `gfx90a`).
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to INTEL's `icpx` compiler.

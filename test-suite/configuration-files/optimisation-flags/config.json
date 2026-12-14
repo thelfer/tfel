@@ -1,0 +1,6 @@
+compilation_options : {
+  cxx : {
+    compilation_flags: "-DTFEL_CONFIGURATION_FILE_COMPILATION_FLAGS",
+    optimisation_flags: "-DTFEL_CONFIGURATION_FILE_OPTIMISATION_FLAGS"
+  }
+}

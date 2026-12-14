@@ -472,12 +472,21 @@ function(add_tfel_substitution key value)
 endfunction()
 add_tfel_substitution(TFEL_CXX_STANDARD "${CMAKE_CXX_STANDARD}")
 
+# path of the C++ compiler of TFEL recorded by the configurations of the
+# generic-parallel interface which use it: by default, the one used to
+# build TFEL. Another path to this compiler must be given if this one
+# only works in the build environment, as with the compiler wrappers of
+# Spack.
+if(NOT TFEL_CXX_COMPILER)
+  set(TFEL_CXX_COMPILER "${CMAKE_CXX_COMPILER}")
+endif()
+
 # function used to search additional C++ compilers, if needed
 function(define_tfel_cxx_compiler compiler)
  if(compiler STREQUAL "g++")
    if(NOT TFEL_GXX_COMPILER)
      if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        set(TFEL_GXX_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_GXX_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_GXX_COMPILER NAMES "g++" REQUIRED)
      endif()
@@ -490,7 +499,7 @@ function(define_tfel_cxx_compiler compiler)
    if(NOT TFEL_CLANGXX_COMPILER)
      if((CMAKE_CXX_COMPILER_ID STREQUAL "Clang") OR
         (CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang"))
-        set(TFEL_CLANGXX_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_CLANGXX_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_CLANGXX_COMPILER NAMES "clang++" REQUIRED)
      endif()
@@ -502,7 +511,7 @@ function(define_tfel_cxx_compiler compiler)
  elseif(compiler STREQUAL "icpx")
    if(NOT TFEL_ICPX_COMPILER)
      if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
-        set(TFEL_ICPX_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_ICPX_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_ICPX_COMPILER NAMES "icpx" REQUIRED)
      endif()
@@ -522,7 +531,7 @@ function(define_tfel_cxx_compiler compiler)
  elseif(compiler STREQUAL "nvhpc")
    if(NOT TFEL_NVHPC_COMPILER)
      if(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
-        set(TFEL_NVHPC_COMPILER "${CMAKE_CXX_COMPILER}")
+        set(TFEL_NVHPC_COMPILER "${TFEL_CXX_COMPILER}")
      else()
         find_program(TFEL_NVHPC_COMPILER NAMES "nvc++" REQUIRED)
      endif()
@@ -791,8 +800,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     # accelerator, which use their own: the C++ compiler of TFEL, unless
     # the user gives another one
     if(NOT TFEL_ARCANE_HOST_COMPILER)
-      set(TFEL_ARCANE_HOST_COMPILER "${CMAKE_CXX_COMPILER}" CACHE FILEPATH
-          "C++ compiler of the 'arcane' configuration without accelerator")
+      set(TFEL_ARCANE_HOST_COMPILER "${TFEL_CXX_COMPILER}")
     endif()
     message(STATUS "TFEL_ARCANE_HOST_COMPILER: ${TFEL_ARCANE_HOST_COMPILER}")
   endif()
@@ -868,6 +876,145 @@ if(TFEL_REQUIRES_HIP)
  endif()
 endif(TFEL_REQUIRES_HIP)
 
+# host compiler of nvcc for the language `language` (`CUDA` or `HIP`),
+# stored in `variable`. It is given by `CMAKE_<language>_HOST_COMPILER`
+# or, by default, by the `<language>HOSTCXX` environment variable, as for
+# the `HIP` language of `cmake` (its `CUDA` language prefers
+# `CUDAHOSTCXX`). When it is given by this environment variable, its path
+# is cached in `CMAKE_<language>_HOST_COMPILER`. An empty environment
+# variable is ignored. A compiler given by its name is searched for in
+# `PATH`, and `cmake` stops if the compiler is not found. Without a host
+# compiler, `variable` is empty: nvcc then uses its default one when the
+# generated sources are compiled.
+function(tfel_get_nvcc_host_compiler variable language)
+  set(_cache_variable "CMAKE_${language}_HOST_COMPILER")
+  set(_environment_variable "${language}HOSTCXX")
+  set(_host_compiler "${${_cache_variable}}")
+  if(NOT _host_compiler)
+    set(_host_compiler "$ENV{${_environment_variable}}")
+  endif()
+  set(_host_compiler_path)
+  if(_host_compiler)
+    get_filename_component(_host_compiler_path "${_host_compiler}" PROGRAM)
+    if(NOT EXISTS "${_host_compiler_path}")
+      message(FATAL_ERROR "could not find the host compiler of nvcc "
+              "('${_host_compiler}', given by ${_cache_variable} or by the "
+              "${_environment_variable} environment variable)")
+    endif()
+    if(NOT ${_cache_variable})
+      # `FORCE` replaces an empty value given to `cmake`
+      set(${_cache_variable} "${_host_compiler_path}" CACHE FILEPATH
+          "host compiler of nvcc" FORCE)
+    endif()
+  endif()
+  set(${variable} "${_host_compiler_path}" PARENT_SCOPE)
+endfunction()
+
+# error reported for a GPU architecture given by the variable `name` of
+# `cmake`, in the format of `CMAKE_CUDA_ARCHITECTURES`: `special` gives the
+# special values supported by the compiler, and `suffixes` the suffixes of
+# a number that it supports
+function(tfel_unsupported_gpu_architecture name architecture compiler
+         special suffixes)
+  message(FATAL_ERROR "unsupported GPU architecture '${architecture}' in "
+          "${name}. Supported values with ${compiler} are ${special} alone, "
+          "and '<number>[a|f]${suffixes}' (for instance '90', '90a' or "
+          "'90-real')")
+endfunction()
+
+# flags of nvcc for the GPU architectures given by the variable `name` of
+# `cmake`, in the format of `CMAKE_CUDA_ARCHITECTURES`, stored in
+# `variable`. They are translated as cmake does: an architecture gives the
+# code of the device and the intermediate code, unless only one is
+# requested (`-real` or `-virtual`). Its number may end with the suffix of
+# the specific features of an architecture (`90a`) or of a family (`100f`).
+# As for cmake, the special values (`native`, `all`, `all-major`) are only
+# accepted alone.
+function(tfel_get_nvcc_architecture_flags variable name)
+  set(_flags)
+  list(LENGTH ${name} _number_of_architectures)
+  foreach(_architecture IN LISTS ${name})
+    if((_architecture MATCHES "^(native|all|all-major)$") AND
+       (_number_of_architectures EQUAL 1))
+      list(APPEND _flags "-arch=${_architecture}")
+    elseif(_architecture MATCHES "^([0-9]+[af]?)(-real|-virtual)?$")
+      if(NOT "${CMAKE_MATCH_2}" STREQUAL "-virtual")
+        list(APPEND _flags "-gencode"
+             "arch=compute_${CMAKE_MATCH_1},code=sm_${CMAKE_MATCH_1}")
+      endif()
+      if(NOT "${CMAKE_MATCH_2}" STREQUAL "-real")
+        list(APPEND _flags "-gencode"
+             "arch=compute_${CMAKE_MATCH_1},code=compute_${CMAKE_MATCH_1}")
+      endif()
+    else()
+      tfel_unsupported_gpu_architecture("${name}" "${_architecture}" "nvcc"
+        "'native', 'all' or 'all-major'" "[-real|-virtual]")
+    endif()
+  endforeach()
+  set(${variable} "${_flags}" PARENT_SCOPE)
+endfunction()
+
+# flags of clang for the GPU architectures of CUDA given by the variable
+# `name` of `cmake`, as for `tfel_get_nvcc_architecture_flags`. The
+# intermediate code is requested explicitly: clang 20 does not include it
+# by default. clang always generates the code of the device (no
+# `-virtual`).
+function(tfel_get_clang_cuda_architecture_flags variable name)
+  set(_flags)
+  list(LENGTH ${name} _number_of_architectures)
+  foreach(_architecture IN LISTS ${name})
+    if((_architecture STREQUAL "native") AND
+       (_number_of_architectures EQUAL 1))
+      list(APPEND _flags "--cuda-gpu-arch=native")
+    elseif(_architecture MATCHES "^([0-9]+[af]?)(-real)?$")
+      list(APPEND _flags "--cuda-gpu-arch=sm_${CMAKE_MATCH_1}")
+      if("${CMAKE_MATCH_2}" STREQUAL "-real")
+        list(APPEND _flags "--no-cuda-include-ptx=sm_${CMAKE_MATCH_1}")
+      else()
+        list(APPEND _flags "--cuda-include-ptx=sm_${CMAKE_MATCH_1}")
+      endif()
+    else()
+      tfel_unsupported_gpu_architecture("${name}" "${_architecture}" "clang"
+        "'native'" "[-real]")
+    endif()
+  endforeach()
+  set(${variable} "${_flags}" PARENT_SCOPE)
+endfunction()
+
+# flag of nvc++ for the GPU architectures given by the variable `name` of
+# `cmake`, as for `tfel_get_nvcc_architecture_flags`. The libraries linked
+# by nvc++ only contain the code of the devices: `-virtual` is not
+# supported. nvc++ does not support the specific features either: `90a`
+# and `100f` give the code of `90` and `100`, which runs on the same
+# devices.
+function(tfel_get_nvhpc_architecture_flags variable name)
+  set(_architectures)
+  list(LENGTH ${name} _number_of_architectures)
+  foreach(_architecture IN LISTS ${name})
+    if((_architecture MATCHES "^(native|all|all-major)$") AND
+       (_number_of_architectures EQUAL 1))
+      list(APPEND _architectures "cc${_architecture}")
+    elseif(_architecture MATCHES "^([0-9]+)[af]?(-real)?$")
+      list(APPEND _architectures "cc${CMAKE_MATCH_1}")
+    else()
+      tfel_unsupported_gpu_architecture("${name}" "${_architecture}" "nvc++"
+        "'native', 'all' or 'all-major'" "[-real]")
+    endif()
+  endforeach()
+  list(JOIN _architectures "," _architectures)
+  set(${variable} "-gpu=${_architectures}" PARENT_SCOPE)
+endfunction()
+
+# as for the CUDA language of cmake, the GPU architectures given by
+# `CMAKE_CUDA_ARCHITECTURES` are by default the ones of the `CUDAARCHS`
+# environment variable
+if((TFEL_REQUIRES_CUDA OR
+    _tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration) AND
+   (NOT "$ENV{CUDAARCHS}" STREQUAL ""))
+  set(CMAKE_CUDA_ARCHITECTURES "$ENV{CUDAARCHS}" CACHE STRING
+      "CUDA architectures")
+endif()
+
 if(TFEL_REQUIRES_CUDA)
   find_package(CUDAToolkit REQUIRED)
   if(NOT CMAKE_CUDA_COMPILER)
@@ -876,6 +1023,28 @@ if(TFEL_REQUIRES_CUDA)
   message(STATUS "nvcc compiler: ${CUDAToolkit_NVCC_EXECUTABLE}")
   set(TFEL_NVCC_COMPILER "${CUDAToolkit_NVCC_EXECUTABLE}")
   add_tfel_substitution(TFEL_NVCC_COMPILER "${TFEL_NVCC_COMPILER}")
+  # host compiler of nvcc, given with `-ccbin` by the `cuda-nvcc`
+  # configuration and by the `hip-hipcc` configuration on the NVIDIA
+  # platform, whose hipcc gives the generated sources to nvcc as CUDA
+  # sources. The `arcane` configuration reads the host compiler of the
+  # language of the accelerator of Arccore (`CUDA` or `HIP`).
+  set(TFEL_NVCC_FLAGS "")
+  if((_tfel-enable-generic-parallel-cuda-nvcc-configuration) OR
+     ((_tfel-enable-generic-parallel-hip-hipcc-configuration) AND
+      (HIP_PLATFORM STREQUAL "nvidia")))
+    tfel_get_nvcc_host_compiler(_tfel_nvcc_host_compiler CUDA)
+    if(_tfel_nvcc_host_compiler)
+      set(TFEL_NVCC_FLAGS "-ccbin ${_tfel_nvcc_host_compiler}")
+    endif()
+    # GPU architectures: by default, the ones chosen by nvcc
+    if(CMAKE_CUDA_ARCHITECTURES)
+      tfel_get_nvcc_architecture_flags(_tfel_nvcc_architecture_flags
+                                       CMAKE_CUDA_ARCHITECTURES)
+      string(JOIN " " TFEL_NVCC_FLAGS ${TFEL_NVCC_FLAGS}
+             ${_tfel_nvcc_architecture_flags})
+    endif()
+  endif()
+  add_tfel_substitution(TFEL_NVCC_FLAGS "${TFEL_NVCC_FLAGS}")
   if(CUDAToolkit_LIBRARY_ROOT)
     set(TFEL_CUDA_PATH "${CUDAToolkit_LIBRARY_ROOT}")
   else(CUDAToolkit_LIBRARY_ROOT)
@@ -896,6 +1065,21 @@ if(TFEL_REQUIRES_CUDA)
   add_tfel_substitution(TFEL_CLANG_CUDA_PATH "${TFEL_CLANG_CUDA_PATH}")
   add_tfel_substitution(TFEL_CLANG_CUDA_LIBRARY_DIR
                         "${_tfel_clang_cuda_library_dir}")
+  # GPU architectures of the `cuda-clang` configuration, and of the
+  # `hip-clang` configuration on the NVIDIA platform: by default, the ones
+  # of the GPUs of the machine
+  set(TFEL_CLANG_CUDA_FLAGS "")
+  if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
+     ((_tfel-enable-generic-parallel-hip-clang-configuration) AND
+      (HIP_PLATFORM STREQUAL "nvidia")))
+    set(TFEL_CLANG_CUDA_FLAGS "--cuda-gpu-arch=native")
+    if(CMAKE_CUDA_ARCHITECTURES)
+      tfel_get_clang_cuda_architecture_flags(_tfel_clang_cuda_flags
+                                             CMAKE_CUDA_ARCHITECTURES)
+      list(JOIN _tfel_clang_cuda_flags " " TFEL_CLANG_CUDA_FLAGS)
+    endif()
+  endif()
+  add_tfel_substitution(TFEL_CLANG_CUDA_FLAGS "${TFEL_CLANG_CUDA_FLAGS}")
 endif()
 
 # values of variables of `cmake` for a C++ compiler: its identifier
@@ -1008,6 +1192,8 @@ endfunction()
 # selected in its place before its version 4.0: both paths give the same
 # compiler.
 function(tfel_get_compiler_real_path variable compiler)
+  # a compiler may be given by its name, which is searched for in `PATH`
+  get_filename_component(compiler "${compiler}" PROGRAM)
   if(CMAKE_HOST_APPLE AND (compiler MATCHES "^/usr/bin/(.+)$"))
     execute_process(COMMAND xcrun --find "${CMAKE_MATCH_1}"
                     OUTPUT_VARIABLE _path OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -1130,7 +1316,7 @@ if(TFEL_REQUIRES_HIP)
   # compiler: `-isystem /usr/include` would place `/usr/include` before the
   # headers of the C++ standard library and break their `#include_next`
   # directives.
-  tfel_get_compiler_variables(_hip "${CMAKE_CXX_COMPILER}" OFF)
+  tfel_get_compiler_variables(_hip "${TFEL_CXX_COMPILER}" OFF)
   if(HIP_PLATFORM STREQUAL "nvidia")
     # hipcc does not give the headers of HIP to nvcc with `-x cu`
     tfel_get_include_directories(_hip_include_directories
@@ -1138,17 +1324,28 @@ if(TFEL_REQUIRES_HIP)
     foreach(_hip_include_directory IN LISTS _hip_include_directories)
       string(APPEND TFEL_HIPCC_FLAGS " -I${_hip_include_directory}")
     endforeach()
+    # flags of nvcc, which hipcc calls (see `TFEL_NVCC_FLAGS`), appended to
+    # the compiler, for the compilation and for the link: the flags of
+    # `TFEL_HIPCC_FLAGS` (`-x cu`) can't be given to the link
+    set(TFEL_HIPCC_NVCC_FLAGS "${TFEL_NVCC_FLAGS}")
     # run path of the CUDA runtime linked by hipcc (`-Xlinker`: nvcc, which
     # hipcc calls, does not understand `-Wl`)
     tfel_join_command_line_arguments(TFEL_HIPCC_LINKER_FLAGS
       "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
   else()
+    set(TFEL_HIPCC_NVCC_FLAGS "")
     # clang, which hipcc calls, searches the include directory of HIP after
     # the default ones, where another HIP may be installed (packages of
     # Ubuntu), and ignores `-I` for it: it is given as a system directory
     set(_hip_flags)
     tfel_append_include_directories_flags(_hip_flags
       "${_hip_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}" "${HIP_INCLUDE_DIR}")
+    # GPU architectures: by default, the ones chosen by hipcc
+    if(CMAKE_HIP_ARCHITECTURES)
+      foreach(_hip_architecture IN LISTS CMAKE_HIP_ARCHITECTURES)
+        list(APPEND _hip_flags "--offload-arch=${_hip_architecture}")
+      endforeach()
+    endif()
     if(_hip_flags)
       tfel_join_command_line_arguments(_hip_flags ${_hip_flags})
       string(APPEND TFEL_HIPCC_FLAGS " ${_hip_flags}")
@@ -1161,6 +1358,7 @@ if(TFEL_REQUIRES_HIP)
       "-Xlinker" "-rpath" "-Xlinker" "${_hip_library_directory}")
   endif()
   add_tfel_substitution(TFEL_HIPCC_FLAGS "${TFEL_HIPCC_FLAGS}")
+  add_tfel_substitution(TFEL_HIPCC_NVCC_FLAGS "${TFEL_HIPCC_NVCC_FLAGS}")
   add_tfel_substitution(TFEL_HIPCC_LINKER_FLAGS "${TFEL_HIPCC_LINKER_FLAGS}")
 endif(TFEL_REQUIRES_HIP)
 
@@ -1176,6 +1374,15 @@ endif(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
 
 if(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
   define_tfel_cxx_compiler("nvhpc")
+  # GPU architectures, given to the compiler and to the linker, which
+  # links the code of the devices. Without architectures, nvc++ uses its
+  # default ones.
+  set(TFEL_NVHPC_FLAGS "")
+  if(CMAKE_CUDA_ARCHITECTURES)
+    tfel_get_nvhpc_architecture_flags(TFEL_NVHPC_FLAGS
+                                      CMAKE_CUDA_ARCHITECTURES)
+  endif()
+  add_tfel_substitution(TFEL_NVHPC_FLAGS "${TFEL_NVHPC_FLAGS}")
 endif(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
 
 if((_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration) OR
@@ -1189,14 +1396,6 @@ if((_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration) OR
   define_tfel_cxx_compiler("acpp")
 endif()
 
-# error reported for a GPU architecture of the `arcane` configuration
-function(tfel_arcane_unsupported_gpu_architecture architecture supported)
-  message(FATAL_ERROR "unsupported GPU architecture '${architecture}' in "
-          "TFEL_ARCANE_GPU_ARCHITECTURES, which follows the format of the "
-          "CMAKE_CUDA_ARCHITECTURES variable of cmake. Supported values "
-          "with this compiler are ${supported} (for instance '90')")
-endfunction()
-
 if(_tfel-enable-generic-parallel-arcane-configuration)
   # The generated sources are C++ sources, as the ones of the `sycl` and
   # `stlpar` backends. They are compiled by the compiler that built Arccore,
@@ -1209,8 +1408,8 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   # the HIP package states for the device code; or by the SYCL compiler,
   # with the flags of the SYCL sources of Arccore, which links the SYCL
   # runtime. Without accelerator, they are compiled as C++ sources by a C++
-  # compiler. The architectures are translated as cmake does. The code of
-  # the material properties is also executed on the host by the `Thread`
+  # compiler. The architectures are given in the format of cmake. The code
+  # of the material properties is also executed on the host by the `Thread`
   # and `Sequential` queues: with clang (CUDA, and HIP on the AMD platform),
   # the device functions are excluded from the overloads in the compilation
   # for the host, so that an unqualified call to a function of the standard
@@ -1250,61 +1449,48 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     set(_arcane_flags "-x" "cu" "-Xcompiler" "-fPIC"
         "--expt-relaxed-constexpr" "-diag-suppress" "20012"
         "--extended-lambda")
-    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
-      if(_arcane_architecture MATCHES "^(native|all|all-major)$")
-        list(APPEND _arcane_flags "-arch=${_arcane_architecture}")
-      elseif(_arcane_architecture MATCHES "^([0-9]+)(-real|-virtual)?$")
-        # code of the device and intermediate code, unless only one is
-        # requested (`-real` or `-virtual`)
-        if(NOT "${CMAKE_MATCH_2}" STREQUAL "-virtual")
-          list(APPEND _arcane_flags "-gencode"
-               "arch=compute_${CMAKE_MATCH_1},code=sm_${CMAKE_MATCH_1}")
-        endif()
-        if(NOT "${CMAKE_MATCH_2}" STREQUAL "-real")
-          list(APPEND _arcane_flags "-gencode"
-               "arch=compute_${CMAKE_MATCH_1},code=compute_${CMAKE_MATCH_1}")
-        endif()
-      else()
-        tfel_arcane_unsupported_gpu_architecture("${_arcane_architecture}"
-          "'native', 'all', 'all-major' and '<number>[-real|-virtual]'")
-      endif()
-    endforeach()
+    if(TFEL_ARCANE_GPU_ARCHITECTURES)
+      tfel_get_nvcc_architecture_flags(_arcane_architecture_flags
+                                       TFEL_ARCANE_GPU_ARCHITECTURES)
+      list(APPEND _arcane_flags ${_arcane_architecture_flags})
+    endif()
     # nvcc links the static CUDA runtime by default. When it links, it
     # compiles nothing, but warns if its default architecture is deprecated.
     set(_arcane_runtime_flags
         "--cudart" "shared"
         "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}"
         "-Wno-deprecated-gpu-targets")
+    # host compiler of nvcc for the language of the accelerator of Arccore
+    # (`CUDA` or `HIP`), as for the codes built on Arccore, given for the
+    # compilation and for the link: nvcc, the C++ compiler of this
+    # configuration, links all its libraries
+    tfel_get_nvcc_host_compiler(_arcane_nvcc_host_compiler
+                                "${TFEL_ARCCORE_ACCELERATOR}")
+    if(_arcane_nvcc_host_compiler)
+      list(APPEND _arcane_flags "-ccbin" "${_arcane_nvcc_host_compiler}")
+      list(APPEND _arcane_runtime_flags
+           "-ccbin" "${_arcane_nvcc_host_compiler}")
+    endif()
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "CUDA")
     set(_arcane_flags "-x" "cuda" "--cuda-compile-host-device"
         "--cuda-path=${TFEL_CLANG_CUDA_PATH}")
-    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
-      if(_arcane_architecture STREQUAL "native")
-        list(APPEND _arcane_flags "--cuda-gpu-arch=native")
-      elseif(_arcane_architecture MATCHES "^([0-9]+)(-real)?$")
-        # code of the device and intermediate code, unless only the first
-        # one is requested (`-real`), as with nvcc. The intermediate code is
-        # requested explicitly: clang 20 does not include it by default.
-        # clang always generates the code of the device (no `-virtual`).
-        list(APPEND _arcane_flags "--cuda-gpu-arch=sm_${CMAKE_MATCH_1}")
-        if("${CMAKE_MATCH_2}" STREQUAL "-real")
-          list(APPEND _arcane_flags
-               "--no-cuda-include-ptx=sm_${CMAKE_MATCH_1}")
-        else()
-          list(APPEND _arcane_flags "--cuda-include-ptx=sm_${CMAKE_MATCH_1}")
-        endif()
-      else()
-        tfel_arcane_unsupported_gpu_architecture("${_arcane_architecture}"
-          "'native' and '<number>[-real]'")
-      endif()
-    endforeach()
+    set(_arcane_architecture_flags "--cuda-gpu-arch=native")
+    if(TFEL_ARCANE_GPU_ARCHITECTURES)
+      tfel_get_clang_cuda_architecture_flags(_arcane_architecture_flags
+                                             TFEL_ARCANE_GPU_ARCHITECTURES)
+    endif()
+    list(APPEND _arcane_flags ${_arcane_architecture_flags})
     set(_arcane_runtime_flags
         "-L${_tfel_clang_cuda_library_dir}"
         "-Xlinker" "-rpath" "-Xlinker" "${_tfel_clang_cuda_library_dir}"
         "-lcudart")
   elseif(TFEL_ARCCORE_ACCELERATOR STREQUAL "HIP")
     set(_arcane_flags "-x" "hip")
-    foreach(_arcane_architecture IN LISTS TFEL_ARCANE_GPU_ARCHITECTURES)
+    set(_arcane_architectures "native")
+    if(TFEL_ARCANE_GPU_ARCHITECTURES)
+      set(_arcane_architectures ${TFEL_ARCANE_GPU_ARCHITECTURES})
+    endif()
+    foreach(_arcane_architecture IN LISTS _arcane_architectures)
       list(APPEND _arcane_flags "--offload-arch=${_arcane_architecture}")
     endforeach()
     set(_arcane_runtime_flags "--hip-link")
@@ -1345,7 +1531,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   endif()
   # `-isystem /usr/include` would break the `#include_next` directives of the
   # standard library (see HIP)
-  tfel_get_compiler_variables(_arcane "${CMAKE_CXX_COMPILER}" OFF)
+  tfel_get_compiler_variables(_arcane "${TFEL_CXX_COMPILER}" OFF)
   tfel_append_include_directories_flags(_arcane_flags
     "${_arcane_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
     ${_arcane_include_directories})
@@ -1543,9 +1729,9 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
               "'Kokkos_NVCC_WRAPPER'")
     endif()
     set(_kokkos_compiler "${Kokkos_NVCC_WRAPPER}")
-    set(_kokkos_host_compiler "${CMAKE_CXX_COMPILER}")
-    list(APPEND _kokkos_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
-    list(APPEND _kokkos_linker_flags "-ccbin" "${CMAKE_CXX_COMPILER}")
+    set(_kokkos_host_compiler "${TFEL_CXX_COMPILER}")
+    list(APPEND _kokkos_flags "-ccbin" "${TFEL_CXX_COMPILER}")
+    list(APPEND _kokkos_linker_flags "-ccbin" "${TFEL_CXX_COMPILER}")
     # The device code of TFEL calls constexpr functions, which `nvcc` only
     # allows with this flag, as for the `cuda-nvcc` configuration. Kokkos
     # only gives it if it is built with `Kokkos_ENABLE_CUDA_CONSTEXPR`,

@@ -854,6 +854,49 @@ sanitizers.
 - `generic-parallel-configurations`: list of configurations to be
   supported. See next paragraph for details and the list of supported
   configurations.
+- `TFEL_CXX_COMPILER`: path to the `C++` compiler of `TFEL` recorded by
+  some `generic-parallel` configurations (by default,
+  `CMAKE_CXX_COMPILER`): it must name the compiler which builds `TFEL`.
+  The `kokkos` configuration records it as the host compiler of
+  `nvcc_wrapper`. Unless another compiler is given
+  (`TFEL_ARCANE_HOST_COMPILER`, `TFEL_GXX_COMPILER`, etc.), it is also
+  recorded by the `arcane` configuration with an Arccore built without
+  accelerator, and by the configurations calling `g++`, `clang++`,
+  `icpx` or `nvc++` if `TFEL` is built by that compiler. Its default
+  include directories are left out of the flags of the `hip-hipcc` and
+  `arcane` configurations, and of the `kokkos` configuration with
+  `nvcc_wrapper`. Another path to this compiler must be given if
+  `CMAKE_CXX_COMPILER` only works in the build environment, as with the
+  compiler wrappers of Spack.
+- `CMAKE_CUDA_HOST_COMPILER`: host compiler of `nvcc` (`cuda-nvcc`,
+  `hip-hipcc` on the NVIDIA platform, `arcane` with `CUDA` and `nvcc`).
+  By default, it is given by the `CUDAHOSTCXX` environment variable, if
+  this variable is not empty: the path of this compiler is then cached.
+  A compiler given by its name is searched for in `PATH` when `cmake` is
+  run, and `cmake` stops if the compiler is not found. Without a host
+  compiler, `nvcc` uses its default one when the generated sources are
+  compiled.
+- `CMAKE_HIP_HOST_COMPILER`: host compiler of `nvcc` for the `arcane`
+  configuration with `HIP` on the NVIDIA platform, as for the `HIP`
+  language of `cmake`. By default, it is given by the `HIPHOSTCXX`
+  environment variable, as `CMAKE_CUDA_HOST_COMPILER` is by
+  `CUDAHOSTCXX`.
+- `CMAKE_CUDA_ARCHITECTURES`: GPU architectures of the `cuda-nvcc` and
+  `cuda-clang` configurations, of the `hip-hipcc` and `hip-clang`
+  configurations on the NVIDIA platform, and of the
+  `stlpar-parunseq-nvhpc-gpu` configuration, in the format of `cmake`
+  (for instance `90`, `90-real`, `90a` or `native`). `clang++` does not
+  support `all`, `all-major` and `-virtual`, and `nvc++` does not
+  support `-virtual` and compiles `90a` and `100f` as `90` and `100`. By
+  default, it is given by the `CUDAARCHS` environment variable, whose
+  value is then cached, as for the `CUDA` language of `cmake`. Without
+  architectures, or with a false value such as `OFF`, `nvcc` and `nvc++`
+  use their default ones, and `clang++` the ones of the GPUs of the
+  machine.
+- `CMAKE_HIP_ARCHITECTURES`: GPU architectures of the `hip-hipcc`
+  configuration on the AMD platform (for instance `gfx90a`). Without
+  architectures, or with a false value such as `OFF`, `hipcc` uses its
+  default ones.
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to Intel's `icpx` compiler.
@@ -871,7 +914,9 @@ sanitizers.
 - `TFEL_ARCANE_GPU_ARCHITECTURES`: GPU architectures of the `arcane`
   configuration with `CUDA` and `HIP`, in the format of the
   `CMAKE_CUDA_ARCHITECTURES` and `CMAKE_HIP_ARCHITECTURES` variables of
-  `cmake` (by default, the ones of Arccore).
+  `cmake` (by default, the ones of Arccore; if it is false, for instance
+  `OFF`, the default ones of `nvcc`, or the GPUs of the machine with
+  `clang++`).
 - `TFEL_ARCANE_HIP_COMPILER`: `HIP` compiler of the `arcane`
   configuration with `HIP` (`clang++` on the AMD platform, `nvcc` on the
   NVIDIA platform; by default, the one that built Arccore).
@@ -1097,6 +1142,11 @@ substitutions used by `MFront` when reading configuration files and
 delimited by the `@` character in those files and in the map returned
 by this function, e.g. `@TFEL_CXX_STANDARD@`.
 
+In the descriptions below, the `C++` compiler of `TFEL`, or its main
+compiler, is the compiler which builds `TFEL`. Its recorded path is
+given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
+`CMAKE_CXX_COMPILER`): this path must point to that compiler.
+
 ### General substitutions
 
 - `TFEL_CXX_STANDARD`: the `C++` standard used by the project.
@@ -1141,6 +1191,11 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
   `cmake`,
   2. by using `nvhpc` as the main compiler to compile `TFEL`,
   3. by searching `nvc++` using `cmake`'s `find_program` function.
+- `TFEL_NVHPC_FLAGS`: flag of `nvc++` for the GPU architectures of the
+  `stlpar-parunseq-nvhpc-gpu` configuration (for instance
+  `-gpu=cc90,cc120`), given by the `CMAKE_CUDA_ARCHITECTURES` variable of
+  `cmake` or, by default, by the `CUDAARCHS` environment variable. Empty
+  without architectures (`nvc++` then uses its default ones).
 - `TFEL_NVCC_COMPILER`: path to NVIDIA's `nvcc` as found by
   `FindCUDAToolkit`.
 - `TFEL_HIPCC_COMPILER`: path to AMD's `hipcc` compiler. The value
@@ -1156,7 +1211,12 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 - `TFEL_HIPCC_FLAGS`: additional flags to be passed to the `hipcc`
   compiler. They also give the include directory of the `HIP` package
   found by `cmake`: to `nvcc`, which `hipcc` calls, on the NVIDIA
-  platform, and as a system directory on the AMD platform.
+  platform, and as a system directory on the AMD platform. On the AMD
+  platform, they also give the GPU architectures set by the
+  `CMAKE_HIP_ARCHITECTURES` variable of `cmake`.
+- `TFEL_HIPCC_NVCC_FLAGS`: flags of `nvcc` appended to the compiler by
+  the `hip-hipcc` configuration: on the NVIDIA platform, the flags of
+  `TFEL_NVCC_FLAGS`.
 - `TFEL_HIPCC_LINKER_FLAGS`: linker flags of the `hipcc` compiler: the
   directory of the runtime that `hipcc` links, as a run path, and as a
   link directory on the AMD platform.
@@ -1164,6 +1224,12 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 
 ### Substitutions related to the `CUDA` platform
 
+- `TFEL_NVCC_FLAGS`: flags of `nvcc` appended to the compiler by the
+  `cuda-nvcc` configuration: host compiler of `nvcc` (`-ccbin`) given by
+  the `CMAKE_CUDA_HOST_COMPILER` variable of `cmake` or, by default, by
+  the `CUDAHOSTCXX` environment variable, and GPU architectures given by
+  the `CMAKE_CUDA_ARCHITECTURES` variable of `cmake` or, by default, by
+  the `CUDAARCHS` environment variable.
 - `TFEL_CUDA_PATH`: path to NVIDIA's `CUDA` toolkit as found by
   `CMake`'s `FindCUDAToolkit` module.
 - `TFEL_CUDA_LIBRARY_DIR`: path to the libraries of NVIDIA's `CUDA`
@@ -1171,6 +1237,11 @@ by this function, e.g. `@TFEL_CXX_STANDARD@`.
 - `TFEL_CLANG_CUDA_PATH`: path to the `CUDA` toolkit used by `clang`
   (`cuda-clang` and `hip-clang` configurations).
 - `TFEL_CLANG_CUDA_LIBRARY_DIR`: path to the libraries of this toolkit.
+- `TFEL_CLANG_CUDA_FLAGS`: flags of `clang` for the GPU architectures of
+  the `cuda-clang` and `hip-clang` configurations, given by the
+  `CMAKE_CUDA_ARCHITECTURES` variable of `cmake` or, by default, by the
+  `CUDAARCHS` environment variable (without architectures,
+  `--cuda-gpu-arch=native`).
 
 ### Substitutions related to `Arcane`
 
@@ -1667,7 +1738,8 @@ The `compilation_options` section associates a language (`c`,
 compilation_options : {
   cxx : {
     compiler: "nvc++",
-    compilation_flags: "-O2 -stdpar=gpu -std=c++20 -march=native -gpu=sm_89" 
+    compilation_flags: "-stdpar=gpu -std=c++20 -gpu=sm_89",
+    optimisation_flags: "-O2 -march=native"
   }
 }
 ~~~~
@@ -1675,15 +1747,40 @@ compilation_options : {
 #### The `compiler` option
 
 The `compiler` option specifies the compiler used for the given
-language. The environment variables `CC`, `CXX`, `CUDA_COMPILER` and
-`HIP_COMPILER` take precedence over this option.
+language. The blanks around the compiler are ignored, and an empty
+compiler is rejected. The `MFRONT_C_COMPILER`, `MFRONT_CXX_COMPILER`,
+`MFRONT_CUDA_COMPILER` and `MFRONT_HIP_COMPILER` environment variables,
+if not blank, take precedence over this option. `MFRONT_CUDA_COMPILER`
+and `MFRONT_HIP_COMPILER` also replace the flags that the `cuda-nvcc`
+configuration, and the `hip-hipcc` configuration on the NVIDIA platform,
+append to the compiler (host compiler of `nvcc` and GPU architectures).
+The `CC` and `CXX` environment variables, which environments such as
+Spack define for other purposes, do not replace this option. When no
+compiler is given for a language, the generated `Makefile` uses the
+`CC`, `CXX`, `CUDACXX` or `HIPCXX` variable, which `make` may read in
+the environment.
 
 #### The `compilation_flags` option
 
 The `compilation_flags` option specifies the compilation flags used for
-the given language, as a string or as an array of strings. The
-environment variables `CFLAGS`, `CXXFLAGS`, `CUDAFLAGS` and `HIPFLAGS`
-take precedence over this option.
+the given language, as a string or as an array of strings. Those flags
+are always used. When the configuration files give compilation or
+optimisation flags for a language, the default flags of `mfront` for
+this language are not used.
+
+#### The `optimisation_flags` option
+
+The `optimisation_flags` option specifies the optimisation flags used
+for the given language, as a string or as an array of strings. Those
+flags are written after the compilation flags. The `CFLAGS`, `CXXFLAGS`,
+`MFRONT_CUDA_FLAGS` and `MFRONT_HIP_FLAGS` environment variables replace
+them, as `CFLAGS` and `CXXFLAGS` replace the default flags of `mfront`.
+The configurations delivered with `TFEL` give in this option their
+optimisation level and `-march=native`, if any: their other flags, for
+instance the GPU architectures, are not replaced by these variables.
+`CUDAFLAGS` and `HIPFLAGS` are not used, since `cmake` adds them to its
+own flags: the `hip` package of Spack, for instance, defines `HIPFLAGS`
+for the codes built with `cmake`.
 
 #### The `preprocessor_flags` option
 
@@ -1698,8 +1795,17 @@ The `linking_options` section defines the options passed to the linker.
 #### The `linker_flags` option
 
 The `linker_flags` option specifies the flags passed to the linker, as a
-string or as an array of strings. The environment variable `LDFLAGS`
-takes precedence over this option.
+string or as an array of strings. The flags given by the `LDFLAGS`
+environment variable follow them.
+
+`nvc++` links the code of the GPUs: with the example of the
+`compilation_options` section, it also needs the GPU flags at link time.
+
+~~~~{.json}
+linking_options : {
+  linker_flags: "-stdpar=gpu -gpu=sm_89"
+}
+~~~~
 
 ## Passing options to interfaces on the command line
 
