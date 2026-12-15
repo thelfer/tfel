@@ -58,6 +58,7 @@
 #include "TFEL/Check/PCLogger.hxx"
 #include "TFEL/Check/PCTextDriver.hxx"
 #include "TFEL/Check/PCJUnitDriver.hxx"
+#include "TUI.hxx"
 
 std::mutex log_synchronization;
 
@@ -545,6 +546,11 @@ namespace tfel::check {
      */
     std::optional<std::string> generated_priority_file;
     /*!
+     * \brief boolean stating if a text user interface (ncurses) shall be
+     * used to display the execution of the tests
+     */
+    bool use_tui = false;
+    /*!
      * \brief boolean stating if the number of jobs allowed shall be lesser
      * than the number of cores
      */
@@ -786,6 +792,21 @@ namespace tfel::check {
             },
             true));
     this->registerCallBack(
+        "--tui",
+        CallBack(
+            "use a text user interface (ncurses) to display the execution of "
+            "the tests (false by default). The status of the tests and of "
+            "their commands is displayed with the standard colors of the "
+            "terminal. The commands of a test are hidden and can be displayed "
+            "with the 'enter' or 'space' keys. This option is discarded if "
+            "ncurses is not available or if the standard output is not a "
+            "terminal.",
+            [this, read_boolean_value] {
+              const auto b = read_boolean_value("--tui");
+              this->use_tui = b;
+            },
+            true));
+    this->registerCallBack(
         "--list-default-components",
         CallBack(
             "list all default components",
@@ -943,13 +964,39 @@ namespace tfel::check {
         std::exit(EXIT_FAILURE);
       }
     }
+    // text user interface
+    std::unique_ptr<TUI> tui;
+    if (this->use_tui) {
+      if (!TUI::isAvailable()) {
+        std::cerr << "warning: the text user interface requires ncurses, "
+                  << "which is not available\n";
+      } else if (!::isatty(::fileno(stdout))) {
+        std::cerr << "warning: the text user interface requires a terminal\n";
+      } else {
+        auto t = std::make_unique<TUI>(*this->maximum_number_of_processes);
+        if (t->init()) {
+          tui = std::move(t);
+        } else {
+          std::cerr << "warning: unable to initialize the text user "
+                    << "interface\n";
+        }
+      }
+    }
+    if (tui != nullptr) {
+      for (const auto& t : tasks) {
+        tui->addJob(getTaskPath(t), t.processes);
+      }
+      tui->start();
+    }
     auto log_file = std::ofstream("tfel-check.log");
     if (!log_file.good()) {
       std::cerr << "can't open file 'tfel-check.log'\n";
       std::exit(EXIT_FAILURE);
     }
-    auto exe = [this, &log_file](const std::string& d, const std::string& f) {
+    auto exe = [this, &log_file, tui = tui.get()](const Task& task) {
       using namespace tfel::system;
+      const auto& d = task.directory;
+      const auto& f = task.file;
       const auto cpath = systemCall::getCurrentWorkingDirectory();
       const auto path = systemCall::getAbsolutePath(d);
       // store the output of the given process that will be saved in
@@ -958,7 +1005,11 @@ namespace tfel::check {
       // store the synchronized terminal output
       std::ostringstream terminal_output;
       auto log = PCLogger(std::make_shared<PCTextDriver>(output, false));
-      if (this->synchronize_terminal_output) {
+      if (tui != nullptr) {
+        // the terminal output is replaced by the text user interface, which
+        // displays the results of the commands
+        log.addDriver(tui->makeCommandDriver(task.index));
+      } else if (this->synchronize_terminal_output) {
         log.addDriver(std::make_shared<PCTextDriver>(
             terminal_output, this->use_terminal_colors));
       } else {
@@ -993,9 +1044,17 @@ namespace tfel::check {
       return success;
     };
     // running the tasks
-    TaskScheduler scheduler(
-        this->njobs, (*this->maximum_number_of_processes),
-        [&exe](const Task& t) { return exe(t.directory, t.file); });
+    TaskScheduler scheduler(this->njobs, (*this->maximum_number_of_processes),
+                            [exe, tui = tui.get()](const Task& t) {
+                              if (tui != nullptr) {
+                                tui->jobStarted(t.index);
+                              }
+                              const auto r = exe(t);
+                              if (tui != nullptr) {
+                                tui->jobFinished(t.index, r);
+                              }
+                              return r;
+                            });
     for (const auto& t : tasks) {
       scheduler.addTask(t.directory, t.file, t.processes, t.priority);
     }
@@ -1020,6 +1079,15 @@ namespace tfel::check {
       for (const auto& e : entries) {
         file << e.first << ' ' << e.second << '\n';
       }
+    }
+    // shutting down the text user interface
+    if (tui != nullptr) {
+      tui->executionTerminated();
+      tui->wait();
+      std::cout << "tfel-check: " << tui->getNumberOfJobs() << " tests, "
+                << tui->getNumberOfFailedJobs()
+                << " failed. See 'tfel-check.log' and the '*.checklog' files "
+                << "for details.\n";
     }
     return status;
   }

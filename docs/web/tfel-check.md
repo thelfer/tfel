@@ -141,6 +141,31 @@ steps (command execution, comparisons, etc.) are displayed immediately.
 To synchronize output, use `--synchronize-terminal-output=true`.
 This buffers each job's output and displays it only after the job completes.
 
+### Displaying the execution with a text user interface
+
+The `--tui` option enables a text user interface (ncurses) which displays
+the execution of the tests (false by default). The status of the tests
+(pending, running, success, failure) is displayed with the standard
+colors of the terminal:
+
+- pending: white;
+- running: cyan;
+- success: green;
+- failure: red.
+
+The commands of a test are hidden by default. They can be displayed by
+selecting the test and pressing the `enter` or `space` key. The status
+of the commands is displayed with the standard colors (success: green,
+failure: red, skipped: yellow). The keys `up` and `down` (or `k` and
+`j`) move the selection, the keys `pageup` and `pagedown` move it by one
+page and the `q` key quits the interface. Quitting the interface does
+not cancel the execution of the tests: the results are stored in
+`tfel-check.log` and in the `*.checklog` files and a summary is displayed
+when the execution terminates.
+
+This option is discarded if ncurses is not available or if the standard
+output is not a terminal (for example in the CI).
+
 ## A first example
 
 Consider the following simple `.check` file:
@@ -872,6 +897,7 @@ or `false` after an equal sign, for example
 | `--list-default-components` | List all default components. |
 | `--priority-file` | Read the a priori duration of the tests from the given file. Each line of the file must contain the path of a `.check` file, relative to the current directory, followed by the a priori duration of the test, in seconds. Among the tests which fit in the remaining number of processes, the test with the longest a priori duration is run first. |
 | `--synchronize-terminal-output=<boolean>` | Synchronize terminal output in parallel (default: `false`). |
+| `--tui=<boolean>` | Use a text user interface (ncurses) to display the execution of the tests (default: `false`). This option is discarded if ncurses is not available or if the standard output is not a terminal. |
 | `--use-terminal-colors=<boolean>` | Use terminal colors for output (default: `true`). |
 | `--version, -v` | Display version information. |
 
