@@ -167,8 +167,11 @@ namespace tfel::check {
       void addMessage(const std::string&) override {}
       //! \brief report that a command has been skipped
       void reportSkippedTest(const std::string& d) override {
-        this->tui->addCommandResult(this->job, stripTestPrefix(d),
-                                    CommandStatus::SKIPPED);
+        // only the results reported by `TestLauncher` are forwarded
+        if (tfel::utilities::starts_with(d, "** ")) {
+          this->tui->addCommandResult(this->job, stripTestPrefix(d),
+                                      CommandStatus::SKIPPED);
+        }
       }
       //! \brief forward the result of a command
       void addTestResult(const std::string& testname,
@@ -177,9 +180,9 @@ namespace tfel::check {
                          float,
                          const bool success,
                          const std::string&) override {
-        // only the simple results, given by the global logger of
-        // `TestLauncher`, are forwarded
-        if (step.empty()) {
+        // only the simple results whose title is prefixed by "** " are
+        // forwarded; other messages are ignored
+        if (step.empty() && tfel::utilities::starts_with(testname, "** ")) {
           this->tui->addCommandResult(
               this->job, stripTestPrefix(testname),
               success ? CommandStatus::SUCCESS : CommandStatus::FAILURE);
@@ -470,6 +473,12 @@ namespace tfel::check {
     const auto with_status = (COLS >= 40);
     const auto path_width =
         std::max<std::size_t>(1, static_cast<std::size_t>(COLS) - 21);
+    // the commands are indented and prefixed by a tree-like connector; the
+    // title starts at the column 8 and ends before the status column
+    const auto cmd_width =
+        with_status
+            ? std::max<std::size_t>(1, static_cast<std::size_t>(COLS) - 26)
+            : std::max<std::size_t>(1, static_cast<std::size_t>(COLS) - 9);
     auto row = std::size_t{1};
     auto i = this->offset;
     while ((i < this->jobs.size()) &&
@@ -495,13 +504,19 @@ namespace tfel::check {
       attroff(attr);
       ++row;
       if (j.expanded) {
-        for (const auto& c : j.commands) {
+        // the commands are displayed like the output of the `tree` command:
+        // '|--' is used for each command but the last one and '`--' for the
+        // last command
+        for (std::size_t k = 0; k < j.commands.size(); ++k) {
+          const auto& c = j.commands[k];
           if (row >= static_cast<std::size_t>(LINES) - 1) {
             break;
           }
+          const auto last = ((k + 1) == j.commands.size());
           const auto cattr = commandAttribute(c.status);
           attron(cattr);
-          mvprintw(row, 3, "%s", truncate(c.title, path_width).c_str());
+          mvprintw(row, 4, "%s %s", (last) ? "`--" : "|--",
+                   truncate(c.title, cmd_width).c_str());
           if (with_status) {
             mvprintw(row, COLS - 18, "%-8s", commandStatusToString(c.status));
           }
