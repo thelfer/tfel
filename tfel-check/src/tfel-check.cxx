@@ -58,7 +58,7 @@
 #include "TFEL/Check/PCLogger.hxx"
 #include "TFEL/Check/PCTextDriver.hxx"
 #include "TFEL/Check/PCJUnitDriver.hxx"
-#include "TUI.hxx"
+#include "TFEL/Check/TextualUserInterface.hxx"
 
 std::mutex log_synchronization;
 
@@ -965,15 +965,15 @@ namespace tfel::check {
       }
     }
     // text user interface
-    std::unique_ptr<TUI> tui;
+    std::unique_ptr<TextualUserInterface> tui;
     if (this->use_tui) {
-      if (!TUI::isAvailable()) {
+      if (!TextualUserInterface::isAvailable()) {
         std::cerr << "warning: the text user interface requires ncurses, "
                   << "which is not available\n";
       } else if (!::isatty(::fileno(stdout))) {
         std::cerr << "warning: the text user interface requires a terminal\n";
       } else {
-        auto t = std::make_unique<TUI>(*this->maximum_number_of_processes);
+        auto t = std::make_unique<TextualUserInterface>(*this->maximum_number_of_processes);
         if (t->init()) {
           tui = std::move(t);
         } else {

@@ -1,6 +1,6 @@
 /*!
- * \file   tfel-check/src/TUI.hxx
- * \brief  This file declares the TUI structure
+ * \file   tfel-check/include/TFEL/Check/TextualUserInterface.hxx
+ * \brief  This file declares the TextualUserInterface structure
  * \author Thomas Helfer
  * \date 15/12/2025
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
@@ -11,8 +11,8 @@
  * project under specific licensing conditions.
  */
 
-#ifndef TFEL_CHECK_SRC_TUI_HXX
-#define TFEL_CHECK_SRC_TUI_HXX
+#ifndef LIB_TFELCHECK_TEXTUALUSERINTERFACE_HXX
+#define LIB_TFELCHECK_TEXTUALUSERINTERFACE_HXX
 
 #include <atomic>
 #include <chrono>
@@ -50,16 +50,16 @@ namespace tfel::check {
    * The interface is driven by a dedicated thread. If ncurses is not
    * available, every method is a no-op and `isAvailable` returns false.
    */
-  struct TUI {
+  struct TextualUserInterface {
     //! \brief a simple alias
     using size_type = std::size_t;
     /*!
      * \brief constructor
      * \param[in] m: maximum number of processes
      */
-    explicit TUI(const size_type);
+    explicit TextualUserInterface(const size_type);
     //! \brief destructor
-    ~TUI();
+    ~TextualUserInterface();
     /*!
      * \brief \return true if the text user interface is available, i.e. if
      * tfel-check has been compiled with the support of ncurses
@@ -175,8 +175,8 @@ namespace tfel::check {
     std::condition_variable ui_done_cv;
     //! \brief has the interface thread terminated?
     bool ui_done = false;
-  };  // end of struct TUI
+  };  // end of struct TextualUserInterface
 
 }  // end of namespace tfel::check
 
-#endif /* TFEL_CHECK_SRC_TUI_HXX */
+#endif /* LIB_TFELCHECK_TEXTUALUSERINTERFACE_HXX */

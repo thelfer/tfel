@@ -1,5 +1,5 @@
 /*!
- * \file   tfel-check/src/TUI.cxx
+ * \file   tfel-check/src/TextualUserInterface.cxx
  * \brief  Implementation of the text user interface of `tfel-check`
  * \author Thomas Helfer
  * \date 15/12/2025
@@ -11,7 +11,7 @@
  * project under specific licensing conditions.
  */
 
-#include "TUI.hxx"
+#include "TFEL/Check/TextualUserInterface.hxx"
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
@@ -155,13 +155,13 @@ namespace tfel::check {
      * \brief log driver which forwards the results of the commands of a test
      * to the interface
      */
-    struct TUICommandDriver : public PCILogDriver {
+    struct CommandDriver : public PCILogDriver {
       /*!
        * \brief constructor
        * \param[in] t: interface
        * \param[in] j: index of the test
        */
-      TUICommandDriver(TUI* t, const std::size_t j) : tui(t), job(j) {}
+      CommandDriver(TextualUserInterface* t, const std::size_t j) : tui(t), job(j) {}
       //! \brief messages are ignored (the status of the test is managed by the
       //! scheduler)
       void addMessage(const std::string&) override {}
@@ -189,32 +189,32 @@ namespace tfel::check {
         }
       }
       //! \brief pointer to the interface
-      TUI* const tui;
+      TextualUserInterface* const tui;
       //! \brief index of the test
       const std::size_t job;
-    };  // end of struct TUICommandDriver
+    };  // end of struct CommandDriver
 
   }  // end of anonymous namespace
 
-  TUI::TUI(const size_type m) : max_processes(m) {}  // end of TUI
+  TextualUserInterface::TextualUserInterface(const size_type m) : max_processes(m) {}  // end of TextualUserInterface
 
-  TUI::~TUI() {
+  TextualUserInterface::~TextualUserInterface() {
     this->quit = true;
     this->model_cv.notify_all();
     if (this->ui_thread.joinable()) {
       this->ui_thread.join();
     }
-  }  // end of TUI
+  }  // end of TextualUserInterface
 
-  bool TUI::isAvailable() {
+  bool TextualUserInterface::isAvailable() {
 #ifdef TFEL_HAVE_NCURSES
     return true;
 #else
     return false;
 #endif
-  }  // end of TUI::isAvailable
+  }  // end of TextualUserInterface::isAvailable
 
-  bool TUI::init() {
+  bool TextualUserInterface::init() {
 #ifdef TFEL_HAVE_NCURSES
     if (initscr() == nullptr) {
       return false;
@@ -237,15 +237,15 @@ namespace tfel::check {
 #else
     return false;
 #endif
-  }  // end of TUI::init
+  }  // end of TextualUserInterface::init
 
-  void TUI::start() {
+  void TextualUserInterface::start() {
 #ifdef TFEL_HAVE_NCURSES
     this->ui_thread = std::thread([this] { this->loop(); });
 #endif
-  }  // end of TUI::start
+  }  // end of TextualUserInterface::start
 
-  void TUI::addJob(const std::string& p, const size_type n) {
+  void TextualUserInterface::addJob(const std::string& p, const size_type n) {
     {
       std::lock_guard<std::mutex> guard(this->model_mutex);
       auto j = Job{};
@@ -254,9 +254,9 @@ namespace tfel::check {
       this->jobs.push_back(std::move(j));
     }
     this->model_cv.notify_all();
-  }  // end of TUI::addJob
+  }  // end of TextualUserInterface::addJob
 
-  void TUI::jobStarted(const size_type i) {
+  void TextualUserInterface::jobStarted(const size_type i) {
     {
       std::lock_guard<std::mutex> guard(this->model_mutex);
       if (i < this->jobs.size()) {
@@ -265,9 +265,9 @@ namespace tfel::check {
       }
     }
     this->model_cv.notify_all();
-  }  // end of TUI::jobStarted
+  }  // end of TextualUserInterface::jobStarted
 
-  void TUI::jobFinished(const size_type i, const bool s) {
+  void TextualUserInterface::jobFinished(const size_type i, const bool s) {
     {
       std::lock_guard<std::mutex> guard(this->model_mutex);
       if (i < this->jobs.size()) {
@@ -282,9 +282,9 @@ namespace tfel::check {
       }
     }
     this->model_cv.notify_all();
-  }  // end of TUI::jobFinished
+  }  // end of TextualUserInterface::jobFinished
 
-  void TUI::addCommandResult(const size_type i,
+  void TextualUserInterface::addCommandResult(const size_type i,
                              const std::string& title,
                              const CommandStatus s) {
     {
@@ -294,39 +294,39 @@ namespace tfel::check {
       }
     }
     this->model_cv.notify_all();
-  }  // end of TUI::addCommandResult
+  }  // end of TextualUserInterface::addCommandResult
 
-  PCLogger::Driver TUI::makeCommandDriver(const size_type i) {
-    return std::make_shared<TUICommandDriver>(this, i);
-  }  // end of TUI::makeCommandDriver
+  PCLogger::Driver TextualUserInterface::makeCommandDriver(const size_type i) {
+    return std::make_shared<CommandDriver>(this, i);
+  }  // end of TextualUserInterface::makeCommandDriver
 
-  void TUI::executionTerminated() {
+  void TextualUserInterface::executionTerminated() {
     {
       std::lock_guard<std::mutex> guard(this->model_mutex);
       this->execution_terminated = true;
     }
     this->model_cv.notify_all();
-  }  // end of TUI::executionTerminated
+  }  // end of TextualUserInterface::executionTerminated
 
-  void TUI::wait() {
+  void TextualUserInterface::wait() {
     if (!this->ui_thread.joinable()) {
       return;
     }
     std::unique_lock<std::mutex> guard(this->ui_done_mutex);
     this->ui_done_cv.wait(guard, [this] { return this->ui_done; });
-  }  // end of TUI::wait
+  }  // end of TextualUserInterface::wait
 
-  TUI::size_type TUI::getNumberOfJobs() const {
+  TextualUserInterface::size_type TextualUserInterface::getNumberOfJobs() const {
     std::lock_guard<std::mutex> guard(this->model_mutex);
     return this->jobs.size();
-  }  // end of TUI::getNumberOfJobs
+  }  // end of TextualUserInterface::getNumberOfJobs
 
-  TUI::size_type TUI::getNumberOfFailedJobs() const {
+  TextualUserInterface::size_type TextualUserInterface::getNumberOfFailedJobs() const {
     std::lock_guard<std::mutex> guard(this->model_mutex);
     return this->number_of_failed_jobs;
-  }  // end of TUI::getNumberOfFailedJobs
+  }  // end of TextualUserInterface::getNumberOfFailedJobs
 
-  void TUI::loop() {
+  void TextualUserInterface::loop() {
 #ifdef TFEL_HAVE_NCURSES
     while (!this->quit) {
       this->treatInput();
@@ -343,9 +343,9 @@ namespace tfel::check {
       this->ui_done = true;
     }
     this->ui_done_cv.notify_all();
-  }  // end of TUI::loop
+  }  // end of TextualUserInterface::loop
 
-  void TUI::treatInput() {
+  void TextualUserInterface::treatInput() {
 #ifdef TFEL_HAVE_NCURSES
     for (;;) {
       const auto c = getch();
@@ -401,9 +401,9 @@ namespace tfel::check {
       }
     }
 #endif /* TFEL_HAVE_NCURSES */
-  }    // end of TUI::treatInput
+  }    // end of TextualUserInterface::treatInput
 
-  void TUI::redraw() {
+  void TextualUserInterface::redraw() {
 #ifdef TFEL_HAVE_NCURSES
     if (LINES < 3) {
       return;
@@ -528,6 +528,6 @@ namespace tfel::check {
     }
     refresh();
 #endif /* TFEL_HAVE_NCURSES */
-  }    // end of TUI::redraw
+  }    // end of TextualUserInterface::redraw
 
 }  // end of namespace tfel::check

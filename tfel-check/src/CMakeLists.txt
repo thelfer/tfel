@@ -49,7 +49,7 @@ if(enable-static)
     tfel::TFELConfig-static)
 endif(enable-static)
 
-add_executable(tfel-check tfel-check.cxx TUI.cxx)
+add_executable(tfel-check tfel-check.cxx TextualUserInterface.cxx)
 set_property(TARGET tfel-check PROPERTY POSITION_INDEPENDENT_CODE TRUE)
 
 # text user interface (optional, requires ncurses)
