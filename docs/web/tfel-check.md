@@ -50,7 +50,7 @@ $ tfel-check --@python@=python3.5
 
 This replaces all occurrences of `@python@` with `python3.5`.
 
-## Parallelization
+## Parallelization {#sec:tfel_check:parallelization}
 
 Commands in different `.check` files can be executed in parallel processes.
 Commands within a single `.check` file are always run sequentially.
@@ -72,6 +72,52 @@ is used, if the system provide this information.
 By default, this number must be lower than the number of cores
 available. This limit can be discarded by
 passing `--discard-jobs-limit=true` to `tfel-check`.
+
+#### Limiting the number of processes
+
+The `--maximum-number-of-processes` (`-m`) option specifies the maximum
+number of processes that can be used simultaneously. By default, this
+maximum is the number of jobs.
+
+Each `.check` file declares the number of processes it uses with the
+`@NumberOfProcesses` keyword (1 by default). A task is run only if
+running it leads to use no more processes than the maximum number of
+processes. Otherwise, another task is selected.
+
+`tfel-check` refuses to launch if a task requires more processes than
+the maximum number of processes, unless
+`--allow-over-subscription=true` is passed to `tfel-check`. In this
+case, such a task is run when no task is running, which may lead to
+use more processes than available.
+
+#### Ordering the tests with a priority file
+
+The `--priority-file` option reads the a priori duration of the tests
+from a file. Each line of this file must contain the path of a `.check`
+file, relative to the current directory, followed by the a priori
+duration of the test, in seconds:
+
+~~~~{.bash}
+./tests/elasticity.check 125.3
+./tests/plasticity.check 42.1
+~~~~
+
+Among the tests which fit in the remaining number of processes, the
+test with the longest a priori duration is run first. This file may
+have been generated on another machine, the ordering of the tests being
+the one which matters. The tests which are not listed in the file and
+the files which do not exist are reported by warnings. If no priority
+file is given, the tests are run in the order they are discovered.
+
+The `--generate-priority-file` option generates a priority file from
+the current execution. Each line of the generated file contains the
+path of a `.check` file, relative to the current directory, followed
+by the measured duration of the test, in seconds. The tests are sorted
+by decreasing duration:
+
+~~~~{.bash}
+$ tfel-check --generate-priority-file=tfel-check.times
+~~~~
 
 ### Caution
 
@@ -240,6 +286,18 @@ entering directory '/tmp/tests'
 
 The `@Requires` keyword lists the components required to run the tests in the file.
 If any component is unavailable, all tests in the file are skipped.
+
+### The `@NumberOfProcesses` keyword
+
+The `@NumberOfProcesses` keyword declares the number of processes used by
+the tests in the file (1 by default):
+
+~~~~{.cxx}
+@NumberOfProcesses 4;
+~~~~
+
+This information is used by `tfel-check` to limit the number of processes
+used simultaneously. See Section @sec:tfel_check:parallelization.
 
 ### The `@Environment` keyword
 
@@ -801,14 +859,18 @@ or `false` after an equal sign, for example
 
 | Option | Description |
 |--------|-------------|
+| `--allow-over-subscription=<boolean>` | allow the maximum number of processes to be exceeded. Tests requiring more processes than the maximum number of processes are rejected by default (default: `false`). |
 | `--clean-up=<boolean>` | clean generated files and directories listed by the `@CleanFiles` and `@CleanDirectories` keywords in case of success (default: `true`). |
 | `--discard-clean-up-on-failure=<boolean>` | don't clean generated files and directories listed by the `@CleanFiles` and `@CleanDirectories` keywords in case of failure (default: `true`). |
 | `--config, -c` | Add a configuration file. |
 | `--discard-commands-failure=<boolean>` | Ignore command failures if comparisons pass (default: `true`). If no comparisons are defined, failures are never ignored. |
 | `--discard-jobs-limit=<boolean>` | Disable the limit on parallel jobs (default: `false`). |
+| `--generate-priority-file` | Generate a priority file from the current execution. Each line of the generated file contains the path of a `.check` file, relative to the current directory, followed by the measured duration of the test, in seconds. |
 | `--help, -h` | Display help message. |
 | `--jobs, -j` | Number of parallel jobs (default: 1; number of CPU cores if no value is given). Without value, `-j` must be the last argument or be followed by another option: `tfel-check -j a.check` reads `a.check` as the number of jobs, whereas `tfel-check --jobs a.check` and `tfel-check a.check -j` use the number of CPU cores. |
+| `--maximum-number-of-processes, -m` | Maximum number of processes that can be used simultaneously (number of jobs by default). |
 | `--list-default-components` | List all default components. |
+| `--priority-file` | Read the a priori duration of the tests from the given file. Each line of the file must contain the path of a `.check` file, relative to the current directory, followed by the a priori duration of the test, in seconds. Among the tests which fit in the remaining number of processes, the test with the longest a priori duration is run first. |
 | `--synchronize-terminal-output=<boolean>` | Synchronize terminal output in parallel (default: `false`). |
 | `--use-terminal-colors=<boolean>` | Use terminal colors for output (default: `true`). |
 | `--version, -v` | Display version information. |

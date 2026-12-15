@@ -17,6 +17,9 @@
 #include <vector>
 #include <string>
 #include <cerrno>
+#include <chrono>
+#include <cmath>
+#include <fstream>
 #include <sstream>
 #include <cstring>
 #include <cstdlib>
@@ -25,6 +28,12 @@
 #include <iterator>
 #include <algorithm>
 #include <iostream>
+#include <condition_variable>
+#include <functional>
+#include <future>
+#include <memory>
+#include <optional>
+#include <utility>
 #include <unistd.h>
 #include <libgen.h>
 #include <sys/stat.h>
@@ -137,6 +146,345 @@ namespace tfel::check {
 #endif /* */
   }    // end of declareTFELExecutables
 
+  namespace {
+
+    /*!
+     * \brief normalize a path so that paths pointing to the same file are
+     * equal.
+     * \param[in] p: path to be normalized
+     * \return the normalized path
+     *
+     * The directory separators are replaced by slashes, the empty and the
+     * current directory components are removed and the trailing separators
+     * are dropped.
+     */
+    static std::string normalizePath(const std::string& p) {
+      const auto s = tfel::system::dirSeparator();
+      auto result = std::string{};
+      auto component = std::string{};
+      const auto flush = [&result, &component] {
+        if ((component.empty()) || (component == ".")) {
+          component.clear();
+          return;
+        }
+        if (!result.empty()) {
+          result += '/';
+        }
+        result += component;
+        component.clear();
+      };
+      for (const auto c : p) {
+        if ((c == '/') || (c == s)) {
+          flush();
+        } else {
+          component += c;
+        }
+      }
+      flush();
+      return result;
+    }  // end of normalizePath
+
+    /*!
+     * \brief structure describing a task to be run by the scheduler
+     */
+    struct Task {
+      //! \brief index in the list of tasks, used to store the measured duration
+      std::size_t index = 0;
+      //! \brief directory containing the test file
+      std::string directory;
+      //! \brief name of the test file
+      std::string file;
+      //! \brief number of processes used by the task
+      std::size_t processes = 1;
+      /*!
+       * \brief a priori duration of the task, in seconds.
+       *
+       * The task with the longest a priori duration is run first among the
+       * tasks which fit in the remaining number of processes.
+       */
+      double priority = 0;
+    };
+
+    /*!
+     * \brief return the path of the `.check` file associated to a task
+     * \param[in] t: task
+     * \return the path of the `.check` file, relative to the current
+     * directory
+     */
+    static std::string getTaskPath(const Task& t) {
+      if (t.directory.empty()) {
+        return t.file;
+      }
+      return t.directory + '/' + t.file;
+    }  // end of getTaskPath
+
+    /*!
+     * \brief parse a priority file
+     * \param[in] f: path to the priority file
+     * \return the map which stores the a priori duration of the tests,
+     * indexed by the normalized path of the `.check` files
+     *
+     * Each line of the file must contain the path of a `.check` file,
+     * relative to the current directory, followed by the a priori duration
+     * of the test, in seconds. The lines which can't be parsed and the
+     * lines declaring files which do not exist are ignored and a warning
+     * is emitted.
+     */
+    static std::map<std::string, double> parsePriorityFile(
+        const std::string& f) {
+      auto file = std::ifstream(f);
+      if (!file.good()) {
+        tfel::raise("parsePriorityFile: can't open priority file '" + f + "'");
+      }
+      auto result = std::map<std::string, double>{};
+      auto line = std::string{};
+      auto line_number = 0;
+      const auto warn = [&f, &line_number](const std::string& m) {
+        std::cerr << f << ':' << line_number << ": warning: " << m << '\n';
+      };
+      const auto trim = [](std::string& s) {
+        const auto rtrim = s.find_last_not_of(" \t\r\f\v");
+        if (rtrim == std::string::npos) {
+          s.clear();
+        } else {
+          s.erase(rtrim + 1);
+        }
+        const auto ltrim = s.find_first_not_of(" \t\r\f\v");
+        if (ltrim != std::string::npos) {
+          s.erase(0, ltrim);
+        }
+      };
+      while (std::getline(file, line)) {
+        ++line_number;
+        trim(line);
+        if (line.empty()) {
+          continue;
+        }
+        const auto pos = line.find_first_of(" \t");
+        if (pos == std::string::npos) {
+          warn("expected a duration after the path of the `.check` file");
+          continue;
+        }
+        const auto path = line.substr(0, pos);
+        auto duration = std::string(line, pos);
+        trim(duration);
+        auto value = 0.0;
+        auto parsed = std::size_t{};
+        try {
+          value = std::stod(duration, &parsed);
+        } catch (std::exception&) {
+          value = -1;
+        }
+        if ((parsed != duration.size()) || !(value >= 0) ||
+            (!std::isfinite(value))) {
+          warn("invalid duration '" + duration + "'");
+          continue;
+        }
+        struct stat file_info;
+        if (::stat(path.c_str(), &file_info) == -1) {
+          warn("'" + path + "' does not exist");
+          continue;
+        }
+        const auto key = normalizePath(path);
+        if (!result.insert({key, value}).second) {
+          warn("'" + path + "' is multiply declared");
+        }
+      }
+      return result;
+    }  // end of parsePriorityFile
+
+    /*!
+     * \brief structure in charge of running tasks, with a limited number of
+     * simultaneous tasks and a limited number of simultaneous processes.
+     *
+     * A task is run only if the number of processes used by the running tasks
+     * plus the number of processes required by the task is not greater than
+     * the maximum number of processes, else another task is selected. Among
+     * the tasks which fit in the remaining number of processes, the task
+     * with the longest a priori duration is run first. If no task is running
+     * and that no task fits in the remaining number of processes, the first
+     * pending task is run anyway. This can only occur if a task requires more
+     * processes than the maximum number of processes.
+     */
+    struct TaskScheduler {
+      //! \brief a simple alias
+      using size_type = std::size_t;
+      /*!
+       * \brief constructor
+       * \param[in] n: maximum number of simultaneous tasks
+       * \param[in] m: maximum number of simultaneous processes
+       * \param[in] f: function in charge of running a task
+       */
+      TaskScheduler(const size_type,
+                    const size_type,
+                    std::function<bool(const Task&)>);
+      /*!
+       * \brief add a new task
+       * \param[in] d: directory containing the test file
+       * \param[in] f: name of the test file
+       * \param[in] p: number of processes used by the task
+       * \param[in] priority: a priori duration of the task, in seconds
+       */
+      void addTask(const std::string&,
+                   const std::string&,
+                   const size_type,
+                   const double);
+      /*!
+       * \brief run all the tasks and wait for their termination
+       * \return the exit status (EXIT_SUCCESS or EXIT_FAILURE)
+       */
+      int execute();
+      /*!
+       * \brief \return the measured duration of the tasks, in seconds, in the
+       * order the tasks have been added
+       */
+      [[nodiscard]] const std::vector<double>& getDurations() const;
+      //! \brief destructor
+      ~TaskScheduler();
+
+     public:
+      /*!
+       * \brief measured duration of the tasks, in seconds, indexed by the
+       * index of the task
+       */
+      std::vector<double> durations;
+
+     private:
+      //! \brief maximum number of simultaneous tasks
+      const size_type ntasks;
+      //! \brief maximum number of simultaneous processes
+      const size_type max_processes;
+      //! \brief function in charge of running a task
+      std::function<bool(const Task&)> func;
+      //! \brief list of tasks to be run
+      std::vector<Task> tasks;
+    };
+
+    TaskScheduler::TaskScheduler(const size_type n,
+                                 const size_type m,
+                                 std::function<bool(const Task&)> f)
+        : ntasks(n), max_processes(m), func(std::move(f)) {
+      raise_if((n == 0) || (m == 0),
+               "TaskScheduler::TaskScheduler: invalid number of tasks or "
+               "invalid maximum number of processes");
+    }  // end of TaskScheduler::TaskScheduler
+
+    void TaskScheduler::addTask(const std::string& d,
+                                const std::string& f,
+                                const size_type p,
+                                const double priority) {
+      this->tasks.push_back(Task{this->tasks.size(), d, f, p, priority});
+    }  // end of TaskScheduler::addTask
+
+    const std::vector<double>& TaskScheduler::getDurations() const {
+      return this->durations;
+    }  // end of TaskScheduler::getDurations
+
+    int TaskScheduler::execute() {
+      auto pending = this->tasks;
+      auto futures =
+          std::vector<std::future<tfel::system::ThreadedTaskResult<bool>>>{};
+      auto threads = std::vector<std::thread>{};
+      auto used_processes = std::size_t{0};
+      auto running_tasks = std::size_t{0};
+      auto done_tasks = std::size_t{0};
+      auto m = std::mutex{};
+      auto c = std::condition_variable{};
+      this->durations.resize(this->tasks.size());
+      while (done_tasks < this->tasks.size()) {
+        // starting the tasks that fit in the remaining number of processes
+        for (;;) {
+          if (running_tasks == this->ntasks) {
+            break;
+          }
+          // selecting the task with the longest a priori duration among the
+          // tasks which fit in the remaining number of processes. The first
+          // task is selected if several tasks have the same a priori duration
+          auto it = pending.end();
+          auto priority = 0.0;
+          for (auto q = pending.begin(); q != pending.end(); ++q) {
+            if ((*q).processes + used_processes <= this->max_processes) {
+              if ((it == pending.end()) || ((*q).priority > priority)) {
+                it = q;
+                priority = (*q).priority;
+              }
+            }
+          }
+          if (it == pending.end()) {
+            // no task fits in the remaining number of processes: if no task
+            // is running, the first pending task is run anyway to avoid a
+            // deadlock
+            if ((running_tasks == 0) && (!pending.empty())) {
+              it = pending.begin();
+            } else {
+              break;
+            }
+          }
+          const auto t = *it;
+          pending.erase(it);
+          used_processes += t.processes;
+          ++running_tasks;
+          auto task = std::make_shared<
+              std::packaged_task<tfel::system::ThreadedTaskResult<bool>()>>(
+              [f = this->func, t] {
+                auto r = tfel::system::ThreadedTaskResult<bool>{};
+                try {
+                  r = f(t);
+                } catch (...) {
+                  r.setException(std::current_exception());
+                }
+                return r;
+              });
+          futures.push_back(task->get_future());
+          threads.emplace_back([task, t, &used_processes, &running_tasks,
+                                &done_tasks, &m, &c,
+                                &durations = this->durations] {
+            const auto start = std::chrono::steady_clock::now();
+            (*task)();
+            const auto stop = std::chrono::steady_clock::now();
+            {
+              std::lock_guard<std::mutex> guard(m);
+              used_processes -= t.processes;
+              --running_tasks;
+              ++done_tasks;
+            }
+            durations[t.index] =
+                std::chrono::duration<double>(stop - start).count();
+            c.notify_one();
+          });
+        }
+        // waiting for a task to terminate
+        {
+          std::unique_lock<std::mutex> guard(m);
+          const auto r = running_tasks;
+          c.wait(guard, [this, &running_tasks, &done_tasks, r] {
+            return (running_tasks != r) || (done_tasks == this->tasks.size());
+          });
+        }
+      }
+      // joining the threads
+      for (auto& t : threads) {
+        t.join();
+      }
+      // checking the output values of all tasks
+      auto status = EXIT_SUCCESS;
+      for (auto& f : futures) {
+        auto r = f.get();
+        if (!r) {
+          status = EXIT_FAILURE;
+        } else {
+          if (!(*r)) {
+            status = EXIT_FAILURE;
+          }
+        }
+      }
+      return status;
+    }  // end of TaskScheduler::execute
+
+    TaskScheduler::~TaskScheduler() = default;
+
+  }  // end of anonymous namespace
+
   /*!
    * \brief main entry point
    */
@@ -175,6 +523,27 @@ namespace tfel::check {
     std::vector<std::string> inputs;
     //! \brief number of parallel jobs
     tfel::system::ThreadPool::size_type njobs = 1;
+    /*!
+     * \brief maximum number of processes that can be used simultaneously
+     * (number of jobs by default)
+     */
+    std::optional<tfel::system::ThreadPool::size_type>
+        maximum_number_of_processes;
+    /*!
+     * \brief boolean stating if the maximum number of processes can be
+     * exceeded
+     */
+    bool allow_over_subscription = false;
+    /*!
+     * \brief path to the priority file, which stores the a priori duration
+     * of the tests (if given by the user)
+     */
+    std::optional<std::string> priority_file;
+    /*!
+     * \brief path of the priority file to be generated from the current
+     * execution (if requested by the user)
+     */
+    std::optional<std::string> generated_priority_file;
     /*!
      * \brief boolean stating if the number of jobs allowed shall be lesser
      * than the number of cores
@@ -282,6 +651,30 @@ namespace tfel::check {
               }
             },
             true));
+    declare2("--maximum-number-of-processes", "-m",
+             CallBack(
+                 "specifies the maximum number of processes that can be used "
+                 "simultaneously (number of jobs by default)",
+                 [this] {
+                   const auto& o = this->currentArgument->getOption();
+                   auto pos = std::size_t{};
+                   auto v = std::size_t{};
+                   try {
+                     v = std::stoul(o, &pos);
+                   } catch (std::exception&) {
+                     std::cerr << "invalid value '" << o << "' passed to "
+                               << "'--maximum-number-of-processes'\n";
+                     std::exit(EXIT_FAILURE);
+                   }
+                   // std::stoul accepts negative values
+                   if ((o[0] == '-') || (pos != o.size()) || (v == 0)) {
+                     std::cerr << "invalid value '" << o << "' passed to "
+                               << "'--maximum-number-of-processes'\n";
+                     std::exit(EXIT_FAILURE);
+                   }
+                   this->maximum_number_of_processes = v;
+                 },
+                 true));
     declare2("--config", "-c",
              CallBack(
                  "add a configuration file",
@@ -357,6 +750,42 @@ namespace tfel::check {
             },
             true));
     this->registerCallBack(
+        "--allow-over-subscription",
+        CallBack(
+            "allow the maximum number of processes to be exceeded. Tests "
+            "requiring more processes than the maximum number of processes "
+            "are rejected by default (false by default).",
+            [this, read_boolean_value] {
+              const auto b = read_boolean_value("--allow-over-subscription");
+              this->allow_over_subscription = b;
+            },
+            true));
+    this->registerCallBack(
+        "--priority-file",
+        CallBack(
+            "read the a priori duration of the tests from the given file. "
+            "Each line of the file must contain the path of a `.check` file, "
+            "relative to the current directory, followed by the a priori "
+            "duration of the test, in seconds. Among the tests which fit in "
+            "the remaining number of processes, the test with the longest "
+            "a priori duration is run first.",
+            [this] {
+              this->priority_file = this->currentArgument->getOption();
+            },
+            true));
+    this->registerCallBack(
+        "--generate-priority-file",
+        CallBack(
+            "generate a priority file from the current execution. Each line "
+            "of the generated file contains the path of a `.check` file, "
+            "relative to the current directory, followed by the measured "
+            "duration of the test, in seconds.",
+            [this] {
+              this->generated_priority_file =
+                  this->currentArgument->getOption();
+            },
+            true));
+    this->registerCallBack(
         "--list-default-components",
         CallBack(
             "list all default components",
@@ -407,6 +836,9 @@ namespace tfel::check {
     this->registerArgumentCallBacks();
     this->parseArguments();
     //
+    if (!this->maximum_number_of_processes.has_value()) {
+      this->maximum_number_of_processes = this->njobs;
+    }
     if (!this->discard_jobs_limit) {
       const auto processor_count = std::thread::hardware_concurrency();
       if (processor_count != 0) {
@@ -414,6 +846,13 @@ namespace tfel::check {
           std::cerr
               << "the number of jobs is greater than the number of "
               << "available cores. This is not supported by default. Use "
+              << "the '--discard-jobs-limit' option to discard this check\n";
+          std::exit(EXIT_FAILURE);
+        }
+        if ((*this->maximum_number_of_processes) > processor_count) {
+          std::cerr
+              << "the maximum number of processes is greater than the number "
+              << "of available cores. This is not supported by default. Use "
               << "the '--discard-jobs-limit' option to discard this check\n";
           std::exit(EXIT_FAILURE);
         }
@@ -426,7 +865,84 @@ namespace tfel::check {
 
   int TFELCheck::execute() {
     using namespace std;
-    auto pool = tfel::system::ThreadPool{this->njobs};
+    // reading the a priori durations of the tests
+    auto priorities = std::map<std::string, double>{};
+    if (this->priority_file.has_value()) {
+      priorities = parsePriorityFile(*this->priority_file);
+    }
+    // collecting the tasks
+    auto tasks = std::vector<Task>{};
+    if (this->inputs.empty()) {
+      std::regex re(".+\\.check", std::regex_constants::extended);
+      const auto& files = tfel::system::recursiveFind(re, ".", false);
+      for (const auto& d : files) {
+        for (const auto& f : d.second) {
+          tasks.push_back(Task{0, d.first, f,
+                               TestLauncher::getNumberOfProcesses(d.first, f)});
+        }
+      }
+    } else {
+      // some tests on the input files
+      for (const auto& i : this->inputs) {
+        struct stat file_info;
+        if (::stat(i.c_str(), &file_info) == -1) {
+          std::cerr << "can't get information on input  '" + i + "'\n";
+          std::cerr << "Aborting\n";
+          std::exit(EXIT_FAILURE);
+        }
+        if (!S_ISREG(file_info.st_mode)) {
+          std::cerr << "input  '" + i + "' is not a regular file\n";
+          std::cerr << "Aborting\n";
+          std::exit(EXIT_FAILURE);
+        }
+      }
+      // collecting the input files
+      for (const auto& i : this->inputs) {
+        const auto path = strdup(i.c_str());
+        const auto path2 = strdup(path);
+        const auto d = std::string(::dirname(path));
+        const auto f = std::string(::basename(path2));
+        ::free(path);
+        ::free(path2);
+        tasks.push_back(
+            Task{0, d, f, TestLauncher::getNumberOfProcesses(d, f)});
+      }
+    }
+    // fetching the a priori durations of the tasks
+    if (this->priority_file.has_value()) {
+      for (auto& t : tasks) {
+        const auto p = priorities.find(normalizePath(getTaskPath(t)));
+        if (p == priorities.end()) {
+          std::cerr << "warning: '" << getTaskPath(t)
+                    << "' is not listed in the priority file '"
+                    << (*this->priority_file) << "'\n";
+        } else {
+          t.priority = p->second;
+        }
+      }
+    }
+    // checking that all tasks can be run within the maximum number of
+    // processes
+    if (!this->allow_over_subscription) {
+      auto offenders = std::vector<std::pair<std::string, std::size_t>>{};
+      for (const auto& t : tasks) {
+        if (t.processes > (*this->maximum_number_of_processes)) {
+          offenders.push_back({t.directory + '/' + t.file, t.processes});
+        }
+      }
+      if (!offenders.empty()) {
+        std::cerr << "the following tests require more processes than the "
+                  << "maximum number of processes ("
+                  << (*this->maximum_number_of_processes) << "):\n";
+        for (const auto& o : offenders) {
+          std::cerr << "- '" << o.first << "' requires " << o.second
+                    << " processes\n";
+        }
+        std::cerr << "Use '--allow-over-subscription=true' to run them "
+                  << "anyway\n";
+        std::exit(EXIT_FAILURE);
+      }
+    }
     auto log_file = std::ofstream("tfel-check.log");
     if (!log_file.good()) {
       std::cerr << "can't open file 'tfel-check.log'\n";
@@ -476,58 +992,33 @@ namespace tfel::check {
       }
       return success;
     };
-    auto future_results =
-        std::vector<std::future<tfel::system::ThreadedTaskResult<bool>>>{};
-    if (this->inputs.empty()) {
-      std::regex re(".+\\.check", std::regex_constants::extended);
-      const auto& files = tfel::system::recursiveFind(re, ".", false);
-      for (const auto& d : files) {
-        for (const auto& f : d.second) {
-          future_results.push_back(
-              pool.addTask([exe, d, f] { return exe(d.first, f); }));
-        }
-      }
-    } else {
-      // some tests on the input files
-      for (const auto& i : this->inputs) {
-        struct stat file_info;
-        if (::stat(i.c_str(), &file_info) == -1) {
-          std::cerr << "can't get information on input  '" + i + "'\n";
-          std::cerr << "Aborting\n";
-          std::exit(EXIT_FAILURE);
-        }
-        if (!S_ISREG(file_info.st_mode)) {
-          std::cerr << "input  '" + i + "' is not a regular file\n";
-          std::cerr << "Aborting\n";
-          std::exit(EXIT_FAILURE);
-        }
-      }
-      // executing each input files
-      for (const auto& i : this->inputs) {
-        //
-        const auto path = strdup(i.c_str());
-        const auto path2 = strdup(path);
-        const auto d = std::string(::dirname(path));
-        const auto f = std::string(::basename(path2));
-        ::free(path);
-        ::free(path2);
-        // shall a new thread which starts a fork
-        future_results.push_back(
-            pool.addTask([exe, d, f] { return exe(d, f); }));
-      }
+    // running the tasks
+    TaskScheduler scheduler(
+        this->njobs, (*this->maximum_number_of_processes),
+        [&exe](const Task& t) { return exe(t.directory, t.file); });
+    for (const auto& t : tasks) {
+      scheduler.addTask(t.directory, t.file, t.processes, t.priority);
     }
-    // waiting for all jobs to terminate
-    pool.wait();
-    // checking the output values of all jobs
-    int status = EXIT_SUCCESS;
-    for (auto& f : future_results) {
-      auto r = f.get();
-      if (!r) {
-        status = EXIT_FAILURE;
-      } else {
-        if (!(*r)) {
-          status = EXIT_FAILURE;
-        }
+    const auto status = scheduler.execute();
+    // generating the priority file
+    if (this->generated_priority_file.has_value()) {
+      auto file = std::ofstream(*this->generated_priority_file);
+      if (!file.good()) {
+        std::cerr << "can't open file '" << (*this->generated_priority_file)
+                  << "'\n";
+        std::exit(EXIT_FAILURE);
+      }
+      // the tasks are sorted by decreasing duration
+      auto entries = std::vector<std::pair<std::string, double>>{};
+      const auto& durations = scheduler.getDurations();
+      for (std::size_t i = 0; i < tasks.size(); ++i) {
+        entries.push_back({getTaskPath(tasks[i]), durations[i]});
+      }
+      std::stable_sort(
+          entries.begin(), entries.end(),
+          [](const auto& a, const auto& b) { return a.second > b.second; });
+      for (const auto& e : entries) {
+        file << e.first << ' ' << e.second << '\n';
       }
     }
     return status;

@@ -83,6 +83,8 @@ namespace tfel::check {
     this->ClockAction(GET);
     // callbacks
     this->registerCallBack("@Requires", &TestLauncher::treatRequires);
+    this->registerCallBack("@NumberOfProcesses",
+                           &TestLauncher::treatNumberOfProcesses);
     this->registerCallBack("@Environment", &TestLauncher::treatEnvironment);
     this->registerCallBack("@Command", &TestLauncher::treatCommand);
     this->registerCallBack("@Test", &TestLauncher::treatTest);
@@ -189,6 +191,53 @@ namespace tfel::check {
     this->requirements.insert(this->requirements.end(), r.begin(), r.end());
     this->readSpecifiedToken("TestLauncher::treatRequires", ";");
   }  // end of treatRequires
+
+  void TestLauncher::treatNumberOfProcesses() {
+    if (this->numberOfProcesses.has_value()) {
+      this->throwRuntimeError("TestLauncher::treatNumberOfProcesses",
+                              "keyword '@NumberOfProcesses' multiply declared");
+    }
+    const auto n = CxxTokenizer::readUnsignedInt(this->current, this->end());
+    if (n == 0) {
+      this->throwRuntimeError("TestLauncher::treatNumberOfProcesses",
+                              "invalid number of processes (" +
+                                  std::to_string(n) +
+                                  "), expecting a strictly positive integer");
+    }
+    this->numberOfProcesses = n;
+    this->readSpecifiedToken("TestLauncher::treatNumberOfProcesses", ";");
+  }  // end of treatNumberOfProcesses
+
+  unsigned int TestLauncher::getNumberOfProcesses(const std::string& d,
+                                                  const std::string& f) {
+    // the scan is lenient: any anomaly leads to the default value and the
+    // real parsing performed while running the test reports the errors. Note
+    // that substitutions are not applied: the number of processes shall be
+    // given as an integer literal
+    auto processes = 1u;
+    try {
+      CxxTokenizer tokenizer;
+      tokenizer.treatCharAsString(true);
+      tokenizer.mergeStrings(false);
+      tokenizer.openFile(d.empty() ? f : d + '/' + f);
+      tokenizer.stripComments();
+      auto p = tokenizer.begin();
+      const auto pe = tokenizer.end();
+      while (p != pe) {
+        if (p->value == "@NumberOfProcesses") {
+          ++p;
+          processes = CxxTokenizer::readUnsignedInt(p, pe);
+          break;
+        }
+        ++p;
+      }
+    } catch (std::exception&) {
+      processes = 1u;
+    } catch (...) {
+      processes = 1u;
+    }
+    return processes;
+  }  // end of getNumberOfProcesses
 
   void TestLauncher::treatCleanFiles() {
     const auto files =

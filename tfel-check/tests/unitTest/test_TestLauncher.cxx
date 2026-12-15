@@ -274,6 +274,32 @@ struct test_TestLauncher final : public tfel::tests::TestCase {
                              "@TestType Absolute;\n"
                              "@Precision 1.e-3 1.e-2;\n"
                              "@Precision 1.e-6;\n"));
+    // the @NumberOfProcesses keyword declares the number of processes used
+    // by the test
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_np1",
+                          "@NumberOfProcesses 2;\n"
+                          "@Command \"true\";\n"));
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
+                          "", "test_TestLauncher_np1.check") == 2);
+    // the number of processes defaults to 1
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_np2", "@Command \"true\";\n"));
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
+                          "", "test_TestLauncher_np2.check") == 1);
+    // invalid declarations of the @NumberOfProcesses keyword
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np3", "@NumberOfProcesses;\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np4", "@NumberOfProcesses 0;\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np5", "@NumberOfProcesses 2 3;\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np6", "@NumberOfProcesses abc;\n"));
+    TFEL_TESTS_ASSERT(parseFails("test_TestLauncher_np7",
+                                 "@NumberOfProcesses 2;\n"
+                                 "@NumberOfProcesses 3;\n"));
+    // the scan of the number of processes is lenient
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
+                          "", "test_TestLauncher_does_not_exist.check") == 1);
     return this->result;
   }
 
@@ -311,6 +337,30 @@ struct test_TestLauncher final : public tfel::tests::TestCase {
     // report them
     std::remove(("TEST-" + n + ".xml").c_str());
     return r;
+  }
+  /*!
+   * \return true if parsing the content of the `.check` file fails
+   * \param[in] n: name of the test
+   * \param[in] c: content of the `.check` file
+   */
+  static bool parseFails(const std::string& n, const std::string& c) {
+    write(n + ".check", c);
+    // the tests are expected to fail: the JUnit report and the log file,
+    // written by the launcher, are removed so that the CI does not report
+    // them
+    auto remove_files = [&n] {
+      std::remove(("TEST-" + n + ".xml").c_str());
+      std::remove((n + ".checklog").c_str());
+    };
+    try {
+      auto configuration = tfel::check::Configuration{};
+      tfel::check::TestLauncher l(configuration, n + ".check");
+      remove_files();
+      return false;
+    } catch (std::exception&) {
+      remove_files();
+      return true;
+    }
   }
 };
 

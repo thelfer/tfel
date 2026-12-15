@@ -60,6 +60,20 @@ namespace tfel::check {
      * \param[in] configuration: global configuration
      */
     bool execute(const Configuration&);
+    /*!
+     * \brief return the number of processes used by the test described in the
+     * given file.
+     * \param[in] d: directory containing the test file
+     * \param[in] f: name of the test file
+     * \return the number of processes declared with the
+     * `@NumberOfProcesses` keyword or 1 if the keyword is not declared.
+     *
+     * The scan is lenient: if the file cannot be read or if an anomaly is
+     * detected, the default value 1 is returned. The real parsing performed
+     * while running the test reports the errors.
+     */
+    static unsigned int getNumberOfProcesses(const std::string&,
+                                             const std::string&);
     //! \brief destructor
     ~TestLauncher() override;
 
@@ -127,6 +141,8 @@ namespace tfel::check {
     void treatCleanFiles();
     //! \brief treat the `@CleanDirectories` keyword
     void treatCleanDirectories();
+    //! \brief treat the `@NumberOfProcesses` keyword
+    void treatNumberOfProcesses();
     /*!
      * \brief register the error and throw an runtime_error
      * \param[in] m:   calling method
@@ -173,6 +189,11 @@ namespace tfel::check {
     std::map<std::string, std::string> environments;
     //! \brief list of requirements
     std::vector<std::string> requirements;
+    /*!
+     * \brief number of processes used by the test, if declared with the
+     * `@NumberOfProcesses` keyword
+     */
+    std::optional<unsigned int> numberOfProcesses;
     //! \brief iterator to the current file token
     const_iterator current;
     //! \brief list of files comparison to be made
