@@ -141,6 +141,12 @@ libraries with the very exception of the
 [pybind11](https://github.com/pybind/pybind11) library used to create
 optional bindings for the [`Python`](https://www.python.org/) language.
 
+The text user interface of `tfel-check` (enabled by the `--tui` option)
+optionally requires the
+[ncurses](https://www.gnu.org/software/ncurses/) library. It is detected
+by `cmake`. When it is not available, or when the standard output is not
+a terminal, the `--tui` option of `tfel-check` is discarded.
+
 ## Third party tools
 
 The best way to build the `TFEL` is to use the

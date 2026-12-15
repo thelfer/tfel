@@ -81,6 +81,11 @@ Options
   as the default linear solver. Requires `enable-tdls` to be `ON`.
   `OFF` by default.
 
+The text user interface of `tfel-check` (enabled by the `--tui` option)
+requires the `ncurses` library. It is detected by `cmake`. When `ncurses`
+is not available, or when the standard output is not a terminal, the
+`--tui` option of `tfel-check` is discarded.
+
 cmake usefull variables
 =======================
 
