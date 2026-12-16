@@ -679,9 +679,10 @@ namespace tfel::check {
             "select the tests whose categories match the given regular "
             "expression. The regular expression, which uses the ECMAScript "
             "syntax, is matched against each category declared with the "
-            "@Category keyword, using a full match. A test is selected if at "
-            "least one of its categories matches the regular expression. "
-            "Tests which declare no category are never selected",
+            "@Category and @Categories keywords, using a full match. A test "
+            "is selected if at least one of its categories matches the "
+            "regular expression. Tests which declare no category are never "
+            "selected",
             [this] {
               const auto& o = this->currentArgument->getOption();
               try {

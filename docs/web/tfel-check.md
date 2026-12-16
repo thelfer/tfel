@@ -68,14 +68,15 @@ $ tfel-check --filter-by-category='fast'
 
 The regular expressions, which use the `ECMAScript` syntax, are matched
 against the requirements declared with the `@Requires` keyword and the
-categories declared with the `@Category` keyword (see Section
-@sec:tfel_check:input_files), using a full match. A test is selected if
-at least one of its requirements (respectively, categories) matches the
-regular expression. Tests which declare no requirement (respectively,
-category) are never selected. When both options are given, a test is
-selected only if it satisfies both of them. The options apply to the
-tests discovered in the current directory and its subdirectories, as
-well as to the tests given explicitly on the command line.
+categories declared with the `@Category` and `@Categories` keywords (see
+Section @sec:tfel_check:input_files), using a full match. A test is
+selected if at least one of its requirements (respectively, categories)
+matches the regular expression. Tests which declare no requirement
+(respectively, category) are never selected. When both options are
+given, a test is selected only if it satisfies both of them. The
+options apply to the tests discovered in the current directory and its
+subdirectories, as well as to the tests given explicitly on the command
+line.
 
 ## Parallelization {#sec:tfel_check:parallelization}
 
@@ -330,15 +331,25 @@ If any component is unavailable, all tests in the file are skipped.
 
 ### The `@Category` keyword
 
-The `@Category` keyword lists the categories of the tests in the file:
+The `@Category` keyword declares a category of the tests in the file:
 
 ~~~~{.cxx}
-@Category {"fast"};
+@Category "fast";
 ~~~~
 
-Categories are used by the `--filter-by-category` option to select the
-tests to be run (see Section @sec:tfel_check:filtering). They have no
-effect on the execution of the tests.
+### The `@Categories` keyword
+
+The `@Categories` keyword lists several categories of the tests in the
+file:
+
+~~~~{.cxx}
+@Categories {"fast", "nightly"};
+~~~~
+
+The categories declared with these two keywords are used by the
+`--filter-by-category` option to select the tests to be run (see
+Section @sec:tfel_check:filtering). They have no effect on the
+execution of the tests.
 
 ### The `@NumberOfProcesses` keyword
 
@@ -948,7 +959,7 @@ or `false` after an equal sign, for example
 | `--discard-jobs-limit=<boolean>` | Disable the limit on parallel jobs (default: `false`). |
 | `--default-number-of-processes` | Default number of processes used by the tests. Defines the substitution `@nprocesses@`, so that `--default-number-of-processes=2` is equivalent to `--@nprocesses@=2`. The value must be lower than the maximum number of processes. |
 | `--filter-by-requirements` | Select the tests whose requirements match the given regular expression. The regular expression, which uses the `ECMAScript` syntax, is matched against each requirement declared with the `@Requires` keyword, using a full match. A test is selected if at least one of its requirements matches the regular expression. Tests which declare no requirement are never selected. |
-| `--filter-by-category` | Select the tests whose categories match the given regular expression. The regular expression, which uses the `ECMAScript` syntax, is matched against each category declared with the `@Category` keyword, using a full match. A test is selected if at least one of its categories matches the regular expression. Tests which declare no category are never selected. |
+| `--filter-by-category` | Select the tests whose categories match the given regular expression. The regular expression, which uses the `ECMAScript` syntax, is matched against each category declared with the `@Category` and `@Categories` keywords, using a full match. A test is selected if at least one of its categories matches the regular expression. Tests which declare no category are never selected. |
 | `--generate-priority-file` | Generate a priority file from the current execution. Each line of the generated file contains the path of a `.check` file, relative to the current directory, followed by the measured duration of the test, in seconds. |
 | `--help, -h` | Display help message. |
 | `--jobs, -j` | Number of parallel jobs (default: 1; number of CPU cores if no value is given). Without value, `-j` must be the last argument or be followed by another option: `tfel-check -j a.check` reads `a.check` as the number of jobs, whereas `tfel-check --jobs a.check` and `tfel-check a.check -j` use the number of CPU cores. |

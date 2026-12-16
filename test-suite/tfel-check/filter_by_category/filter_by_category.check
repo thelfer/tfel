@@ -1,6 +1,9 @@
-@Command "tfel-check -c test.config --filter-by-category=fast one.check two.check" {
+@Command "tfel-check -c test.config --filter-by-category=fast one.check two.check three.check" {
   output_validation_regex : "([^\n]*\n)*[^\n]*beginning of test './one.check'[^\n]*(\n[^\n]*)*"
 };
-@Command "tfel-check -c test.config --filter-by-category=fas one.check two.check" {
+@Command "tfel-check -c test.config --filter-by-category=weekly one.check two.check three.check" {
+  output_validation_regex : "([^\n]*\n)*[^\n]*beginning of test './three.check'[^\n]*(\n[^\n]*)*"
+};
+@Command "tfel-check -c test.config --filter-by-category=fas one.check two.check three.check" {
   empty_output : true
 };

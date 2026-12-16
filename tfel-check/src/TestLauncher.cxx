@@ -84,6 +84,7 @@ namespace tfel::check {
     // callbacks
     this->registerCallBack("@Requires", &TestLauncher::treatRequires);
     this->registerCallBack("@Category", &TestLauncher::treatCategory);
+    this->registerCallBack("@Categories", &TestLauncher::treatCategories);
     this->registerCallBack("@NumberOfProcesses",
                            &TestLauncher::treatNumberOfProcesses);
     this->registerCallBack("@Environment", &TestLauncher::treatEnvironment);
@@ -194,10 +195,15 @@ namespace tfel::check {
   }  // end of treatRequires
 
   void TestLauncher::treatCategory() {
-    const auto c = CxxTokenizer::readStringArray(this->current, this->end());
-    this->categories.insert(this->categories.end(), c.begin(), c.end());
+    this->categories.push_back(this->readString("TestLauncher::treatCategory"));
     this->readSpecifiedToken("TestLauncher::treatCategory", ";");
   }  // end of treatCategory
+
+  void TestLauncher::treatCategories() {
+    const auto c = CxxTokenizer::readStringArray(this->current, this->end());
+    this->categories.insert(this->categories.end(), c.begin(), c.end());
+    this->readSpecifiedToken("TestLauncher::treatCategories", ";");
+  }  // end of treatCategories
 
   void TestLauncher::treatNumberOfProcesses() {
     if (this->numberOfProcesses.has_value()) {
@@ -246,13 +252,13 @@ namespace tfel::check {
     return processes;
   }  // end of getNumberOfProcesses
 
-  std::vector<std::string> TestLauncher::scanStringArrays(
-      const std::string& d, const std::string& f, const std::string& k) {
-    // the scan is lenient: any anomaly leads to the values read before the
-    // anomaly and the real parsing performed while running the test reports
-    // the errors. Note that substitutions are not applied: the values shall
-    // be given as string literals
-    auto values = std::vector<std::string>{};
+  std::vector<std::string> TestLauncher::getRequirements(const std::string& d,
+                                                         const std::string& f) {
+    // the scan is lenient: any anomaly leads to the requirements read before
+    // the anomaly and the real parsing performed while running the test
+    // reports the errors. Note that substitutions are not applied: the
+    // requirements shall be given as string literals
+    auto requirements = std::vector<std::string>{};
     try {
       CxxTokenizer tokenizer;
       tokenizer.treatCharAsString(true);
@@ -262,29 +268,53 @@ namespace tfel::check {
       auto p = tokenizer.begin();
       const auto pe = tokenizer.end();
       while (p != pe) {
-        if (p->value == k) {
+        if (p->value == "@Requires") {
           ++p;
           const auto r = CxxTokenizer::readStringArray(p, pe);
-          values.insert(values.end(), r.begin(), r.end());
+          requirements.insert(requirements.end(), r.begin(), r.end());
         }
         ++p;
       }
     } catch (std::exception&) {
-      // the values read so far are returned
+      // the requirements read so far are returned
     } catch (...) {
-      // the values read so far are returned
+      // the requirements read so far are returned
     }
-    return values;
-  }  // end of scanStringArrays
-
-  std::vector<std::string> TestLauncher::getRequirements(const std::string& d,
-                                                         const std::string& f) {
-    return scanStringArrays(d, f, "@Requires");
+    return requirements;
   }  // end of getRequirements
 
   std::vector<std::string> TestLauncher::getCategories(const std::string& d,
                                                        const std::string& f) {
-    return scanStringArrays(d, f, "@Category");
+    // the scan is lenient: any anomaly leads to the categories read before
+    // the anomaly and the real parsing performed while running the test
+    // reports the errors. Note that substitutions are not applied: the
+    // categories shall be given as string literals
+    auto categories = std::vector<std::string>{};
+    try {
+      CxxTokenizer tokenizer;
+      tokenizer.treatCharAsString(true);
+      tokenizer.mergeStrings(false);
+      tokenizer.openFile(d.empty() ? f : d + '/' + f);
+      tokenizer.stripComments();
+      auto p = tokenizer.begin();
+      const auto pe = tokenizer.end();
+      while (p != pe) {
+        if (p->value == "@Category") {
+          ++p;
+          categories.push_back(CxxTokenizer::readString(p, pe));
+        } else if (p->value == "@Categories") {
+          ++p;
+          const auto c = CxxTokenizer::readStringArray(p, pe);
+          categories.insert(categories.end(), c.begin(), c.end());
+        }
+        ++p;
+      }
+    } catch (std::exception&) {
+      // the categories read so far are returned
+    } catch (...) {
+      // the categories read so far are returned
+    }
+    return categories;
   }  // end of getCategories
 
   void TestLauncher::treatCleanFiles() {
