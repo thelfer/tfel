@@ -142,10 +142,13 @@ libraries with the very exception of the
 optional bindings for the [`Python`](https://www.python.org/) language.
 
 The text user interface of `tfel-check` (enabled by the `--tui` option)
-optionally requires the
-[ncurses](https://www.gnu.org/software/ncurses/) library. It is detected
-by `cmake`. When it is not available, or when the standard output is not
-a terminal, the `--tui` option of `tfel-check` is discarded.
+requires the
+[ncurses](https://www.gnu.org/software/ncurses/) library. It is enabled
+by the `enable-ncurses-gui` option of `cmake`, which is `OFF` by
+default. When this option is enabled, `cmake` requires the `ncurses`
+library. When the text user interface is not enabled, or when the
+standard output is not a terminal, the `--tui` option of `tfel-check`
+is discarded.
 
 ## Third party tools
 
