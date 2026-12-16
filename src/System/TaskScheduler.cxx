@@ -55,7 +55,14 @@ namespace tfel::system {
     auto m = std::mutex{};
     auto c = std::condition_variable{};
     this->durations.resize(this->tasks.size());
-    while (done_tasks < this->tasks.size()) {
+    for (;;) {
+      // the selection of the tasks and the wait for their termination are
+      // performed while holding the mutex, since the counters shared with
+      // the worker threads are only updated under this mutex
+      std::unique_lock<std::mutex> guard(m);
+      if (done_tasks == this->tasks.size()) {
+        break;
+      }
       // starting the tasks that fit in the remaining number of processes
       for (;;) {
         if (running_tasks == this->ntasks) {
@@ -118,13 +125,10 @@ namespace tfel::system {
         });
       }
       // waiting for a task to terminate
-      {
-        std::unique_lock<std::mutex> guard(m);
-        const auto r = running_tasks;
-        c.wait(guard, [this, &running_tasks, &done_tasks, r] {
-          return (running_tasks != r) || (done_tasks == this->tasks.size());
-        });
-      }
+      const auto r = running_tasks;
+      c.wait(guard, [this, &running_tasks, &done_tasks, r] {
+        return (running_tasks != r) || (done_tasks == this->tasks.size());
+      });
     }
     // joining the threads
     for (auto& t : threads) {
