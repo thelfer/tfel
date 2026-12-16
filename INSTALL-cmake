@@ -80,6 +80,15 @@ Options
 - `enable-tdls-as-default-linear-system-solver-in-mfront`: use `TDLS`
   as the default linear solver. Requires `enable-tdls` to be `ON`.
   `OFF` by default.
+- `enable-ncurses-gui`: enable the text user interface of `tfel-check`
+  (requires the `ncurses` library). `OFF` by default.
+
+The text user interface of `tfel-check` (enabled by the `--tui` option)
+requires the `ncurses` library. It is enabled by the `enable-ncurses-gui`
+option, which is `OFF` by default. When this option is `ON`, the
+`ncurses` library is required by `cmake`. When the text user interface
+is not enabled, or when the standard output is not a terminal, the
+`--tui` option of `tfel-check` is discarded.
 
 cmake usefull variables
 =======================

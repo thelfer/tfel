@@ -2258,6 +2258,32 @@ other operating systems. A test can require such a component with the
 `@Requires` keyword so that it is only run on the given operating
 system.
 
+## Text user interface
+
+The command line argument `--tui=true` enables a text user interface
+(ncurses) which displays the execution of the tests. Only the status of
+the tests and of their commands is colored with the standard colors of
+the terminal: white for the pending tests, cyan for the running tests,
+green for the tests which succeeded, red for the tests which failed and
+yellow for the skipped commands. The background of the selected test is
+changed to make it stand out. The first line of the interface displays a
+progress bar based on the number of terminated tests as well as the
+percentage of terminated tests. The second line displays the number of
+processes used by the running tests, the elapsed time and, when the
+`--priority-file` option is used, an estimation of the remaining time.
+This estimation is computed from the a priori durations of the tests:
+the ratio between the measured durations and the a priori durations of
+the terminated tests is applied to the sum of the a priori durations of
+the remaining tests. The commands of a test are hidden and can be
+displayed by selecting the test and pressing the `enter` or `space` key;
+they are indented like the output of the `tree` command. Quitting the
+interface does not cancel the execution of the tests: the results are
+still stored in `tfel-check.log` and in the `*.checklog` files.
+
+The text user interface requires the ncurses library, which is detected
+by `cmake`. When ncurses is not available, or when the standard output
+is not a terminal, this option is discarded.
+
 # Documentation
 
 ## New coding guidelines page
