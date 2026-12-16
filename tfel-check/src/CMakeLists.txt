@@ -52,17 +52,11 @@ endif(enable-static)
 add_executable(tfel-check tfel-check.cxx TextualUserInterface.cxx)
 set_property(TARGET tfel-check PROPERTY POSITION_INDEPENDENT_CODE TRUE)
 
-# text user interface (optional, requires ncurses)
-find_package(Curses)
-if(CURSES_FOUND)
+# text user interface (requires ncurses; see the enable-ncurses-gui option)
+if(TFEL_HAVE_NCURSES)
   target_compile_definitions(tfel-check PRIVATE TFEL_HAVE_NCURSES)
   target_include_directories(tfel-check PRIVATE ${CURSES_INCLUDE_DIRS})
   target_link_libraries(tfel-check ${CURSES_LIBRARIES})
-  message(STATUS "ncurses: found (${CURSES_LIBRARIES})")
-else()
-  message(
-    STATUS
-    "ncurses: not found (the --tui option of tfel-check is a no-op)")
 endif()
 
 # components

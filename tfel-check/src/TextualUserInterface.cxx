@@ -88,7 +88,6 @@ namespace tfel::check {
       }
       return 0;
     }  // end of commandAttribute
-#endif /* TFEL_HAVE_NCURSES */
 
     //! \brief \return the text used to display the status of a test
     static const char* jobStatusToString(const JobStatus s) {
@@ -151,6 +150,7 @@ namespace tfel::check {
       }
       return ".." + s.substr(s.size() - w + 2);
     }  // end of truncate
+#endif /* TFEL_HAVE_NCURSES */
 
     /*!
      * \brief remove the prefix prepended to the titles of the steps by
