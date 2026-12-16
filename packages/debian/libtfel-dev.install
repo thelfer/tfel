@@ -20,8 +20,9 @@ usr/lib/*/libTFELSystem.so
 usr/lib/*/libTFELTests.so
 usr/lib/*/libTFELUnicodeSupport.so
 usr/lib/*/libTFELUtilities.so
-# CMake configuration files of the TFEL core libraries
-usr/share/tfel/cmake/tfel-config-version.cmake
+# CMake configuration files of the TFEL core libraries (each package
+# ships its own <Name>Config.cmake, <Name>ConfigVersion.cmake and
+# <Name>Targets.cmake files)
 usr/share/tfel/cmake/tfel-modules-common.cmake
 usr/share/tfel/cmake/TFELCheck*.cmake
 usr/share/tfel/cmake/TFELConfig*.cmake
