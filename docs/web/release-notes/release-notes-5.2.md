@@ -2096,6 +2096,59 @@ By default, this number must not exceed the number of available
 cores. This limit can be discarded by
 passing `--discard-jobs-limit=true` to `tfel-check`.
 
+### Limiting the number of processes
+
+The command line argument `--maximum-number-of-processes` (`-m`) allows
+specifying the maximum number of processes that can be used
+simultaneously. By default, this maximum is the number of jobs.
+
+Each `.check` file can declare the number of processes it uses with the
+`@NumberOfProcesses` keyword:
+
+~~~~{.cxx}
+@NumberOfProcesses 4;
+@Command "mpiexec -np 4 ./my_test";
+~~~~
+
+A test is run only if running it uses no more processes than the maximum
+number of processes. Otherwise, another test is selected. `tfel-check`
+refuses to run if a test requires more processes than the maximum number
+of processes, unless `--allow-over-subscription=true` is passed to
+`tfel-check`. In this case, such a test is run when no test is running.
+
+The command line argument `--default-number-of-processes` specifies the
+default number of processes used by the tests. It defines the
+substitution `@nprocesses@`, so that `--default-number-of-processes=2`
+is equivalent to `--@nprocesses@=2`, except that the value must be
+lower than the maximum number of processes:
+
+~~~~{.cxx}
+@Command "mpiexec -np @nprocesses@ ./my_test";
+~~~~
+
+### Ordering the tests with a priority file
+
+The command line argument `--priority-file` allows reading the a priori
+duration of the tests from a file. Each line of this file must contain
+the path of a `.check` file, relative to the current directory, followed
+by the a priori duration of the test, in seconds. Among the tests which
+fit in the remaining number of processes, the test with the longest a
+priori duration is run first. This file may have been generated on
+another machine, the ordering of the tests being the one which matters.
+Warnings are emitted for the files which do not exist and for the tests
+which are not listed in the file. The tests which are not listed in the
+file are run with the lowest priority.
+
+The command line argument `--generate-priority-file` generates a priority
+file from the current execution. Each line of the generated file contains
+the path of a `.check` file, relative to the current directory, followed
+by the measured duration of the test, in seconds. The tests are sorted by
+decreasing duration:
+
+~~~~{.bash}
+$ tfel-check --generate-priority-file=tfel-check.times
+~~~~
+
 ### Caution
 
 The user must take care that the commands described in `.check` files
@@ -2112,6 +2165,37 @@ two `MFront` processes may concurrently write files in the `src` and
 Another example would be to use `@CleanDirectories` and `@CleanFiles`
 commands inappropriately and erase data used by commands of other
 `.check` files.
+
+## Filtering the tests by requirements and categories
+
+The `--filter-by-requirements` command line argument selects the tests
+whose requirements match a regular expression:
+
+~~~~{.bash}
+$ tfel-check --filter-by-requirements='tfel::material_environment::gpu_runner'
+~~~~
+
+The `--filter-by-category` command line argument selects the tests whose
+categories match a regular expression. The categories of a test are
+declared with the new `@Category` keyword, which takes a single string,
+and with the new `@Categories` keyword, which takes an array of
+strings:
+
+~~~~{.cxx}
+@Category "fast";
+@Categories {"fast", "nightly"};
+~~~~
+
+The regular expressions, which use the `ECMAScript` syntax, are matched
+against the requirements declared with the `@Requires` keyword and the
+categories declared with the `@Category` and `@Categories` keywords,
+using a full match. A test is selected if at least one of its
+requirements (respectively, categories) matches the regular expression.
+Tests which declare no requirement (respectively, category) are never
+selected. When both options are given, a test is selected only if it
+satisfies both of them. The options apply to the tests discovered in
+the current directory and its subdirectories, as well as to the tests
+given explicitly on the command line.
 
 ## Defining environment variables in configuration files
 

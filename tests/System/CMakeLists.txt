@@ -22,6 +22,7 @@ tests_system(ExternalLibraryManagerTest)
 endif(UNIX)
 
 if((NOT i586-mingw32msvc_COMPILER) AND (NOT i686-w64-mingw32_COMPILER) AND (NOT x86_64-w64-mingw32_COMPILER))
+  tests_system(TaskSchedulerTest)
   tests_system(ThreadPoolTest)
   tests_system(ThreadPoolTest2)
 endif((NOT i586-mingw32msvc_COMPILER) AND (NOT i686-w64-mingw32_COMPILER) AND (NOT x86_64-w64-mingw32_COMPILER))
