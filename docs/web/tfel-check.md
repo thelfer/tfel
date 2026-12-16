@@ -50,7 +50,35 @@ $ tfel-check --@python@=python3.5
 
 This replaces all occurrences of `@python@` with `python3.5`.
 
-## Parallelization
+## Filtering the tests {#sec:tfel_check:filtering}
+
+The `--filter-by-requirements` option selects the tests whose
+requirements match a regular expression:
+
+~~~~{.bash}
+$ tfel-check --filter-by-requirements='tfel::material_environment::gpu_runner'
+~~~~
+
+The `--filter-by-category` option selects the tests whose categories
+match a regular expression:
+
+~~~~{.bash}
+$ tfel-check --filter-by-category='fast'
+~~~~
+
+The regular expressions, which use the `ECMAScript` syntax, are matched
+against the requirements declared with the `@Requires` keyword and the
+categories declared with the `@Category` and `@Categories` keywords (see
+Section @sec:tfel_check:input_files), using a full match. A test is
+selected if at least one of its requirements (respectively, categories)
+matches the regular expression. Tests which declare no requirement
+(respectively, category) are never selected. When both options are
+given, a test is selected only if it satisfies both of them. The
+options apply to the tests discovered in the current directory and its
+subdirectories, as well as to the tests given explicitly on the command
+line.
+
+## Parallelization {#sec:tfel_check:parallelization}
 
 Commands in different `.check` files can be executed in parallel processes.
 Commands within a single `.check` file are always run sequentially.
@@ -72,6 +100,66 @@ is used, if the system provide this information.
 By default, this number must be lower than the number of cores
 available. This limit can be discarded by
 passing `--discard-jobs-limit=true` to `tfel-check`.
+
+#### Limiting the number of processes
+
+The `--maximum-number-of-processes` (`-m`) option specifies the maximum
+number of processes that can be used simultaneously. By default, this
+maximum is the number of jobs.
+
+Each `.check` file declares the number of processes it uses with the
+`@NumberOfProcesses` keyword (1 by default). A task is run only if
+running it leads to use no more processes than the maximum number of
+processes. Otherwise, another task is selected.
+
+`tfel-check` refuses to launch if a task requires more processes than
+the maximum number of processes, unless
+`--allow-over-subscription=true` is passed to `tfel-check`. In this
+case, such a task is run when no task is running, which may lead to
+use more processes than available.
+
+The `--default-number-of-processes` option specifies the default number
+of processes used by the tests. It defines the substitution
+`@nprocesses@`, so that `--default-number-of-processes=2` is equivalent
+to `--@nprocesses@=2`, except that the value must be lower than the
+maximum number of processes. This substitution can be used in `.check`
+files, for instance to declare the number of processes used by a
+parallel command:
+
+~~~~{.cxx}
+@Command "mpiexec -np @nprocesses@ ./my_test";
+~~~~
+
+#### Ordering the tests with a priority file
+
+The `--priority-file` option reads the a priori duration of the tests
+from a file. Each line of this file must contain the path of a `.check`
+file, relative to the current directory, followed by the a priori
+duration of the test, in seconds:
+
+~~~~{.bash}
+./tests/elasticity.check 125.3
+./tests/plasticity.check 42.1
+~~~~
+
+Among the tests which fit in the remaining number of processes, the
+test with the longest a priori duration is run first. This file may
+have been generated on another machine, the ordering of the tests being
+the one which matters. The tests which are not listed in the file and
+the files which do not exist are reported by warnings. The tests which
+are not listed in the file are run with the lowest priority. If no
+priority file is given, the tests are run in the order they are
+discovered.
+
+The `--generate-priority-file` option generates a priority file from
+the current execution. Each line of the generated file contains the
+path of a `.check` file, relative to the current directory, followed
+by the measured duration of the test, in seconds. The tests are sorted
+by decreasing duration:
+
+~~~~{.bash}
+$ tfel-check --generate-priority-file=tfel-check.times
+~~~~
 
 ### Caution
 
@@ -241,6 +329,40 @@ entering directory '/tmp/tests'
 The `@Requires` keyword lists the components required to run the tests in the file.
 If any component is unavailable, all tests in the file are skipped.
 
+### The `@Category` keyword
+
+The `@Category` keyword declares a category of the tests in the file:
+
+~~~~{.cxx}
+@Category "fast";
+~~~~
+
+### The `@Categories` keyword
+
+The `@Categories` keyword lists several categories of the tests in the
+file:
+
+~~~~{.cxx}
+@Categories {"fast", "nightly"};
+~~~~
+
+The categories declared with these two keywords are used by the
+`--filter-by-category` option to select the tests to be run (see
+Section @sec:tfel_check:filtering). They have no effect on the
+execution of the tests.
+
+### The `@NumberOfProcesses` keyword
+
+The `@NumberOfProcesses` keyword declares the number of processes used by
+the tests in the file (1 by default):
+
+~~~~{.cxx}
+@NumberOfProcesses 4;
+~~~~
+
+This information is used by `tfel-check` to limit the number of processes
+used simultaneously. See Section @sec:tfel_check:parallelization.
+
 ### The `@Environment` keyword
 
 The `@Environment` keyword defines environment variables for commands:
@@ -262,6 +384,8 @@ The `@Command` keyword executes a command. It supports the following options:
 - `expected_numerical_output`: Tests numerical output. Requires a map with:
   - `value`: Expected numerical value.
   - `criterion_value`: Tolerance for the comparison.
+- `empty_output`: Boolean. If `true`, the output of the command must be
+  empty. If `false`, it must not be empty.
 - `output_validation_regex`: Regular expression to validate the command output.
   The output is concatenated into a single string for validation.
 - `shall_fail`: Boolean. If `true`, the command must fail for the test to pass.
@@ -438,6 +562,32 @@ For example:
 
 This interpolation is independent of the one given by the
 `@Interpolation` keyword. See Section @sec:tfel_check:area_comparison.
+
+### The `@CleanFiles` keyword
+
+The `@CleanFiles` keyword lists the files generated by the tests in the
+file, relative to the directory containing the test file:
+
+~~~~{.cxx}
+@CleanFiles {"results.res", "results.vtk"};
+~~~~
+
+These files are removed after the execution of the tests, in case of
+success or in case of failure, depending on the `--clean-up` and
+`--discard-clean-up-on-failure` options.
+
+### The `@CleanDirectories` keyword
+
+The `@CleanDirectories` keyword lists the directories generated by the
+tests in the file, relative to the directory containing the test file:
+
+~~~~{.cxx}
+@CleanDirectories {"src", "include"};
+~~~~
+
+These directories are removed after the execution of the tests, in case
+of success or in case of failure, depending on the `--clean-up` and
+`--discard-clean-up-on-failure` options.
 
 # Comparing values between files
 
@@ -743,9 +893,17 @@ environment_variables: {"CXXFLAGS": "-Wall", "MPI_ROOT": "/path/to/mpi"};
 
 - If `TFEL`'s Python bindings are enabled: `tfel::python` and `mfront::python`.
 - If `madnex` support is enabled: `tfel::madnex`.
+- The operating system on which `tfel-check` runs: `tfel::operating_system::linux`,
+  `tfel::operating_system::macos`, `tfel::operating_system::windows` or
+  `tfel::operating_system::freebsd`. No component is declared on the other
+  operating systems.
 - For each `MFront` material property interface: `mfront::material_property::<name>_interface`.
 - For each `MFront` behaviour interface: `mfront::behaviour::<name>_interface`.
 - For each `MFront` model interface: `mfront::model::<name>_interface`.
+
+A test can require the component of the operating system with the
+`@Requires` keyword so that it is only run on the given operating system,
+see Section @sec:tfel_check:input_files.
 
 To list all default components, use:
 
@@ -754,6 +912,7 @@ $ tfel-check --list-default-components
 - tfel::python
 - mfront::python
 - tfel::madnex
+- tfel::operating_system::linux
 - mfront::material_property::C++_interface
 - mfront::material_property::c_interface
 - mfront::behaviour::generic_interface
@@ -792,14 +951,23 @@ or `false` after an equal sign, for example
 
 | Option | Description |
 |--------|-------------|
+| `--allow-over-subscription=<boolean>` | allow the maximum number of processes to be exceeded. Tests requiring more processes than the maximum number of processes are rejected by default (default: `false`). |
 | `--clean-up=<boolean>` | clean generated files and directories listed by the `@CleanFiles` and `@CleanDirectories` keywords in case of success (default: `true`). |
 | `--discard-clean-up-on-failure=<boolean>` | don't clean generated files and directories listed by the `@CleanFiles` and `@CleanDirectories` keywords in case of failure (default: `true`). |
 | `--config, -c` | Add a configuration file. |
 | `--discard-commands-failure=<boolean>` | Ignore command failures if comparisons pass (default: `true`). If no comparisons are defined, failures are never ignored. |
 | `--discard-jobs-limit=<boolean>` | Disable the limit on parallel jobs (default: `false`). |
+| `--default-number-of-processes` | Default number of processes used by the tests. Defines the substitution `@nprocesses@`, so that `--default-number-of-processes=2` is equivalent to `--@nprocesses@=2`. The value must be lower than the maximum number of processes. |
+| `--filter-by-requirements` | Select the tests whose requirements match the given regular expression. The regular expression, which uses the `ECMAScript` syntax, is matched against each requirement declared with the `@Requires` keyword, using a full match. A test is selected if at least one of its requirements matches the regular expression. Tests which declare no requirement are never selected. |
+| `--filter-by-category` | Select the tests whose categories match the given regular expression. The regular expression, which uses the `ECMAScript` syntax, is matched against each category declared with the `@Category` and `@Categories` keywords, using a full match. A test is selected if at least one of its categories matches the regular expression. Tests which declare no category are never selected. |
+| `--generate-priority-file` | Generate a priority file from the current execution. Each line of the generated file contains the path of a `.check` file, relative to the current directory, followed by the measured duration of the test, in seconds. |
 | `--help, -h` | Display help message. |
 | `--jobs, -j` | Number of parallel jobs (default: 1; number of CPU cores if no value is given). Without value, `-j` must be the last argument or be followed by another option: `tfel-check -j a.check` reads `a.check` as the number of jobs, whereas `tfel-check --jobs a.check` and `tfel-check a.check -j` use the number of CPU cores. |
+| `--maximum-number-of-processes, -m` | Maximum number of processes that can be used simultaneously (number of jobs by default). |
 | `--list-default-components` | List all default components. |
+| `--list-default-substitutions` | List all default substitutions. |
+| `--no-terminate-handler` | Don't set a terminate handler. |
+| `--priority-file` | Read the a priori duration of the tests from the given file. Each line of the file must contain the path of a `.check` file, relative to the current directory, followed by the a priori duration of the test, in seconds. Among the tests which fit in the remaining number of processes, the test with the longest a priori duration is run first. |
 | `--synchronize-terminal-output=<boolean>` | Synchronize terminal output in parallel (default: `false`). |
 | `--use-terminal-colors=<boolean>` | Use terminal colors for output (default: `true`). |
 | `--version, -v` | Display version information. |
@@ -822,6 +990,12 @@ List default components:
 
 ~~~~{.bash}
 $ tfel-check --list-default-components
+~~~~
+
+Run the tests whose categories match a regular expression:
+
+~~~~{.bash}
+$ tfel-check --filter-by-category='fast'
 ~~~~
 
 Override a substitution and enable terminal colors:

@@ -1,0 +1,31 @@
+// Compilation of the tests of the sycl-gpu-acpp configuration: the generated
+// libraries and the test programs are compiled, but not run, since the
+// execution of the tests on the GPUs is disabled (see test.check).
+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::sycl-gpu-acpp"};
+@Requires {"tfel::material_environment::no_gpu_runner"};
+
+@Environment {"LD_LIBRARY_PATH": "src"};
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../PoissonRatioTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../BoundsOrderTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../Inconel600_YoungModulus.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../Inconel600_YoungModulus-qt.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../UO2_YoungModulus_Martin1989.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../LinearDataInterpolationTest.mfront";
+@Command "@mfront@ --obuild --configuration-file=config-sycl-default-acpp.json";
+
+@Command "@TFEL_ACPP_COMPILER@ -DTFEL_SYCL_DEVICE=1 -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl.cxx -o test-sycl -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
+
+@Command "@TFEL_ACPP_COMPILER@ -I @TFEL_INCLUDE_DIR@ -DTFEL_SYCL_DEVICE=1 -DTFEL_SYCL_USM_ALLOCATOR=0 -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl-usm.cxx -o test-sycl-usm-1-0 -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
+
+@Command "@TFEL_ACPP_COMPILER@ -I @TFEL_INCLUDE_DIR@ -DTFEL_SYCL_DEVICE=1 -DTFEL_SYCL_USM_ALLOCATOR=1 -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl-usm.cxx -o test-sycl-usm-1-1 -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
+
+@Command "@TFEL_ACPP_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl-device.cxx -o test-sycl-device -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
+
+// comparison with the `generic` interface (see compare.cxx): the compared
+// libraries and the comparison programs are compiled, but not run
+@Command "sh ../build-libraries.sh @mfront@ config-sycl-default-acpp.json";
+@Command "@TFEL_ACPP_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+@Command "@TFEL_ACPP_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -DMFRONT_GPMP_COMPARE_USE_HOST_MEMORY -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare-host -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+
+@CleanFiles {"test-sycl", "compare", "compare-host"};
+@CleanDirectories {"include", "src"};

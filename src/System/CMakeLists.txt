@@ -10,6 +10,7 @@ set(TFELSystem_SOURCES
 
 if((NOT i586-mingw32msvc_COMPILER) AND (NOT i686-w64-mingw32_COMPILER) AND (NOT x86_64-w64-mingw32_COMPILER))
   set(TFELSystem_SOURCES
+    TaskScheduler.cxx
     ThreadPool.cxx
     ThreadedTaskResult.cxx
     ${TFELSystem_SOURCES})

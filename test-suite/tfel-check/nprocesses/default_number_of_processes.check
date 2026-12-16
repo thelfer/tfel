@@ -1,0 +1,3 @@
+@Command "tfel-check -j 4 --discard-jobs-limit=true --default-number-of-processes=2 nprocesses.check" {
+  output_validation_regex : "([^\n]*\n)*[^\n]*echo 2[^\n]*(\n[^\n]*)*"
+};
