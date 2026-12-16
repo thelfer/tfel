@@ -1,0 +1,2 @@
+@Category {"fast"};
+@Command "echo one";

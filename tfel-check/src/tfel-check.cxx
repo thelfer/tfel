@@ -214,6 +214,25 @@ namespace tfel::check {
     }  // end of getTaskPath
 
     /*!
+     * \brief check whether at least one of the given values matches the
+     * given regular expression
+     * \param[in] re: the regular expression, or std::nullopt if the user did
+     * not give any
+     * \param[in] values: the values to be tested
+     * \return true if the user did not give any regular expression or if at
+     * least one of the values matches it
+     */
+    static bool matchesAny(const std::optional<std::regex>& re,
+                           const std::vector<std::string>& values) {
+      if (!re.has_value()) {
+        return true;
+      }
+      return std::any_of(
+          values.begin(), values.end(),
+          [&re](const std::string& v) { return std::regex_match(v, *re); });
+    }  // end of matchesAny
+
+    /*!
      * \brief parse a priority file
      * \param[in] f: path to the priority file
      * \return the map which stores the a priori duration of the tests,
@@ -362,7 +381,12 @@ namespace tfel::check {
      * \brief regular expression used to select the tests according to their
      * requirements (if given by the user)
      */
-    std::optional<std::string> filter_by_requirements;
+    std::optional<std::regex> filter_by_requirements;
+    /*!
+     * \brief regular expression used to select the tests according to their
+     * categories (if given by the user)
+     */
+    std::optional<std::regex> filter_by_category;
     /*!
      * \brief boolean stating that terminal colors shall be used for the
      * terminal output (std::cout)
@@ -639,14 +663,36 @@ namespace tfel::check {
             [this] {
               const auto& o = this->currentArgument->getOption();
               try {
-                std::regex{o};
+                this->filter_by_requirements =
+                    std::regex{o, std::regex_constants::ECMAScript};
               } catch (std::regex_error& e) {
                 std::cerr << "invalid regular expression '" << o
                           << "' passed to '--filter-by-requirements': "
                           << e.what() << '\n';
                 std::exit(EXIT_FAILURE);
               }
-              this->filter_by_requirements = o;
+            },
+            true));
+    this->registerCallBack(
+        "--filter-by-category",
+        CallBack(
+            "select the tests whose categories match the given regular "
+            "expression. The regular expression, which uses the ECMAScript "
+            "syntax, is matched against each category declared with the "
+            "@Category keyword, using a full match. A test is selected if at "
+            "least one of its categories matches the regular expression. "
+            "Tests which declare no category are never selected",
+            [this] {
+              const auto& o = this->currentArgument->getOption();
+              try {
+                this->filter_by_category =
+                    std::regex{o, std::regex_constants::ECMAScript};
+              } catch (std::regex_error& e) {
+                std::cerr << "invalid regular expression '" << o
+                          << "' passed to '--filter-by-category': " << e.what()
+                          << '\n';
+                std::exit(EXIT_FAILURE);
+              }
             },
             true));
     this->registerCallBack(
@@ -786,18 +832,20 @@ namespace tfel::check {
         tasks.push_back(Task{d, f, TestLauncher::getNumberOfProcesses(d, f)});
       }
     }
-    // filtering the tasks according to their requirements
-    if (this->filter_by_requirements.has_value()) {
-      const auto re = std::regex{*(this->filter_by_requirements),
-                                 std::regex_constants::ECMAScript};
+    // filtering the tasks according to their requirements and categories
+    if (this->filter_by_requirements.has_value() ||
+        this->filter_by_category.has_value()) {
       auto selected = std::vector<Task>{};
       for (const auto& t : tasks) {
-        const auto& r = TestLauncher::getRequirements(t.directory, t.file);
-        if (std::any_of(r.begin(), r.end(), [&re](const std::string& s) {
-              return std::regex_match(s, re);
-            })) {
-          selected.push_back(t);
+        if (!matchesAny(this->filter_by_requirements,
+                        TestLauncher::getRequirements(t.directory, t.file))) {
+          continue;
         }
+        if (!matchesAny(this->filter_by_category,
+                        TestLauncher::getCategories(t.directory, t.file))) {
+          continue;
+        }
+        selected.push_back(t);
       }
       tasks = std::move(selected);
     }

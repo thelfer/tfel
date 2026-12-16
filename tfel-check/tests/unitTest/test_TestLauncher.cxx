@@ -333,6 +333,45 @@ struct test_TestLauncher final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
                           "", "test_TestLauncher_req4.check")
                           .empty());
+    // the @Category keyword declares the categories of the test
+    write("test_TestLauncher_cat1.check",
+          "@Category {\"fast\", \"nightly\"};\n");
+    {
+      const auto expected = std::vector<std::string>{"fast", "nightly"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                            "", "test_TestLauncher_cat1.check") == expected);
+    }
+    // the categories declared by several @Category keywords are merged
+    write("test_TestLauncher_cat2.check",
+          "@Category {\"fast\"};\n"
+          "@Category{\"nightly\"};\n");
+    {
+      const auto expected = std::vector<std::string>{"fast", "nightly"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                            "", "test_TestLauncher_cat2.check") == expected);
+    }
+    // a test which declares no category has no category
+    write("test_TestLauncher_cat3.check", "@Command \"true\";\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                          "", "test_TestLauncher_cat3.check")
+                          .empty());
+    // the scan of the categories is lenient
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                          "", "test_TestLauncher_does_not_exist.check")
+                          .empty());
+    write("test_TestLauncher_cat4.check", "@Category {\"fast\"\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                          "", "test_TestLauncher_cat4.check")
+                          .empty());
+    // the @Category keyword is accepted by the parser and invalid
+    // declarations are rejected
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_cat5",
+                          "@Category {\"fast\"};\n"
+                          "@Command \"true\";\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_cat6", "@Category {\"fast\"}\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_cat7", "@Category fast;\n"));
     return this->result;
   }
 

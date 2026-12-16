@@ -2166,7 +2166,7 @@ Another example would be to use `@CleanDirectories` and `@CleanFiles`
 commands inappropriately and erase data used by commands of other
 `.check` files.
 
-## Filtering the tests by requirements
+## Filtering the tests by requirements and categories
 
 The `--filter-by-requirements` command line argument selects the tests
 whose requirements match a regular expression:
@@ -2175,13 +2175,24 @@ whose requirements match a regular expression:
 $ tfel-check --filter-by-requirements='tfel::material_environment::gpu_runner'
 ~~~~
 
-The regular expression, which uses the `ECMAScript` syntax, is matched
-against each requirement declared with the `@Requires` keyword, using a
-full match. A test is selected if at least one of its requirements
-matches the regular expression. Tests which declare no requirement are
-never selected. The option applies to the tests discovered in the
-current directory and its subdirectories, as well as to the tests given
-explicitly on the command line.
+The `--filter-by-category` command line argument selects the tests whose
+categories match a regular expression. The categories of a test are
+declared with the new `@Category` keyword:
+
+~~~~{.cxx}
+@Category {"fast"};
+~~~~
+
+The regular expressions, which use the `ECMAScript` syntax, are matched
+against the requirements declared with the `@Requires` keyword and the
+categories declared with the `@Category` keyword, using a full match. A
+test is selected if at least one of its requirements (respectively,
+categories) matches the regular expression. Tests which declare no
+requirement (respectively, category) are never selected. When both
+options are given, a test is selected only if it satisfies both of them.
+The options apply to the tests discovered in the current directory and
+its subdirectories, as well as to the tests given explicitly on the
+command line.
 
 ## Defining environment variables in configuration files
 

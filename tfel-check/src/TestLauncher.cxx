@@ -83,6 +83,7 @@ namespace tfel::check {
     this->ClockAction(GET);
     // callbacks
     this->registerCallBack("@Requires", &TestLauncher::treatRequires);
+    this->registerCallBack("@Category", &TestLauncher::treatCategory);
     this->registerCallBack("@NumberOfProcesses",
                            &TestLauncher::treatNumberOfProcesses);
     this->registerCallBack("@Environment", &TestLauncher::treatEnvironment);
@@ -192,6 +193,12 @@ namespace tfel::check {
     this->readSpecifiedToken("TestLauncher::treatRequires", ";");
   }  // end of treatRequires
 
+  void TestLauncher::treatCategory() {
+    const auto c = CxxTokenizer::readStringArray(this->current, this->end());
+    this->categories.insert(this->categories.end(), c.begin(), c.end());
+    this->readSpecifiedToken("TestLauncher::treatCategory", ";");
+  }  // end of treatCategory
+
   void TestLauncher::treatNumberOfProcesses() {
     if (this->numberOfProcesses.has_value()) {
       this->throwRuntimeError("TestLauncher::treatNumberOfProcesses",
@@ -239,13 +246,13 @@ namespace tfel::check {
     return processes;
   }  // end of getNumberOfProcesses
 
-  std::vector<std::string> TestLauncher::getRequirements(const std::string& d,
-                                                         const std::string& f) {
-    // the scan is lenient: any anomaly leads to the requirements read before
-    // the anomaly and the real parsing performed while running the test
-    // reports the errors. Note that substitutions are not applied: the
-    // requirements shall be given as string literals
-    auto requirements = std::vector<std::string>{};
+  std::vector<std::string> TestLauncher::scanStringArrays(
+      const std::string& d, const std::string& f, const std::string& k) {
+    // the scan is lenient: any anomaly leads to the values read before the
+    // anomaly and the real parsing performed while running the test reports
+    // the errors. Note that substitutions are not applied: the values shall
+    // be given as string literals
+    auto values = std::vector<std::string>{};
     try {
       CxxTokenizer tokenizer;
       tokenizer.treatCharAsString(true);
@@ -255,20 +262,30 @@ namespace tfel::check {
       auto p = tokenizer.begin();
       const auto pe = tokenizer.end();
       while (p != pe) {
-        if (p->value == "@Requires") {
+        if (p->value == k) {
           ++p;
           const auto r = CxxTokenizer::readStringArray(p, pe);
-          requirements.insert(requirements.end(), r.begin(), r.end());
+          values.insert(values.end(), r.begin(), r.end());
         }
         ++p;
       }
     } catch (std::exception&) {
-      // the requirements read so far are returned
+      // the values read so far are returned
     } catch (...) {
-      // the requirements read so far are returned
+      // the values read so far are returned
     }
-    return requirements;
+    return values;
+  }  // end of scanStringArrays
+
+  std::vector<std::string> TestLauncher::getRequirements(const std::string& d,
+                                                         const std::string& f) {
+    return scanStringArrays(d, f, "@Requires");
   }  // end of getRequirements
+
+  std::vector<std::string> TestLauncher::getCategories(const std::string& d,
+                                                       const std::string& f) {
+    return scanStringArrays(d, f, "@Category");
+  }  // end of getCategories
 
   void TestLauncher::treatCleanFiles() {
     const auto files =
