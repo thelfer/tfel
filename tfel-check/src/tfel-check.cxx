@@ -17,7 +17,6 @@
 #include <vector>
 #include <string>
 #include <cerrno>
-#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -28,9 +27,6 @@
 #include <iterator>
 #include <algorithm>
 #include <iostream>
-#include <condition_variable>
-#include <functional>
-#include <future>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -45,7 +41,7 @@
 #include "TFEL/Utilities/StringAlgorithms.hxx"
 #include "TFEL/System/System.hxx"
 #include "TFEL/System/RecursiveFind.hxx"
-#include "TFEL/System/ThreadPool.hxx"
+#include "TFEL/System/TaskScheduler.hxx"
 #include "TFEL/Utilities/TerminalColors.hxx"
 #include "TFEL/Utilities/StringAlgorithms.hxx"
 #include "MFront/InitDSLs.hxx"
@@ -188,8 +184,6 @@ namespace tfel::check {
      * \brief structure describing a task to be run by the scheduler
      */
     struct Task {
-      //! \brief index in the list of tasks, used to store the measured duration
-      std::size_t index = 0;
       //! \brief directory containing the test file
       std::string directory;
       //! \brief name of the test file
@@ -293,196 +287,6 @@ namespace tfel::check {
       return result;
     }  // end of parsePriorityFile
 
-    /*!
-     * \brief structure in charge of running tasks, with a limited number of
-     * simultaneous tasks and a limited number of simultaneous processes.
-     *
-     * A task is run only if the number of processes used by the running tasks
-     * plus the number of processes required by the task is not greater than
-     * the maximum number of processes, else another task is selected. Among
-     * the tasks which fit in the remaining number of processes, the task
-     * with the longest a priori duration is run first. If no task is running
-     * and that no task fits in the remaining number of processes, the first
-     * pending task is run anyway. This can only occur if a task requires more
-     * processes than the maximum number of processes.
-     */
-    struct TaskScheduler {
-      //! \brief a simple alias
-      using size_type = std::size_t;
-      /*!
-       * \brief constructor
-       * \param[in] n: maximum number of simultaneous tasks
-       * \param[in] m: maximum number of simultaneous processes
-       * \param[in] f: function in charge of running a task
-       */
-      TaskScheduler(const size_type,
-                    const size_type,
-                    std::function<bool(const Task&)>);
-      /*!
-       * \brief add a new task
-       * \param[in] d: directory containing the test file
-       * \param[in] f: name of the test file
-       * \param[in] p: number of processes used by the task
-       * \param[in] priority: a priori duration of the task, in seconds
-       */
-      void addTask(const std::string&,
-                   const std::string&,
-                   const size_type,
-                   const double);
-      /*!
-       * \brief run all the tasks and wait for their termination
-       * \return the exit status (EXIT_SUCCESS or EXIT_FAILURE)
-       */
-      int execute();
-      /*!
-       * \brief \return the measured duration of the tasks, in seconds, in the
-       * order the tasks have been added
-       */
-      [[nodiscard]] const std::vector<double>& getDurations() const;
-      //! \brief destructor
-      ~TaskScheduler();
-
-     public:
-      /*!
-       * \brief measured duration of the tasks, in seconds, indexed by the
-       * index of the task
-       */
-      std::vector<double> durations;
-
-     private:
-      //! \brief maximum number of simultaneous tasks
-      const size_type ntasks;
-      //! \brief maximum number of simultaneous processes
-      const size_type max_processes;
-      //! \brief function in charge of running a task
-      std::function<bool(const Task&)> func;
-      //! \brief list of tasks to be run
-      std::vector<Task> tasks;
-    };
-
-    TaskScheduler::TaskScheduler(const size_type n,
-                                 const size_type m,
-                                 std::function<bool(const Task&)> f)
-        : ntasks(n), max_processes(m), func(std::move(f)) {
-      raise_if((n == 0) || (m == 0),
-               "TaskScheduler::TaskScheduler: invalid number of tasks or "
-               "invalid maximum number of processes");
-    }  // end of TaskScheduler::TaskScheduler
-
-    void TaskScheduler::addTask(const std::string& d,
-                                const std::string& f,
-                                const size_type p,
-                                const double priority) {
-      this->tasks.push_back(Task{this->tasks.size(), d, f, p, priority});
-    }  // end of TaskScheduler::addTask
-
-    const std::vector<double>& TaskScheduler::getDurations() const {
-      return this->durations;
-    }  // end of TaskScheduler::getDurations
-
-    int TaskScheduler::execute() {
-      auto pending = this->tasks;
-      auto futures =
-          std::vector<std::future<tfel::system::ThreadedTaskResult<bool>>>{};
-      auto threads = std::vector<std::thread>{};
-      auto used_processes = std::size_t{0};
-      auto running_tasks = std::size_t{0};
-      auto done_tasks = std::size_t{0};
-      auto m = std::mutex{};
-      auto c = std::condition_variable{};
-      this->durations.resize(this->tasks.size());
-      while (done_tasks < this->tasks.size()) {
-        // starting the tasks that fit in the remaining number of processes
-        for (;;) {
-          if (running_tasks == this->ntasks) {
-            break;
-          }
-          // selecting the task with the longest a priori duration among the
-          // tasks which fit in the remaining number of processes. The first
-          // task is selected if several tasks have the same a priori duration
-          auto it = pending.end();
-          auto priority = 0.0;
-          for (auto q = pending.begin(); q != pending.end(); ++q) {
-            if ((*q).processes + used_processes <= this->max_processes) {
-              if ((it == pending.end()) || ((*q).priority > priority)) {
-                it = q;
-                priority = (*q).priority;
-              }
-            }
-          }
-          if (it == pending.end()) {
-            // no task fits in the remaining number of processes: if no task
-            // is running, the first pending task is run anyway to avoid a
-            // deadlock
-            if ((running_tasks == 0) && (!pending.empty())) {
-              it = pending.begin();
-            } else {
-              break;
-            }
-          }
-          const auto t = *it;
-          pending.erase(it);
-          used_processes += t.processes;
-          ++running_tasks;
-          auto task = std::make_shared<
-              std::packaged_task<tfel::system::ThreadedTaskResult<bool>()>>(
-              [f = this->func, t] {
-                auto r = tfel::system::ThreadedTaskResult<bool>{};
-                try {
-                  r = f(t);
-                } catch (...) {
-                  r.setException(std::current_exception());
-                }
-                return r;
-              });
-          futures.push_back(task->get_future());
-          threads.emplace_back([task, t, &used_processes, &running_tasks,
-                                &done_tasks, &m, &c,
-                                &durations = this->durations] {
-            const auto start = std::chrono::steady_clock::now();
-            (*task)();
-            const auto stop = std::chrono::steady_clock::now();
-            {
-              std::lock_guard<std::mutex> guard(m);
-              used_processes -= t.processes;
-              --running_tasks;
-              ++done_tasks;
-            }
-            durations[t.index] =
-                std::chrono::duration<double>(stop - start).count();
-            c.notify_one();
-          });
-        }
-        // waiting for a task to terminate
-        {
-          std::unique_lock<std::mutex> guard(m);
-          const auto r = running_tasks;
-          c.wait(guard, [this, &running_tasks, &done_tasks, r] {
-            return (running_tasks != r) || (done_tasks == this->tasks.size());
-          });
-        }
-      }
-      // joining the threads
-      for (auto& t : threads) {
-        t.join();
-      }
-      // checking the output values of all tasks
-      auto status = EXIT_SUCCESS;
-      for (auto& f : futures) {
-        auto r = f.get();
-        if (!r) {
-          status = EXIT_FAILURE;
-        } else {
-          if (!(*r)) {
-            status = EXIT_FAILURE;
-          }
-        }
-      }
-      return status;
-    }  // end of TaskScheduler::execute
-
-    TaskScheduler::~TaskScheduler() = default;
-
   }  // end of anonymous namespace
 
   /*!
@@ -522,13 +326,12 @@ namespace tfel::check {
     //! list of input files
     std::vector<std::string> inputs;
     //! \brief number of parallel jobs
-    tfel::system::ThreadPool::size_type njobs = 1;
+    std::size_t njobs = 1;
     /*!
      * \brief maximum number of processes that can be used simultaneously
      * (number of jobs by default)
      */
-    std::optional<tfel::system::ThreadPool::size_type>
-        maximum_number_of_processes;
+    std::optional<std::size_t> maximum_number_of_processes;
     /*!
      * \brief boolean stating if the maximum number of processes can be
      * exceeded
@@ -877,8 +680,8 @@ namespace tfel::check {
       const auto& files = tfel::system::recursiveFind(re, ".", false);
       for (const auto& d : files) {
         for (const auto& f : d.second) {
-          tasks.push_back(Task{0, d.first, f,
-                               TestLauncher::getNumberOfProcesses(d.first, f)});
+          tasks.push_back(
+              Task{d.first, f, TestLauncher::getNumberOfProcesses(d.first, f)});
         }
       }
     } else {
@@ -904,8 +707,7 @@ namespace tfel::check {
         const auto f = std::string(::basename(path2));
         ::free(path);
         ::free(path2);
-        tasks.push_back(
-            Task{0, d, f, TestLauncher::getNumberOfProcesses(d, f)});
+        tasks.push_back(Task{d, f, TestLauncher::getNumberOfProcesses(d, f)});
       }
     }
     // fetching the a priori durations of the tasks
@@ -993,11 +795,13 @@ namespace tfel::check {
       return success;
     };
     // running the tasks
-    TaskScheduler scheduler(
+    tfel::system::TaskScheduler scheduler(
         this->njobs, (*this->maximum_number_of_processes),
-        [&exe](const Task& t) { return exe(t.directory, t.file); });
+        [&exe, &tasks](const std::size_t i) {
+          return exe(tasks[i].directory, tasks[i].file);
+        });
     for (const auto& t : tasks) {
-      scheduler.addTask(t.directory, t.file, t.processes, t.priority);
+      scheduler.addTask(t.processes, t.priority);
     }
     const auto status = scheduler.execute();
     // generating the priority file
