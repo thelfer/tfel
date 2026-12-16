@@ -673,6 +673,9 @@ namespace tfel::check {
             [this, read_boolean_value] {
               const auto b = read_boolean_value("--tui");
               this->use_tui = b;
+            },
+            true));
+    this->registerCallBack(
         "--filter-by-requirements",
         CallBack(
             "select the tests whose requirements match the given regular "
