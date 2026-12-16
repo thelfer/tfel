@@ -2166,6 +2166,23 @@ Another example would be to use `@CleanDirectories` and `@CleanFiles`
 commands inappropriately and erase data used by commands of other
 `.check` files.
 
+## Filtering the tests by requirements
+
+The `--filter-by-requirements` command line argument selects the tests
+whose requirements match a regular expression:
+
+~~~~{.bash}
+$ tfel-check --filter-by-requirements='tfel::material_environment::gpu_runner'
+~~~~
+
+The regular expression, which uses the `ECMAScript` syntax, is matched
+against each requirement declared with the `@Requires` keyword, using a
+full match. A test is selected if at least one of its requirements
+matches the regular expression. Tests which declare no requirement are
+never selected. The option applies to the tests discovered in the
+current directory and its subdirectories, as well as to the tests given
+explicitly on the command line.
+
 ## Defining environment variables in configuration files
 
 Configuration files can now contain an `environment_variables` section,

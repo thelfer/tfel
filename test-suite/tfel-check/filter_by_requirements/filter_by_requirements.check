@@ -1,0 +1,6 @@
+@Command "tfel-check -c test.config --filter-by-requirements=comp::alpha alpha.check beta.check" {
+  output_validation_regex : "([^\n]*\n)*[^\n]*beginning of test './alpha.check'[^\n]*(\n[^\n]*)*"
+};
+@Command "tfel-check -c test.config --filter-by-requirements=comp::alph alpha.check beta.check" {
+  empty_output : true
+};

@@ -50,6 +50,24 @@ $ tfel-check --@python@=python3.5
 
 This replaces all occurrences of `@python@` with `python3.5`.
 
+## Filtering the tests by requirements {#sec:tfel_check:filter_by_requirements}
+
+The `--filter-by-requirements` option selects the tests whose
+requirements match a regular expression:
+
+~~~~{.bash}
+$ tfel-check --filter-by-requirements='tfel::material_environment::gpu_runner'
+~~~~
+
+The regular expression, which uses the `ECMAScript` syntax, is matched
+against each requirement declared with the `@Requires` keyword (see
+Section @sec:tfel_check:input_files), using a full match. A test is
+selected if at least one of its requirements matches the regular
+expression. Tests which declare no requirement are never selected. The
+option applies to the tests discovered in the current directory and its
+subdirectories, as well as to the tests given explicitly on the command
+line.
+
 ## Parallelization {#sec:tfel_check:parallelization}
 
 Commands in different `.check` files can be executed in parallel processes.
@@ -880,6 +898,7 @@ or `false` after an equal sign, for example
 | `--discard-commands-failure=<boolean>` | Ignore command failures if comparisons pass (default: `true`). If no comparisons are defined, failures are never ignored. |
 | `--discard-jobs-limit=<boolean>` | Disable the limit on parallel jobs (default: `false`). |
 | `--default-number-of-processes` | Default number of processes used by the tests. Defines the substitution `@nprocesses@`, so that `--default-number-of-processes=2` is equivalent to `--@nprocesses@=2`. The value must be lower than the maximum number of processes. |
+| `--filter-by-requirements` | Select the tests whose requirements match the given regular expression. The regular expression, which uses the `ECMAScript` syntax, is matched against each requirement declared with the `@Requires` keyword, using a full match. A test is selected if at least one of its requirements matches the regular expression. Tests which declare no requirement are never selected. |
 | `--generate-priority-file` | Generate a priority file from the current execution. Each line of the generated file contains the path of a `.check` file, relative to the current directory, followed by the measured duration of the test, in seconds. |
 | `--help, -h` | Display help message. |
 | `--jobs, -j` | Number of parallel jobs (default: 1; number of CPU cores if no value is given). Without value, `-j` must be the last argument or be followed by another option: `tfel-check -j a.check` reads `a.check` as the number of jobs, whereas `tfel-check --jobs a.check` and `tfel-check a.check -j` use the number of CPU cores. |

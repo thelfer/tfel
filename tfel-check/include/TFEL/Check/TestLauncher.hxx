@@ -74,6 +74,20 @@ namespace tfel::check {
      */
     static unsigned int getNumberOfProcesses(const std::string&,
                                              const std::string&);
+    /*!
+     * \brief return the requirements declared in the given file.
+     * \param[in] d: directory containing the test file
+     * \param[in] f: name of the test file
+     * \return the requirements declared with the `@Requires` keyword
+     *
+     * The scan is lenient: if the file cannot be read or if an anomaly is
+     * detected, the requirements read before the anomaly are returned. The
+     * real parsing performed while running the test reports the errors. Note
+     * that substitutions are not applied: the requirements shall be given as
+     * string literals.
+     */
+    static std::vector<std::string> getRequirements(const std::string&,
+                                                    const std::string&);
     //! \brief destructor
     ~TestLauncher() override;
 

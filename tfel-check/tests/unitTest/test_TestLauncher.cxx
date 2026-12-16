@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <vector>
 
 #include "TFEL/Raise.hxx"
 #include "TFEL/Tests/TestCase.hxx"
@@ -300,6 +301,38 @@ struct test_TestLauncher final : public tfel::tests::TestCase {
     // the scan of the number of processes is lenient
     TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
                           "", "test_TestLauncher_does_not_exist.check") == 1);
+    // the @Requires keyword declares the requirements of the test
+    write("test_TestLauncher_req1.check",
+          "@Requires {\"tfel::madnex\", \"mfront::python\"};\n");
+    {
+      const auto expected =
+          std::vector<std::string>{"tfel::madnex", "mfront::python"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                            "", "test_TestLauncher_req1.check") == expected);
+    }
+    // the requirements declared by several @Requires keywords are merged
+    write("test_TestLauncher_req2.check",
+          "@Requires {\"tfel::madnex\"};\n"
+          "@Requires{\"mfront::python\"};\n");
+    {
+      const auto expected =
+          std::vector<std::string>{"tfel::madnex", "mfront::python"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                            "", "test_TestLauncher_req2.check") == expected);
+    }
+    // a test which declares no requirement has no requirement
+    write("test_TestLauncher_req3.check", "@Command \"true\";\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                          "", "test_TestLauncher_req3.check")
+                          .empty());
+    // the scan of the requirements is lenient
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                          "", "test_TestLauncher_does_not_exist.check")
+                          .empty());
+    write("test_TestLauncher_req4.check", "@Requires {\"tfel::madnex\"\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                          "", "test_TestLauncher_req4.check")
+                          .empty());
     return this->result;
   }
 

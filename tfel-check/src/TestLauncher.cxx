@@ -239,6 +239,37 @@ namespace tfel::check {
     return processes;
   }  // end of getNumberOfProcesses
 
+  std::vector<std::string> TestLauncher::getRequirements(const std::string& d,
+                                                         const std::string& f) {
+    // the scan is lenient: any anomaly leads to the requirements read before
+    // the anomaly and the real parsing performed while running the test
+    // reports the errors. Note that substitutions are not applied: the
+    // requirements shall be given as string literals
+    auto requirements = std::vector<std::string>{};
+    try {
+      CxxTokenizer tokenizer;
+      tokenizer.treatCharAsString(true);
+      tokenizer.mergeStrings(false);
+      tokenizer.openFile(d.empty() ? f : d + '/' + f);
+      tokenizer.stripComments();
+      auto p = tokenizer.begin();
+      const auto pe = tokenizer.end();
+      while (p != pe) {
+        if (p->value == "@Requires") {
+          ++p;
+          const auto r = CxxTokenizer::readStringArray(p, pe);
+          requirements.insert(requirements.end(), r.begin(), r.end());
+        }
+        ++p;
+      }
+    } catch (std::exception&) {
+      // the requirements read so far are returned
+    } catch (...) {
+      // the requirements read so far are returned
+    }
+    return requirements;
+  }  // end of getRequirements
+
   void TestLauncher::treatCleanFiles() {
     const auto files =
         CxxTokenizer::readStringArray(this->current, this->end());

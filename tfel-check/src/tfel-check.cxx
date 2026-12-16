@@ -29,6 +29,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <utility>
 #include <unistd.h>
 #include <libgen.h>
@@ -358,6 +359,11 @@ namespace tfel::check {
      */
     bool discard_jobs_limit = false;
     /*!
+     * \brief regular expression used to select the tests according to their
+     * requirements (if given by the user)
+     */
+    std::optional<std::string> filter_by_requirements;
+    /*!
      * \brief boolean stating that terminal colors shall be used for the
      * terminal output (std::cout)
      */
@@ -622,6 +628,28 @@ namespace tfel::check {
             },
             true));
     this->registerCallBack(
+        "--filter-by-requirements",
+        CallBack(
+            "select the tests whose requirements match the given regular "
+            "expression. The regular expression, which uses the ECMAScript "
+            "syntax, is matched against each requirement declared with the "
+            "@Requires keyword, using a full match. A test is selected if at "
+            "least one of its requirements matches the regular expression. "
+            "Tests which declare no requirement are never selected",
+            [this] {
+              const auto& o = this->currentArgument->getOption();
+              try {
+                std::regex{o};
+              } catch (std::regex_error& e) {
+                std::cerr << "invalid regular expression '" << o
+                          << "' passed to '--filter-by-requirements': "
+                          << e.what() << '\n';
+                std::exit(EXIT_FAILURE);
+              }
+              this->filter_by_requirements = o;
+            },
+            true));
+    this->registerCallBack(
         "--list-default-components",
         CallBack(
             "list all default components",
@@ -757,6 +785,21 @@ namespace tfel::check {
         ::free(path2);
         tasks.push_back(Task{d, f, TestLauncher::getNumberOfProcesses(d, f)});
       }
+    }
+    // filtering the tasks according to their requirements
+    if (this->filter_by_requirements.has_value()) {
+      const auto re = std::regex{*(this->filter_by_requirements),
+                                 std::regex_constants::ECMAScript};
+      auto selected = std::vector<Task>{};
+      for (const auto& t : tasks) {
+        const auto& r = TestLauncher::getRequirements(t.directory, t.file);
+        if (std::any_of(r.begin(), r.end(), [&re](const std::string& s) {
+              return std::regex_match(s, re);
+            })) {
+          selected.push_back(t);
+        }
+      }
+      tasks = std::move(selected);
     }
     // fetching the a priori durations of the tasks
     if (this->priority_file.has_value()) {
