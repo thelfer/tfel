@@ -74,6 +74,35 @@ namespace tfel::check {
      */
     static unsigned int getNumberOfProcesses(const std::string&,
                                              const std::string&);
+    /*!
+     * \brief return the requirements declared in the given file.
+     * \param[in] d: directory containing the test file
+     * \param[in] f: name of the test file
+     * \return the requirements declared with the `@Requires` keyword
+     *
+     * The scan is lenient: if the file cannot be read or if an anomaly is
+     * detected, the requirements read before the anomaly are returned. The
+     * real parsing performed while running the test reports the errors. Note
+     * that substitutions are not applied: the requirements shall be given as
+     * string literals.
+     */
+    static std::vector<std::string> getRequirements(const std::string&,
+                                                    const std::string&);
+    /*!
+     * \brief return the categories declared in the given file.
+     * \param[in] d: directory containing the test file
+     * \param[in] f: name of the test file
+     * \return the categories declared with the `@Category` and
+     * `@Categories` keywords
+     *
+     * The scan is lenient: if the file cannot be read or if an anomaly is
+     * detected, the categories read before the anomaly are returned. The
+     * real parsing performed while running the test reports the errors. Note
+     * that substitutions are not applied: the categories shall be given as
+     * string literals.
+     */
+    static std::vector<std::string> getCategories(const std::string&,
+                                                  const std::string&);
     //! \brief destructor
     ~TestLauncher() override;
 
@@ -137,6 +166,10 @@ namespace tfel::check {
     void treatInterpolation();
     //! \brief treat the `@Requires` keyword
     void treatRequires();
+    //! \brief treat the `@Category` keyword
+    void treatCategory();
+    //! \brief treat the `@Categories` keyword
+    void treatCategories();
     //! \brief treat the `@CleanFiles` keyword
     void treatCleanFiles();
     //! \brief treat the `@CleanDirectories` keyword
@@ -189,6 +222,8 @@ namespace tfel::check {
     std::map<std::string, std::string> environments;
     //! \brief list of requirements
     std::vector<std::string> requirements;
+    //! \brief list of categories
+    std::vector<std::string> categories;
     /*!
      * \brief number of processes used by the test, if declared with the
      * `@NumberOfProcesses` keyword
