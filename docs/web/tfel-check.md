@@ -158,24 +158,35 @@ This buffers each job's output and displays it only after the job completes.
 ### Displaying the execution with a text user interface
 
 The `--tui` option enables a text user interface (ncurses) which displays
-the execution of the tests (false by default). The status of the tests
-(pending, running, success, failure) is displayed with the standard
-colors of the terminal:
+the execution of the tests (false by default). Only the status of the
+tests and of the commands is colored with the standard colors of the
+terminal:
 
 - pending: white;
 - running: cyan;
 - success: green;
-- failure: red.
+- failure: red;
+- skipped: yellow.
+
+The background of the selected test is changed to make it stand out.
+
+The first line of the interface displays a progress bar based on the
+number of terminated tests as well as the percentage of terminated
+tests. The second line displays the number of processes used by the
+running tests, the elapsed time and, when the `--priority-file` option
+is used, an estimation of the remaining time. This estimation is
+computed from the a priori durations of the tests: the ratio between
+the measured durations and the a priori durations of the terminated
+tests is applied to the sum of the a priori durations of the remaining
+tests.
 
 The commands of a test are hidden by default. They can be displayed by
-selecting the test and pressing the `enter` or `space` key. The status
-of the commands is displayed with the standard colors (success: green,
-failure: red, skipped: yellow). The keys `up` and `down` (or `k` and
-`j`) move the selection, the keys `pageup` and `pagedown` move it by one
-page and the `q` key quits the interface. Quitting the interface does
-not cancel the execution of the tests: the results are stored in
-`tfel-check.log` and in the `*.checklog` files and a summary is displayed
-when the execution terminates.
+selecting the test and pressing the `enter` or `space` key. The keys
+`up` and `down` (or `k` and `j`) move the selection, the keys `pageup`
+and `pagedown` move it by one page and the `q` key quits the interface.
+Quitting the interface does not cancel the execution of the tests: the
+results are stored in `tfel-check.log` and in the `*.checklog` files
+and a summary is displayed when the execution terminates.
 
 This option is discarded if ncurses is not available or if the standard
 output is not a terminal (for example in the CI).
