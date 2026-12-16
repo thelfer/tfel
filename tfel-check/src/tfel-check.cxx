@@ -333,6 +333,11 @@ namespace tfel::check {
      */
     std::optional<std::size_t> maximum_number_of_processes;
     /*!
+     * \brief default number of processes used by the tests (if given by the
+     * user). It defines the substitution '@nprocesses@'
+     */
+    std::optional<std::size_t> default_number_of_processes;
+    /*!
      * \brief boolean stating if the maximum number of processes can be
      * exceeded
      */
@@ -478,6 +483,34 @@ namespace tfel::check {
                    this->maximum_number_of_processes = v;
                  },
                  true));
+    this->registerCallBack(
+        "--default-number-of-processes",
+        CallBack(
+            "specifies the default number of processes used by the tests. It "
+            "defines the substitution '@nprocesses@', so that "
+            "'--default-number-of-processes=2' is equivalent to "
+            "'--@nprocesses@=2'. The value must be lower than the maximum "
+            "number of processes",
+            [this] {
+              const auto& o = this->currentArgument->getOption();
+              auto pos = std::size_t{};
+              auto v = std::size_t{};
+              try {
+                v = std::stoul(o, &pos);
+              } catch (std::exception&) {
+                std::cerr << "invalid value '" << o << "' passed to "
+                          << "'--default-number-of-processes'\n";
+                std::exit(EXIT_FAILURE);
+              }
+              // std::stoul accepts negative values
+              if ((o[0] == '-') || (pos != o.size()) || (v == 0)) {
+                std::cerr << "invalid value '" << o << "' passed to "
+                          << "'--default-number-of-processes'\n";
+                std::exit(EXIT_FAILURE);
+              }
+              this->default_number_of_processes = v;
+            },
+            true));
     declare2("--config", "-c",
              CallBack(
                  "add a configuration file",
@@ -641,6 +674,21 @@ namespace tfel::check {
     //
     if (!this->maximum_number_of_processes.has_value()) {
       this->maximum_number_of_processes = this->njobs;
+    }
+    if (this->default_number_of_processes.has_value()) {
+      if ((*this->default_number_of_processes) >=
+          (*this->maximum_number_of_processes)) {
+        std::cerr << "the default number of processes ("
+                  << (*this->default_number_of_processes)
+                  << ") is not lower than the maximum number of processes ("
+                  << (*this->maximum_number_of_processes)
+                  << "). Use the '--maximum-number-of-processes' or the "
+                  << "'--jobs' option to increase the maximum number of "
+                  << "processes\n";
+        std::exit(EXIT_FAILURE);
+      }
+      this->configurations.addSubstitution(
+          "@nprocesses@", std::to_string(*this->default_number_of_processes));
     }
     if (!this->discard_jobs_limit) {
       const auto processor_count = std::thread::hardware_concurrency();

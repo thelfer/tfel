@@ -90,6 +90,18 @@ the maximum number of processes, unless
 case, such a task is run when no task is running, which may lead to
 use more processes than available.
 
+The `--default-number-of-processes` option specifies the default number
+of processes used by the tests. It defines the substitution
+`@nprocesses@`, so that `--default-number-of-processes=2` is equivalent
+to `--@nprocesses@=2`, except that the value must be lower than the
+maximum number of processes. This substitution can be used in `.check`
+files, for instance to declare the number of processes used by a
+parallel command:
+
+~~~~{.cxx}
+@Command "mpiexec -np @nprocesses@ ./my_test";
+~~~~
+
 #### Ordering the tests with a priority file
 
 The `--priority-file` option reads the a priori duration of the tests
@@ -106,8 +118,10 @@ Among the tests which fit in the remaining number of processes, the
 test with the longest a priori duration is run first. This file may
 have been generated on another machine, the ordering of the tests being
 the one which matters. The tests which are not listed in the file and
-the files which do not exist are reported by warnings. If no priority
-file is given, the tests are run in the order they are discovered.
+the files which do not exist are reported by warnings. The tests which
+are not listed in the file are run with the lowest priority. If no
+priority file is given, the tests are run in the order they are
+discovered.
 
 The `--generate-priority-file` option generates a priority file from
 the current execution. Each line of the generated file contains the
@@ -865,6 +879,7 @@ or `false` after an equal sign, for example
 | `--config, -c` | Add a configuration file. |
 | `--discard-commands-failure=<boolean>` | Ignore command failures if comparisons pass (default: `true`). If no comparisons are defined, failures are never ignored. |
 | `--discard-jobs-limit=<boolean>` | Disable the limit on parallel jobs (default: `false`). |
+| `--default-number-of-processes` | Default number of processes used by the tests. Defines the substitution `@nprocesses@`, so that `--default-number-of-processes=2` is equivalent to `--@nprocesses@=2`. The value must be lower than the maximum number of processes. |
 | `--generate-priority-file` | Generate a priority file from the current execution. Each line of the generated file contains the path of a `.check` file, relative to the current directory, followed by the measured duration of the test, in seconds. |
 | `--help, -h` | Display help message. |
 | `--jobs, -j` | Number of parallel jobs (default: 1; number of CPU cores if no value is given). Without value, `-j` must be the last argument or be followed by another option: `tfel-check -j a.check` reads `a.check` as the number of jobs, whereas `tfel-check --jobs a.check` and `tfel-check a.check -j` use the number of CPU cores. |

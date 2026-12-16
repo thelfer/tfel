@@ -2116,6 +2116,16 @@ refuses to run if a test requires more processes than the maximum number
 of processes, unless `--allow-over-subscription=true` is passed to
 `tfel-check`. In this case, such a test is run when no test is running.
 
+The command line argument `--default-number-of-processes` specifies the
+default number of processes used by the tests. It defines the
+substitution `@nprocesses@`, so that `--default-number-of-processes=2`
+is equivalent to `--@nprocesses@=2`, except that the value must be
+lower than the maximum number of processes:
+
+~~~~{.cxx}
+@Command "mpiexec -np @nprocesses@ ./my_test";
+~~~~
+
 ### Ordering the tests with a priority file
 
 The command line argument `--priority-file` allows reading the a priori
@@ -2126,7 +2136,8 @@ fit in the remaining number of processes, the test with the longest a
 priori duration is run first. This file may have been generated on
 another machine, the ordering of the tests being the one which matters.
 Warnings are emitted for the files which do not exist and for the tests
-which are not listed in the file.
+which are not listed in the file. The tests which are not listed in the
+file are run with the lowest priority.
 
 The command line argument `--generate-priority-file` generates a priority
 file from the current execution. Each line of the generated file contains
