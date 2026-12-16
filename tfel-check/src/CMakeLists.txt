@@ -66,6 +66,11 @@ endif(enable-python OR enable-python-bindings)
 
 target_link_libraries(tfel-check
   TFELMFront TFELCheck TFELUtilities TFELSystem TFELConfig)
+# tfel-check.cxx creates std::thread objects, hence the threading library
+# must be linked explicitly, as TFELSystem links it privately
+if(Threads_FOUND)
+  target_link_libraries(tfel-check Threads::Threads)
+endif()
 if(TFEL_APPEND_SUFFIX)
   set_target_properties(tfel-check
     PROPERTIES OUTPUT_NAME "tfel-check-${TFEL_SUFFIX}")
