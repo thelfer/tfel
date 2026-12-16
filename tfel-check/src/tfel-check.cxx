@@ -631,12 +631,15 @@ namespace tfel::check {
         "--tui",
         CallBack(
             "use a text user interface (ncurses) to display the execution of "
-            "the tests (false by default). The status of the tests and of "
-            "their commands is displayed with the standard colors of the "
-            "terminal. The commands of a test are hidden and can be displayed "
-            "with the 'enter' or 'space' keys. This option is discarded if "
-            "ncurses is not available or if the standard output is not a "
-            "terminal.",
+            "the tests (false by default). The first line of the interface "
+            "displays a progress bar based on the number of terminated tests "
+            "as well as the percentage of terminated tests. The estimation "
+            "of the remaining time is displayed if a priority file is given. "
+            "The status of the tests and of their commands is displayed with "
+            "the standard colors of the terminal. The commands of a test are "
+            "hidden and can be displayed with the 'enter' or 'space' keys. "
+            "This option is discarded if ncurses is not available or if the "
+            "standard output is not a terminal.",
             [this, read_boolean_value] {
               const auto b = read_boolean_value("--tui");
               this->use_tui = b;
@@ -823,7 +826,9 @@ namespace tfel::check {
       } else if (!::isatty(::fileno(stdout))) {
         std::cerr << "warning: the text user interface requires a terminal\n";
       } else {
-        auto t = std::make_unique<TextualUserInterface>(*this->maximum_number_of_processes);
+        auto t = std::make_unique<TextualUserInterface>(
+            *this->maximum_number_of_processes,
+            this->priority_file.has_value());
         if (t->init()) {
           tui = std::move(t);
         } else {
@@ -834,7 +839,7 @@ namespace tfel::check {
     }
     if (tui != nullptr) {
       for (const auto& t : tasks) {
-        tui->addJob(getTaskPath(t), t.processes);
+        tui->addJob(getTaskPath(t), t.processes, t.priority);
       }
       tui->start();
     }

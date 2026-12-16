@@ -38,14 +38,24 @@ namespace tfel::check {
    *
    * The tests (tasks) are displayed as a list. Every task can be expanded
    * to display the results of its commands. The commands are hidden by
-   * default. The status of the tasks and of the commands is displayed with
-   * the standard colors of the terminal:
+   * default. Only the status of the tasks and of the commands is colored
+   * with the standard colors of the terminal:
    *
    * - pending: white;
    * - running: cyan;
    * - success: green;
    * - failure: red;
    * - skipped: yellow.
+   *
+   * The background of the selected test is changed to make it stand out.
+   *
+   * The first line of the interface displays a progress bar based on the
+   * number of terminated tasks as well as the percentage of terminated
+   * tasks. If a priority file has been given, the estimation of the
+   * remaining time is displayed. It is computed from the a priori
+   * durations of the tests: the ratio between the measured durations and
+   * the a priori durations of the terminated tests is applied to the sum
+   * of the a priori durations of the remaining tests.
    *
    * The interface is driven by a dedicated thread. If ncurses is not
    * available, every method is a no-op and `isAvailable` returns false.
@@ -56,8 +66,10 @@ namespace tfel::check {
     /*!
      * \brief constructor
      * \param[in] m: maximum number of processes
+     * \param[in] p: has a priority file been given? In this case, the
+     * estimation of the remaining time is displayed
      */
-    explicit TextualUserInterface(const size_type);
+    TextualUserInterface(const size_type, const bool);
     //! \brief destructor
     ~TextualUserInterface();
     /*!
@@ -76,8 +88,10 @@ namespace tfel::check {
      * \brief add a new test (pending)
      * \param[in] p: path of the `.check` file
      * \param[in] n: number of processes used by the test
+     * \param[in] d: a priori duration of the test, in seconds, as read
+     * from the priority file (0 if the test is not listed)
      */
-    void addJob(const std::string&, const size_type);
+    void addJob(const std::string&, const size_type, const double);
     /*!
      * \brief notify that a test has started
      * \param[in] i: index of the test
@@ -129,6 +143,11 @@ namespace tfel::check {
       std::string path;
       //! \brief number of processes used by the test
       size_type processes = 1;
+      /*!
+       * \brief a priori duration of the test, in seconds, as read from
+       * the priority file
+       */
+      double priority = 0;
       //! \brief status of the test
       JobStatus status = JobStatus::PENDING;
       //! \brief start time of the test
@@ -149,6 +168,8 @@ namespace tfel::check {
 
     //! \brief maximum number of processes
     const size_type max_processes;
+    //! \brief has a priority file been given?
+    const bool has_priorities;
     //! \brief start time of the execution
     std::chrono::steady_clock::time_point start_time;
     //! \brief list of tests

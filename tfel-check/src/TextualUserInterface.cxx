@@ -14,6 +14,7 @@
 #include "TFEL/Check/TextualUserInterface.hxx"
 #include <algorithm>
 #include <iomanip>
+#include <optional>
 #include <sstream>
 #include <utility>
 #include "TFEL/Check/PCILogDriver.hxx"
@@ -33,26 +34,38 @@ namespace tfel::check {
       RUNNING_PAIR = 2,
       SUCCESS_PAIR = 3,
       FAILURE_PAIR = 4,
-      SKIPPED_PAIR = 5
+      SKIPPED_PAIR = 5,
+      CURRENT_PAIR = 6,
+      PENDING_ON_CURRENT_PAIR = 7,
+      RUNNING_ON_CURRENT_PAIR = 8,
+      SUCCESS_ON_CURRENT_PAIR = 9,
+      FAILURE_ON_CURRENT_PAIR = 10
     };
 
     /*!
      * \brief \return the ncurses attribute used to display the status of a
      * test
+     * \param[in] s: status of the test
+     * \param[in] selected: is the test displayed on the selected line? The
+     * background of the status is then the one of the selected line
      */
-    static int jobAttribute(const JobStatus s) {
+    static int jobAttribute(const JobStatus s, const bool selected) {
       if (!has_colors()) {
         return 0;
       }
       switch (s) {
         case JobStatus::PENDING:
-          return COLOR_PAIR(PENDING_PAIR);
+          return COLOR_PAIR((selected) ? PENDING_ON_CURRENT_PAIR
+                                       : PENDING_PAIR);
         case JobStatus::RUNNING:
-          return COLOR_PAIR(RUNNING_PAIR);
+          return COLOR_PAIR((selected) ? RUNNING_ON_CURRENT_PAIR
+                                       : RUNNING_PAIR);
         case JobStatus::SUCCESS:
-          return COLOR_PAIR(SUCCESS_PAIR);
+          return COLOR_PAIR((selected) ? SUCCESS_ON_CURRENT_PAIR
+                                       : SUCCESS_PAIR);
         case JobStatus::FAILURE:
-          return COLOR_PAIR(FAILURE_PAIR);
+          return COLOR_PAIR((selected) ? FAILURE_ON_CURRENT_PAIR
+                                       : FAILURE_PAIR);
       }
       return 0;
     }  // end of jobAttribute
@@ -161,7 +174,8 @@ namespace tfel::check {
        * \param[in] t: interface
        * \param[in] j: index of the test
        */
-      CommandDriver(TextualUserInterface* t, const std::size_t j) : tui(t), job(j) {}
+      CommandDriver(TextualUserInterface* t, const std::size_t j)
+          : tui(t), job(j) {}
       //! \brief messages are ignored (the status of the test is managed by the
       //! scheduler)
       void addMessage(const std::string&) override {}
@@ -196,7 +210,8 @@ namespace tfel::check {
 
   }  // end of anonymous namespace
 
-  TextualUserInterface::TextualUserInterface(const size_type m) : max_processes(m) {}  // end of TextualUserInterface
+  TextualUserInterface::TextualUserInterface(const size_type m, const bool p)
+      : max_processes(m), has_priorities(p) {}  // end of TextualUserInterface
 
   TextualUserInterface::~TextualUserInterface() {
     this->quit = true;
@@ -227,6 +242,15 @@ namespace tfel::check {
       init_pair(SUCCESS_PAIR, COLOR_GREEN, COLOR_BLACK);
       init_pair(FAILURE_PAIR, COLOR_RED, COLOR_BLACK);
       init_pair(SKIPPED_PAIR, COLOR_YELLOW, COLOR_BLACK);
+      // background of the selected test: dark grey on the terminals which
+      // support 256 colors, dark blue otherwise. The colors of the status
+      // are preserved on this background
+      const auto background = (COLORS >= 256) ? 238 : COLOR_BLUE;
+      init_pair(CURRENT_PAIR, COLOR_WHITE, background);
+      init_pair(PENDING_ON_CURRENT_PAIR, COLOR_WHITE, background);
+      init_pair(RUNNING_ON_CURRENT_PAIR, COLOR_CYAN, background);
+      init_pair(SUCCESS_ON_CURRENT_PAIR, COLOR_GREEN, background);
+      init_pair(FAILURE_ON_CURRENT_PAIR, COLOR_RED, background);
     }
     curs_set(0);
     cbreak();
@@ -245,12 +269,15 @@ namespace tfel::check {
 #endif
   }  // end of TextualUserInterface::start
 
-  void TextualUserInterface::addJob(const std::string& p, const size_type n) {
+  void TextualUserInterface::addJob(const std::string& p,
+                                    const size_type n,
+                                    const double d) {
     {
       std::lock_guard<std::mutex> guard(this->model_mutex);
       auto j = Job{};
       j.path = p;
       j.processes = n;
+      j.priority = d;
       this->jobs.push_back(std::move(j));
     }
     this->model_cv.notify_all();
@@ -285,8 +312,8 @@ namespace tfel::check {
   }  // end of TextualUserInterface::jobFinished
 
   void TextualUserInterface::addCommandResult(const size_type i,
-                             const std::string& title,
-                             const CommandStatus s) {
+                                              const std::string& title,
+                                              const CommandStatus s) {
     {
       std::lock_guard<std::mutex> guard(this->model_mutex);
       if (i < this->jobs.size()) {
@@ -316,12 +343,14 @@ namespace tfel::check {
     this->ui_done_cv.wait(guard, [this] { return this->ui_done; });
   }  // end of TextualUserInterface::wait
 
-  TextualUserInterface::size_type TextualUserInterface::getNumberOfJobs() const {
+  TextualUserInterface::size_type TextualUserInterface::getNumberOfJobs()
+      const {
     std::lock_guard<std::mutex> guard(this->model_mutex);
     return this->jobs.size();
   }  // end of TextualUserInterface::getNumberOfJobs
 
-  TextualUserInterface::size_type TextualUserInterface::getNumberOfFailedJobs() const {
+  TextualUserInterface::size_type TextualUserInterface::getNumberOfFailedJobs()
+      const {
     std::lock_guard<std::mutex> guard(this->model_mutex);
     return this->number_of_failed_jobs;
   }  // end of TextualUserInterface::getNumberOfFailedJobs
@@ -371,13 +400,13 @@ namespace tfel::check {
           }
           break;
         case KEY_PPAGE: {
-          const auto page = static_cast<std::size_t>(LINES - 2);
+          const auto page = static_cast<std::size_t>(LINES - 3);
           this->selection =
               (this->selection > page) ? this->selection - page : 0;
           break;
         }
         case KEY_NPAGE: {
-          const auto page = static_cast<std::size_t>(LINES - 2);
+          const auto page = static_cast<std::size_t>(LINES - 3);
           const auto last = this->jobs.empty() ? 0 : this->jobs.size() - 1;
           this->selection = std::min(this->selection + page, last);
           break;
@@ -424,17 +453,69 @@ namespace tfel::check {
         std::chrono::duration<double>(std::chrono::steady_clock::now() -
                                       this->start_time)
             .count();
+    // estimation of the remaining time, based on the a priori durations of
+    // the tests read from the priority file. The ratio between the measured
+    // durations and the a priori durations of the terminated tests is
+    // applied to the sum of the a priori durations of the remaining tests
+    std::optional<double> remaining_time;
+    if (this->has_priorities) {
+      auto measured = 0.0;
+      auto expected_terminated = 0.0;
+      auto expected_remaining = 0.0;
+      for (const auto& j : this->jobs) {
+        if ((j.status == JobStatus::SUCCESS) ||
+            (j.status == JobStatus::FAILURE)) {
+          measured += j.duration;
+          expected_terminated += j.priority;
+        } else {
+          expected_remaining += j.priority;
+        }
+      }
+      if (expected_terminated > 0) {
+        const auto alpha = measured / expected_terminated;
+        remaining_time = alpha * expected_remaining;
+      }
+    }
+    // progress bar based on the number of terminated tasks
+    const auto percentage =
+        (this->jobs.empty())
+            ? 0
+            : static_cast<int>((100 * terminated) / this->jobs.size());
+    auto counts = std::ostringstream{};
+    counts << terminated << '/' << this->jobs.size() << " terminated, "
+           << running << " running, " << this->number_of_failed_jobs
+           << " failed";
+    const auto prefix = std::string("tfel-check: [");
+    const auto pct = std::to_string(percentage);
+    // length of the first line without the progress bar
+    const auto without_bar = prefix.size() + std::string("] ").size() +
+                             pct.size() + std::string("% | ").size() +
+                             counts.str().size();
+    auto details = std::ostringstream{};
+    details << "processes: " << used_processes << '/' << this->max_processes
+            << " | elapsed " << formatDuration(elapsed);
+    if (remaining_time.has_value()) {
+      details << " | remaining " << formatDuration(*remaining_time);
+    }
     erase();
-    mvprintw(0, 0,
-             "tfel-check: %u/%u terminated, %u running, %u failed | "
-             "processes: %u/%u | elapsed %s",
-             static_cast<unsigned int>(terminated),
-             static_cast<unsigned int>(this->jobs.size()),
-             static_cast<unsigned int>(running),
-             static_cast<unsigned int>(this->number_of_failed_jobs),
-             static_cast<unsigned int>(used_processes),
-             static_cast<unsigned int>(this->max_processes),
-             formatDuration(elapsed).c_str());
+    if (static_cast<std::size_t>(COLS) >= (without_bar + 5)) {
+      // the progress bar is drawn if the terminal is wide enough
+      const auto bar_width = static_cast<std::size_t>(COLS) - without_bar;
+      const auto filled = (this->jobs.empty())
+                              ? 0
+                              : (bar_width * terminated) / this->jobs.size();
+      std::ostringstream header;
+      header << prefix;
+      for (std::size_t k = 0; k < bar_width; ++k) {
+        header << ((k < filled) ? '#' : '-');
+      }
+      header << "] " << pct << "% | " << counts.str();
+      mvprintw(0, 0, "%s", truncate(header.str(), COLS).c_str());
+    } else {
+      mvprintw(0, 0, "tfel-check: %s%% | %s", pct.c_str(),
+               counts.str().c_str());
+    }
+    mvprintw(1, 0, "%s", truncate(details.str(), COLS).c_str());
     if (this->execution_terminated) {
       mvprintw(LINES - 1, 0, "execution terminated - press 'q' to quit");
     } else {
@@ -442,7 +523,7 @@ namespace tfel::check {
                "[up/down] move - [enter/space] expand/collapse - [q] quit");
     }
     // number of available lines
-    const auto capacity = static_cast<std::size_t>(LINES) - 2;
+    const auto capacity = static_cast<std::size_t>(LINES) - 3;
     // make sure that the selected test is visible
     if (this->selection < this->offset) {
       this->offset = this->selection;
@@ -479,17 +560,37 @@ namespace tfel::check {
         with_status
             ? std::max<std::size_t>(1, static_cast<std::size_t>(COLS) - 26)
             : std::max<std::size_t>(1, static_cast<std::size_t>(COLS) - 9);
-    auto row = std::size_t{1};
+    auto row = std::size_t{2};
     auto i = this->offset;
     while ((i < this->jobs.size()) &&
            (row < static_cast<std::size_t>(LINES) - 1)) {
       const auto& j = this->jobs[i];
-      const auto attr = jobAttribute(j.status);
-      attron(attr);
-      mvprintw(row, 0, "%c %s", (i == this->selection) ? '>' : ' ',
-               truncate(j.path, path_width).c_str());
+      const auto selected = (i == this->selection);
+      // the background of the selected test is changed to make it stand
+      // out
+      if (selected) {
+        attron(COLOR_PAIR(CURRENT_PAIR));
+      }
+      const auto path = truncate(j.path, path_width);
+      mvprintw(row, 0, "%c %s", (selected) ? '>' : ' ', path.c_str());
+      if (selected) {
+        // the background of the selected test spans the whole line
+        const auto pos = 2 + path.size();
+        if (static_cast<std::size_t>(COLS) > pos) {
+          mvhline(row, pos, ' ', COLS - pos);
+        }
+      }
       if (with_status) {
+        // only the status of the test is colored
+        const auto attr = jobAttribute(j.status, selected);
+        attron(attr);
         mvprintw(row, COLS - 18, "%-8s", jobStatusToString(j.status));
+        attroff(attr);
+        if (selected) {
+          // the background of the selected test is restored after the
+          // status
+          attron(COLOR_PAIR(CURRENT_PAIR));
+        }
         const auto d =
             (j.status == JobStatus::RUNNING)
                 ? formatDuration(
@@ -501,7 +602,9 @@ namespace tfel::check {
                        : formatDuration(j.duration));
         mvprintw(row, COLS - 9, "%8s", d.c_str());
       }
-      attroff(attr);
+      if (selected) {
+        attroff(COLOR_PAIR(CURRENT_PAIR));
+      }
       ++row;
       if (j.expanded) {
         // the commands are displayed like the output of the `tree` command:
@@ -513,14 +616,15 @@ namespace tfel::check {
             break;
           }
           const auto last = ((k + 1) == j.commands.size());
-          const auto cattr = commandAttribute(c.status);
-          attron(cattr);
           mvprintw(row, 4, "%s %s", (last) ? "`--" : "|--",
                    truncate(c.title, cmd_width).c_str());
           if (with_status) {
+            // only the status of the command is colored
+            const auto cattr = commandAttribute(c.status);
+            attron(cattr);
             mvprintw(row, COLS - 18, "%-8s", commandStatusToString(c.status));
+            attroff(cattr);
           }
-          attroff(cattr);
           ++row;
         }
       }
