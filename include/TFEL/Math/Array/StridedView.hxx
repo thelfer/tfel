@@ -45,8 +45,21 @@ namespace tfel::math {
      * \return the pointer to the first component of the mapped object
      * and the stride between successive components
      */
-    [[nodiscard]] TFEL_HOST_DEVICE constexpr auto data() const noexcept {
-      return std::make_pair(this->ptr, this->stride);
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr std::
+        pair<ViewDataPointerType<MappedType>, std::size_t>
+        data() noexcept {
+      return {this->ptr, this->stride};
+    }
+    /*!
+     * \return the pointer to the first component of the mapped object
+     * and the stride between successive components
+     * \note as for the `View` class, the pointer returned by an immutable view
+     * gives a read-only access to the components
+     */
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr std::
+        pair<ViewConstDataPointerType<MappedType>, std::size_t>
+        data() const noexcept {
+      return {this->ptr, this->stride};
     }
 
    protected:

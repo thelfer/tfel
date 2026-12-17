@@ -21,6 +21,7 @@
 #include <cassert>
 #include <sstream>
 #include <iostream>
+#include <type_traits>
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
@@ -67,6 +68,7 @@ struct StensorStridedViewTest final : public tfel::tests::TestCase {
     this->test15();
     this->test16();
     this->test17();
+    this->test18();
     return this->result;
   }  // end of execute
  private:
@@ -448,6 +450,20 @@ struct StensorStridedViewTest final : public tfel::tests::TestCase {
     }
     ();
     TFEL_TESTS_STATIC_ASSERT(success);
+  }
+  // an immutable view gives a read-only access to the components
+  void test18() {
+    using namespace tfel::math;
+    double values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
+    auto s = map_strided<stensor<2u, double>>(&values[1], 2);
+    const auto& cs = s;
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(s.data().first), double*>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(cs.data().first), const double*>));
+    const auto [p, stride] = cs.data();
+    TFEL_TESTS_ASSERT(p == &values[1]);
+    TFEL_TESTS_ASSERT(stride == 2);
   }
 };
 
