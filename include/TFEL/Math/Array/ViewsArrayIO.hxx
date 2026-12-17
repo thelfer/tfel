@@ -21,13 +21,15 @@ namespace tfel::math {
 
   template <typename MappedType,
             typename MemoryIndexingPolicyType,
-            typename ViewIndexingPolicyType>
+            typename ViewIndexingPolicyType,
+            typename ViewsPolicyType>
   std::ostream& operator<<(std::ostream& os,
                            const ViewsArray<MappedType,
                                             MemoryIndexingPolicyType,
-                                            ViewIndexingPolicyType>& a) {
+                                            ViewIndexingPolicyType,
+                                            ViewsPolicyType>& a) {
     using ViewsArrayType = ViewsArray<MappedType, MemoryIndexingPolicyType,
-                                      ViewIndexingPolicyType>;
+                                      ViewIndexingPolicyType, ViewsPolicyType>;
     if constexpr (ViewsArrayType::arity == 1u) {
       os << "[";
       for (decltype(a.size()) i = 0; i != a.size(); ++i) {

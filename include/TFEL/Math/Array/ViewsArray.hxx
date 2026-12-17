@@ -15,6 +15,7 @@
 #define LIB_TFEL_MATH_VIEWSARRAY_HXX
 
 #include <array>
+#include <cstddef>
 #include <type_traits>
 #include "TFEL/Math/Array/View.hxx"
 #include "TFEL/Math/Array/FixedSizeIndexingPolicies.hxx"
@@ -27,17 +28,22 @@ namespace tfel::math::internals {
    * \tparam is_scalar: boolean stating if the mapped type is a scalar
    * \tparam MappedType: mapped type
    * \tparam ViewIndexingPolicyType: indexing policy used by the view
+   * \tparam ViewsPolicyType: policy defining the type of the views
    */
   template <bool is_scalar,
             typename MappedType,
-            typename ViewIndexingPolicyType>
+            typename ViewIndexingPolicyType,
+            typename ViewsPolicyType>
   struct ViewsArrayBase {
     static_assert(!tfel::math::isScalar<MappedType>());
     //! \brief type of views
-    using view_type = tfel::math::View<MappedType, ViewIndexingPolicyType>;
+    using view_type =
+        typename ViewsPolicyType::template view_type<MappedType,
+                                                     ViewIndexingPolicyType>;
     //! \brief type of read-only views
     using const_view_type =
-        tfel::math::View<const MappedType, ViewIndexingPolicyType>;
+        typename ViewsPolicyType::template view_type<const MappedType,
+                                                     ViewIndexingPolicyType>;
   };  // end of ViewsArrayBase
 
   /*!
@@ -45,9 +51,15 @@ namespace tfel::math::internals {
    * `ViewsArray`.
    * \tparam MappedType: mapped type
    * \tparam ViewIndexingPolicyType: indexing policy used by the view
+   * \tparam ViewsPolicyType: policy defining the type of the views
    */
-  template <typename MappedType, typename ViewIndexingPolicyType>
-  struct ViewsArrayBase<true, MappedType, ViewIndexingPolicyType> {
+  template <typename MappedType,
+            typename ViewIndexingPolicyType,
+            typename ViewsPolicyType>
+  struct ViewsArrayBase<true,
+                        MappedType,
+                        ViewIndexingPolicyType,
+                        ViewsPolicyType> {
     static_assert(tfel::math::isScalar<MappedType>());
     //! \brief type of views
     using view_type = tfel::math::scalar_view<MappedType>;
@@ -107,6 +119,41 @@ namespace tfel::math {
                          const ViewsArrayStorageType<MappedType>*,
                          ViewsArrayStorageType<MappedType>*>;
 
+  /*!
+   * \brief policy of the `ViewsArray` class describing objects whose components
+   * are stored contiguously
+   */
+  struct ContiguousViewsArrayPolicy {
+    //! \brief type of the views
+    template <typename MappedType, typename ViewIndexingPolicyType>
+    using view_type = View<MappedType, ViewIndexingPolicyType>;
+    //! \brief data describing the storage: pointer to the first component of
+    //! the first object
+    template <typename MappedType>
+    using storage_type = ViewsArrayDataPointerType<MappedType>;
+    /*!
+     * \return the pointer to the first component of an object
+     * \param[in] d: data describing the storage
+     * \param[in] o: offset of the object
+     */
+    template <typename StorageType>
+    TFEL_HOST_DEVICE static constexpr auto getPointer(
+        const StorageType& d, const std::size_t o) noexcept {
+      return d + o;
+    }
+    /*!
+     * \return the view of an object
+     * \tparam ViewType: type of the view
+     * \param[in] d: data describing the storage
+     * \param[in] o: offset of the object
+     */
+    template <typename ViewType, typename StorageType>
+    TFEL_HOST_DEVICE static constexpr ViewType makeView(
+        const StorageType& d, const std::size_t o) noexcept {
+      return ViewType{d + o};
+    }
+  };  // end of struct ContiguousViewsArrayPolicy
+
   //! \brief return the minimal size required to a store the given object
   template <typename MappedType>
   constexpr auto getViewsArrayMinimalStride() {
@@ -124,56 +171,69 @@ namespace tfel::math {
    * \tparam MemoryIndexingPolicyType: indexing policy used to access to the
    * underlying memory area.
    * \tparam ViewIndexingPolicyType: indexing policy used by the views
+   * \tparam ViewsPolicyType: policy defining the type of the views, the data
+   * describing the storage and how the views are built from those data
    */
   template <typename MappedType,
             typename MemoryIndexingPolicyType,
             typename ViewIndexingPolicyType = typename tfel::math::internals::
                 ViewsArrayDefaultViewIndexingPolicy<isScalar<MappedType>(),
-                                                    MappedType>::type>
+                                                    MappedType>::type,
+            typename ViewsPolicyType = ContiguousViewsArrayPolicy>
   struct ViewsArray
       : MemoryIndexingPolicyType,
         tfel::math::internals::ViewsArrayBase<isScalar<MappedType>(),
                                               MappedType,
-                                              ViewIndexingPolicyType> {
+                                              ViewIndexingPolicyType,
+                                              ViewsPolicyType> {
     //! \brief boolean stating if views to scalars are considered
     static constexpr bool is_scalar = isScalar<MappedType>();
     //! \brief type of the pointer to the underlying data
     using data_pointer_type = ViewsArrayDataPointerType<MappedType>;
-    //! brief default constructor
+    //! \brief type of the data describing the storage
+    using storage_type =
+        typename ViewsPolicyType::template storage_type<MappedType>;
+    /*!
+     * \brief constructor
+     * \param[in] d: data describing the storage
+     */
     explicit TFEL_HOST_DEVICE constexpr ViewsArray(
-        const data_pointer_type p) noexcept
-        : data_pointer(p) {
+        const storage_type& d) noexcept
+        : storage(d) {
       static_assert(MemoryIndexingPolicyType::hasFixedSizes, "invalid call");
     }
     /*!
      * \brief constructor from an indexing policy
-     * \param[in] p: indexing policy
+     * \param[in] d: data describing the storage
+     * \param[in] mp: indexing policy
      */
     explicit TFEL_HOST_DEVICE constexpr ViewsArray(
-        const data_pointer_type p, const MemoryIndexingPolicyType& mp) noexcept
-        : MemoryIndexingPolicyType(mp), data_pointer(p) {
+        const storage_type& d, const MemoryIndexingPolicyType& mp) noexcept
+        : MemoryIndexingPolicyType(mp), storage(d) {
       static_assert(!MemoryIndexingPolicyType::hasFixedSizes, "invalid call");
     }
     /*!
      * \brief constructor from an indexing policy
+     * \param[in] d: data describing the storage
      * \param[in] s: size used to initialize the memory' index policy
      */
     explicit TFEL_HOST_DEVICE constexpr ViewsArray(
-        const data_pointer_type p,
+        const storage_type& d,
         const typename MemoryIndexingPolicyType::size_type s) noexcept
-        : MemoryIndexingPolicyType(s), data_pointer(p) {
+        : MemoryIndexingPolicyType(s), storage(d) {
       static_assert(!MemoryIndexingPolicyType::hasFixedSizes, "invalid call");
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
     }
     /*!
      * \brief constructor from an indexing policy
+     * \param[in] d: data describing the storage
      * \param[in] msizes: sizes used to initialize the memory' index policy
      */
     explicit TFEL_HOST_DEVICE constexpr ViewsArray(
-        const data_pointer_type p,
+        const storage_type& d,
         const std::array<typename MemoryIndexingPolicyType::size_type,
                          MemoryIndexingPolicyType::arity>& msizes) noexcept
-        : MemoryIndexingPolicyType(msizes), data_pointer(p) {
+        : MemoryIndexingPolicyType(msizes), storage(d) {
       static_assert(!MemoryIndexingPolicyType::hasFixedSizes, "invalid call");
     }
     //! \brief copy constructor
@@ -184,144 +244,127 @@ namespace tfel::math {
     using ViewsArrayBase =
         tfel::math::internals::ViewsArrayBase<isScalar<MappedType>(),
                                               MappedType,
-                                              ViewIndexingPolicyType>;
+                                              ViewIndexingPolicyType,
+                                              ViewsPolicyType>;
     //! \brief access operator
     TFEL_HOST_DEVICE constexpr typename ViewsArray::view_type operator[](
         const typename MemoryIndexingPolicyType::size_type i) noexcept {
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
       static_assert(ViewIndexingPolicyType::hasFixedSizes, "invalid call");
-      auto* const d = this->data_pointer + this->getIndex(i);
-      if constexpr (is_scalar) {
-        return typename ViewsArray::view_type(*d);
-      } else {
-        return typename ViewsArray::view_type{d};
-      }
+      return this->template makeView<typename ViewsArray::view_type>(
+          this->getIndex(i));
     }
     //! \brief access operator
     TFEL_HOST_DEVICE constexpr typename ViewsArray::const_view_type operator[](
         const typename MemoryIndexingPolicyType::size_type i) const noexcept {
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
       static_assert(ViewIndexingPolicyType::hasFixedSizes, "invalid call");
-      auto* const d = this->data_pointer + this->getIndex(i);
-      if constexpr (is_scalar) {
-        return typename ViewsArray::const_view_type(*d);
-      } else {
-        return typename ViewsArray::const_view_type{d};
-      }
+      return this->template makeView<typename ViewsArray::const_view_type>(
+          this->getIndex(i));
     }
     //! \brief access operator
     template <typename... Indices>
     TFEL_HOST_DEVICE constexpr typename ViewsArray::view_type operator()(
-        const Indices... i) noexcept {
-      static_assert(ViewIndexingPolicyType::hasFixedSizes, "invalid call");
-      auto* const d = this->data_pointer + this->getIndex(i...);
-      if constexpr (is_scalar) {
-        return typename ViewsArray::view_type(*d);
-      } else {
-        return typename ViewsArray::view_type{d};
-      }
+        const Indices... i) noexcept
+        requires(ViewIndexingPolicyType::hasFixedSizes) {
+      return this->template makeView<typename ViewsArray::view_type>(
+          this->getIndex(i...));
     }
     //! \brief access operator
     template <typename... Indices>
     TFEL_HOST_DEVICE constexpr typename ViewsArray::const_view_type operator()(
-        const Indices... i) const noexcept {
-      static_assert(ViewIndexingPolicyType::hasFixedSizes, "invalid call");
-      const auto* const d = this->data_pointer + this->getIndex(i...);
-      if constexpr (is_scalar) {
-        return typename ViewsArray::const_view_type(*d);
-      } else {
-        return typename ViewsArray::const_view_type{d};
-      }
+        const Indices... i) const noexcept
+        requires(ViewIndexingPolicyType::hasFixedSizes) {
+      return this->template makeView<typename ViewsArray::const_view_type>(
+          this->getIndex(i...));
     }
     //! \brief access operator
     constexpr auto operator()(
         const typename MemoryIndexingPolicyType::size_type i,
-        const typename ViewIndexingPolicyType::size_type s) noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+        const typename ViewIndexingPolicyType::size_type s) noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
       static_assert(ViewIndexingPolicyType::arity == 1u, "invalid call");
       const auto p = ViewIndexingPolicyType{s};
-      return typename ViewsArray::view_type{
-          this->data_pointer + this->getIndex(i), p};
+      return
+          typename ViewsArray::view_type{this->storage + this->getIndex(i), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const typename MemoryIndexingPolicyType::size_type i,
-        const typename ViewIndexingPolicyType::size_type s) const noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+        const typename ViewIndexingPolicyType::size_type s) const noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
       static_assert(ViewIndexingPolicyType::arity == 1u, "invalid call");
       const auto p = ViewIndexingPolicyType{s};
       return typename ViewsArray::const_view_type{
-          this->data_pointer + this->getIndex(i), p};
+          this->storage + this->getIndex(i), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const typename MemoryIndexingPolicyType::size_type i,
         const std::array<typename ViewIndexingPolicyType::size_type,
-                         ViewIndexingPolicyType::arity>& vsizes) noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+                         ViewIndexingPolicyType::arity>& vsizes) noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
       using view_type = typename ViewsArrayBase::view_type;
       const auto p = ViewIndexingPolicyType{vsizes};
-      return view_type{this->data_pointer + this->getIndex(i), p};
+      return view_type{this->storage + this->getIndex(i), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const typename MemoryIndexingPolicyType::size_type i,
         const std::array<typename ViewIndexingPolicyType::size_type,
-                         ViewIndexingPolicyType::arity>& vsizes)
-        const noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+                         ViewIndexingPolicyType::arity>& vsizes) const noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       static_assert(MemoryIndexingPolicyType::arity == 1u, "invalid call");
       using const_view_type = typename ViewsArrayBase::const_view_type;
       const auto p = ViewIndexingPolicyType{vsizes};
-      return const_view_type{this->data_pointer + this->getIndex(i), p};
+      return const_view_type{this->storage + this->getIndex(i), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const std::array<typename MemoryIndexingPolicyType::size_type,
                          MemoryIndexingPolicyType::arity>& indices,
-        const typename ViewIndexingPolicyType::size_type s) noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+        const typename ViewIndexingPolicyType::size_type s) noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       static_assert(ViewIndexingPolicyType::arity == 1u, "invalid call");
       using view_type = typename ViewsArrayBase::view_type;
       const auto p = ViewIndexingPolicyType{s};
-      return view_type{this->data_pointer + this->getIndex(indices), p};
+      return view_type{this->storage + this->getIndex(indices), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const std::array<typename MemoryIndexingPolicyType::size_type,
                          MemoryIndexingPolicyType::arity>& indices,
-        const typename ViewIndexingPolicyType::size_type s) const noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+        const typename ViewIndexingPolicyType::size_type s) const noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       static_assert(ViewIndexingPolicyType::arity == 1u, "invalid call");
       using const_view_type = typename ViewsArrayBase::const_view_type;
       const auto p = ViewIndexingPolicyType{s};
-      return const_view_type{this->data_pointer + this->getIndex(indices), p};
+      return const_view_type{this->storage + this->getIndex(indices), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const std::array<typename MemoryIndexingPolicyType::size_type,
                          MemoryIndexingPolicyType::arity>& indices,
         const std::array<typename ViewIndexingPolicyType::size_type,
-                         ViewIndexingPolicyType::arity>& vsizes) noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+                         ViewIndexingPolicyType::arity>& vsizes) noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       using view_type = typename ViewsArrayBase::view_type;
       const auto p = ViewIndexingPolicyType{vsizes};
-      return view_type{this->data_pointer + this->getIndex(indices), p};
+      return view_type{this->storage + this->getIndex(indices), p};
     }
     //! \brief access operator
     constexpr auto operator()(
         const std::array<typename MemoryIndexingPolicyType::size_type,
                          MemoryIndexingPolicyType::arity>& indices,
         const std::array<typename ViewIndexingPolicyType::size_type,
-                         ViewIndexingPolicyType::arity>& vsizes)
-        const noexcept {
-      static_assert(!ViewIndexingPolicyType::hasFixedSizes, "invalid call");
+                         ViewIndexingPolicyType::arity>& vsizes) const noexcept
+        requires(!ViewIndexingPolicyType::hasFixedSizes) {
       using const_view_type = typename ViewsArrayBase::const_view_type;
       const auto p = ViewIndexingPolicyType{vsizes};
-      return const_view_type{this->data_pointer + this->getIndex(indices), p};
+      return const_view_type{this->storage + this->getIndex(indices), p};
     }
     // \brief multiplication by a scalar
     template <typename ValueType2>
@@ -356,6 +399,20 @@ namespace tfel::math {
 
    private:
     /*!
+     * \brief build a view
+     * \tparam ViewType: type of the view
+     * \param[in] o: offset of the object
+     */
+    template <typename ViewType>
+    TFEL_HOST_DEVICE constexpr ViewType makeView(
+        const std::size_t o) const noexcept {
+      if constexpr (is_scalar) {
+        return ViewType(*(ViewsPolicyType::getPointer(this->storage, o)));
+      } else {
+        return ViewsPolicyType::template makeView<ViewType>(this->storage, o);
+      }
+    }  // end of makeView
+    /*!
      * \brief apply an operation to each view
      * \param[in] op: operation
      */
@@ -377,8 +434,8 @@ namespace tfel::math {
                                    false>::exe(f, g);
       }
     }  // end of applyToEachView
-    //! \brief memory area from which views are taken
-    const data_pointer_type data_pointer;
+    //! \brief data describing the memory area from which views are taken
+    const storage_type storage;
   };  // end of struct ViewsArray
 
   template <typename MappedType,
@@ -415,10 +472,11 @@ namespace tfel::math {
                            typename ArrayType::indexing_policy().size(0)>>;
 
   template <FixedSizeArrayTypeDefininigArrayViewConcept ArrayType>
-  constexpr auto map_array(const ViewsArrayDataPointerType<
-                           std::conditional_t<std::is_const_v<ArrayType>,
-                                              const numeric_type<ArrayType>,
-                                              numeric_type<ArrayType>>> p) {
+  TFEL_HOST_DEVICE constexpr auto map_array(
+      const ViewsArrayDataPointerType<
+          std::conditional_t<std::is_const_v<ArrayType>,
+                             const numeric_type<ArrayType>,
+                             numeric_type<ArrayType>>> p) {
     return StandardFixedSizeViewsArray<ArrayType>{p};
   }  // end of map_array
 

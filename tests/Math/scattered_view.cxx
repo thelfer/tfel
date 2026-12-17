@@ -15,15 +15,19 @@
 #undef NDEBUG
 #endif /* NDEBUG */
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cassert>
 #include <sstream>
 #include <iostream>
+#include <type_traits>
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
 #include "TFEL/Math/Array/ScatteredView.hxx"
+#include "TFEL/Math/Array/ScatteredViewsArray.hxx"
+#include "TFEL/Math/qt.hxx"
 #include "TFEL/Math/stensor.hxx"
 #include "TFEL/Math/Stensor/StensorConceptIO.hxx"
 #include "TFEL/Math/tvector.hxx"
@@ -47,6 +51,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     this->test8();
     this->test9();
     this->test10();
+    this->test11();
     return this->result;
   }  // end of execute
  private:
@@ -236,6 +241,45 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     auto s1 = map<tmatrix<2u, 2u, int>>(ptrs);
     os << s1;
     TFEL_TESTS_CHECK_EQUAL(os.str(), "[[0,1][2,3]]");
+  }
+  // arrays of scattered views
+  void test11() {
+    using namespace tfel::math;
+    using stress = qt<unit::Stress, double>;
+    // one memory area per component, each holding the values of 3 objects
+    double c0[3] = {1, 2, 3};
+    double c1[3] = {10, 20, 30};
+    double c2[3] = {100, 200, 300};
+    double c3[3] = {1000, 2000, 3000};
+    const std::array<double*, 4> ptrs{c0, c1, c2, c3};
+    const std::array<const double*, 4> cptrs{c0, c1, c2, c3};
+    auto a = map_array_scattered<tvector<3u, stensor<2u, double>>>(ptrs);
+    const auto ca =
+        map_array_scattered<const tvector<3u, stensor<2u, double>>>(cptrs);
+    const auto ca2 =
+        map_array_scattered<const tvector<3u, stensor<2u, double>>>(ptrs);
+    TFEL_TESTS_STATIC_ASSERT((std::is_same_v<decltype(ca), decltype(ca2)>));
+    for (unsigned short i = 0; i != 3; ++i) {
+      for (unsigned short c = 0; c != 4; ++c) {
+        TFEL_TESTS_ASSERT(&(a[i][c]) == ptrs[c] + i);
+        TFEL_TESTS_ASSERT(&(ca(i)[c]) == ptrs[c] + i);
+        TFEL_TESTS_ASSERT(&(ca2[i][c]) == ptrs[c] + i);
+      }
+    }
+    a[0] = 2 * ca[1];
+    TFEL_TESTS_ASSERT(std::abs(c0[0] - 4) < eps);
+    TFEL_TESTS_ASSERT(std::abs(c3[0] - 4000) < eps);
+    a /= 2;
+    TFEL_TESTS_ASSERT(std::abs(c0[0] - 2) < eps);
+    TFEL_TESTS_ASSERT(std::abs(c2[2] - 150) < eps);
+    // quantities are mapped on values of their base type
+    auto q = map_array_scattered<tvector<3u, stensor<2u, stress>>>(ptrs);
+    q[2][3] = stress(5);
+    TFEL_TESTS_ASSERT(std::abs(c3[2] - 5) < eps);
+    // scalars have a single component
+    auto s = map_array_scattered<tvector<3u, double>>(std::array{&c1[0]});
+    s[1] = 7;
+    TFEL_TESTS_ASSERT(std::abs(c1[1] - 7) < eps);
   }
 };
 

@@ -100,8 +100,8 @@ struct DivisionByScalarTest final : public tfel::tests::TestCase {
     }
     // array of strided views
     auto values3 = std::array<double, 3>{2, 4, 6};
-    auto a2 =
-        StridedViewsFixedSizeVector<double, unsigned int, 3>(values3.data());
+    auto a2 = StridedViewsFixedSizeVector<double, unsigned int, 3>(
+        {values3.data(), 3});
     a2 /= 2;
     for (unsigned short i = 0; i != 3; ++i) {
       TFEL_TESTS_ASSERT(std::abs(values3[i] - (i + 1)) < eps);
@@ -117,7 +117,7 @@ struct DivisionByScalarTest final : public tfel::tests::TestCase {
     // array of strided views of symmetric tensors
     auto values5 = std::array<double, 8>{2, 4, 6, 8, 10, 12, 14, 16};
     auto a4 = StridedViewsFixedSizeVector<stensor<2u, double>, unsigned int, 2>(
-        values5.data());
+        {values5.data(), 2});
     a4 /= 2;
     for (unsigned short i = 0; i != 8; ++i) {
       TFEL_TESTS_ASSERT(std::abs(values5[i] - (i + 1)) < eps);
@@ -162,7 +162,8 @@ struct DivisionByScalarTest final : public tfel::tests::TestCase {
     auto i4 = ViewsFixedSizeVector<int, unsigned short, 3>(values7.data());
     i4 /= 3;
     auto values8 = std::array<int, 3>{9, -6, 12};
-    auto i5 = StridedViewsFixedSizeVector<int, unsigned int, 3>(values8.data());
+    auto i5 =
+        StridedViewsFixedSizeVector<int, unsigned int, 3>({values8.data(), 3});
     i5 /= 3;
     const auto expected = std::array<int, 3>{3, -2, 4};
     for (unsigned short i = 0; i != 3; ++i) {
