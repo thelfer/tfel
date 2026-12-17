@@ -29,7 +29,7 @@ interface named `OpenRadioss` is available.
 The intended audience of this page is a user who wants to run an
 MFront behaviour inside OpenRadioss: it covers what the interface
 generates, the complete build procedure, the deck conventions
-(`/MAT/USER1i` and `/PROP` cards), the OpenRadioss-specific keywords,
+(`/MAT/USER<NN>` and `/PROP` cards), the OpenRadioss-specific keywords,
 how failure/erosion and temperature are wired, how equations of state
 (`/EOS/...` cards) relate to user materials, how to debug a failing
 run, and the limitations established by extensive single-element
@@ -158,7 +158,7 @@ engine_linux64_gf -nt 4 -i mymodel_0001.rad
 The engine's `/RUN` root name must match the starter root name (the
 restart file `<root>_0000_0001.rst` must be visible to the engine).
 
-# Material properties: the /MAT/USER1i card
+# Material properties: the /MAT/USER<NN> card
 
 The card carries the reference density on its own line, then the
 material property values:
@@ -447,7 +447,7 @@ cannot be enabled from this interface alone.
 By default the interface generates the `USER1` material law (files
 `lecmuser01.f`/`luser01.f`). To define **several** MFront behaviours in
 one dynamic user library — and select them independently through
-several `/MAT/USER1i` cards in the same model — give each behaviour a
+several `/MAT/USER<NN>` cards in the same model — give each behaviour a
 distinct material number:
 
 ~~~~{.cpp}
@@ -468,8 +468,8 @@ build_userlib.bash starter="lecmuser07.f lecmuser12.f" \
   engine="luser07.f luser12.f" library=mfront.a ...
 ~~~~
 
-Each `/MAT/USER1i` card in the deck dispatches to the routine with the
-matching number `i`. Numbers must be unique within a library: if two
+Each `/MAT/USER<NN>` card in the deck dispatches to the routine with the
+matching number `NN`. Numbers must be unique within a library: if two
 behaviours declare the same number and are generated in the same
 directory, `mfront` fails at generation time with an explicit error
 (the second generation would otherwise silently overwrite the first
@@ -589,7 +589,7 @@ scratch space the law can allocate). Therefore:
   slots of the `objective` policy). The starter's `LECMUSER` routine
   declares `NUVAR`;
 - **model-level data** is passed through `UPARAM` (`NUPARAM` values
-  read by `LECMUSER` from the `/MAT/USER1i` card) plus the standard
+  read by `LECMUSER` from the `/MAT/USER<NN>` card) plus the standard
   table/function mechanisms (`/FUNCT` etc. via the starter).
 
 Anything a law needs beyond these channels must be declared and stored
@@ -702,6 +702,12 @@ The behaviour's temperature external state variable is fed with
   gradient linearly and rejects sub-steps with `det(F) <= 0`.
 - A NaN stress returned by the behaviour is detected and aborts the
   run with the element id and cycle number.
+- One-time diagnostics (zero/unset temperature, empty deformation
+  gradient, orthotropic bulk-modulus warnings) are gated by shared
+  `SAVE` flags. No OpenMP directive is generated: Radioss owns task
+  scheduling. Under concurrent user-law calls, such a message may be
+  printed more than once (or missed); the flags never affect the
+  material state.
 - An empty deformation gradient (finite strain behaviour under an
   element formulation that does not export `F`) aborts with an explicit
   "set `Ismstr=10` in the `/PROP` card" message — see the element

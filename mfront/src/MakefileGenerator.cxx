@@ -352,7 +352,10 @@ namespace mfront {
     const auto cxx = cxx_compiler.value_or("$(CXX)");
     const auto cuda = cuda_compiler.value_or("$(CUDA_COMPILER)");
     const auto hip = hip_compiler.value_or("$(HIP_COMPILER)");
-    const auto fc = (env_fc == nullptr) ? "$(FC)" : env_fc;
+    // Always reference the Make variable in the compilation rules: the
+    // environment value, if any, is assigned to FC above, so that an FC
+    // given on the make command line still wins.
+    const auto fc = std::string{"$(FC)"};
     const auto tfel_config = tfel::getTFELConfigExecutableName();
     auto mfile = d + tfel::system::dirStringSeparator() + f;
     std::ofstream m(mfile);

@@ -659,7 +659,7 @@ namespace mfront {
     // @OpenRadiossMaterialNumber keyword. The generated files and
     // entry symbols are numbered accordingly, so that several MFront
     // behaviours can be linked into a single dynamic user library and
-    // selected independently through the /MAT/USER1i cards.
+    // selected independently through the /MAT/USER<NN> cards.
     const auto mnum = getMaterialNumberString(bd);
     const auto lecmuser_f = lecmuserFileName(mnum);
     const auto luser_f = luserFileName(mnum);
@@ -1076,9 +1076,17 @@ namespace mfront {
       stifint_emitted = true;
     } else if (strict_stiffness) {
       out << "      WRITE(IOUT,*)' ** WARNING : strict stiffness policy'\n"
-          << "      WRITE(IOUT,*)'    requested but the orthotropic constants'\n"
-          << "      WRITE(IOUT,*)'    are incomplete; using the native'\n"
-          << "      WRITE(IOUT,*)'    MAX(E1,E2,E3) estimate for STIFINT.'\n";
+          << "      WRITE(IOUT,*)'    requested but the orthotropic constants'\n";
+      if (!ortho_stiffness_expr.empty()) {
+        out << "      WRITE(IOUT,*)'    are incomplete; using the available'\n"
+            << "      WRITE(IOUT,*)'    Young moduli for STIFINT.'\n";
+      } else if (stiffness_expr.empty()) {
+        out << "      WRITE(IOUT,*)'    are incomplete and no elastic property'\n"
+            << "      WRITE(IOUT,*)'    is available for STIFINT.'\n";
+      } else {
+        out << "      WRITE(IOUT,*)'    are incomplete; using the available'\n"
+            << "      WRITE(IOUT,*)'    isotropic elastic properties for STIFINT.'\n";
+      }
     }
     if (stifint_emitted) {
       // STIFINT was written by the strict-policy block above.
@@ -1181,7 +1189,9 @@ namespace mfront {
     out << "\n";
     out << "C     The flags above only gate one-time diagnostics; they are not\n"
         << "C     part of the material state. No OpenMP directive is emitted:\n"
-        << "C     Radioss owns task scheduling.\n";
+        << "C     Radioss owns task scheduling. Under concurrent user-law\n"
+        << "C     calls, a one-time message may be printed more than once\n"
+        << "C     (or missed); this never affects the material state.\n";
     out << "      DATA TEMPCHK /.TRUE./";
     if (is_finite_strain) {
       out << ", FPSCHK /.TRUE./";
