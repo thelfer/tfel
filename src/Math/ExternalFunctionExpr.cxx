@@ -25,10 +25,26 @@
 
 namespace tfel::math::parser {
 
+  namespace {
+
+    //! \brief lock the manager of an external function expression and
+    //! raise an error if it has been destroyed
+    inline std::shared_ptr<ExternalFunctionManager> lockManager(
+        const std::weak_ptr<ExternalFunctionManager>& manager,
+        const std::string& method) {
+      auto mgr = manager.lock();
+      raise_if(mgr == nullptr,
+               "ExternalFunctionExpr::" + method +
+                   ": the external function manager has been destroyed");
+      return mgr;
+    }
+
+  }  // namespace
+
   ExternalFunctionExpr::ExternalFunctionExpr(
       const std::string& fname,
       std::vector<std::shared_ptr<Expr>>& fargs,
-      std::shared_ptr<tfel::math::parser::ExternalFunctionManager>& m)
+      const std::weak_ptr<tfel::math::parser::ExternalFunctionManager>& m)
       : name(fname), args(fargs), manager(m) {}  // end of ExternalFunctionExpr
 
   bool ExternalFunctionExpr::isConstant() const {
@@ -52,8 +68,9 @@ namespace tfel::math::parser {
 
   double ExternalFunctionExpr::getValue() const {
     using namespace tfel::math::parser;
-    auto p2 = this->manager->find(this->name);
-    raise_if(p2 == this->manager->end(),
+    const auto mgr = lockManager(this->manager, "getValue");
+    auto p2 = mgr->find(this->name);
+    raise_if(p2 == mgr->end(),
              "ExternalFunctionExpr::getValue: "
              "unknown function '" +
                  this->name + "'");
@@ -93,8 +110,9 @@ namespace tfel::math::parser {
              "ExternalFunctionExpr::checkCyclicDependency: "
              "cyclic dependency found on function '" +
                  this->name + "'");
-    const auto p2 = this->manager->find(this->name);
-    raise_if(p2 == this->manager->end(),
+    const auto mgr = lockManager(this->manager, "checkCyclicDependency");
+    const auto p2 = mgr->find(this->name);
+    raise_if(p2 == mgr->end(),
              "ExternalFunctionExpr::checkCyclicDependency: "
              "unknown function '" +
                  this->name + "'");
@@ -119,8 +137,9 @@ namespace tfel::math::parser {
     if (args.empty()) {
       return Number::zero();
     }
-    const auto p2 = this->manager->find(this->name);
-    raise_if(p2 == this->manager->end(),
+    const auto mgr = lockManager(this->manager, "differentiate");
+    const auto p2 = mgr->find(this->name);
+    raise_if(p2 == mgr->end(),
              "ExternalFunctionExpr::differentiate: "
              "unknown function '" +
                  this->name + "'");
@@ -192,8 +211,10 @@ namespace tfel::math::parser {
         return std::shared_ptr<Expr>(new Variable(v, p3->second));
       }
     }
-    const auto pf = this->manager->find(this->name);
-    raise_if(pf == this->manager->end(),
+    const auto mgr = lockManager(
+        this->manager, "createFunctionByChangingParametersIntoVariables");
+    const auto pf = mgr->find(this->name);
+    raise_if(pf == mgr->end(),
              "ExternalFunctionExpr::"
              "createFunctionByChangingParametersIntoVariables: "
              "no function '" +
@@ -240,8 +261,9 @@ namespace tfel::math::parser {
     if (this->args.empty()) {
       p.insert(this->name);
     } else {
-      auto pf = this->manager->find(this->name);
-      raise_if(pf == this->manager->end(),
+      const auto mgr = lockManager(this->manager, "getParametersNames");
+      auto pf = mgr->find(this->name);
+      raise_if(pf == mgr->end(),
                "ExternalFunctionExpr::getParametersNames: "
                "no function '" +
                    this->name + "' declared");
@@ -260,8 +282,9 @@ namespace tfel::math::parser {
     for (; p != this->args.end(); ++p, ++p2) {
       *p2 = (*p)->resolveDependencies(v);
     }
-    auto p3 = this->manager->find(this->name);
-    raise_if(p3 == this->manager->end(),
+    const auto mgr = lockManager(this->manager, "resolveDependencies");
+    auto p3 = mgr->find(this->name);
+    raise_if(p3 == mgr->end(),
              "ExternalFunctionExpr::getValue: "
              "unknown function '" +
                  this->name + "'");

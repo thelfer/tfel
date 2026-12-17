@@ -354,8 +354,9 @@ namespace tfel::math {
     throw_if((var.size() > 1) && (diffNumber != -1),
              "only one variable name allowed when degree of differentiation "
              "specified");
-    auto pev = [this, b, &f] {
-      if (this->manager == nullptr) {
+    const auto mgr = this->manager.lock();
+    auto pev = [this, mgr, b, &f] {
+      if (mgr == nullptr) {
         if (b) {
           // variable names are fixed
           return std::make_shared<Evaluator>(this->getVariablesNames(), f);
@@ -365,10 +366,9 @@ namespace tfel::math {
       }
       if (b) {
         // variable names are fixed
-        return std::make_shared<Evaluator>(this->getVariablesNames(), f,
-                                           this->manager);
+        return std::make_shared<Evaluator>(this->getVariablesNames(), f, mgr);
       }
-      return std::make_shared<Evaluator>(f, this->manager);
+      return std::make_shared<Evaluator>(f, mgr);
     }();
     // names of the variables of the differentiated function, ordered by
     // position
@@ -1131,7 +1131,7 @@ namespace tfel::math {
           g->add(std::make_shared<TNumber>(converter.str(), pc->second));
         } else {
           if ((p != pe) && (*p == "(")) {
-            if (this->manager != nullptr) {
+            if (this->manager.lock() != nullptr) {
               this->addExternalFunctionToGroup(g.get(), p, pe, vn.second, b);
               ++p;
             } else {
@@ -1144,12 +1144,12 @@ namespace tfel::math {
               // variable name is fixed
               if (this->positions.find(vn.second) == this->positions.end()) {
                 if (vn.first != 1) {
-                  raise_if(this->manager == nullptr,
+                  raise_if(this->manager.lock() == nullptr,
                            "Evaluator::treatGroup2: "
                            "unknown function '" +
                                vn.second + "'");
                 } else {
-                  raise_if(this->manager == nullptr,
+                  raise_if(this->manager.lock() == nullptr,
                            "Evaluator::treatGroup2: "
                            "unknown variable '" +
                                vn.second + "'");
@@ -1167,7 +1167,7 @@ namespace tfel::math {
               if (vn.first == 1u) {
                 g->add(std::make_shared<TVariable>(vn.second, *this));
               } else {
-                raise_if(this->manager == nullptr,
+                raise_if(this->manager.lock() == nullptr,
                          "Evaluator::treatGroup2: "
                          "unknown function '" +
                              vn.second + "'");
@@ -1498,7 +1498,7 @@ namespace tfel::math {
 
   std::shared_ptr<tfel::math::parser::ExternalFunctionManager>
   Evaluator::getExternalFunctionManager() {
-    return this->manager;
+    return this->manager.lock();
   }  // end of getExternalFunctionManager
 
   std::vector<double>::size_type Evaluator::getVariablePosition(

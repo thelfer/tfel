@@ -308,7 +308,7 @@ namespace tfel::math {
   Evaluator::TExternalFunctionExpr::TExternalFunctionExpr(
       const std::string& fname,
       std::vector<std::shared_ptr<Evaluator::TExpr>>& fargs,
-      std::shared_ptr<tfel::math::parser::ExternalFunctionManager>& m)
+      const std::weak_ptr<tfel::math::parser::ExternalFunctionManager>& m)
       : name(fname), args(fargs), manager(m) {}  // end of TExternalFunctionExpr
 
   bool Evaluator::TExternalFunctionExpr::isOperator() const { return false; }

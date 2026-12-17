@@ -361,8 +361,12 @@ namespace tfel::math {
      * formula to be evaluated
      */
     ExprPtr expr;
-    //! \brief a pointer to externally defined functions
-    std::shared_ptr<tfel::math::parser::ExternalFunctionManager> manager;
+    //! \brief a weak reference to externally defined functions
+    //! \note the manager owns the functions, so an evaluator shall not
+    //! own the manager: otherwise registering an evaluator in the
+    //! manager it belongs to creates a reference cycle which prevents
+    //! both objects from being destroyed (see GH-1541)
+    std::weak_ptr<tfel::math::parser::ExternalFunctionManager> manager;
   };  // end of struct Evaluator
 
 }  // end of namespace tfel::math
