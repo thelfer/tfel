@@ -14,11 +14,13 @@
 #include <fstream>
 #include <iterator>
 #include <algorithm>
+#include <set>
 #include "TFEL/Raise.hxx"
 #include "TFEL/System/System.hxx"
 #include "MFront/DSLUtilities.hxx"
 #include "MFront/MFrontLogStream.hxx"
 #include "MFront/FileDescription.hxx"
+#include "MFront/SupportedTypes.hxx"
 #include "MFront/TargetsDescription.hxx"
 #include "MFront/MFrontModelInterface.hxx"
 
@@ -158,6 +160,45 @@ namespace mfront {
            << "{\n"
            << "//! a simple alias\n"
            << "typedef tfel::material::OutOfBoundsPolicy OutOfBoundsPolicy;\n";
+    // models do not use quantities: the scalar types supported by mfront are
+    // aliases of the numeric type. Only the types effectively used by the
+    // model are declared.
+    {
+      const auto used_types = [&md] {
+        auto s = std::set<std::string>{};
+        const auto add = [&s](const VariableDescription& v) {
+          s.insert(v.type);
+        };
+        for (const auto& f : md.functions) {
+          for (const auto& mv : f.modifiedVariables) {
+            add(md.outputs.getVariable(mv));
+          }
+          for (const auto& uv : f.usedVariables) {
+            const auto dv = md.decomposeVariableName(uv);
+            if (md.outputs.contains(dv.first)) {
+              add(md.outputs.getVariable(dv.first));
+            } else {
+              add(md.inputs.getVariable(dv.first));
+            }
+          }
+          if (f.useTimeIncrement) {
+            s.insert("time");
+          }
+        }
+        return s;
+      }();
+      const auto& flags = SupportedTypes::getTypeFlags();
+      for (const auto& t : used_types) {
+        if (t == "real") {
+          // 'real' is the template parameter of the model class
+          continue;
+        }
+        const auto p = flags.find(t);
+        if ((p != flags.end()) && (p->second == SupportedTypes::SCALAR)) {
+          header << "using " << t << " = real;\n";
+        }
+      }
+    }
     if (md.constantMaterialProperties.empty()) {
       header << "//! default constructor\n"
              << md.className << "() = default;\n";
@@ -218,18 +259,32 @@ namespace mfront {
       }
       header << " */\n";
       if (f.modifiedVariables.size() == 1) {
-        header << "real ";
+        const auto& output =
+            md.outputs.getVariable(*(f.modifiedVariables.begin()));
+        header << output.type << " ";
       } else {
         header << "void ";
       }
       header << f.name << "(";
       if (f.modifiedVariables.size() > 1) {
         for (const auto& mv : f.modifiedVariables) {
-          header << "real& " << mv << ",";
+          const auto& output = md.outputs.getVariable(mv);
+          header << output.type << "& " << mv << ",";
         }
       }
       for (auto pa = std::begin(args); pa != std::end(args);) {
-        header << "const real " << *pa;
+        if (*pa == "dt") {
+          header << "const time " << *pa;
+        } else {
+          const auto dv = md.decomposeVariableName(*pa);
+          const auto& v = [&md, &dv]() -> const VariableDescription& {
+            if (md.outputs.contains(dv.first)) {
+              return md.outputs.getVariable(dv.first);
+            }
+            return md.inputs.getVariable(dv.first);
+          }();
+          header << "const " << v.type << " " << *pa;
+        }
         if (++pa != std::end(args)) {
           header << ",";
         }
@@ -238,7 +293,9 @@ namespace mfront {
              << "using namespace std;\n"
              << "using tfel::material::BoundsCheckBase;\n";
       if (f.modifiedVariables.size() == 1) {
-        header << "real " << *(f.modifiedVariables.begin()) << ";\n";
+        const auto& vn = *(f.modifiedVariables.begin());
+        const auto& output = md.outputs.getVariable(vn);
+        header << output.type << " " << vn << ";\n";
       }
       for (const auto& vn : f.usedVariables) {
         const auto dv = md.decomposeVariableName(vn);
@@ -269,12 +326,13 @@ namespace mfront {
       if ((p.type == "double") || (p.type == "real")) {
         const auto v =
             p.getAttribute<double>(VariableDescription::defaultValue);
-        header << "real " << p.name << " = " << v << ";\n";
+        header << "const " << p.type << " " << p.name << " = " << p.type << "{"
+               << v << "};\n";
       } else if (p.type == "bool") {
         if (p.getAttribute<bool>(VariableDescription::defaultValue)) {
-          header << "bool " << p.name << " = true;\n";
+          header << "const bool " << p.name << " = true;\n";
         } else {
-          header << "bool " << p.name << " = false;\n";
+          header << "const bool " << p.name << " = false;\n";
         }
       } else {
         throw_if(true, "unsupported type (" + p.type + ") for  parameter '" +
