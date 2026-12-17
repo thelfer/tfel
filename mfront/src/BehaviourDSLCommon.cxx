@@ -95,7 +95,7 @@ namespace mfront {
   BehaviourDSLCommon::StandardWordAnalyser::~StandardWordAnalyser() = default;
 
   bool isValidBehaviourName(const std::string& n) {
-    return tfel::utilities::CxxTokenizer::isValidIdentifier(n, false);
+    return tfel::utilities::CxxTokenizer::isValidIdentifier(n, true);
   }
 
   BehaviourDSLCommon::BehaviourDSLCommon()
@@ -382,7 +382,7 @@ namespace mfront {
                               "invalid material name '" + m + "'");
     }
     this->mb.setMaterialName(m);
-    if (!isValidIdentifier(this->mb.getClassName())) {
+    if (!isValidIdentifier(this->mb.getClassName(), false)) {
       this->throwRuntimeError("BehaviourDSLCommon::setMaterial",
                               "resulting class name is not valid (read '" +
                                   this->mb.getClassName() + "')");
@@ -2647,7 +2647,7 @@ namespace mfront {
     }
     this->checkNotEndOfFile("BehaviourDSLCommon::treatModellingHypothesis");
     // variable name
-    if (!this->isValidIdentifier(this->current->value)) {
+    if (!this->isValidIdentifier(this->current->value, false)) {
       this->throwRuntimeError("BehaviourDSLCommon::treatHillTensor: ",
                               "variable name is not valid "
                               "(read '" +
@@ -2816,7 +2816,7 @@ namespace mfront {
     }
     const auto& e =
         this->current->value.substr(1, this->current->value.size() - 2);
-    if (!this->isValidIdentifier(e)) {
+    if (!this->isValidIdentifier(e, false)) {
       this->throwRuntimeError("BehaviourDSLCommon::treatSetEntryNameMethod: ",
                               "invalid entry name '" + e + "'");
     }
@@ -3184,7 +3184,7 @@ namespace mfront {
           "invalid behaviour name '" + i + "'");
     }
     this->mb.setBehaviourName(i);
-    if (!isValidIdentifier(this->mb.getClassName())) {
+    if (!isValidIdentifier(this->mb.getClassName(), false)) {
       this->throwRuntimeError(
           "BehaviourDSLCommon::setMaterialKnowledgeIdentifier",
           "resulting class name is not valid (read '" +
@@ -3209,7 +3209,7 @@ namespace mfront {
     auto endOfTreatment = false;
     while ((this->current != this->tokens.end()) && (!endOfTreatment)) {
       const auto s = this->current->value;
-      if (!isValidIdentifier(s)) {
+      if (!isValidIdentifier(s, false)) {
         --(this->current);
         this->throwRuntimeError(
             "BehaviourDSLCommon::readStringList",
@@ -4525,7 +4525,7 @@ namespace mfront {
     if (t.value == "0") {
       return {BehaviourData::NullExpansion{}};
     }
-    throw_if(!CxxTokenizer::isValidIdentifier(t.value, true),
+    throw_if(!CxxTokenizer::isValidIdentifier(t.value, false),
              "unexpected token '" + t.value +
                  "', expected "
                  "external state variable name");
@@ -4929,12 +4929,9 @@ namespace mfront {
 
   static void writeBoundsChecks(std::ostream& os,
                                 const VariableDescription& v,
+                                const VariableBoundsDescription& bounds,
                                 const std::string& n,
                                 const bool b) {
-    if (!v.hasBounds()) {
-      return;
-    }
-    const auto& bounds = v.getBounds();
     const auto numeric_type = [&v] {
       if (v.isScalar()) {
         return v.type;
@@ -4986,23 +4983,25 @@ namespace mfront {
                                              const VariableDescription& v,
                                              const bool b) const {
     if (v.arraySize == 1u) {
-      mfront::writeBoundsChecks(os, v, v.name, b);
+      if (v.hasBounds()) {
+        mfront::writeBoundsChecks(os, v, v.getBounds(), v.name, b);
+      }
     } else {
       for (unsigned short i = 0; i != v.arraySize; ++i) {
-        mfront::writeBoundsChecks(os, v, v.name + '[' + std::to_string(i) + ']',
-                                  b);
+        if (v.hasBounds(i)) {
+          mfront::writeBoundsChecks(os, v, v.getBounds(i),
+                                    v.name + '[' + std::to_string(i) + ']', b);
+        }
       }
     }
   }  // end of writeBoundsChecks
 
-  static void writePhysicalBoundsChecks(std::ostream& os,
-                                        const VariableDescription& v,
-                                        const std::string& n,
-                                        const bool b) {
-    if (!v.hasPhysicalBounds()) {
-      return;
-    }
-    const auto& bounds = v.getPhysicalBounds();
+  static void writePhysicalBoundsChecks(
+      std::ostream& os,
+      const VariableDescription& v,
+      const VariableBoundsDescription& bounds,
+      const std::string& n,
+      const bool b) {
     const auto numeric_type = [&v] {
       if (v.isScalar()) {
         return v.type;
@@ -5053,11 +5052,17 @@ namespace mfront {
   void BehaviourDSLCommon::writePhysicalBoundsChecks(
       std::ostream& os, const VariableDescription& v, const bool b) const {
     if (v.arraySize == 1u) {
-      mfront::writePhysicalBoundsChecks(os, v, v.name, b);
+      if (v.hasPhysicalBounds()) {
+        mfront::writePhysicalBoundsChecks(os, v, v.getPhysicalBounds(), v.name,
+                                          b);
+      }
     } else {
       for (unsigned short i = 0; i != v.arraySize; ++i) {
-        mfront::writePhysicalBoundsChecks(
-            os, v, v.name + '[' + std::to_string(i) + ']', b);
+        if (v.hasPhysicalBounds(i)) {
+          mfront::writePhysicalBoundsChecks(
+              os, v, v.getPhysicalBounds(i),
+              v.name + '[' + std::to_string(i) + ']', b);
+        }
       }
     }
   }  // end of writePhysicalBoundsChecks
@@ -5823,12 +5828,25 @@ namespace mfront {
             os << "dl0_l0[0]+=(this->" << vs << ")/2;\n"
                << "dl0_l0[2]+=(this->" << vs << ")/2;\n";
           }
-          this->writeModelCall(os, tmpnames, h, md, vs, vs, "sfeh");
           if ((h == ModellingHypothesis::GENERALISEDPLANESTRAIN) ||
               (h == ModellingHypothesis::PLANESTRAIN) ||
               (h == ModellingHypothesis::PLANESTRESS)) {
             os << "dl0_l0[0]+=(this->" << vs << ")/2;\n"
                << "dl0_l0[1]+=(this->" << vs << ")/2;\n";
+          }
+          this->writeModelCall(os, tmpnames, h, md, vs, vs, "sfeh");
+          if ((h ==
+               ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS) ||
+              (h ==
+               ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRAIN)) {
+            os << "dl1_l0[0]+=(this->" << vs << ")/2;\n"
+               << "dl1_l0[2]+=(this->" << vs << ")/2;\n";
+          }
+          if ((h == ModellingHypothesis::GENERALISEDPLANESTRAIN) ||
+              (h == ModellingHypothesis::PLANESTRAIN) ||
+              (h == ModellingHypothesis::PLANESTRESS)) {
+            os << "dl1_l0[0]+=(this->" << vs << ")/2;\n"
+               << "dl1_l0[1]+=(this->" << vs << ")/2;\n";
           }
         } else {
           throw_if(true, "internal error, unsupported stress free expansion");
@@ -6319,7 +6337,7 @@ namespace mfront {
     }
     for (const auto& v : md.getLocalVariables()) {
 #pragma message("BehaviourDSLCommon: handle LocalDataStructure properly")
-      if ((v.type.size() >= 7) && (v.type.substr(0, 7) != "struct{")) {
+      if (!tfel::utilities::starts_with(v.type, "struct{")) {
         os << "os << \"" << displayName(v) << " : \" << b." << v.name
            << " << '\\n';\n";
       }
@@ -7833,8 +7851,6 @@ namespace mfront {
              << v.first.name << "1 << '\\n';\n";
         }
       }
-      os << "os << \"" << displayName(v.second) << " : \" << b."
-         << v.second.name << " << '\\n';\n";
     }
     if (getUnicodeOutputOption()) {
       os << "os << \"\u0394t : \" << b.dt << '\\n';\n";
@@ -8503,7 +8519,7 @@ namespace mfront {
       this->checkNotEndOfFile("BehaviourDSLCommon::treatParameter");
       const auto sname = this->current->value;
       const auto vname = tfel::unicode::getMangledString(sname);
-      throw_if(!isValidIdentifier(vname),
+      throw_if(!isValidIdentifier(vname, false),
                "variable given is not valid (read "
                "'" +
                    sname + "').");
@@ -8733,7 +8749,7 @@ namespace mfront {
       const auto& opt = *po;
       if (!ModellingHypothesis::isModellingHypothesis(opt.value)) {
         id = opt.value;
-        if (!isValidIdentifier(id)) {
+        if (!isValidIdentifier(id, false)) {
           this->throwRuntimeError(
               "BehaviourDSLCommon::treatInitialize",
               "initialize function identifier is invalid (read '" + id + "').");
