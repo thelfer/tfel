@@ -763,7 +763,41 @@ auto& p = Y[6];
 The `map` function allows to define offset at compile-time: this allows
 to checks at compile-time that the memory area is large enough to store
 the mapped object when mapping a fixed size object (i.e. an object whose
-size is known at compile-time) from a memory area hold by a tiny vector.
+size is known at compile-time) from a memory area hold by a tiny vector:
+
+~~~~{.cxx}
+// the components of `s` are Y[1], Y[2], Y[3] and Y[4]
+auto s = map<stensor<2u, double>, 1>(Y);
+~~~~
+
+The second template argument is the position of the first component of the
+mapped object, not a stride: by default, the components of the mapped
+object are contiguous.
+
+### Choosing a function {#sec:tfel_math:views:functions}
+
+The functions creating views are named after the mapped object and the way
+the components are addressed in memory:
+
+| Mapped object         | Contiguous       | Constant stride          | One pointer per component  |
+|:----------------------|:-----------------|:-------------------------|:---------------------------|
+| an object             | `map`            | `map_strided`            | `map_scattered`            |
+| an array of objects   | `map_array`      | `map_array_strided`      | `map_array_scattered`      |
+| a block of a matrix   | `map_derivative` | `map_derivative_strided` | `map_derivative_scattered` |
+
+For a block of a matrix, the columns of this table describe the storage of
+the matrix. The rows of a block are in general not contiguous, even if the
+components of the matrix are.
+
+All those functions return a read-only view if the components are
+read-only. A read-only view of mutable components is requested by a
+constant template argument, except for the blocks of a matrix:
+
+~~~~{.cxx}
+auto s = map_strided<const stensor<2u, double>>(p, 2);
+~~~~
+
+The functions related to strided and scattered views are described below.
 
 ### The `map_array` function
 
@@ -825,22 +859,33 @@ shall access neighbouring memory locations. The views make no assumption
 on the layout of the data: whether memory accesses are coalesced depends
 on this layout and on the mapping of the threads to the data.
 
+Those views support the same operations as the `View` class, with the
+following exceptions:
+
+- they do not provide the methods and the type aliases of the containers
+  of the standard library (`begin`, `end`, `front`, `back`, `value_type`,
+  etc.),
+- the `ScatteredView` class has no `data` method,
+- the `data` method of the `StridedView` class returns a pair made of the
+  pointer to the first component and of the stride.
+
 > **Former names**
 >
-> The `ScatteredView` and `StridedView` classes were named
-> `CoalescedView` and `StridedCoalescedView`. Those names are deprecated,
-> see the [release notes of Version 5.2](release-notes-5.2.html).
+> The `ScatteredView` class was named `CoalescedView` and scattered views
+> were created using the `map` function. The former name and this usage of
+> the `map` function are deprecated, see the
+> [release notes of Version 5.2](release-notes-5.2.html).
 
 #### Scattered views
 
-A scattered view is initialized by an array of pointers to the
-components of the mapped object, as illustrated in the following
-snippet:
+A scattered view is created using the `map_scattered` function from an
+array of pointers to the components of the mapped object, as illustrated
+in the following snippet:
 
 ~~~~{.cxx}
 int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
 std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
-auto s1 = map<stensor<2u, int>>(ptrs);
+auto s1 = map_scattered<stensor<2u, int>>(ptrs);
 ~~~~
 
 In this snippet, the components of the symmetric tensor `s1` are not
@@ -880,7 +925,7 @@ format with a stride of 2. The component `s1[i]` is located at address
 
 #### Arrays of strided views
 
-The `map_strided_array` function returns an object of type
+The `map_array_strided` function returns an object of type
 `StridedViewsArray` which acts like a fixed size array of mathematical
 objects stored component by component, each element being a strided
 view. As for the `map_array` function, its template argument describes
@@ -889,14 +934,37 @@ an array of mathematical objects:
 ~~~~{.cxx}
 // SoA layout: [s0_c0, s1_c0, s0_c1, s1_c1, s0_c2, s1_c2, s0_c3, s1_c3]
 int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
-auto a = map_strided_array<tvector<2u, stensor<2u, int>>>(values);
+auto a = map_array_strided<tvector<2u, stensor<2u, int>>>(values, 2);
 ~~~~
 
 In this example, `a[0]` and `a[1]` refer to the same components as the
-views `s1` and `s2` of the previous snippet: the stride is the number of
-objects of the array. When the mapped objects hold quantities, the memory
-location holds values of their base type, as for the `map_array`
-function.
+views `s1` and `s2` of the previous snippet. As for the `map_strided`
+function, the second argument is the stride between two successive
+components of an object, i.e. the number of objects stored in the memory
+area. This number may be greater than the number of objects mapped, which
+allows to map a part of the memory area only.
+
+When the mapped objects hold quantities, the memory location holds values
+of their base type, as for the `map_array` function.
+
+#### Arrays of scattered views
+
+The `map_array_scattered` function returns an object of type
+`ScatteredViewsArray` which describes objects whose components are stored
+in independent memory areas. It takes an array of pointers to the
+components of the first object:
+
+~~~~{.cxx}
+int xx[2] = {1, 10};
+int yy[2] = {2, 20};
+int zz[2] = {3, 30};
+int xy[2] = {4, 40};
+std::array<int*, 4> ptrs{xx, yy, zz, xy};
+auto a = map_array_scattered<tvector<2u, stensor<2u, int>>>(ptrs);
+~~~~
+
+In this example, the components of `a[i]` are `xx[i]`, `yy[i]`, `zz[i]`
+and `xy[i]`.
 
 #### Strided views of derivatives
 

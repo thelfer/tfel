@@ -628,6 +628,10 @@ and to
   is replaced by `Scattered` in those names (see Section
   @sec:tfel:5.2:tfel_math:views). The former names will be removed in
   version 6.0.
+- The overloads of the `map` function of `TFEL/Math` creating a view from
+  a list of pointers are deprecated and replaced by the `map_scattered`
+  function (see Section @sec:tfel:5.2:tfel_math:views). They will be
+  removed in version 6.0.
 - The type identifiers exported by `MFront` for the variables whose
   type is the derivative of a tensorial type alias (such as
   `StressStensor`, `Stensor`, `TVector` or `Tensor`) with respect to a
@@ -1302,27 +1306,76 @@ int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
 auto s1 = map_strided<stensor<2u, int>>(values, 2);
 ~~~~
 
+### Operations common to all views
+
+The `ScatteredView` and `StridedView` classes share the implementation of
+the `View` class for the access to the components, the assignments and the
+operations on scalars. In particular:
+
+- the `fill` and `clamp` methods and the assignment from an initializer
+  list are available,
+- the division by a scalar is a multiplication by the inverse of the
+  scalar, as for the `View` class and the tensorial objects. The results
+  may thus differ from the ones of the `CoalescedView` class in the
+  previous versions by rounding errors, and overflow if the inverse can't
+  be represented.
+
+The arrays of strided views (see `StridedViewsArray`), the arrays of
+scattered views (see `ScatteredViewsArray`) and the arrays of views of
+contiguous objects (see `ViewsArray`) are also based on the same class.
+An array of strided or scattered views can thus be assigned to a fixed
+size array or to a runtime array.
+
+The `base_type` alias applied to nested objects, such as
+`tvector<2u, stensor<2u, double>>`, now gives the base type of their
+components, i.e. `double` in this case. It was `InvalidType` in the
+previous versions.
+
+The indexing policy of a scattered view must be contiguous, as such a
+view stores one pointer per component. This is checked at compile time.
+
 ### Views named after the way they address the components
 
 The views of tensorial objects whose components are not stored
-contiguously are renamed after the way they address the components:
-`ScatteredView` (formerly `CoalescedView`) stores one pointer per
-component, `StridedView` (formerly `StridedCoalescedView`) stores a
-pointer to the first component and the stride between two successive
-components, and `StridedViewsArray` replaces
-`StridedCoalescedViewsArray`. The `TFEL/Math/Array/ScatteredView.hxx`,
-`TFEL/Math/Array/StridedView.hxx` and
-`TFEL/Math/Array/StridedViewsArray.hxx` headers replace the headers named
-after the former names.
+contiguously are named after the way they address the components:
+
+- `ScatteredView`, formerly named `CoalescedView`, stores one pointer per
+  component,
+- `StridedView` stores a pointer to the first component and the stride
+  between two successive components.
 
 These classes make no assumption on the layout of the data: whether
 memory accesses are coalesced on a GPU depends on this layout and on the
 mapping of the threads to the data.
 
-The `map`, `map_strided`, `map_strided_array` and
-`map_derivative_strided` functions are unchanged. The former names are
-deprecated aliases and the former headers include the new ones; they
-will be removed in version 6.0.
+The functions creating those views are named accordingly:
+
+- `map_scattered`, `map_array_scattered` and `map_derivative_scattered`
+  for scattered views,
+- `map_strided`, `map_array_strided` and `map_derivative_strided` for
+  strided views.
+
+The functions without suffix, i.e. `map`, `map_array` and
+`map_derivative`, are used when the components of the object, of the
+array of objects or of the matrix are contiguous.
+
+All those functions now return a read-only view if the components are
+read-only, as the `map` function does.
+
+In the previous versions, scattered views were created by the `map`
+function:
+
+~~~~{.cxx}
+// previous versions
+auto s1 = map<stensor<2u, int>>(ptrs);
+// version 5.2
+auto s2 = map_scattered<stensor<2u, int>>(ptrs);
+~~~~
+
+The former names and this usage of the `map` function are deprecated.
+They will be removed in version 6.0. The
+`TFEL/Math/Array/CoalescedView.hxx` header, replaced by
+`TFEL/Math/Array/ScatteredView.hxx`, is also deprecated.
 
 ### Scattered views of derivatives
 
@@ -3108,6 +3161,8 @@ For more details, see <https://github.com/thelfer/tfel/issues/997>
 For more details, see <https://github.com/thelfer/tfel/issues/995>
 
 ## Issue 987: `StridedCoalescedView` has no exposed data pointer and stride
+
+This class is now named `StridedView`.
 
 For more details, see <https://github.com/thelfer/tfel/issues/987>
 
