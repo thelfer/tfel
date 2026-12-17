@@ -439,6 +439,12 @@ namespace mtest {
       t = v;
       return &t[0];
     };
+    // same as &v[0], but returns nullptr for empty vectors, since
+    // binding a reference to a non-existing element is an undefined
+    // behaviour (see GH-1541)
+    auto get_ptr = [](vector<real>& v) -> real* {
+      return v.empty() ? nullptr : &v[0];
+    };
     throw_if(wk.mps.size() != s.mprops1.size(),
              "temporary material properties vector was not allocated "
              "properly");
@@ -500,13 +506,19 @@ namespace mtest {
           wk.e1(i) -= s.e_th1(i);
         }
       }
-      this->rg_fct(&(wk.e0[0]), &(wk.e0[0]), s.r.begin());
-      this->rg_fct(&(wk.e1[0]), &(wk.e1[0]), s.r.begin());
-      this->rtf_fct(&(wk.s0[0]), &(wk.s0[0]), ir.begin());
-      d.s0.gradients = &(wk.e0[0]);
-      d.s1.gradients = &(wk.e1[0]);
-      d.s0.thermodynamic_forces = &(wk.s0[0]);
-      d.s1.thermodynamic_forces = &s.s1[0];
+      if (!wk.e0.empty()) {
+        this->rg_fct(get_ptr(wk.e0), get_ptr(wk.e0), s.r.begin());
+      }
+      if (!wk.e1.empty()) {
+        this->rg_fct(get_ptr(wk.e1), get_ptr(wk.e1), s.r.begin());
+      }
+      if (!wk.s0.empty()) {
+        this->rtf_fct(get_ptr(wk.s0), get_ptr(wk.s0), ir.begin());
+      }
+      d.s0.gradients = get_ptr(wk.e0);
+      d.s1.gradients = get_ptr(wk.e1);
+      d.s0.thermodynamic_forces = get_ptr(wk.s0);
+      d.s1.thermodynamic_forces = get_ptr(s.s1);
     } else {
       if (this->btype == 1u) {
         // small strain behaviour
@@ -516,14 +528,14 @@ namespace mtest {
           wk.e0(i) -= s.e_th0(i);
           wk.e1(i) -= s.e_th1(i);
         }
-        d.s0.gradients = &(wk.e0[0]);
-        d.s1.gradients = &(wk.e1[0]);
+        d.s0.gradients = get_ptr(wk.e0);
+        d.s1.gradients = get_ptr(wk.e1);
       } else {
-        d.s0.gradients = &(s.e0[0]);
-        d.s1.gradients = &(s.e1[0]);
+        d.s0.gradients = get_ptr(s.e0);
+        d.s1.gradients = get_ptr(s.e1);
       }
-      d.s0.thermodynamic_forces = &s.s0[0];
-      d.s1.thermodynamic_forces = &s.s1[0];
+      d.s0.thermodynamic_forces = get_ptr(s.s0);
+      d.s1.thermodynamic_forces = get_ptr(s.s1);
     }
     d.s0.material_properties = init_ptr(wk.mps, s.mprops1);
     d.s1.material_properties = d.s0.material_properties;
@@ -669,8 +681,8 @@ namespace mtest {
         }
       }
     }
-    if (b && (this->stype == 1u)) {
-      this->rtf_fct(&s.s1[0], &s.s1[0], s.r.begin());
+    if (b && (this->stype == 1u) && !s.s1.empty()) {
+      this->rtf_fct(get_ptr(s.s1), get_ptr(s.s1), s.r.begin());
     }
     // the generic interface reports a success (status 1) for time step
     // scaling factors greater than or equal to 0.99: the step is accepted,
