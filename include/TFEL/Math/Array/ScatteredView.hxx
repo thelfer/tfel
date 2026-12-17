@@ -53,6 +53,8 @@ namespace tfel::math {
   /*!
    * \brief access policy storing one pointer per component of the mapped
    * object
+   * \note the index returned by the indexing policy is the position of the
+   * pointer, so that the indexing policy must be contiguous.
    */
   template <MappableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType>
@@ -62,6 +64,10 @@ namespace tfel::math {
       typename MappedType::indexing_policy p;
       return p.size();
     }();
+    //
+    static_assert(getUnderlyingArrayMinimalSize<IndexingPolicyType>() == N,
+                  "the indexing policy of a scattered view must be contiguous, "
+                  "as one pointer is stored per component");
     //! \brief default constructor
     explicit TFEL_HOST_DEVICE constexpr ScatteredAccessPolicy(
         const std::array<ViewDataPointerType<MappedType>, N>& p) noexcept
