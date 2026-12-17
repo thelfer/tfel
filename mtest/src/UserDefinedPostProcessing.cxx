@@ -30,9 +30,10 @@ namespace mtest {
           "can't open file '" +
           f + "'");
     }
-    auto cevs = buildExternalFunctionManagerFromConstantEvolutions(this->evm);
+    this->manager =
+        buildExternalFunctionManagerFromConstantEvolutions(this->evm);
     for (const auto& p : ps) {
-      auto eval = std::make_shared<tfel::math::Evaluator>(p, cevs);
+      auto eval = std::make_shared<tfel::math::Evaluator>(p, this->manager);
       const auto& vns = eval->getVariablesNames();
       for (const auto& vn : vns) {
         if (isBehaviourVariable(b, vn)) {

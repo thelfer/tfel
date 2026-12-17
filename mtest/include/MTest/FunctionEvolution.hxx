@@ -39,6 +39,10 @@ namespace mtest {
    private:
     //! \brief externally defined evolutions
     const EvolutionManager& evm;
+    //! \brief manager of the externally defined functions used by f
+    //! \note the evaluator holds a weak reference to this manager, which
+    //! must therefore be stored here (see GH-1541)
+    std::shared_ptr<tfel::math::parser::ExternalFunctionManager> manager;
     //! \brief Evaluator
     mutable tfel::math::Evaluator f;
   };

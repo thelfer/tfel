@@ -62,6 +62,11 @@ namespace mtest {
     std::vector<std::shared_ptr<Variable>> dvs;
     //! \brief list of thermodynamic forces used to define the constraint
     std::vector<std::shared_ptr<Variable>> tfs;
+    //! \brief manager of the externally defined functions used by the
+    //! constraint evaluator
+    //! \note the evaluator holds a weak reference to this manager, which
+    //! must therefore be stored here (see GH-1541)
+    std::shared_ptr<tfel::math::parser::ExternalFunctionManager> manager;
     //! constraint
     std::shared_ptr<tfel::math::Evaluator> c;
     //! list of derivatives
@@ -111,9 +116,9 @@ namespace mtest {
            const std::string& n, const unsigned short pos) {
           cv.push_back(std::make_shared<Constraint::Variable>(n, pos));
         };
-    auto cevs = buildExternalFunctionManagerFromConstantEvolutions(evm);
     this->c = std::make_shared<Constraint>();
-    this->c->c = std::make_shared<Evaluator>(f, cevs);
+    this->c->manager = buildExternalFunctionManagerFromConstantEvolutions(evm);
+    this->c->c = std::make_shared<Evaluator>(f, this->c->manager);
     this->c->np = p;
     // creating all the variables
     const auto all_dvs = this->b.getGradientsComponents();

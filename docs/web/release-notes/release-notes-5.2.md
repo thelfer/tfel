@@ -760,6 +760,13 @@ and to
   `lib<name>-{TFEL_SUFFIX}.a` (see Issue #1183, also in Version 5.1.1).
 - On Windows, `tfel::system::dirSeparator` returns the backslash (see
   Issues #947 and #948, also in Version 5.1.1).
+- `tfel::math::Evaluator` no longer keeps its
+  `tfel::math::parser::ExternalFunctionManager` alive: the evaluator
+  stores a weak reference to the manager, so that registering an
+  evaluator in the manager it belongs to does not create a reference
+  cycle preventing both objects from being destroyed (see Issue
+  #1541). Code relying on an evaluator keeping its manager alive must
+  store the manager itself.
 
 # Improvements to the build system
 

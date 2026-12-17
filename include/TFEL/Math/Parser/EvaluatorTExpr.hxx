@@ -223,7 +223,7 @@ namespace tfel::math {
     TExternalFunctionExpr(
         const std::string&,
         std::vector<std::shared_ptr<Evaluator::TExpr>>&,
-        std::shared_ptr<tfel::math::parser::ExternalFunctionManager>&);
+        const std::weak_ptr<tfel::math::parser::ExternalFunctionManager>&);
     [[nodiscard]] bool isOperator() const override;
     [[nodiscard]] parser::ExprPtr analyse() override;
     void reduce() override;
@@ -232,7 +232,7 @@ namespace tfel::math {
    private:
     std::string name;
     std::vector<std::shared_ptr<Evaluator::TExpr>> args;
-    std::shared_ptr<tfel::math::parser::ExternalFunctionManager> manager;
+    std::weak_ptr<tfel::math::parser::ExternalFunctionManager> manager;
   };  // end of struct Evaluator::TExternalFunctionExpr
 
   struct Evaluator::TDifferentiatedFunctionExpr final

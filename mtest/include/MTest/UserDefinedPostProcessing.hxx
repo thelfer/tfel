@@ -54,6 +54,11 @@ namespace mtest {
     ~UserDefinedPostProcessing();
 
    private:
+    //! \brief manager of the externally defined functions used by the
+    //! post-processings
+    //! \note the evaluators hold weak references to this manager, which
+    //! must therefore be stored here (see GH-1541)
+    std::shared_ptr<tfel::math::parser::ExternalFunctionManager> manager;
     //! list of post-processings
     std::vector<std::shared_ptr<tfel::math::Evaluator>> postprocessings;
     //! list of function object used to retrieve values from the current state

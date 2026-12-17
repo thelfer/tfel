@@ -61,6 +61,10 @@ namespace mtest {
     ~AnalyticalTest() override;
 
    protected:
+    //! \brief manager of the externally defined functions used by f
+    //! \note the evaluator holds a weak reference to this manager, which
+    //! must therefore be stored here (see GH-1541)
+    std::shared_ptr<tfel::math::parser::ExternalFunctionManager> manager;
     //! analytical solution
     tfel::math::Evaluator f;
     //! results of the test

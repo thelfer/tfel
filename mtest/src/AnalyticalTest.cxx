@@ -27,7 +27,8 @@ namespace mtest {
       const std::function<real(const CurrentState&)>& g,
       const EvolutionManager& evm_,
       const real eps_)
-      : f(f_, buildExternalFunctionManagerFromConstantEvolutions(evm_)),
+      : manager(buildExternalFunctionManagerFromConstantEvolutions(evm_)),
+        f(f_, this->manager),
         name(v),
         get(g),
         evm(evm_),

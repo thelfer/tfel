@@ -28,7 +28,7 @@ namespace tfel::math::parser {
   struct ExternalFunctionExpr final : public Expr {
     ExternalFunctionExpr(const std::string&,
                          std::vector<std::shared_ptr<Expr>>&,
-                         std::shared_ptr<ExternalFunctionManager>&);
+                         const std::weak_ptr<ExternalFunctionManager>&);
     //
     bool isConstant() const override;
     bool dependsOnVariable(const std::vector<double>::size_type) const override;
@@ -52,7 +52,10 @@ namespace tfel::math::parser {
    private:
     std::string name;
     std::vector<std::shared_ptr<Expr>> args;
-    mutable std::shared_ptr<ExternalFunctionManager> manager;
+    //! \brief a weak reference to the manager owning the referenced
+    //! functions (the manager must not be owned by the expression tree to
+    //! avoid reference cycles, see GH-1541)
+    mutable std::weak_ptr<ExternalFunctionManager> manager;
   };
 
 }  // end of namespace tfel::math::parser

@@ -20,8 +20,8 @@ namespace mtest {
   FunctionEvolution::FunctionEvolution(const std::string& f_,
                                        const EvolutionManager& evm_)
       : evm(evm_),
-        f(f_, buildExternalFunctionManagerFromConstantEvolutions(evm_)) {
-  }  // end of FunctionEvolution::FunctionEvolution
+        manager(buildExternalFunctionManagerFromConstantEvolutions(evm_)),
+        f(f_, this->manager) {}  // end of FunctionEvolution::FunctionEvolution
 
   real FunctionEvolution::operator()(const real t) const {
     const auto& args = this->f.getVariablesNames();
