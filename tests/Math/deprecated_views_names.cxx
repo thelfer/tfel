@@ -1,7 +1,7 @@
 /*!
  * \file   deprecated_views_names.cxx
- * \brief  This file checks that the former names of the scattered and strided
- * views, which are deprecated, can still be used.
+ * \brief  This file checks that the former names of the scattered views and the
+ * overloads of `map` creating them, which are deprecated, can still be used.
  * \author Tristan Chenaille
  * \date 24/11/2026
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
@@ -26,6 +26,7 @@
 #pragma warning(disable : 4996)
 #endif
 
+#include <span>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -35,9 +36,7 @@
 #include "TFEL/Tests/TestManager.hxx"
 #include "TFEL/Math/stensor.hxx"
 #include "TFEL/Math/Array/CoalescedView.hxx"
-#include "TFEL/Math/Array/StridedCoalescedView.hxx"
-#include "TFEL/Math/Array/StridedCoalescedViewsArray.hxx"
-#include "TFEL/Math/Array/StridedCoalescedViewsArrayIO.hxx"
+#include "TFEL/Math/Array/StridedView.hxx"
 
 //! \brief a metafunction specialised using the former names
 template <typename T>
@@ -56,39 +55,36 @@ struct DeprecatedViewsNamesTest final : public tfel::tests::TestCase {
   tfel::tests::TestResult execute() override {
     using namespace tfel::math;
     using Stensor = stensor<2u, int>;
-    using IndexingPolicy = FixedSizeVectorIndexingPolicy<unsigned short, 2>;
     // the former names are aliases of the new ones
     static_assert(
         std::is_same_v<CoalescedView<Stensor>, ScatteredView<Stensor>>);
     static_assert(std::is_same_v<ConstCoalescedView<Stensor>,
                                  ConstScatteredView<Stensor>>);
-    static_assert(
-        std::is_same_v<StridedCoalescedView<Stensor>, StridedView<Stensor>>);
-    static_assert(std::is_same_v<ConstStridedCoalescedView<Stensor>,
-                                 ConstStridedView<Stensor>>);
-    static_assert(
-        std::is_same_v<StridedCoalescedViewsArray<Stensor, IndexingPolicy>,
-                       StridedViewsArray<Stensor, IndexingPolicy>>);
-    static_assert(
-        std::is_same_v<
-            StridedCoalescedViewsFixedSizeVector<Stensor, unsigned short, 2>,
-            StridedViewsFixedSizeVector<Stensor, unsigned short, 2>>);
     static_assert(MappableMathObjectUsingCoalescedViewConcept<Stensor>);
     static_assert(MappableMutableMathObjectUsingCoalescedViewConcept<Stensor>);
     static_assert(
         MappableImmutableMathObjectUsingCoalescedViewConcept<const Stensor>);
     static_assert(IsCoalescedView<ScatteredView<Stensor>>::value);
     static_assert(!IsCoalescedView<StridedView<Stensor>>::value);
-    // SoA layout: [s0_c0, s1_c0, s0_c1, s1_c1, s0_c2, s1_c2, s0_c3, s1_c3]
     int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
     std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
+    const std::array<const int*, 4> ptrs2{&values[1], &values[3], &values[5],
+                                          &values[7]};
     const CoalescedView<Stensor> s1{ptrs};
-    const StridedCoalescedView<Stensor> s2{&values[1], 2};
-    const StridedCoalescedViewsFixedSizeVector<Stensor, unsigned short, 2> a{
-        &values[0]};
     TFEL_TESTS_ASSERT(s1[2] == 3);
-    TFEL_TESTS_ASSERT(s2[2] == 30);
-    TFEL_TESTS_ASSERT(a[1][3] == 40);
+    // `map` was the former name of `map_scattered`
+    auto s2 = map<Stensor>(ptrs);
+    const auto s3 = map<const Stensor>(ptrs2);
+    const auto s4 = map<Stensor>(std::span<int*, 4>{ptrs});
+    const auto s5 = map<const Stensor>(std::span<const int* const, 4>{ptrs2});
+    static_assert(std::is_same_v<decltype(s2), ScatteredView<Stensor>>);
+    static_assert(
+        std::is_same_v<decltype(s3), const ScatteredView<const Stensor>>);
+    s2[2] = 5;
+    TFEL_TESTS_ASSERT(values[4] == 5);
+    TFEL_TESTS_ASSERT(s3[2] == 30);
+    TFEL_TESTS_ASSERT(s4[2] == 5);
+    TFEL_TESTS_ASSERT(s5[3] == 40);
     return this->result;
   }  // end of execute
 };

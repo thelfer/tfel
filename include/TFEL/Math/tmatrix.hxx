@@ -63,6 +63,10 @@ namespace tfel::math::internals {
     using type = tfel::math::View<
         tfel::math::derivative_type<FunctionType, VariableType>,
         DerivativeViewIndexingPolicy>;
+    //! \brief read-only counterpart of `type`
+    using const_type = tfel::math::View<
+        const tfel::math::derivative_type<FunctionType, VariableType>,
+        DerivativeViewIndexingPolicy>;
   };  // end of BuildDerivativeViewFromTinyMatrixImplementation
 
   /*!
@@ -92,6 +96,10 @@ namespace tfel::math::internals {
     //! \brief result of the metafunction
     using type = tfel::math::View<
         tfel::math::derivative_type<FunctionType, VariableType>,
+        DerivativeViewIndexingPolicy>;
+    //! \brief read-only counterpart of `type`
+    using const_type = tfel::math::View<
+        const tfel::math::derivative_type<FunctionType, VariableType>,
         DerivativeViewIndexingPolicy>;
   };  // end of BuildDerivativeViewFromTinyMatrixImplementation
 
@@ -123,6 +131,10 @@ namespace tfel::math::internals {
     using type = tfel::math::View<
         tfel::math::derivative_type<FunctionType, VariableType>,
         DerivativeViewIndexingPolicy>;
+    //! \brief read-only counterpart of `type`
+    using const_type = tfel::math::View<
+        const tfel::math::derivative_type<FunctionType, VariableType>,
+        DerivativeViewIndexingPolicy>;
   };  // end of BuildDerivativeViewFromTinyMatrixImplementation
 
   /*!
@@ -149,6 +161,8 @@ namespace tfel::math::internals {
         tfel::math::isQuantity<DerivativeType>(),
         typename tfel::math::MakeQuantityReferenceType<DerivativeType>::type,
         DerivativeType&>;
+    //! \brief read-only counterpart of `type`
+    using const_type = tfel::math::scalar_view<const DerivativeType>;
   };  // end of BuildDerivativeViewFromTinyMatrixImplementation
 
   /*!
@@ -167,6 +181,13 @@ namespace tfel::math::internals {
         M,
         FunctionType,
         VariableType>::type;
+    //! \brief read-only counterpart of `type`
+    using const_type = typename BuildDerivativeViewFromTinyMatrixImplementation<
+        tfel::math::isScalar<FunctionType>(),
+        tfel::math::isScalar<VariableType>(),
+        M,
+        FunctionType,
+        VariableType>::const_type;
   };  // end of struct BuildDerivativeViewFromTinyMatrix
 
   /*!
@@ -186,6 +207,15 @@ namespace tfel::math::internals {
     //! \brief result of the metafunction
     using type = tfel::math::StridedView<
         tfel::math::derivative_type<FunctionType, VariableType>,
+        typename BuildDerivativeViewFromTinyMatrixImplementation<
+            tfel::math::isScalar<FunctionType>(),
+            tfel::math::isScalar<VariableType>(),
+            M,
+            FunctionType,
+            VariableType>::DerivativeViewIndexingPolicy>;
+    //! \brief read-only counterpart of `type`
+    using const_type = tfel::math::StridedView<
+        const tfel::math::derivative_type<FunctionType, VariableType>,
         typename BuildDerivativeViewFromTinyMatrixImplementation<
             tfel::math::isScalar<FunctionType>(),
             tfel::math::isScalar<VariableType>(),
@@ -213,6 +243,13 @@ namespace tfel::math::internals {
         M,
         FunctionType,
         VariableType>::type;
+    //! \brief read-only counterpart of `type`
+    using const_type = typename BuildDerivativeViewFromTinyMatrixImplementation<
+        true,
+        true,
+        M,
+        FunctionType,
+        VariableType>::const_type;
   };  // end of BuildStridedDerivativeViewFromTinyMatrixImplementation
 
   /*!
@@ -232,6 +269,14 @@ namespace tfel::math::internals {
             M,
             FunctionType,
             VariableType>::type;
+    //! \brief read-only counterpart of `type`
+    using const_type =
+        typename BuildStridedDerivativeViewFromTinyMatrixImplementation<
+            tfel::math::isScalar<FunctionType>() &&
+                tfel::math::isScalar<VariableType>(),
+            M,
+            FunctionType,
+            VariableType>::const_type;
   };  // end of struct BuildStridedDerivativeViewFromTinyMatrix
 
   /*!
@@ -251,6 +296,9 @@ namespace tfel::math::internals {
     //! \brief result of the metafunction
     using type = tfel::math::ScatteredView<
         tfel::math::derivative_type<FunctionType, VariableType>>;
+    //! \brief read-only counterpart of `type`
+    using const_type = tfel::math::ScatteredView<
+        const tfel::math::derivative_type<FunctionType, VariableType>>;
   };  // end of BuildScatteredDerivativeViewFromTinyMatrixImplementation
 
   /*!
@@ -273,6 +321,13 @@ namespace tfel::math::internals {
         M,
         FunctionType,
         VariableType>::type;
+    //! \brief read-only counterpart of `type`
+    using const_type = typename BuildDerivativeViewFromTinyMatrixImplementation<
+        true,
+        true,
+        M,
+        FunctionType,
+        VariableType>::const_type;
   };  // end of BuildScatteredDerivativeViewFromTinyMatrixImplementation
 
   /*!
@@ -292,6 +347,14 @@ namespace tfel::math::internals {
             M,
             FunctionType,
             VariableType>::type;
+    //! \brief read-only counterpart of `type`
+    using const_type =
+        typename BuildScatteredDerivativeViewFromTinyMatrixImplementation<
+            tfel::math::isScalar<FunctionType>() &&
+                tfel::math::isScalar<VariableType>(),
+            M,
+            FunctionType,
+            VariableType>::const_type;
   };  // end of struct BuildScatteredDerivativeViewFromTinyMatrix
 
 }  // end of namespace tfel::math::internals
@@ -588,6 +651,31 @@ namespace tfel::math {
                                                             FunctionType,
                                                             VariableType>::type;
 
+  //! \brief read-only counterpart of `derivative_view_from_tiny_matrix`
+  template <unsigned short M, typename FunctionType, typename VariableType>
+  using const_derivative_view_from_tiny_matrix =
+      typename tfel::math::internals::BuildDerivativeViewFromTinyMatrix<
+          M,
+          FunctionType,
+          VariableType>::const_type;
+
+  //! \brief read-only counterpart of `strided_derivative_view_from_tiny_matrix`
+  template <unsigned short M, typename FunctionType, typename VariableType>
+  using const_strided_derivative_view_from_tiny_matrix =
+      typename tfel::math::internals::BuildStridedDerivativeViewFromTinyMatrix<
+          M,
+          FunctionType,
+          VariableType>::const_type;
+
+  //! \brief read-only counterpart of
+  //! `scattered_derivative_view_from_tiny_matrix`
+  template <unsigned short M, typename FunctionType, typename VariableType>
+  using const_scattered_derivative_view_from_tiny_matrix =
+      typename tfel::math::internals::
+          BuildScatteredDerivativeViewFromTinyMatrix<M,
+                                                     FunctionType,
+                                                     VariableType>::const_type;
+
   /*!
    * \brief an helper function to create a derivative view from a tiny matrix
    * \tparam I: row index.
@@ -612,6 +700,23 @@ namespace tfel::math {
               base_type<
                   numeric_type<derivative_type<FunctionType, VariableType>>>>&);
 
+  //! \brief overload for read-only components, returning a read-only view
+  template <unsigned short I,
+            unsigned short J,
+            typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative(
+      const tmatrix<N,
+                    M,
+                    base_type<numeric_type<
+                        derivative_type<FunctionType, VariableType>>>>&);
+
   /*!
    * \brief an helper function to create a derivative view from a tiny matrix
    * \tparam FunctionType: function type.
@@ -633,6 +738,23 @@ namespace tfel::math {
               M,
               base_type<
                   numeric_type<derivative_type<FunctionType, VariableType>>>>&,
+      const unsigned short,
+      const unsigned short);
+
+  //! \brief overload for read-only components, returning a read-only view
+  template <typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative(
+      const tmatrix<N,
+                    M,
+                    base_type<numeric_type<
+                        derivative_type<FunctionType, VariableType>>>>&,
       const unsigned short,
       const unsigned short);
 
@@ -663,6 +785,22 @@ namespace tfel::math {
           numeric_type<derivative_type<FunctionType, VariableType>>>* const,
       const std::size_t);
 
+  //! \brief overload for read-only components, returning a read-only view
+  template <unsigned short I,
+            unsigned short J,
+            typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_strided_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_strided(
+      const base_type<
+          numeric_type<derivative_type<FunctionType, VariableType>>>* const,
+      const std::size_t);
+
   /*!
    * \brief an helper function to create a strided derivative view
    * from a structure of arrays memory area.
@@ -685,6 +823,22 @@ namespace tfel::math {
       VariableType>
   map_derivative_strided(
       base_type<
+          numeric_type<derivative_type<FunctionType, VariableType>>>* const,
+      const std::size_t,
+      const unsigned short,
+      const unsigned short);
+
+  //! \brief overload for read-only components, returning a read-only view
+  template <typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_strided_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_strided(
+      const base_type<
           numeric_type<derivative_type<FunctionType, VariableType>>>* const,
       const std::size_t,
       const unsigned short,
@@ -719,6 +873,22 @@ namespace tfel::math {
           base_type<numeric_type<derivative_type<FunctionType, VariableType>>>*,
           N * M>& p);
 
+  //! \brief overload for read-only components, returning a read-only view
+  template <unsigned short I,
+            unsigned short J,
+            typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_scattered_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_scattered(
+      const std::array<const base_type<numeric_type<
+                           derivative_type<FunctionType, VariableType>>>*,
+                       N * M>& p);
+
   /*!
    * \brief an helper function to create a scattered derivative view
    * from the pointers to the components of a matrix.
@@ -745,6 +915,22 @@ namespace tfel::math {
       const std::array<
           base_type<numeric_type<derivative_type<FunctionType, VariableType>>>*,
           N * M>& p,
+      const unsigned short,
+      const unsigned short);
+
+  //! \brief overload for read-only components, returning a read-only view
+  template <typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_scattered_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_scattered(
+      const std::array<const base_type<numeric_type<
+                           derivative_type<FunctionType, VariableType>>>*,
+                       N * M>& p,
       const unsigned short,
       const unsigned short);
 

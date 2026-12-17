@@ -11,8 +11,12 @@
  * project under specific licensing conditions.
  */
 
+#include <type_traits>
+#include <array>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include "TFEL/Math/qt.hxx"
 #include "TFEL/Math/stensor.hxx"
 #include "TFEL/Math/st2tost2.hxx"
 #include "TFEL/Config/TFELTypes.hxx"
@@ -32,6 +36,7 @@ struct DerivativeViewTest final : public tfel::tests::TestCase {
     this->test2();
     this->test3();
     this->test4();
+    this->test5();
     return this->result;
   }  // end of execute
 
@@ -178,6 +183,42 @@ struct DerivativeViewTest final : public tfel::tests::TestCase {
     this->checkMatrixValuesAtRuntimeTime(m, expected);
     TFEL_TESTS_STATIC_ASSERT(checkMatrixValuesAtCompileTime(m2, expected));
     this->checkMatrixValuesAtRuntimeTime(m2, expected);
+  }
+  // read-only views
+  void test5() {
+    using namespace tfel::math;
+    using Stensor = stensor<2u, double>;
+    using Stress = stensor<2u, qt<unit::Stress, double>>;
+    auto r = tmatrix<5, 6, double>{};
+    for (unsigned short i = 0; i != 5; ++i) {
+      for (unsigned short j = 0; j != 6; ++j) {
+        r(i, j) = 6 * i + j;
+      }
+    }
+    const auto& m = r;
+    const auto d = map_derivative<1, 2, Stensor, Stensor>(m);
+    const auto d2 = map_derivative<Stensor, Stensor>(m, 1, 2);
+    const auto c = map_derivative<1, 2, Stensor, double>(m);
+    const auto l = map_derivative<1, 2, double, Stensor>(m);
+    decltype(auto) s = map_derivative<1, 2, double, double>(m);
+    const auto q = map_derivative<1, 2, Stress, Stensor>(m);
+    const auto sq = map_derivative<1, 2, qt<unit::Stress, double>, double>(m);
+    for (unsigned short i = 0; i != 4; ++i) {
+      for (unsigned short j = 0; j != 4; ++j) {
+        TFEL_TESTS_ASSERT(&(d(i, j)) == &(m(i + 1, j + 2)));
+        TFEL_TESTS_ASSERT(&(d2(i, j)) == &(m(i + 1, j + 2)));
+      }
+      TFEL_TESTS_ASSERT(&(c[i]) == &(m(1 + i, 2)));
+      TFEL_TESTS_ASSERT(&(l[i]) == &(m(1, 2 + i)));
+    }
+    TFEL_TESTS_ASSERT(&s == &(m(1, 2)));
+    TFEL_TESTS_ASSERT(std::abs(q(1, 2).getValue() - 16) < 1e-14);
+    TFEL_TESTS_ASSERT(std::abs(sq.getValue() - 8) < 1e-14);
+    TFEL_TESTS_STATIC_ASSERT((std::is_same_v<decltype(s), const double&>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(&(d(0, 0))), const double*>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (!std::is_assignable_v<decltype(d)&, st2tost2<2u, double>>));
   }
 };  // end of struct DerivativeViewTest
 

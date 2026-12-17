@@ -45,8 +45,21 @@ namespace tfel::math {
      * \return the pointer to the first component of the mapped object
      * and the stride between successive components
      */
-    [[nodiscard]] TFEL_HOST_DEVICE constexpr auto data() const noexcept {
-      return std::make_pair(this->ptr, this->stride);
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr std::
+        pair<ViewDataPointerType<MappedType>, std::size_t>
+        data() noexcept {
+      return {this->ptr, this->stride};
+    }
+    /*!
+     * \return the pointer to the first component of the mapped object
+     * and the stride between successive components
+     * \note as for the `View` class, the pointer returned by an immutable view
+     * gives a read-only access to the components
+     */
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr std::
+        pair<ViewConstDataPointerType<MappedType>, std::size_t>
+        data() const noexcept {
+      return {this->ptr, this->stride};
     }
 
    protected:
@@ -108,23 +121,20 @@ namespace tfel::math {
   }  // end of map_strided
 
   /*!
-   * \brief former name of `StridedView`
-   * \deprecated use `StridedView`
+   * \brief return an immutable strided view from a pointer to read-only
+   * components and a stride
+   * \tparam MappedType: object mapped
+   * \param[in] p: pointer to the first component
+   * \param[in] s: stride
    */
-  template <MappableMathObjectUsingScatteredViewConcept MappedType,
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType = typename MappedType::indexing_policy>
-  using StridedCoalescedView [[deprecated("use StridedView")]] =
-      StridedView<MappedType, IndexingPolicyType>;
-
-  /*!
-   * \brief former name of `ConstStridedView`
-   * \deprecated use `ConstStridedView`
-   */
-  template <MappableMathObjectUsingScatteredViewConcept MappedType,
-            typename IndexingPolicyType =
-                typename std::remove_cv_t<MappedType>::indexing_policy>
-  using ConstStridedCoalescedView [[deprecated("use ConstStridedView")]] =
-      ConstStridedView<MappedType, IndexingPolicyType>;
+  TFEL_HOST_DEVICE constexpr StridedView<const MappedType, IndexingPolicyType>
+  map_strided(const ViewConstDataPointerType<MappedType> p,
+              const std::size_t s)  //
+      requires((!std::is_const_v<MappedType>)&&(MappedType::hasFixedSizes)) {
+    return map_strided<const MappedType, IndexingPolicyType>(p, s);
+  }  // end of map_strided
 
 }  // end of namespace tfel::math
 

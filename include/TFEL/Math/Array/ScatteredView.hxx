@@ -18,6 +18,7 @@
 #include <array>
 #include <utility>
 #include <type_traits>
+#include <initializer_list>
 #include "TFEL/Metaprogramming/InvalidType.hxx"
 #include "TFEL/TypeTraits/IsAssignableTo.hxx"
 #include "TFEL/Math/Forward/qt.hxx"
@@ -52,6 +53,8 @@ namespace tfel::math {
   /*!
    * \brief access policy storing one pointer per component of the mapped
    * object
+   * \note the index returned by the indexing policy is the position of the
+   * pointer, so that the indexing policy must be contiguous.
    */
   template <MappableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType>
@@ -61,6 +64,10 @@ namespace tfel::math {
       typename MappedType::indexing_policy p;
       return p.size();
     }();
+    //
+    static_assert(getUnderlyingArrayMinimalSize<IndexingPolicyType>() == N,
+                  "the indexing policy of a scattered view must be contiguous, "
+                  "as one pointer is stored per component");
     //! \brief default constructor
     explicit TFEL_HOST_DEVICE constexpr ScatteredAccessPolicy(
         const std::array<ViewDataPointerType<MappedType>, N>& p) noexcept
@@ -100,6 +107,30 @@ namespace tfel::math {
     std::array<ViewDataPointerType<MappedType>, N> ptrs;
   };
 
+  // forward declaration
+  template <MappableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType,
+            typename AccessPolicy>
+  struct AccessPolicyBasedView;
+
+  /*!
+   * \brief base class of the views based on an access policy. It provides the
+   * methods common to all arrays, as for the `View` class.
+   * \note the compatibility layer with the standard library is not provided, as
+   * the components of the mapped object are not stored contiguously
+   */
+  template <typename MappedType,
+            typename IndexingPolicyType,
+            typename AccessPolicy>
+  using selectAccessPolicyBasedViewBase = std::conditional_t<
+      std::is_const_v<MappedType>,
+      ConstArrayCommonMethods<
+          AccessPolicyBasedView<MappedType, IndexingPolicyType, AccessPolicy>,
+          ViewArrayPolicy<numeric_type<MappedType>, IndexingPolicyType>>,
+      MutableArrayCommonMethods<
+          AccessPolicyBasedView<MappedType, IndexingPolicyType, AccessPolicy>,
+          ViewArrayPolicy<numeric_type<MappedType>, IndexingPolicyType>>>;
+
   /*!
    * \brief view of an object whose components are not stored contiguously
    * \tparam MappedType: type of the object mapped
@@ -117,7 +148,14 @@ namespace tfel::math {
                                   IndexingPolicyType,
                                   AccessPolicy>>::type,
         AccessPolicy,
-        IndexingPolicyType {
+        IndexingPolicyType,
+        selectAccessPolicyBasedViewBase<MappedType,
+                                        IndexingPolicyType,
+                                        AccessPolicy> {
+    //! \brief base class providing the methods common to all arrays
+    using CommonMethods = selectAccessPolicyBasedViewBase<MappedType,
+                                                          IndexingPolicyType,
+                                                          AccessPolicy>;
     //
     static_assert(
         checkIndexingPoliciesCompatiblity<typename MappedType::indexing_policy,
@@ -156,73 +194,11 @@ namespace tfel::math {
       return static_cast<const IndexingPolicyType&>(*this);
     }
 
-    TFEL_HOST_DEVICE constexpr typename array_policy::const_reference
-    operator[](const typename IndexingPolicyType::size_type i) const noexcept {
-      static_assert(IndexingPolicyType::arity == 1u, "invalid call");
-      if constexpr (array_policy::isMakeConstReferenceTrivial) {
-        return this->getValue(this->getIndex(i));
-      } else {
-        return array_policy::make_const_reference(
-            this->getValue(this->getIndex(i)));
-      }
-    }  // end of operator[]
-
-    TFEL_HOST_DEVICE constexpr typename array_policy::reference operator[](
-        const typename IndexingPolicyType::size_type i) noexcept
-        requires(!is_const) {
-      static_assert(IndexingPolicyType::arity == 1u, "invalid call");
-      if constexpr (array_policy::isMakeReferenceTrivial) {
-        return this->getValue(this->getIndex(i));
-      } else {
-        return array_policy::make_reference(this->getValue(this->getIndex(i)));
-      }
-    }  // end of operator[]
-
-    template <typename... Indices>
-    TFEL_HOST_DEVICE constexpr typename array_policy::const_reference
-    operator()(const Indices... i) const noexcept {
-      checkIndicesValiditity<IndexingPolicyType, Indices...>();
-      if constexpr (array_policy::isMakeConstReferenceTrivial) {
-        return this->getValue(this->getIndex(static_cast<size_type>(i)...));
-      } else {
-        return array_policy::make_const_reference(
-            this->getValue(this->getIndex(static_cast<size_type>(i)...)));
-      }
-    }  // end of operator()
-
-    TFEL_HOST_DEVICE constexpr typename array_policy::const_reference
-    operator()(const std::array<typename IndexingPolicyType::size_type,
-                                IndexingPolicyType::arity>& i) const noexcept {
-      if constexpr (array_policy::isMakeConstReferenceTrivial) {
-        return this->getValue(this->getIndex(i));
-      } else {
-        return array_policy::make_const_reference(
-            this->getValue(this->getIndex(i)));
-      }
-    }  // end of operator()
-
-    template <typename... Indices>
-    TFEL_HOST_DEVICE constexpr typename array_policy::reference operator()(
-        const Indices... i) noexcept requires(!is_const) {
-      checkIndicesValiditity<IndexingPolicyType, Indices...>();
-      if constexpr (array_policy::isMakeReferenceTrivial) {
-        return this->getValue(this->getIndex(static_cast<size_type>(i)...));
-      } else {
-        return array_policy::make_reference(
-            this->getValue(this->getIndex(static_cast<size_type>(i)...)));
-      }
-    }  // end of operator()
-
-    TFEL_HOST_DEVICE constexpr typename array_policy::reference operator()(
-        const std::array<typename IndexingPolicyType::size_type,
-                         IndexingPolicyType::arity>& i) noexcept
-        requires(!is_const) {
-      if constexpr (array_policy::isMakeReferenceTrivial) {
-        return this->getValue(this->getIndex(i));
-      } else {
-        return array_policy::make_reference(this->getValue(this->getIndex(i)));
-      }
-    }  // end of operator()
+    // exposing the access to the values, used by the base class
+    using AccessPolicy::getValue;
+    // exposing the access operators of the base class
+    using CommonMethods::operator[];
+    using CommonMethods::operator();
 
     //! \brief assignement operator
     TFEL_HOST_DEVICE constexpr AccessPolicyBasedView& operator=(
@@ -233,6 +209,21 @@ namespace tfel::math {
       this->assign(src);
       return *this;
     }  // end of operator =
+
+    /*!
+     * \brief assign values from an initializer list
+     * \param[in] values: values to be assigned
+     * \note the assignement operators of the base class are not exposed by a
+     * using declaration, as `v = {}` would then select the implicit assignement
+     * operator of the base class, which has no effect.
+     */
+    template <typename ValueType>
+    TFEL_HOST_DEVICE constexpr AccessPolicyBasedView& operator=(
+        const std::initializer_list<ValueType>& values) noexcept
+        requires((!is_const) &&
+                 (isAssignableTo<ValueType, numeric_type<MappedType>>())) {
+      return CommonMethods::operator=(values);
+    }
 
     /*!
      * \brief assign values values from an other array
@@ -278,9 +269,7 @@ namespace tfel::math {
             BinaryOperationResult<ValueType2, numeric_type<MappedType>, OpMult>,
             numeric_type<MappedType>>()) {
       static_assert(!is_const, "invalid call");
-      const auto f = makeMultiIndicesUnaryOperatorFunctor(
-          [s](typename array_policy::reference a) { a *= s; }, *this);
-      this->iterate(f);
+      CommonMethods::multiplyByScalar(s);
       return *this;
     }  // end of operator*=
        //
@@ -291,16 +280,23 @@ namespace tfel::math {
             BinaryOperationResult<numeric_type<MappedType>, ValueType2, OpDiv>,
             numeric_type<MappedType>>()) {
       static_assert(!is_const, "invalid call");
-      const auto f = makeMultiIndicesUnaryOperatorFunctor(
-          [s](typename array_policy::reference a) { a /= s; }, *this);
-      this->iterate(f);
+      using base = base_type<numeric_type<MappedType>>;
+      if constexpr (std::is_integral_v<base>) {
+        // the reciprocal of an integer is zero in general
+        CommonMethods::divideByScalar(s);
+      } else {
+        CommonMethods::multiplyByScalar(base{1} / s);
+      }
       return *this;
     }  // end of operator/=
 
     //! \brief destructor
     ~AccessPolicyBasedView() noexcept = default;
 
-   protected:
+    /*!
+     * \brief apply a multi-indices functor
+     * \param[in] f: functor
+     */
     template <typename FunctorType>
     TFEL_HOST_DEVICE constexpr void iterate(const FunctorType& f) const {
       const auto g = [](size_type i) constexpr {
@@ -315,32 +311,6 @@ namespace tfel::math {
                                    false>::exe(f, g);
       }
     }  // end of iterate
-
-    template <typename OtherArray>
-    TFEL_HOST_DEVICE constexpr void assign(const OtherArray& src) noexcept {
-      const auto f = makeMultiIndicesBinaryOperatorFunctor(
-          [](typename array_policy::reference a, const auto& b) { a = b; },
-          *this, src);
-      this->iterate(f);
-    }  // end of assign
-
-    template <typename OtherArray>
-    TFEL_HOST_DEVICE constexpr void addAndAssign(
-        const OtherArray& src) noexcept {
-      const auto f = makeMultiIndicesBinaryOperatorFunctor(
-          [](typename array_policy::reference a, const auto& b) { a += b; },
-          *this, src);
-      this->iterate(f);
-    }  // end of addAndAssign
-
-    template <typename OtherArray>
-    TFEL_HOST_DEVICE constexpr void substractAndAssign(
-        const OtherArray& src) noexcept {
-      const auto f = makeMultiIndicesBinaryOperatorFunctor(
-          [](typename array_policy::reference a, const auto& b) { a -= b; },
-          *this, src);
-      this->iterate(f);
-    }  // end of substractAndAssign
   };   // end of struct AccessPolicyBasedView
 
   //! \brief view storing one pointer per component of the mapped object
@@ -386,61 +356,173 @@ namespace tfel::math {
   /*!
    * \brief return a scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
    */
   template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType = typename MappedType::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      std::span<const ViewDataPointerType<MappedType>,
-                indexing_policy_size<IndexingPolicyType>> ptrs)  //
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(std::span<const ViewDataPointerType<MappedType>,
+                          indexing_policy_size<IndexingPolicyType>> ptrs)  //
       requires((!std::is_const_v<MappedType>)&&(
           std::remove_cv_t<MappedType>::hasFixedSizes)) {
     return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType =
+                typename std::remove_cv_t<MappedType>::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(
+      std::span<const ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+                indexing_policy_size<IndexingPolicyType>> ptrs)  //
+      requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
+    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return a scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(std::array<ViewDataPointerType<MappedType>,
+                           indexing_policy_size<IndexingPolicyType>>& ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(
+          std::remove_cv_t<MappedType>::hasFixedSizes)) {
+    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType =
+                typename std::remove_cv_t<MappedType>::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(
+      const std::array<ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+                       indexing_policy_size<IndexingPolicyType>>& ptrs)  //
+      requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
+    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers to
+   * read-only components
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<const MappedType, IndexingPolicyType>
+  map_scattered(
+      const std::array<ViewConstDataPointerType<MappedType>,
+                       indexing_policy_size<IndexingPolicyType>>& ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(MappedType::hasFixedSizes)) {
+    return map_scattered<const MappedType, IndexingPolicyType>(ptrs);
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers to
+   * read-only components
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \note the type of the pointers is deduced, so that this overload is not
+   * considered for pointers to mutable components
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy,
+            typename PointerType>
+  TFEL_HOST_DEVICE constexpr ScatteredView<const MappedType, IndexingPolicyType>
+  map_scattered(
+      std::span<PointerType, indexing_policy_size<IndexingPolicyType>> ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(MappedType::hasFixedSizes) &&
+               (std::is_same_v<std::remove_cv_t<PointerType>,
+                               ViewConstDataPointerType<MappedType>>)) {
+    return map_scattered<const MappedType, IndexingPolicyType>(
+        std::span<const ViewConstDataPointerType<MappedType>,
+                  indexing_policy_size<IndexingPolicyType>>{ptrs});
+  }  // end of map_scattered
+
+  /*!
+   * \brief return a scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(std::span<const ViewDataPointerType<MappedType>,
+                indexing_policy_size<IndexingPolicyType>> ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(
+          std::remove_cv_t<MappedType>::hasFixedSizes)) {
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
    * \brief return an immutable scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
    */
   template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType =
                 typename std::remove_cv_t<MappedType>::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      std::span<const ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(std::span<const ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
                 indexing_policy_size<IndexingPolicyType>> ptrs)  //
       requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
-    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
    * \brief return a scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
    */
   template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType = typename MappedType::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      std::array<ViewDataPointerType<MappedType>,
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(std::array<ViewDataPointerType<MappedType>,
                  indexing_policy_size<IndexingPolicyType>>& ptrs)  //
       requires((!std::is_const_v<MappedType>)&&(
           std::remove_cv_t<MappedType>::hasFixedSizes)) {
-    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
    * \brief return an immutable scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
    */
   template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType =
                 typename std::remove_cv_t<MappedType>::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      const std::array<ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(const std::array<ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
                        indexing_policy_size<IndexingPolicyType>>& ptrs)  //
       requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
-    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
