@@ -120,6 +120,7 @@ namespace mfront {
                        "' "
                        "for writing output file.");
     srcFile.exceptions(ios::badbit | ios::failbit);
+    srcFile.precision(14);
     // on initialise avec bounds
     // nombre de point de calcul
     int numberOfLines = 100;

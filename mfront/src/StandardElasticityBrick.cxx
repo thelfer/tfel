@@ -111,9 +111,11 @@ namespace mfront {
     // modelling hypotheses supported by the behaviour
     const auto bmh = this->bd.getModellingHypotheses();
     // deformation strain
+    // `second` is true if `eel` is declared for at least one specialisation
+    // of the behaviour, `first` if it is declared for all of them
     const auto b = this->bd.checkVariableExistence("eel");
-    if (b.first) {
-      throw_if(!b.second,
+    if (b.second) {
+      throw_if(!b.first,
                "'eel' is not declared for all specialisation of the behaviour");
       this->bd.checkVariableExistence("eel", "IntegrationVariable");
       this->bd.checkVariableGlossaryName("eel", Glossary::ElasticStrain);

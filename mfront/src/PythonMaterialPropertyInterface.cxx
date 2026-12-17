@@ -2,7 +2,7 @@
  * \file   mfront/src/PythonMaterialPropertyInterface.cxx
  * \brief
  * \author Thomas Helfer
- * \date   06 mai 2008
+ * \date 06/05/2008
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -230,12 +230,14 @@ namespace mfront {
     out.open(outName);
     throw_if(!out, "unable to open '" + outName + "' for writing output file.");
     out.exceptions(ios::badbit | ios::failbit);
+    out.precision(14);
     const auto srcFileName = "src/" + name + "-python.cxx";
     std::ofstream srcFile;
     srcFile.open(srcFileName);
     throw_if(!srcFile,
              "unable to open '" + srcFileName + "' for writing output file.");
     srcFile.exceptions(ios::badbit | ios::failbit);
+    srcFile.precision(14);
     // writing header
     out << "/*!\n"
         << "* \\file   " << outName << '\n'
@@ -248,7 +250,7 @@ namespace mfront {
       out << "* \\author " << author << '\n';
     }
     if (!date.empty()) {
-      out << "* \\date   " << date << '\n';
+      out << "* \\date " << date << '\n';
     }
     if (!description.empty()) {
       out << description << '\n';
@@ -281,7 +283,7 @@ namespace mfront {
       srcFile << "* \\author " << author << '\n';
     }
     if (!date.empty()) {
-      srcFile << "* \\date   " << date << '\n';
+      srcFile << "* \\date " << date << '\n';
     }
     srcFile << " */\n\n"
             << "#include <Python.h>\n\n"
@@ -445,6 +447,7 @@ namespace mfront {
     }();
     ofstream wrapper(wn);
     wrapper.exceptions(ios::badbit | ios::failbit);
+    wrapper.precision(14);
     throw_if(!wrapper, "unable to open file '" + wn + "'");
     wrapper << "/*!\n";
     if (library.empty()) {
@@ -464,7 +467,7 @@ namespace mfront {
       wrapper << "* \\author " << author << '\n';
     }
     if (!date.empty()) {
-      wrapper << "* \\date   " << date << '\n';
+      wrapper << "* \\date " << date << '\n';
     }
     if (!description.empty()) {
       wrapper << description << '\n';
