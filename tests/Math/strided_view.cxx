@@ -38,6 +38,12 @@
 #include "TFEL/Math/tmatrix.hxx"
 #include "TFEL/Math/Matrix/tmatrixIO.hxx"
 
+//! \brief concept satisfied by objects which can be assigned to an empty list
+template <typename T>
+concept AssignableToEmptyList = requires(T& v) {
+  v = {};
+};
+
 struct StensorStridedViewTest final : public tfel::tests::TestCase {
   StensorStridedViewTest()
       : tfel::tests::TestCase("TFEL/Math", "StensorStridedViewTest") {
@@ -59,6 +65,8 @@ struct StensorStridedViewTest final : public tfel::tests::TestCase {
     this->test13();
     this->test14();
     this->test15();
+    this->test16();
+    this->test17();
     return this->result;
   }  // end of execute
  private:
@@ -379,6 +387,67 @@ struct StensorStridedViewTest final : public tfel::tests::TestCase {
       TFEL_TESTS_ASSERT(v2[0][i] == i + 1);
       TFEL_TESTS_ASSERT(v2[1][i] == 10 * (i + 1));
     }
+  }
+  // methods common to all arrays
+  void test16() {
+    using namespace tfel::math;
+    constexpr auto values = []() constexpr->std::array<int, 8> {
+      std::array<int, 8> v = {1, 10, 2, 20, 3, 30, 4, 40};
+      auto s1 = map_strided<stensor<2u, int>>(&v[0], 2);
+      auto s2 = map_strided<stensor<2u, int>>(&v[1], 2);
+      s1 = {5, 6, 7, 8};
+      s2.clamp(15, 35);
+      return v;
+    }
+    ();
+    TFEL_TESTS_STATIC_ASSERT(values[0] == 5);
+    TFEL_TESTS_STATIC_ASSERT(values[1] == 15);
+    TFEL_TESTS_STATIC_ASSERT(values[2] == 6);
+    TFEL_TESTS_STATIC_ASSERT(values[3] == 20);
+    TFEL_TESTS_STATIC_ASSERT(values[4] == 7);
+    TFEL_TESTS_STATIC_ASSERT(values[5] == 30);
+    TFEL_TESTS_STATIC_ASSERT(values[6] == 8);
+    TFEL_TESTS_STATIC_ASSERT(values[7] == 35);
+    TFEL_TESTS_STATIC_ASSERT(
+        (!AssignableToEmptyList<StridedView<stensor<2u, int>>>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (!AssignableToEmptyList<StridedView<const stensor<2u, int>>>));
+    int values3[8] = {1, 10, 2, 20, 3, 30, 4, 40};
+    map_strided<tmatrix<2u, 2u, int>>(&values3[1], 2) = {50, 60, 70, 80};
+    TFEL_TESTS_ASSERT(values3[1] == 50);
+    TFEL_TESTS_ASSERT(values3[3] == 60);
+    TFEL_TESTS_ASSERT(values3[5] == 70);
+    TFEL_TESTS_ASSERT(values3[7] == 80);
+    TFEL_TESTS_ASSERT(values3[0] == 1);
+    using stress = qt<unit::Stress, double>;
+    double values2[4] = {1, 2, 3, 4};
+    map_strided<stensor<2u, stress>>(&values2[0], 1).fill(stress{12});
+    for (const auto v : values2) {
+      TFEL_TESTS_ASSERT(std::abs(v - 12) < eps);
+    }
+  }
+  // the division by a scalar gives the same results as with the `View` class
+  void test17() {
+    using namespace tfel::math;
+    constexpr auto success = []() constexpr->bool {
+      for (int k = 1; k != 100; ++k) {
+        const auto v = static_cast<double>(k);
+        double values[4] = {v, v / 7, v / 3, v * 1.1};
+        double values2[4] = {v, v / 7, v / 3, v * 1.1};
+        auto s1 = map<stensor<2u, double>>(&values[0]);
+        auto s2 = map_strided<stensor<2u, double>>(&values2[0], 1);
+        s1 /= 49.;
+        s2 /= 49.;
+        for (int i = 0; i != 4; ++i) {
+          if ((values[i] < values2[i]) || (values2[i] < values[i])) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+    ();
+    TFEL_TESTS_STATIC_ASSERT(success);
   }
 };
 

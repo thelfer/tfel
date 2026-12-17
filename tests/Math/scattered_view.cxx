@@ -54,6 +54,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     this->test10();
     this->test11();
     this->test12();
+    this->test13();
     return this->result;
   }  // end of execute
  private:
@@ -298,6 +299,48 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(values[2] == 22);
     TFEL_TESTS_ASSERT(values[4] == 33);
     TFEL_TESTS_ASSERT(values[6] == 44);
+  }
+  // methods common to all arrays
+  void test13() {
+    using namespace tfel::math;
+    constexpr auto values = []() constexpr->std::array<int, 8> {
+      std::array<int, 8> v = {1, 10, 2, 20, 3, 30, 4, 40};
+      std::array ptrs{&v[0], &v[2], &v[4], &v[6]};
+      std::array ptrs2{&v[1], &v[3], &v[5], &v[7]};
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
+      auto s2 = map_scattered<stensor<2u, int>>(ptrs2);
+      s1 = {5, 6, 7, 8};
+      s2.clamp(15, 35);
+      s1 += s2;
+      s2.fill(3);
+      return v;
+    }
+    ();
+    TFEL_TESTS_STATIC_ASSERT(values[0] == 20);
+    TFEL_TESTS_STATIC_ASSERT(values[2] == 26);
+    TFEL_TESTS_STATIC_ASSERT(values[4] == 37);
+    TFEL_TESTS_STATIC_ASSERT(values[6] == 43);
+    TFEL_TESTS_STATIC_ASSERT(values[1] == 3);
+    TFEL_TESTS_STATIC_ASSERT(values[3] == 3);
+    TFEL_TESTS_STATIC_ASSERT(values[5] == 3);
+    TFEL_TESTS_STATIC_ASSERT(values[7] == 3);
+    // division by a scalar, including for nested objects
+    using NestedObject = tvector<2u, tvector<2u, tvector<2u, double>>>;
+    tvector<2u, tvector<2u, double>> values2[2];
+    values2[0][0][1] = 2;
+    values2[1][1][0] = 4;
+    std::array ptrs{&values2[0], &values2[1]};
+    auto s1 = map_scattered<NestedObject>(ptrs);
+    s1 /= 2;
+    TFEL_TESTS_ASSERT(std::abs(values2[0][0][1] - 1) < eps);
+    TFEL_TESTS_ASSERT(std::abs(values2[1][1][0] - 2) < eps);
+    double values3[4] = {2, 4, 6, 8};
+    std::array ptrs2{&values3[0], &values3[1], &values3[2], &values3[3]};
+    auto s2 = map_scattered<stensor<2u, double>>(ptrs2);
+    s2 /= 2;
+    for (int i = 0; i != 4; ++i) {
+      TFEL_TESTS_ASSERT(std::abs(values3[i] - (i + 1)) < eps);
+    }
   }
 };
 
