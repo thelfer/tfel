@@ -51,7 +51,7 @@ struct StressCriteriaTest final : public tfel::tests::TestCase {
     using namespace tfel::material;
     const auto params =
         GursonTvergaardNeedleman1982StressCriterionParameters<Stensor>{
-            0.05, 0.2, 1.5, 1, 2.25};  // f_c, f_r, q_1, q_2, q_3
+            0.05, 0.2, 1.5, 1., 2.25};
     const auto [s1, n1, ds1_df] =
         computeGursonTvergaardNeedleman1982StressNormal(
             Stensor{{100., 100., 100., 0., 0., 0.}}, 0.01, params, 1e-8);
