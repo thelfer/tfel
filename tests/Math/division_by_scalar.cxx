@@ -29,6 +29,21 @@
 #include "TFEL/Math/Array/ViewsArray.hxx"
 #include "TFEL/Math/Array/StridedViewsArray.hxx"
 
+//! \brief a user defined numeric type
+struct UserDefinedNumericType {
+  double value;
+};
+
+namespace tfel::typetraits {
+
+  //! \brief partial specialisation for `UserDefinedNumericType`
+  template <>
+  struct BaseType<UserDefinedNumericType> {
+    using type = UserDefinedNumericType;
+  };
+
+}  // end of namespace tfel::typetraits
+
 struct DivisionByScalarTest final : public tfel::tests::TestCase {
   DivisionByScalarTest()
       : tfel::tests::TestCase("TFEL/Math", "DivisionByScalarTest") {
@@ -36,6 +51,18 @@ struct DivisionByScalarTest final : public tfel::tests::TestCase {
 
   tfel::tests::TestResult execute() override {
     using namespace tfel::math;
+    // base type of tensorial objects
+    static_assert(std::is_same_v<base_type<stensor<2u, UserDefinedNumericType>>,
+                                 UserDefinedNumericType>);
+    static_assert(std::is_same_v<
+                  base_type<tvector<2u, stensor<2u, UserDefinedNumericType>>>,
+                  UserDefinedNumericType>);
+    static_assert(
+        std::is_same_v<base_type<tvector<2u, stensor<2u, double>>>, double>);
+    static_assert(
+        std::is_same_v<
+            base_type<tvector<2u, tvector<3u, stensor<2u, qt<unit::Stress>>>>>,
+            double>);
     constexpr auto eps = 1e-14;
     // fixed size array
     auto s = stensor<3u, double>{2, 4, 6, 8, 10, 12};
@@ -94,6 +121,34 @@ struct DivisionByScalarTest final : public tfel::tests::TestCase {
     a4 /= 2;
     for (unsigned short i = 0; i != 8; ++i) {
       TFEL_TESTS_ASSERT(std::abs(values5[i] - (i + 1)) < eps);
+    }
+    // nested objects
+    using NestedObject = tvector<2u, tvector<2u, tvector<2u, double>>>;
+    auto n = NestedObject{};
+    auto n2 = tvector<2u, NestedObject>{};
+    tvector<2u, tvector<2u, double>> values9[2];
+    for (unsigned short i = 0; i != 2; ++i) {
+      for (unsigned short j = 0; j != 2; ++j) {
+        for (unsigned short k = 0; k != 2; ++k) {
+          const auto r = 2. * (4 * i + 2 * j + k + 1);
+          n[i][j][k] = n2[0][i][j][k] = n2[1][i][j][k] = values9[i][j][k] = r;
+        }
+      }
+    }
+    n /= 2;
+    n2 /= 2;
+    auto n3 = map<NestedObject>(values9);
+    n3 /= 2;
+    for (unsigned short i = 0; i != 2; ++i) {
+      for (unsigned short j = 0; j != 2; ++j) {
+        for (unsigned short k = 0; k != 2; ++k) {
+          const auto r = 4 * i + 2 * j + k + 1;
+          TFEL_TESTS_ASSERT(std::abs(n[i][j][k] - r) < eps);
+          TFEL_TESTS_ASSERT(std::abs(n2[0][i][j][k] - r) < eps);
+          TFEL_TESTS_ASSERT(std::abs(n2[1][i][j][k] - r) < eps);
+          TFEL_TESTS_ASSERT(std::abs(values9[i][j][k] - r) < eps);
+        }
+      }
     }
     // arrays of integers
     auto i1 = tvector<3u, int>{9, -6, 12};
