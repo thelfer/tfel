@@ -386,61 +386,135 @@ namespace tfel::math {
   /*!
    * \brief return a scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
    */
   template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType = typename MappedType::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      std::span<const ViewDataPointerType<MappedType>,
-                indexing_policy_size<IndexingPolicyType>> ptrs)  //
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(std::span<const ViewDataPointerType<MappedType>,
+                          indexing_policy_size<IndexingPolicyType>> ptrs)  //
       requires((!std::is_const_v<MappedType>)&&(
           std::remove_cv_t<MappedType>::hasFixedSizes)) {
     return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType =
+                typename std::remove_cv_t<MappedType>::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(
+      std::span<const ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+                indexing_policy_size<IndexingPolicyType>> ptrs)  //
+      requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
+    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return a scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(std::array<ViewDataPointerType<MappedType>,
+                           indexing_policy_size<IndexingPolicyType>>& ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(
+          std::remove_cv_t<MappedType>::hasFixedSizes)) {
+    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType =
+                typename std::remove_cv_t<MappedType>::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType>
+  map_scattered(
+      const std::array<ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+                       indexing_policy_size<IndexingPolicyType>>& ptrs)  //
+      requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
+    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+  }  // end of map_scattered
+
+  /*!
+   * \brief return a scattered view from a list of pointers
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(std::span<const ViewDataPointerType<MappedType>,
+                indexing_policy_size<IndexingPolicyType>> ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(
+          std::remove_cv_t<MappedType>::hasFixedSizes)) {
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
    * \brief return an immutable scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
    */
   template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType =
                 typename std::remove_cv_t<MappedType>::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      std::span<const ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(std::span<const ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
                 indexing_policy_size<IndexingPolicyType>> ptrs)  //
       requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
-    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
    * \brief return a scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
    */
   template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType = typename MappedType::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      std::array<ViewDataPointerType<MappedType>,
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(std::array<ViewDataPointerType<MappedType>,
                  indexing_policy_size<IndexingPolicyType>>& ptrs)  //
       requires((!std::is_const_v<MappedType>)&&(
           std::remove_cv_t<MappedType>::hasFixedSizes)) {
-    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!
    * \brief return an immutable scattered view from a list of pointers
    * \tparam MappedType: object mapped
-   * \param[in] p: pointers
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \deprecated use `map_scattered`
    */
   template <MappableImmutableMathObjectUsingScatteredViewConcept MappedType,
             typename IndexingPolicyType =
                 typename std::remove_cv_t<MappedType>::indexing_policy>
-  TFEL_HOST_DEVICE constexpr ScatteredView<MappedType, IndexingPolicyType> map(
-      const std::array<ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
+  [[deprecated("use map_scattered")]] TFEL_HOST_DEVICE constexpr ScatteredView<
+      MappedType,
+      IndexingPolicyType>
+  map(const std::array<ViewConstDataPointerType<std::remove_cv_t<MappedType>>,
                        indexing_policy_size<IndexingPolicyType>>& ptrs)  //
       requires((std::remove_cv_t<MappedType>::indexing_policy::hasFixedSizes)) {
-    return ScatteredView<MappedType, IndexingPolicyType>{ptrs};
+    return map_scattered<MappedType, IndexingPolicyType>(ptrs);
   }  // end of map
 
   /*!

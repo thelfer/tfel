@@ -15,6 +15,7 @@
 #undef NDEBUG
 #endif /* NDEBUG */
 
+#include <span>
 #include <array>
 #include <cmath>
 #include <cstdlib>
@@ -52,6 +53,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     this->test9();
     this->test10();
     this->test11();
+    this->test12();
     return this->result;
   }  // end of execute
  private:
@@ -63,8 +65,8 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
     std::array<const int*, 4> ptrs2{&values[1], &values[3], &values[5],
                                     &values[7]};
-    auto s1 = map<stensor<2u, int>>(ptrs);
-    const auto s2 = map<const stensor<2u, int>>(ptrs2);
+    auto s1 = map_scattered<stensor<2u, int>>(ptrs);
+    const auto s2 = map_scattered<const stensor<2u, int>>(ptrs2);
     TFEL_TESTS_ASSERT(s1[0] == 1);
     TFEL_TESTS_ASSERT(s1[1] == 2);
     TFEL_TESTS_ASSERT(s1[2] == 3);
@@ -88,8 +90,8 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
       int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
       std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
       std::array ptrs2{&values[1], &values[3], &values[5], &values[7]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
-      auto s2 = map<stensor<2u, int>>(ptrs2);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
+      auto s2 = map_scattered<stensor<2u, int>>(ptrs2);
       static_assert(StensorConcept<decltype(s1)>);
       static_assert(StensorConcept<decltype(s2)>);
       static_assert(s1.size(0) == 4);
@@ -108,8 +110,8 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
       const int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
       std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
       std::array ptrs2{&values[1], &values[3], &values[5], &values[7]};
-      auto s1 = map<const stensor<2u, int>>(ptrs);
-      auto s2 = map<const stensor<2u, int>>(ptrs2);
+      auto s1 = map_scattered<const stensor<2u, int>>(ptrs);
+      auto s2 = map_scattered<const stensor<2u, int>>(ptrs2);
       static_assert(StensorConcept<decltype(s1)>);
       static_assert(StensorConcept<decltype(s2)>);
       static_assert(s1.size(0) == 4);
@@ -128,8 +130,8 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
       std::array<int, 8> values = {1, 10, 2, 20, 3, 30, 4, 40};
       std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
       std::array ptrs2{&values[1], &values[3], &values[5], &values[7]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
-      const auto s2 = map<stensor<2u, int>>(ptrs2);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
+      const auto s2 = map_scattered<stensor<2u, int>>(ptrs2);
       s1 = s2;
       return values;
     }
@@ -148,7 +150,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     constexpr auto s = []() constexpr->std::array<int, 4> {
       std::array<int, 4> values = {0, 1, 2, 3};
       std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
       s1 = stensor<2, int>::Id();
       return values;
     }
@@ -163,7 +165,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     constexpr auto s = []() constexpr->std::array<int, 4> {
       std::array<int, 4> values = {0, 1, 2, 3};
       std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
       s1 += stensor<2, int>::Id();
       return values;
     }
@@ -178,7 +180,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     constexpr auto s = []() constexpr->std::array<int, 4> {
       std::array<int, 4> values = {0, 1, 2, 3};
       std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
       s1 -= stensor<2, int>::Id();
       return values;
     }
@@ -193,7 +195,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     constexpr auto s = []() constexpr->std::array<int, 4> {
       std::array<int, 4> values = {0, 1, 2, 3};
       std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
       s1 *= 2;
       return values;
     }
@@ -201,7 +203,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     constexpr auto s2 = []() constexpr->std::array<int, 4> {
       std::array<int, 4> values = {0, 1, 2, 3};
       std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-      auto s1 = map<stensor<2u, int>>(ptrs);
+      auto s1 = map_scattered<stensor<2u, int>>(ptrs);
       s1 /= 2;
       return values;
     }
@@ -220,7 +222,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     using namespace tfel::math;
     std::array<int, 4> values = {0, 1, 2, 3};
     std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-    auto s1 = map<stensor<2u, int>>(ptrs);
+    auto s1 = map_scattered<stensor<2u, int>>(ptrs);
     os << s1;
     TFEL_TESTS_CHECK_EQUAL(os.str(), "[ 0 1 2 3 ]");
   }
@@ -229,7 +231,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     using namespace tfel::math;
     std::array<int, 3> values = {1, 2, 3};
     std::array ptrs{&values[0], &values[1], &values[2]};
-    auto s1 = map<tvector<3u, int>>(ptrs);
+    auto s1 = map_scattered<tvector<3u, int>>(ptrs);
     os << s1;
     TFEL_TESTS_CHECK_EQUAL(os.str(), "( 1 2 3 )");
   }
@@ -238,7 +240,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     using namespace tfel::math;
     std::array<int, 4> values = {0, 1, 2, 3};
     std::array ptrs{&values[0], &values[1], &values[2], &values[3]};
-    auto s1 = map<tmatrix<2u, 2u, int>>(ptrs);
+    auto s1 = map_scattered<tmatrix<2u, 2u, int>>(ptrs);
     os << s1;
     TFEL_TESTS_CHECK_EQUAL(os.str(), "[[0,1][2,3]]");
   }
@@ -280,6 +282,22 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     auto s = map_array_scattered<tvector<3u, double>>(std::array{&c1[0]});
     s[1] = 7;
     TFEL_TESTS_ASSERT(std::abs(c1[1] - 7) < eps);
+  }
+  // views created from spans of pointers
+  void test12() {
+    using namespace tfel::math;
+    int values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
+    std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
+    const std::array<const int*, 4> ptrs2{&values[1], &values[3], &values[5],
+                                          &values[7]};
+    auto s1 = map_scattered<stensor<2u, int>>(std::span<int*, 4>{ptrs});
+    const auto s2 = map_scattered<const stensor<2u, int>>(
+        std::span<const int* const, 4>{ptrs2});
+    s1 += s2;
+    TFEL_TESTS_ASSERT(values[0] == 11);
+    TFEL_TESTS_ASSERT(values[2] == 22);
+    TFEL_TESTS_ASSERT(values[4] == 33);
+    TFEL_TESTS_ASSERT(values[6] == 44);
   }
 };
 
