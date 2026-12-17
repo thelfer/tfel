@@ -2,7 +2,7 @@
  * \file   mfront/src/CMaterialPropertyInterfaceBase.cxx
  * \brief
  * \author Helfer Thomas
- * \date   06 mai 2008
+ * \date 06/05/2008
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -69,6 +69,7 @@ namespace mfront {
             this->headerFileName + "' for writing output file."));
       }
       this->headerFile.exceptions(std::ios::badbit | std::ios::failbit);
+      this->headerFile.precision(14);
       this->writeHeaderFile(mpd, fd);
       this->headerFile.close();
     }
@@ -82,6 +83,7 @@ namespace mfront {
           this->srcFileName + "' for writing output file."));
     }
     this->srcFile.exceptions(std::ios::badbit | std::ios::failbit);
+    this->srcFile.precision(14);
     this->writeSrcFile(mpd, fd);
     this->srcFile.close();
   }  // end of CMaterialPropertyInterfaceBase::writeOutputFiles
@@ -106,7 +108,7 @@ namespace mfront {
       this->headerFile << "* \\author " << fd.authorName << "\n";
     }
     if (!fd.date.empty()) {
-      this->headerFile << "* \\date   " << fd.date << "\n";
+      this->headerFile << "* \\date " << fd.date << "\n";
     }
     if (!fd.description.empty()) {
       this->headerFile << fd.description << "\n";
@@ -190,7 +192,7 @@ namespace mfront {
       this->srcFile << "* \\fd.author " << fd.authorName << '\n';
     }
     if (!fd.date.empty()) {
-      this->srcFile << "* \\date   " << fd.date << '\n';
+      this->srcFile << "* \\date " << fd.date << '\n';
     }
     this->srcFile << " */\n\n"
                   << "#include<cmath>\n\n"

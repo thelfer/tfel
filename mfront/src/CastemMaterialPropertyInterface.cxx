@@ -118,6 +118,7 @@ namespace mfront {
           fn + "'"));
     }
     out.exceptions(std::ios::badbit | std::ios::failbit);
+    out.precision(14);
     out << "/*!\n"
         << "* \\file   " << fn << "\n"
         << "* \\brief  "
@@ -129,7 +130,7 @@ namespace mfront {
       out << "* \\author " << fd.authorName << '\n';
     }
     if (!fd.date.empty()) {
-      out << "* \\date   " << fd.date << '\n';
+      out << "* \\date " << fd.date << '\n';
     }
     if (!fd.description.empty()) {
       out << fd.description << '\n';
@@ -171,6 +172,7 @@ namespace mfront {
           fn + "'"));
     }
     out.exceptions(std::ios::badbit | std::ios::failbit);
+    out.precision(14);
     const auto& file = fd.fileName;
     const auto& author = fd.authorName;
     const auto& date = fd.date;
@@ -197,7 +199,7 @@ namespace mfront {
       out << "* \\author " << author << '\n';
     }
     if (!date.empty()) {
-      out << "* \\date   " << date << '\n';
+      out << "* \\date " << date << '\n';
     }
     out << " */\n\n"
         << "#include<algorithm>\n"
@@ -319,7 +321,7 @@ namespace mfront {
         } else if (b.boundsType == VariableBoundsDescription::Upper) {
           out << "if(" << b.varName << " > " << b.upperBound << "){\n";
           out << "cerr << \"" << name << " : " << b.varName
-              << " is below its physical upper bound (\"\n << " << b.varName
+              << " is over its physical upper bound (\"\n << " << b.varName
               << " << \">" << b.upperBound << ").\\n\";\n";
           out << "return nan(\"" << name << " : " << b.varName
               << " is not physically valid.\");\n";

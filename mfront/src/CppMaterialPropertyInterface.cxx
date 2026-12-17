@@ -2,7 +2,7 @@
  * \file   mfront/src/CppMaterialPropertyInterface.cxx
  * \brief
  * \author Helfer Thomas
- * \date   06 mai 2008
+ * \date 06/05/2008
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -123,6 +123,7 @@ namespace mfront {
       throw(runtime_error(msg));
     }
     header.exceptions(ios::badbit | ios::failbit);
+    header.precision(14);
     vector<string>::const_iterator p3;
     VariableDescriptionContainer::const_iterator p4;
     header << "/*!" << endl;
@@ -137,7 +138,7 @@ namespace mfront {
       header << "* \\author " << author << endl;
     }
     if (!date.empty()) {
-      header << "* \\date   " << date << endl;
+      header << "* \\date " << date << endl;
     }
     if (!description.empty()) {
       header << description << endl;
@@ -247,6 +248,7 @@ namespace mfront {
                         src_name + "'"));
     }
     src.exceptions(ios::badbit | ios::failbit);
+    src.precision(14);
     vector<string>::const_iterator p;
     VariableDescriptionContainer::const_iterator p3;
     map<string, double>::const_iterator p7;
@@ -262,7 +264,7 @@ namespace mfront {
       src << "* \\author " << author << endl;
     }
     if (!date.empty()) {
-      src << "* \\date   " << date << endl;
+      src << "* \\date " << date << endl;
     }
     src << " */\n\n"
         << "#include<stdexcept>\n"

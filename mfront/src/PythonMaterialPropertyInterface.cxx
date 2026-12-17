@@ -2,7 +2,7 @@
  * \file   mfront/src/PythonMaterialPropertyInterface.cxx
  * \brief
  * \author Helfer Thomas
- * \date   06 mai 2008
+ * \date 06/05/2008
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
@@ -140,6 +140,7 @@ namespace mfront {
       throw(runtime_error(msg));
     }
     this->headerFile.exceptions(ios::badbit | ios::failbit);
+    this->headerFile.precision(14);
     this->srcFileName = "src/" + name;
     this->srcFileName += "-python.cxx";
     this->srcFile.open(this->srcFileName);
@@ -151,6 +152,7 @@ namespace mfront {
       throw(runtime_error(msg));
     }
     this->srcFile.exceptions(ios::badbit | ios::failbit);
+    this->srcFile.precision(14);
     // writing header
     this->headerFile << "/*!" << endl;
     this->headerFile << "* \\file   " << this->headerFileName << endl;
@@ -164,7 +166,7 @@ namespace mfront {
       this->headerFile << "* \\author " << author << endl;
     }
     if (!date.empty()) {
-      this->headerFile << "* \\date   " << date << endl;
+      this->headerFile << "* \\date " << date << endl;
     }
     if (!description.empty()) {
       this->headerFile << description << endl;
@@ -200,7 +202,7 @@ namespace mfront {
       this->srcFile << "* \\author " << author << endl;
     }
     if (!date.empty()) {
-      this->srcFile << "* \\date   " << date << endl;
+      this->srcFile << "* \\date " << date << endl;
     }
     this->srcFile << " */\n\n";
     this->srcFile << "#include <Python.h>\n\n";
@@ -446,6 +448,7 @@ namespace mfront {
     }();
     ofstream wrapper(wn);
     wrapper.exceptions(ios::badbit | ios::failbit);
+    wrapper.precision(14);
     if (!wrapper) {
       string msg("PythonMaterialPropertyInterface::writeOutputFiles : ");
       msg += "unable to open file";
@@ -469,7 +472,7 @@ namespace mfront {
       wrapper << "* \\author " << author << endl;
     }
     if (!date.empty()) {
-      wrapper << "* \\date   " << date << endl;
+      wrapper << "* \\date " << date << endl;
     }
     if (!description.empty()) {
       wrapper << description << endl;

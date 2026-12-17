@@ -14,6 +14,8 @@
 #ifndef LIB_TFEL_COMPUTEOBJECTTAG_H_
 #define LIB_TFEL_COMPUTEOBJECTTAG_H_
 
+#include "TFEL/Config/TFELConfig.hxx"
+
 namespace tfel {
 
   namespace math {

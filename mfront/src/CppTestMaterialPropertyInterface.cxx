@@ -217,6 +217,7 @@ namespace mfront {
       throw(runtime_error(msg));
     }
     this->srcFile.exceptions(ios::badbit | ios::failbit);
+    this->srcFile.precision(14);
     // on initialise avec bounds
     std::vector<VariableBoundsDescription> tests(bounds);
     // nombre de point de calcul

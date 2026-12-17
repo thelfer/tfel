@@ -15,6 +15,7 @@
 #define LIB_TFEL_MATERIAL_RAMBERGOSGOOD_H_
 
 #include <cmath>
+#include "TFEL/Config/TFELConfig.hxx"
 
 namespace tfel {
 
