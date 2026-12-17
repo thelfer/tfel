@@ -22,7 +22,7 @@ include(cmake/modules/tfel.cmake)
 include(cmake/modules/autotools.cmake)
 
 #major and minor version
-tfel_project(3 0 "18")
+tfel_project(3 0 "19-dev")
 set(CMAKE_CXX_STANDARD 11)
 set(CXX_STANDARD_REQUIRED ON)
 set(PACKAGE_BUGREPORT "tfel-contact@cea.fr")
