@@ -480,6 +480,17 @@ namespace tfel::math {
     return StandardFixedSizeViewsArray<ArrayType>{p};
   }  // end of map_array
 
+  /*!
+   * \brief overload for read-only components, returning an array of read-only
+   * views
+   */
+  template <FixedSizeArrayTypeDefininigArrayViewConcept ArrayType>
+  TFEL_HOST_DEVICE constexpr auto map_array(
+      const ViewsArrayDataPointerType<const numeric_type<ArrayType>>
+          p) requires(!std::is_const_v<ArrayType>) {
+    return map_array<const ArrayType>(p);
+  }  // end of map_array
+
 }  // end of namespace tfel::math
 
 #endif /* LIB_TFEL_MATH_VIEWSARRAY_HXX */

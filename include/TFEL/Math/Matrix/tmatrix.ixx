@@ -535,12 +535,84 @@ namespace tfel::math {
             typename VariableType,
             unsigned short N,
             unsigned short M>
+  constexpr const_derivative_view_from_tiny_matrix<M,
+                                                   FunctionType,
+                                                   VariableType>
+  map_derivative(
+      const tmatrix<
+          N,
+          M,
+          base_type<numeric_type<derivative_type<FunctionType, VariableType>>>>&
+          m) {
+    constexpr auto fextent =
+        tfel::math::internals::getDerivativeSubBlockExtent<FunctionType>();
+    constexpr auto vextent =
+        tfel::math::internals::getDerivativeSubBlockExtent<VariableType>();
+    static_assert(N >= I + fextent, "invalid row index");
+    static_assert(M >= J + vextent, "invalid column index");
+    return map_derivative<FunctionType, VariableType>(m, I, J);
+  }  // end of map_derivative
+
+  template <typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  constexpr const_derivative_view_from_tiny_matrix<M,
+                                                   FunctionType,
+                                                   VariableType>
+  map_derivative(
+      const tmatrix<
+          N,
+          M,
+          base_type<numeric_type<derivative_type<FunctionType, VariableType>>>>&
+          m,
+      const unsigned short i,
+      const unsigned short j) {
+    using view_type =
+        const_derivative_view_from_tiny_matrix<M, FunctionType, VariableType>;
+    if constexpr (isScalar<FunctionType>() && isScalar<VariableType>()) {
+      return view_type(m(i, j));
+    } else {
+      return view_type{&m(i, j)};
+    }
+  }  // end of map_derivative
+
+  template <unsigned short I,
+            unsigned short J,
+            typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
   TFEL_HOST_DEVICE constexpr strided_derivative_view_from_tiny_matrix<
       M,
       FunctionType,
       VariableType>
   map_derivative_strided(
       base_type<
+          numeric_type<derivative_type<FunctionType, VariableType>>>* const p,
+      const std::size_t stride) {
+    constexpr auto fextent =
+        tfel::math::internals::getDerivativeSubBlockExtent<FunctionType>();
+    constexpr auto vextent =
+        tfel::math::internals::getDerivativeSubBlockExtent<VariableType>();
+    static_assert(N >= I + fextent, "invalid row index");
+    static_assert(M >= J + vextent, "invalid column index");
+    return map_derivative_strided<FunctionType, VariableType, N, M>(p, stride,
+                                                                    I, J);
+  }  // end of map_derivative_strided
+
+  template <unsigned short I,
+            unsigned short J,
+            typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_strided_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_strided(
+      const base_type<
           numeric_type<derivative_type<FunctionType, VariableType>>>* const p,
       const std::size_t stride) {
     constexpr auto fextent =
@@ -577,6 +649,31 @@ namespace tfel::math {
     }
   }  // end of map_derivative_strided
 
+  template <typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_strided_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_strided(
+      const base_type<
+          numeric_type<derivative_type<FunctionType, VariableType>>>* const p,
+      const std::size_t stride,
+      const unsigned short i,
+      const unsigned short j) {
+    using view_type =
+        const_strided_derivative_view_from_tiny_matrix<M, FunctionType,
+                                                       VariableType>;
+    const auto o = (static_cast<std::size_t>(i) * M + j) * stride;
+    if constexpr (isScalar<FunctionType>() && isScalar<VariableType>()) {
+      return view_type(p[o]);
+    } else {
+      return view_type{p + o, stride};
+    }
+  }  // end of map_derivative_strided
+
   template <unsigned short I,
             unsigned short J,
             typename FunctionType,
@@ -591,6 +688,29 @@ namespace tfel::math {
       const std::array<
           base_type<numeric_type<derivative_type<FunctionType, VariableType>>>*,
           N * M>& p) {
+    constexpr auto fextent =
+        tfel::math::internals::getDerivativeSubBlockExtent<FunctionType>();
+    constexpr auto vextent =
+        tfel::math::internals::getDerivativeSubBlockExtent<VariableType>();
+    static_assert(N >= I + fextent, "invalid row index");
+    static_assert(M >= J + vextent, "invalid column index");
+    return map_derivative_scattered<FunctionType, VariableType, N, M>(p, I, J);
+  }  // end of map_derivative_scattered
+
+  template <unsigned short I,
+            unsigned short J,
+            typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_scattered_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_scattered(
+      const std::array<const base_type<numeric_type<
+                           derivative_type<FunctionType, VariableType>>>*,
+                       N * M>& p) {
     constexpr auto fextent =
         tfel::math::internals::getDerivativeSubBlockExtent<FunctionType>();
     constexpr auto vextent =
@@ -617,6 +737,42 @@ namespace tfel::math {
     using view_type =
         scattered_derivative_view_from_tiny_matrix<M, FunctionType,
                                                    VariableType>;
+    const auto o = static_cast<std::size_t>(i) * M + j;
+    if constexpr (isScalar<FunctionType>() && isScalar<VariableType>()) {
+      return view_type(*(p[o]));
+    } else {
+      constexpr std::size_t fextent =
+          tfel::math::internals::getDerivativeSubBlockExtent<FunctionType>();
+      constexpr std::size_t vextent =
+          tfel::math::internals::getDerivativeSubBlockExtent<VariableType>();
+      auto ptrs = std::array<typename view_type::data_pointer_type,
+                             fextent * vextent>{};
+      for (std::size_t r = 0; r != fextent; ++r) {
+        for (std::size_t c = 0; c != vextent; ++c) {
+          ptrs[r * vextent + c] = p[o + r * M + c];
+        }
+      }
+      return view_type{ptrs};
+    }
+  }  // end of map_derivative_scattered
+
+  template <typename FunctionType,
+            typename VariableType,
+            unsigned short N,
+            unsigned short M>
+  TFEL_HOST_DEVICE constexpr const_scattered_derivative_view_from_tiny_matrix<
+      M,
+      FunctionType,
+      VariableType>
+  map_derivative_scattered(
+      const std::array<const base_type<numeric_type<
+                           derivative_type<FunctionType, VariableType>>>*,
+                       N * M>& p,
+      const unsigned short i,
+      const unsigned short j) {
+    using view_type =
+        const_scattered_derivative_view_from_tiny_matrix<M, FunctionType,
+                                                         VariableType>;
     const auto o = static_cast<std::size_t>(i) * M + j;
     if constexpr (isScalar<FunctionType>() && isScalar<VariableType>()) {
       return view_type(*(p[o]));

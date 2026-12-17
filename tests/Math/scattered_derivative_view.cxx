@@ -13,8 +13,11 @@
 
 #include <array>
 #include <cstddef>
+#include <type_traits>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include "TFEL/Math/qt.hxx"
 #include "TFEL/Math/stensor.hxx"
 #include "TFEL/Math/st2tost2.hxx"
 #include "TFEL/Config/TFELTypes.hxx"
@@ -35,6 +38,7 @@ struct ScatteredDerivativeViewTest final : public tfel::tests::TestCase {
     this->test3();
     this->test4();
     this->test5();
+    this->test6();
     return this->result;
   }  // end of execute
 
@@ -183,6 +187,46 @@ struct ScatteredDerivativeViewTest final : public tfel::tests::TestCase {
         TFEL_TESTS_ASSERT(s(i, j) == 10 * (i + 1) + j + 1);
       }
     }
+  }
+  // read-only views
+  void test6() {
+    using namespace tfel::math;
+    using Stensor = stensor<2u, double>;
+    using Stress = stensor<2u, qt<unit::Stress, double>>;
+    auto values = std::array<double, 30>{};
+    auto ptrs = std::array<const double*, 30>{};
+    // the components are stored in the reverse order
+    for (std::size_t k = 0; k != 30; ++k) {
+      values[29 - k] = static_cast<double>(k);
+      ptrs[k] = &values[29 - k];
+    }
+    const auto d = map_derivative_scattered<1, 2, Stensor, Stensor, 5, 6>(ptrs);
+    const auto d2 =
+        map_derivative_scattered<Stensor, Stensor, 5, 6>(ptrs, 1, 2);
+    const auto c = map_derivative_scattered<1, 2, Stensor, double, 5, 6>(ptrs);
+    const auto l = map_derivative_scattered<1, 2, double, Stensor, 5, 6>(ptrs);
+    decltype(auto) s =
+        map_derivative_scattered<1, 2, double, double, 5, 6>(ptrs);
+    const auto q = map_derivative_scattered<1, 2, Stress, Stensor, 5, 6>(ptrs);
+    const auto sq =
+        map_derivative_scattered<1, 2, qt<unit::Stress, double>, double, 5, 6>(
+            ptrs);
+    for (unsigned short i = 0; i != 4; ++i) {
+      for (unsigned short j = 0; j != 4; ++j) {
+        TFEL_TESTS_ASSERT(&(d(i, j)) == ptrs[6 * (1 + i) + 2 + j]);
+        TFEL_TESTS_ASSERT(&(d2(i, j)) == ptrs[6 * (1 + i) + 2 + j]);
+      }
+      TFEL_TESTS_ASSERT(&(c[i]) == ptrs[6 * (1 + i) + 2]);
+      TFEL_TESTS_ASSERT(&(l[i]) == ptrs[6 * (1) + 2 + i]);
+    }
+    TFEL_TESTS_ASSERT(&s == ptrs[6 * (1) + 2]);
+    TFEL_TESTS_ASSERT(std::abs(q(1, 2).getValue() - 16) < 1e-14);
+    TFEL_TESTS_ASSERT(std::abs(sq.getValue() - 8) < 1e-14);
+    TFEL_TESTS_STATIC_ASSERT((std::is_same_v<decltype(s), const double&>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(&(d(0, 0))), const double*>));
+    TFEL_TESTS_STATIC_ASSERT(
+        (!std::is_assignable_v<decltype(d)&, st2tost2<2u, double>>));
   }
 };  // end of struct ScatteredDerivativeViewTest
 

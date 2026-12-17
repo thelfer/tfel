@@ -55,6 +55,7 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     this->test11();
     this->test12();
     this->test13();
+    this->test14();
     return this->result;
   }  // end of execute
  private:
@@ -341,6 +342,26 @@ struct StensorScatteredViewTest final : public tfel::tests::TestCase {
     for (int i = 0; i != 4; ++i) {
       TFEL_TESTS_ASSERT(std::abs(values3[i] - (i + 1)) < eps);
     }
+  }
+  // read-only views are returned if the components are read-only
+  void test14() {
+    using namespace tfel::math;
+    using Stensor = stensor<2u, double>;
+    using Array = tvector<2u, Stensor>;
+    const double values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
+    std::array ptrs{&values[0], &values[2], &values[4], &values[6]};
+    const auto s = map_scattered<Stensor>(ptrs);
+    const auto s2 = map_scattered<Stensor>(std::span<const double*, 4>{ptrs});
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(s), const ScatteredView<const Stensor>>));
+    TFEL_TESTS_STATIC_ASSERT((std::is_same_v<decltype(s), decltype(s2)>));
+    TFEL_TESTS_ASSERT(&(s[2]) == values + 4);
+    TFEL_TESTS_ASSERT(&(s2[2]) == values + 4);
+    const auto a = map_array_scattered<Array>(ptrs);
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(a), decltype(map_array_scattered<const Array>(
+                                         ptrs)) const>));
+    TFEL_TESTS_ASSERT(&(a[1][2]) == values + 5);
   }
 };
 

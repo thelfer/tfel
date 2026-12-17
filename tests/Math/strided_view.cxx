@@ -69,6 +69,7 @@ struct StensorStridedViewTest final : public tfel::tests::TestCase {
     this->test16();
     this->test17();
     this->test18();
+    this->test19();
     return this->result;
   }  // end of execute
  private:
@@ -464,6 +465,22 @@ struct StensorStridedViewTest final : public tfel::tests::TestCase {
     const auto [p, stride] = cs.data();
     TFEL_TESTS_ASSERT(p == &values[1]);
     TFEL_TESTS_ASSERT(stride == 2);
+  }
+  // read-only views are returned if the components are read-only
+  void test19() {
+    using namespace tfel::math;
+    using Stensor = stensor<2u, double>;
+    using Array = tvector<2u, Stensor>;
+    const double values[8] = {1, 10, 2, 20, 3, 30, 4, 40};
+    const auto s = map_strided<Stensor>(&values[1], 2);
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(s), const StridedView<const Stensor>>));
+    TFEL_TESTS_ASSERT(&(s[2]) == values + 5);
+    const auto a = map_array_strided<Array>(values, 2);
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(a), decltype(map_array_strided<const Array>(
+                                         values, 2)) const>));
+    TFEL_TESTS_ASSERT(&(a[1][2]) == values + 5);
   }
 };
 

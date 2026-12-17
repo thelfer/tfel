@@ -142,6 +142,19 @@ namespace tfel::math {
     return map_array_scattered<ArrayType>(cptrs);
   }  // end of map_array_scattered
 
+  /*!
+   * \brief overload for read-only components, returning an array of read-only
+   * views
+   */
+  template <FixedSizeArrayTypeDefininigArrayViewConcept ArrayType>
+  TFEL_HOST_DEVICE constexpr auto map_array_scattered(
+      const std::array<
+          ViewsArrayDataPointerType<const numeric_type<ArrayType>>,
+          getViewsArrayNumberOfComponents<numeric_type<ArrayType>>()>&
+          ptrs) requires(!std::is_const_v<ArrayType>) {
+    return map_array_scattered<const ArrayType>(ptrs);
+  }  // end of map_array_scattered
+
 }  // end of namespace tfel::math
 
 #endif /* LIB_TFEL_MATH_SCATTEREDVIEWSARRAY_HXX */

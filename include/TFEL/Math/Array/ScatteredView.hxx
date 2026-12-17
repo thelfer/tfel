@@ -416,6 +416,44 @@ namespace tfel::math {
   }  // end of map_scattered
 
   /*!
+   * \brief return an immutable scattered view from a list of pointers to
+   * read-only components
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  TFEL_HOST_DEVICE constexpr ScatteredView<const MappedType, IndexingPolicyType>
+  map_scattered(
+      const std::array<ViewConstDataPointerType<MappedType>,
+                       indexing_policy_size<IndexingPolicyType>>& ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(MappedType::hasFixedSizes)) {
+    return map_scattered<const MappedType, IndexingPolicyType>(ptrs);
+  }  // end of map_scattered
+
+  /*!
+   * \brief return an immutable scattered view from a list of pointers to
+   * read-only components
+   * \tparam MappedType: object mapped
+   * \param[in] ptrs: pointers to the components of the mapped object
+   * \note the type of the pointers is deduced, so that this overload is not
+   * considered for pointers to mutable components
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy,
+            typename PointerType>
+  TFEL_HOST_DEVICE constexpr ScatteredView<const MappedType, IndexingPolicyType>
+  map_scattered(
+      std::span<PointerType, indexing_policy_size<IndexingPolicyType>> ptrs)  //
+      requires((!std::is_const_v<MappedType>)&&(MappedType::hasFixedSizes) &&
+               (std::is_same_v<std::remove_cv_t<PointerType>,
+                               ViewConstDataPointerType<MappedType>>)) {
+    return map_scattered<const MappedType, IndexingPolicyType>(
+        std::span<const ViewConstDataPointerType<MappedType>,
+                  indexing_policy_size<IndexingPolicyType>>{ptrs});
+  }  // end of map_scattered
+
+  /*!
    * \brief return a scattered view from a list of pointers
    * \tparam MappedType: object mapped
    * \param[in] ptrs: pointers to the components of the mapped object

@@ -120,6 +120,22 @@ namespace tfel::math {
     return StridedView<MappedType, IndexingPolicyType>{p, s};
   }  // end of map_strided
 
+  /*!
+   * \brief return an immutable strided view from a pointer to read-only
+   * components and a stride
+   * \tparam MappedType: object mapped
+   * \param[in] p: pointer to the first component
+   * \param[in] s: stride
+   */
+  template <MappableMutableMathObjectUsingScatteredViewConcept MappedType,
+            typename IndexingPolicyType = typename MappedType::indexing_policy>
+  TFEL_HOST_DEVICE constexpr StridedView<const MappedType, IndexingPolicyType>
+  map_strided(const ViewConstDataPointerType<MappedType> p,
+              const std::size_t s)  //
+      requires((!std::is_const_v<MappedType>)&&(MappedType::hasFixedSizes)) {
+    return map_strided<const MappedType, IndexingPolicyType>(p, s);
+  }  // end of map_strided
+
 }  // end of namespace tfel::math
 
 #endif /* LIB_TFEL_MATH_ARRAY_STRIDEDVIEW_HXX */

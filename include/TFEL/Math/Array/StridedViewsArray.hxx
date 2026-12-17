@@ -114,6 +114,17 @@ namespace tfel::math {
     return ViewsArrayType(typename ViewsArrayType::storage_type{p, s});
   }  // end of map_array_strided
 
+  /*!
+   * \brief overload for read-only components, returning an array of read-only
+   * views
+   */
+  template <FixedSizeArrayTypeDefininigArrayViewConcept ArrayType>
+  TFEL_HOST_DEVICE constexpr auto map_array_strided(
+      const ViewsArrayDataPointerType<const numeric_type<ArrayType>> p,
+      const std::size_t s) requires(!std::is_const_v<ArrayType>) {
+    return map_array_strided<const ArrayType>(p, s);
+  }  // end of map_array_strided
+
 }  // end of namespace tfel::math
 
 #endif /* LIB_TFEL_MATH_STRIDEDVIEWSARRAY_HXX */
