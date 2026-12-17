@@ -883,12 +883,17 @@ namespace mfront {
       }
       return "TensorSize";
     };
-    auto init = [&os, &vsize, this](
+    auto init = [&os, &bd, &vsize, this](
                     SupportedTypes::TypeSize& o, const VariableDescription& v,
                     const std::string& n, const std::string& src) {
       const auto f = this->getTypeFlag(v.type);
       if (f == SupportedTypes::Scalar) {
-        os << "this->" << n << " = mgb_d." << src << "[" << o << "];\n";
+        if (bd.useQt()) {
+          os << "this-> " << n << " = "  //
+             << v.type << "(mgb_d." << src << "[" << o << "]);\n";
+        } else {
+          os << "this->" << n << " = mgb_d." << src << "[" << o << "];\n";
+        }
       } else {
         const auto s = vsize(f);
         if (!o.isNull()) {
@@ -915,8 +920,13 @@ namespace mfront {
       if (!dv.increment_known) {
         const auto f = this->getTypeFlag(dv.type);
         if (f == SupportedTypes::Scalar) {
-          os << "this->" << dv.name << "1 = mgb_d.s1.gradients[" << odv
-             << "];\n";
+          if (bd.useQt()) {
+            os << "this->" << dv.name << "1 = " << dv.type
+               << "(mgb_d.s1.gradients[" << odv << "]);\n";
+          } else {
+            os << "this->" << dv.name << "1 = mgb_d.s1.gradients[" << odv
+               << "];\n";
+          }
         } else {
           const auto s = vsize(f);
           if (!odv.isNull()) {
@@ -932,9 +942,15 @@ namespace mfront {
       } else {
         const auto f = this->getTypeFlag(dv.type);
         if (f == SupportedTypes::Scalar) {
-          os << "this->d" << dv.name << " = "
-             << "mgb_d.s1.gradients[" << odv << "] - "
-             << "mgb_d.s0.gradients[" << odv << "];\n";
+          if (bd.useQt()) {
+            os << "this->d" << dv.name << " = "                        //
+               << dv.type << "(mgb_d.s1.gradients[" << odv << "]) - "  //
+               << dv.type << "(mgb_d.s0.gradients[" << odv << "]);\n";
+          } else {
+            os << "this->d" << dv.name << " = "
+               << "mgb_d.s1.gradients[" << odv << "] - "
+               << "mgb_d.s0.gradients[" << odv << "];\n";
+          }
         } else {
           const auto s = vsize(f);
           if (!odv.isNull()) {

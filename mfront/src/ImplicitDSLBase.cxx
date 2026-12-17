@@ -780,13 +780,15 @@ namespace mfront {
       auto add_lv = [this, h](BehaviourDescription& bd, const std::string& t,
                               const std::string& n, const std::string& g,
                               const std::string d) {
+        // `second` is true if the parameter is declared for at least one
+        // modelling hypothesis, `first` if it is declared for all of them
         auto r = bd.checkVariableExistence(n, "Parameter", false);
-        if (!r.first) {
+        if (!r.second) {
           VariableDescription v(t, n, 1u, 0u);
           v.description = d;
           bd.addLocalVariable(h, v, BehaviourData::UNREGISTRED);
         } else {
-          if (!r.second) {
+          if (!r.first) {
             this->throwRuntimeError(
                 "ImplicitDSLBase::completeVariableDeclaration",
                 "Parameter '" + n + "' is not defined for all hypotheses");
