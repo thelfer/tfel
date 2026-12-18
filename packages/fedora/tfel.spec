@@ -171,11 +171,20 @@ associated test files.
 #   debugsourcefiles.list"). Inject -g through the
 #   TFEL_CMAKE_{C,CXX}_FLAGS_RELEASE variables, which are only honoured
 #   with CMAKE_BUILD_TYPE=Release, as the Debian rules do.
+# - PIE: Fedora's hardened linker specs link position-independent
+#   executables, but the clearing of CMAKE_CXX_FLAGS (comment above)
+#   also drops the compile-time -fPIE that Fedora would pass: linking
+#   the %%check unit test executables then fails with "relocation
+#   R_X86_64_32 ... can not be used when making a PIE object".
+#   CMAKE_POSITION_INDEPENDENT_CODE is applied by CMake itself, outside
+#   of the cleared variables: the executables are compiled with -fPIE
+#   (the shared libraries are already position-independent).
 %cmake \
     -DLIB_SUFFIX=64 \
     -DCMAKE_BUILD_TYPE=Release \
     -DTFEL_CMAKE_C_FLAGS_RELEASE=-g \
     -DTFEL_CMAKE_CXX_FLAGS_RELEASE=-g \
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -Denable-portable-build=ON \
     -Denable-fortran=ON \
     -Denable-python=%{?with_python:ON}%{!?with_python:OFF} \
@@ -288,6 +297,11 @@ fi
   clears the compiler flags inherited from the environment, which made
   find-debuginfo emit an empty debugsourcefiles.list and aborted the
   build of the automatic -debugsource package.
+- Compile the executables with -fPIE (CMAKE_POSITION_INDEPENDENT_CODE):
+  Fedora's hardened linker specs require position-independent objects,
+  which the clearing of CMAKE_CXX_FLAGS removed: the %%check unit tests
+  failed to link ("relocation R_X86_64_32 ... can not be used when
+  making a PIE object").
 
 * Thu Nov 19 2026 Thomas Helfer <tfel-contact@cea.fr> - 4.2.5-1
 - Initial Fedora packaging: dependency-free configuration (C++ and
