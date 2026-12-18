@@ -16,7 +16,7 @@
 # (`rpmbuild --define 'tfel_version 5.2.0' ...`) to test the packaging
 # of unreleased sources; `update-release.sh` keeps it in sync with the
 # `sources` file.
-%{!?tfel_version: %global tfel_version 4.2.5}
+%{!?tfel_version: %global tfel_version 5.2.0}
 
 # python bindings are not packaged yet: the install path must be aligned
 # with Fedora's layout (see the notes at the end of this file and #1466).
@@ -163,8 +163,19 @@ associated test files.
 # - TFEL_APPEND_VERSION=OFF: unversioned install tree
 #   (`/usr/include/TFEL`, `/usr/share/tfel`, SONAMEs without flavour
 #   suffix).
+# - debug information: TFEL clears the CMAKE_C/CXX_FLAGS inherited from
+#   the environment (cmake/modules/compiler.cmake, unless
+#   USE_EXTERNAL_COMPILER_FLAGS is enabled): without it, find-debuginfo
+#   finds no debugging symbols, the automatic -debugsource package ends
+#   up empty and rpmbuild aborts ("Empty %files file .../
+#   debugsourcefiles.list"). Inject -g through the
+#   TFEL_CMAKE_{C,CXX}_FLAGS_RELEASE variables, which are only honoured
+#   with CMAKE_BUILD_TYPE=Release, as the Debian rules do.
 %cmake \
     -DLIB_SUFFIX=64 \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DTFEL_CMAKE_C_FLAGS_RELEASE=-g \
+    -DTFEL_CMAKE_CXX_FLAGS_RELEASE=-g \
     -Denable-portable-build=ON \
     -Denable-fortran=ON \
     -Denable-python=%{?with_python:ON}%{!?with_python:OFF} \
@@ -270,6 +281,14 @@ fi
 %{_datadir}/tfel/test-suite/
 
 %changelog
+* Fri Dec 18 2026 Thomas Helfer <tfel-contact@cea.fr> - 5.2.0-1
+- Update to TFEL 5.2.0.
+- Pass -g to the C and C++ compilers (CMAKE_BUILD_TYPE=Release plus
+  TFEL_CMAKE_{C,CXX}_FLAGS_RELEASE, as the Debian rules do): TFEL
+  clears the compiler flags inherited from the environment, which made
+  find-debuginfo emit an empty debugsourcefiles.list and aborted the
+  build of the automatic -debugsource package.
+
 * Thu Nov 19 2026 Thomas Helfer <tfel-contact@cea.fr> - 4.2.5-1
 - Initial Fedora packaging: dependency-free configuration (C++ and
   Fortran bindings, no python bindings yet), split into tfel,
