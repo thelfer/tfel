@@ -31,6 +31,21 @@ eqnPrefixTemplate: "($$i$$)"
 This page describes the new functionalities of Version 5.2 of the
 `TFEL` project.
 
+This version was released on December 18, 2026 along with:
+
+- [Version 3.0.18](release-notes-3.0.18.html),
+- [Version 3.1.18](release-notes-3.1.18.html),
+- [Version 3.2.15](release-notes-3.2.15.html),
+- [Version 3.3.10](release-notes-3.3.10.html),
+- [Version 3.4.11](release-notes-3.4.11.html),
+- [Version 4.0.8](release-notes-4.0.8.html),
+- [Version 4.1.7](release-notes-4.1.7.html),
+- [Version 4.2.6](release-notes-4.2.6.html),
+- [Version 5.0.3](release-notes-5.0.3.html),
+- [Version 5.1.1](release-notes-5.1.1.html).
+
+and inherits from all fixes from those releases.
+
 # Highlights
 
 ## Support for the `TDLS` library (Tiny Device-callable Linear Solvers)
