@@ -118,12 +118,16 @@ jobs:
           build-essential \
           cmake \
           debhelper \
+          default-jdk-headless \
           devscripts \
           dpkg-dev \
           fakeroot \
           gfortran \
+          gnuplot-nox \
           libpython3-dev \
-          python3-dev
+          pybind11-dev \
+          python3-dev \
+          python3-numpy
 
     - name: Mark development builds with a date stamped version
       if: github.event_name != 'release'
