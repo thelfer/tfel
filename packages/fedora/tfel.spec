@@ -248,11 +248,11 @@ fi
 %license LICENCE-CECILL-A-EN
 %license LICENCE-CECILL-A-FR
 %{_libdir}/lib*.so.*
-# TFEL >= 5.2 additionally installs `share/tfel/env` (shell/fish
-# environment helpers): claim it here when packaging a 5.2 release
-# (`update-release.sh` and the unpackaged files check will point it
-# out). It is not installed by 4.2.5 when no solver interface is
-# enabled, so it cannot be listed unconditionally.
+# `share/tfel/env`: shell/fish environment helpers; installed by
+# TFEL >= 5.2 only when a solver interface is enabled (the 4.2.5
+# build without any interface did not install them, so this entry
+# could not be unconditional in the 4.2.5 spec).
+%{_datadir}/tfel/env/
 
 %files devel
 %{_includedir}/TFEL/
@@ -302,6 +302,9 @@ fi
   which the clearing of CMAKE_CXX_FLAGS removed: the %%check unit tests
   failed to link ("relocation R_X86_64_32 ... can not be used when
   making a PIE object").
+- Claim the `share/tfel/env` environment helpers installed by
+  TFEL >= 5.2 (the unpackaged files check failed the 5.2.0 build
+  without it).
 
 * Thu Nov 19 2026 Thomas Helfer <tfel-contact@cea.fr> - 4.2.5-1
 - Initial Fedora packaging: dependency-free configuration (C++ and
