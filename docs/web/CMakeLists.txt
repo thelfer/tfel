@@ -243,6 +243,7 @@ pandoc_html(release-notes/release-notes-5.0.3  "--toc" "--toc-depth=2" "--number
 pandoc_html(release-notes/release-notes-5.1    "--toc" "--toc-depth=2" "--number-sections")
 pandoc_html(release-notes/release-notes-5.1.1  "--toc" "--toc-depth=2" "--number-sections")
 pandoc_html(release-notes/release-notes-5.2    "--toc" "--toc-depth=2" "--number-sections")
+pandoc_html(release-notes/release-notes-6.0    "--toc" "--toc-depth=2" "--number-sections")
 pandoc_html(theory  "--toc" "--toc-depth=2")
 pandoc_html(tensors "--toc" "--toc-depth=2" "--number-sections")
 pandoc_html(tfel-physical-constants "--toc" "--toc-depth=2")
