@@ -18,6 +18,24 @@ This document describes how to generate packages for `TFEL`. It relies
 on the instructions given [here](install.html) to build `TFEL` from
 the sources using the `cmake` build system.
 
+Note that `TFEL` also provides:
+
+- native `Debian` packaging metadata in the
+  [`packages/debian`](https://github.com/thelfer/tfel/tree/master/packages/debian)
+  directory of the sources, which is used to build official quality
+  `Debian` packages with `dpkg-buildpackage` (see the [Debian packaging
+  guide](packaging-debian.html) and [issue
+  #1466](https://github.com/thelfer/tfel/issues/1466)).
+- native `Fedora` packaging metadata in the
+  [`packages/fedora`](https://github.com/thelfer/tfel/tree/master/packages/fedora)
+  directory of the sources, which is used to build official quality
+  `Fedora` packages with `rpmbuild` or `mock` (see the [Fedora packaging
+  guide](packaging-fedora.html) and [issue
+  #1468](https://github.com/thelfer/tfel/issues/1468)).
+
+The rest of this document deals with the binary packages generated
+with `CPack`, which are only intended for personal or internal use.
+
 # Building portable binaries
 
 The section is only meaningful if you wish to share the generated
@@ -136,6 +154,10 @@ associated with the cross compiler won't be present on `Windows`.
 
 One may use another cross-compiler by providing an appropriate
 tool-chain file.
+
+The tests of a `Windows` cross-compiled build can be run on `LiNuX` using
+`wine`, as described in the
+[dedicated page](win32-cross-compiling.html).
 
 ## 
 

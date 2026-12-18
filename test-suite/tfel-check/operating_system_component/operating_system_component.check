@@ -1,0 +1,3 @@
+@Command "tfel-check --list-default-components" {
+  output_validation_regex : "([^\n]*\n)*[^\n]*tfel::operating_system::[^\n]*(\n[^\n]*)*"
+};

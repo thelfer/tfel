@@ -107,6 +107,12 @@ namespace tfel::math {
     using type = tfel::typetraits::base_type<numeric_type<T>>;
   };
 
+  //! \brief partial specialisation for math objects based on math objects
+  template <MathObjectConcept T>
+  requires(MathObjectConcept<numeric_type<T>>) struct BaseType<T> {
+    using type = typename BaseType<numeric_type<T>>::type;
+  };
+
   /*!
    * \brief an helper function to retrieve the space dimension associated
    * with a math object.

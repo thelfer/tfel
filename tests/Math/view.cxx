@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cassert>
 #include <iostream>
+#include <type_traits>
 
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
@@ -42,6 +43,7 @@ struct StensorViewTest final : public tfel::tests::TestCase {
     this->test7();
     this->test8();
     this->test9();
+    this->test10();
     this->constexpr_test1();
     this->constexpr_test2();
     return this->result;
@@ -256,6 +258,17 @@ struct StensorViewTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(std::abs(array[7] - 0) < this->eps);
     TFEL_TESTS_ASSERT(std::abs(array[8] - 0) < this->eps);
     TFEL_TESTS_ASSERT(std::abs(array[9] - 0) < this->eps);
+  }
+  // an array of read-only views is returned if the components are read-only
+  void test10() {
+    using namespace tfel::math;
+    using Array = tvector<2u, stensor<2u, double>>;
+    const double values[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const auto a = map_array<Array>(values);
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<decltype(a),
+                        decltype(map_array<const Array>(values)) const>));
+    TFEL_TESTS_ASSERT(&(a[1][2]) == values + 6);
   }
 };
 

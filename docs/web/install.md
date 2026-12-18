@@ -126,7 +126,13 @@ the compilers listed in the release notes:
 | :----: | :--------: | :----------------------------------: | :---------------------------------------------------------------------------------------------------- |
 | 3.x    | `C++-11`   | `gcc` 4.7, `clang` 3.4               | `Visual Studio` 2015, `MinGW` packaged with `Cast3M` 2017                                             |
 | 4.x    | `C++-17`   |                                      | `gcc` 8.3 and 10.3, `clang` 11.0.1, Intel oneAPI 2023.2 (Linux, Windows), `MinGW` 10.3 (`TFEL` 4.2)   |
-| 5.x    | `C++-20`   | `gcc` 11 ([`std::bit_cast`](https://github.com/thelfer/tfel/issues/918)) | `gcc` 11.4 to 15.1, `clang` 14 to 21, Intel 2024.2, `Visual Studio` 2022 (17.4), `MinGW` 14.2         |
+| 5.x    | `C++-20`   | `gcc` 11 ([`std::bit_cast`](https://github.com/thelfer/tfel/issues/918)) | `gcc` 11.4 to 15.1, `clang` 14 and 17 to 21, Intel 2024.2, `Visual Studio` 2022 (17.4), `MinGW` 14.2 |
+
+`clang` 16 cannot be used with `TFEL` 5.x: it rejects the constructors of
+the quantities and of the fixed-size arrays, or crashes on them, whereas
+`clang` 15 and 17 accept the same code. `clang` 14 and 15 require `TFEL`
+5.0.2 or later. These versions are those of LLVM, not those of Apple
+`clang`.
 
 ## Third party libraries
 
@@ -134,6 +140,15 @@ the compilers listed in the release notes:
 libraries with the very exception of the
 [pybind11](https://github.com/pybind/pybind11) library used to create
 optional bindings for the [`Python`](https://www.python.org/) language.
+
+The text user interface of `tfel-check` (enabled by the `--tui` option)
+requires the
+[ncurses](https://www.gnu.org/software/ncurses/) library. It is enabled
+by the `enable-ncurses-gui` option of `cmake`, which is `OFF` by
+default. When this option is enabled, `cmake` requires the `ncurses`
+library. When the text user interface is not enabled, or when the
+standard output is not a terminal, the `--tui` option of `tfel-check`
+is discarded.
 
 ## Third party tools
 
@@ -217,6 +232,12 @@ Various other options can be passed to `cmake`:
   if the [pybind11-stubgen](https://github.com/pybind/pybind11-stubgen)
   tool is available. This behaviour can be turned off using the
   `-Denable-pybind11-stubgen=OFF` option.
+- To enable the `arcane` configuration of the [`generic-parallel`
+  interface](generic-parallel-material-property-interface.html), one
+  may use the `-Dgeneric-parallel-configurations=arcane
+  -DArccore_ROOT=$ARCCOREPATH` option, where `$ARCCOREPATH` points to
+  the installation directory of Arccore, the core component of the
+  Arcane framework.
 
 Some default compiler settings are detected by `cmake`, depending on
 your system. To explicitly specify the compilers to be used, one may
@@ -444,9 +465,10 @@ installation: `TFELHOME`, `PATH`, `LD_LIBRARY_PATH` and `PYTHONPATH`.
 directory:
 
 - `<install_prefix>/share/tfel/env/env.sh` for `UNIX` systems and the
-  `bash` shell. This file is also installed when `TFEL` is built with a
-  `MinGW` compiler, as in the [`MSYS2`](https://www.msys2.org/)
-  environments. This file shall be used as follows:
+  `bash` and `zsh` shells. This file is also installed when `TFEL` is
+  built with a `MinGW` compiler, as in the
+  [`MSYS2`](https://www.msys2.org/) environments. This file shall be used
+  as follows:
 
   ~~~~{.sh}
   $ source <install_prefix>/share/tfel/env/env.sh

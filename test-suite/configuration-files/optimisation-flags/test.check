@@ -1,0 +1,4 @@
+@Environment {"CXXFLAGS": "-DTFEL_CXXFLAGS"};
+@Command "@mfront@ --obuild --interface=generic --configuration-file=config.json OptimisationFlagsTest.mfront";
+
+@CleanDirectories {"include", "src"};

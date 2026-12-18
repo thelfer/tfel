@@ -16,6 +16,25 @@
 
 #include "TFEL/ContractViolation.hxx"
 
+namespace tfel::math::internals {
+
+  /*!
+   * \brief return the value of an array at the given position
+   * \note arrays which do not store their values in a single contiguous
+   * memory area provide a `getValue` method, the others a `data` method
+   */
+  template <typename Child, typename SizeType>
+  TFEL_HOST_DEVICE constexpr auto& getArrayValue(Child& c,
+                                                 const SizeType i) noexcept {
+    if constexpr (requires { c.getValue(i); }) {
+      return c.getValue(i);
+    } else {
+      return c.data()[i];
+    }
+  }  // end of getArrayValue
+
+}  // end of namespace tfel::math::internals
+
 namespace tfel::math {
 
   template <typename Child, typename ArrayPolicyType>
@@ -25,11 +44,11 @@ namespace tfel::math {
       const noexcept {
     static_assert(ArrayPolicyType::IndexingPolicy::arity == 1u, "invalid call");
     const auto& child = static_cast<const Child&>(*this);
-    const auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeConstReferenceTrivial) {
-      return d[child.getIndex(i)];
+      return internals::getArrayValue(child, child.getIndex(i));
     } else {
-      return ArrayPolicyType::make_const_reference(d[child.getIndex(i)]);
+      return ArrayPolicyType::make_const_reference(
+          internals::getArrayValue(child, child.getIndex(i)));
     }
   }  // end of operator[]
 
@@ -40,11 +59,11 @@ namespace tfel::math {
                        ArrayPolicyType::IndexingPolicy::arity>& i)
       const noexcept {
     const auto& child = static_cast<const Child&>(*this);
-    const auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeConstReferenceTrivial) {
-      return d[child.getIndex(i)];
+      return internals::getArrayValue(child, child.getIndex(i));
     } else {
-      return ArrayPolicyType::make_const_reference(d[child.getIndex(i)]);
+      return ArrayPolicyType::make_const_reference(
+          internals::getArrayValue(child, child.getIndex(i)));
     }
   }  // end of operator[]
 
@@ -57,12 +76,12 @@ namespace tfel::math {
                            Indices...>();
     using size_type = typename ArrayPolicyType::IndexingPolicy::size_type;
     const auto& child = static_cast<const Child&>(*this);
-    const auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeConstReferenceTrivial) {
-      return d[child.getIndex(static_cast<size_type>(i)...)];
+      return internals::getArrayValue(
+          child, child.getIndex(static_cast<size_type>(i)...));
     } else {
-      return ArrayPolicyType::make_const_reference(
-          d[child.getIndex(static_cast<size_type>(i)...)]);
+      return ArrayPolicyType::make_const_reference(internals::getArrayValue(
+          child, child.getIndex(static_cast<size_type>(i)...)));
     }
   }  // end of operator[]
 
@@ -73,11 +92,11 @@ namespace tfel::math {
                        ArrayPolicyType::IndexingPolicy::arity>& i)
       const noexcept {
     const auto& child = static_cast<const Child&>(*this);
-    const auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeConstReferenceTrivial) {
-      return d[child.getIndex(i)];
+      return internals::getArrayValue(child, child.getIndex(i));
     } else {
-      return ArrayPolicyType::make_const_reference(d[child.getIndex(i)]);
+      return ArrayPolicyType::make_const_reference(
+          internals::getArrayValue(child, child.getIndex(i)));
     }
   }  // end of operator()
 
@@ -87,11 +106,11 @@ namespace tfel::math {
       const typename ArrayPolicyType::IndexingPolicy::size_type i) noexcept {
     static_assert(ArrayPolicyType::IndexingPolicy::arity == 1u, "invalid call");
     auto& child = static_cast<Child&>(*this);
-    auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeReferenceTrivial) {
-      return d[child.getIndex(i)];
+      return internals::getArrayValue(child, child.getIndex(i));
     } else {
-      return ArrayPolicyType::make_reference(d[child.getIndex(i)]);
+      return ArrayPolicyType::make_reference(
+          internals::getArrayValue(child, child.getIndex(i)));
     }
   }  // end of operator[]
 
@@ -101,11 +120,11 @@ namespace tfel::math {
       const std::array<typename ArrayPolicyType::IndexingPolicy::size_type,
                        ArrayPolicyType::IndexingPolicy::arity>& i) noexcept {
     auto& child = static_cast<Child&>(*this);
-    auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeReferenceTrivial) {
-      return d[child.getIndex(i)];
+      return internals::getArrayValue(child, child.getIndex(i));
     } else {
-      return ArrayPolicyType::make_reference(d[child.getIndex(i)]);
+      return ArrayPolicyType::make_reference(
+          internals::getArrayValue(child, child.getIndex(i)));
     }
   }  // end of operator[]
 
@@ -118,12 +137,12 @@ namespace tfel::math {
     checkIndicesValiditity<typename ArrayPolicyType::IndexingPolicy,
                            Indices...>();
     auto& child = static_cast<Child&>(*this);
-    auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeReferenceTrivial) {
-      return d[child.getIndex(static_cast<size_type>(i)...)];
+      return internals::getArrayValue(
+          child, child.getIndex(static_cast<size_type>(i)...));
     } else {
-      return ArrayPolicyType::make_reference(
-          d[child.getIndex(static_cast<size_type>(i)...)]);
+      return ArrayPolicyType::make_reference(internals::getArrayValue(
+          child, child.getIndex(static_cast<size_type>(i)...)));
     }
   }  // end of operator()
 
@@ -133,11 +152,11 @@ namespace tfel::math {
       const std::array<typename ArrayPolicyType::IndexingPolicy::size_type,
                        ArrayPolicyType::IndexingPolicy::arity>& i) noexcept {
     auto& child = static_cast<Child&>(*this);
-    auto* const d = child.data();
     if constexpr (ArrayPolicyType::isMakeReferenceTrivial) {
-      return d[child.getIndex(i)];
+      return internals::getArrayValue(child, child.getIndex(i));
     } else {
-      return ArrayPolicyType::make_reference(d[child.getIndex(i)]);
+      return ArrayPolicyType::make_reference(
+          internals::getArrayValue(child, child.getIndex(i)));
     }
   }  // end of operator()
 

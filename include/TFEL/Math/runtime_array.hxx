@@ -172,10 +172,12 @@ namespace tfel::typetraits {
   template <typename MappedType,
             typename MemoryIndexingPolicyType,
             typename ViewIndexingPolicyType,
+            typename ViewsPolicyType,
             typename ValueType>
   struct IsAssignableTo<tfel::math::ViewsArray<MappedType,
                                                MemoryIndexingPolicyType,
-                                               ViewIndexingPolicyType>,
+                                               ViewIndexingPolicyType,
+                                               ViewsPolicyType>,
                         tfel::math::runtime_array<ValueType>> {
     //! \brief a simple alias
     using RuntimeArrayIndexingPolicy =
@@ -184,7 +186,8 @@ namespace tfel::typetraits {
     using View = std::decay_t<
         typename tfel::math::ViewsArray<MappedType,
                                         MemoryIndexingPolicyType,
-                                        ViewIndexingPolicyType>::view_type>;
+                                        ViewIndexingPolicyType,
+                                        ViewsPolicyType>::view_type>;
 
     //! \brief result
     static constexpr auto cond =

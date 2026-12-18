@@ -25,7 +25,6 @@ if(_tfel-enable-generic-parallel-hip-clang-configuration)
 endif(_tfel-enable-generic-parallel-hip-clang-configuration)
 
 if(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
-  find_package(TBB REQUIRED)
   install_configuration_file(config-stlpar-parunseq-gcc.json)
 endif(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
 
@@ -52,6 +51,15 @@ if((_tfel-enable-generic-parallel-sycl-default-acpp-configuration) OR
   install_configuration_file(config-sycl-default-acpp.json)
   install_configuration_file(config-sycl-default-acpp-2.json)
 endif()
+
+if(_tfel-enable-generic-parallel-arcane-configuration)
+  install_configuration_file(config-arcane.json)
+endif(_tfel-enable-generic-parallel-arcane-configuration)
+
+if(_tfel-enable-generic-parallel-kokkos-configuration)
+  install_configuration_file(config-kokkos.json)
+  install_configuration_file(config-kokkos-host.json)
+endif(_tfel-enable-generic-parallel-kokkos-configuration)
 
 # if(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
 #   install_configuration_file(config-stlpar-parunseq-acpp-generic.json)

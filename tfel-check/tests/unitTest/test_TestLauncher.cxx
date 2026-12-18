@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <vector>
 
 #include "TFEL/Raise.hxx"
 #include "TFEL/Tests/TestCase.hxx"
@@ -274,6 +275,124 @@ struct test_TestLauncher final : public tfel::tests::TestCase {
                              "@TestType Absolute;\n"
                              "@Precision 1.e-3 1.e-2;\n"
                              "@Precision 1.e-6;\n"));
+    // the @NumberOfProcesses keyword declares the number of processes used
+    // by the test
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_np1",
+                          "@NumberOfProcesses 2;\n"
+                          "@Command \"true\";\n"));
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
+                          "", "test_TestLauncher_np1.check") == 2);
+    // the number of processes defaults to 1
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_np2", "@Command \"true\";\n"));
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
+                          "", "test_TestLauncher_np2.check") == 1);
+    // invalid declarations of the @NumberOfProcesses keyword
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np3", "@NumberOfProcesses;\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np4", "@NumberOfProcesses 0;\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np5", "@NumberOfProcesses 2 3;\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_np6", "@NumberOfProcesses abc;\n"));
+    TFEL_TESTS_ASSERT(parseFails("test_TestLauncher_np7",
+                                 "@NumberOfProcesses 2;\n"
+                                 "@NumberOfProcesses 3;\n"));
+    // the scan of the number of processes is lenient
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getNumberOfProcesses(
+                          "", "test_TestLauncher_does_not_exist.check") == 1);
+    // the @Requires keyword declares the requirements of the test
+    write("test_TestLauncher_req1.check",
+          "@Requires {\"tfel::madnex\", \"mfront::python\"};\n");
+    {
+      const auto expected =
+          std::vector<std::string>{"tfel::madnex", "mfront::python"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                            "", "test_TestLauncher_req1.check") == expected);
+    }
+    // the requirements declared by several @Requires keywords are merged
+    write("test_TestLauncher_req2.check",
+          "@Requires {\"tfel::madnex\"};\n"
+          "@Requires{\"mfront::python\"};\n");
+    {
+      const auto expected =
+          std::vector<std::string>{"tfel::madnex", "mfront::python"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                            "", "test_TestLauncher_req2.check") == expected);
+    }
+    // a test which declares no requirement has no requirement
+    write("test_TestLauncher_req3.check", "@Command \"true\";\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                          "", "test_TestLauncher_req3.check")
+                          .empty());
+    // the scan of the requirements is lenient
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                          "", "test_TestLauncher_does_not_exist.check")
+                          .empty());
+    write("test_TestLauncher_req4.check", "@Requires {\"tfel::madnex\"\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getRequirements(
+                          "", "test_TestLauncher_req4.check")
+                          .empty());
+    // the @Category keyword declares a category of the test
+    write("test_TestLauncher_cat1.check", "@Category \"fast\";\n");
+    {
+      const auto expected = std::vector<std::string>{"fast"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                            "", "test_TestLauncher_cat1.check") == expected);
+    }
+    // the categories declared by several @Category keywords are merged
+    write("test_TestLauncher_cat2.check",
+          "@Category \"fast\";\n"
+          "@Category \"nightly\";\n");
+    {
+      const auto expected = std::vector<std::string>{"fast", "nightly"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                            "", "test_TestLauncher_cat2.check") == expected);
+    }
+    // the @Categories keyword declares several categories of the test
+    write("test_TestLauncher_cat3.check",
+          "@Categories {\"fast\", \"nightly\"};\n");
+    {
+      const auto expected = std::vector<std::string>{"fast", "nightly"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                            "", "test_TestLauncher_cat3.check") == expected);
+    }
+    // the @Category and @Categories keywords are merged
+    write("test_TestLauncher_cat4.check",
+          "@Category \"fast\";\n"
+          "@Categories {\"nightly\", \"slow\"};\n");
+    {
+      const auto expected = std::vector<std::string>{"fast", "nightly", "slow"};
+      TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                            "", "test_TestLauncher_cat4.check") == expected);
+    }
+    // a test which declares no category has no category
+    write("test_TestLauncher_cat5.check", "@Command \"true\";\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                          "", "test_TestLauncher_cat5.check")
+                          .empty());
+    // the scan of the categories is lenient
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                          "", "test_TestLauncher_does_not_exist.check")
+                          .empty());
+    write("test_TestLauncher_cat6.check", "@Category\n");
+    TFEL_TESTS_ASSERT(tfel::check::TestLauncher::getCategories(
+                          "", "test_TestLauncher_cat6.check")
+                          .empty());
+    // the @Category and @Categories keywords are accepted by the parser
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_cat7",
+                          "@Category \"fast\";\n"
+                          "@Command \"true\";\n"));
+    TFEL_TESTS_ASSERT(run("test_TestLauncher_cat8",
+                          "@Categories {\"fast\"};\n"
+                          "@Command \"true\";\n"));
+    // the @Category keyword expects a single string and the @Categories
+    // keyword an array of strings
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_cat9", "@Category {\"fast\"};\n"));
+    TFEL_TESTS_ASSERT(
+        parseFails("test_TestLauncher_cat10", "@Categories \"fast\";\n"));
+    TFEL_TESTS_ASSERT(parseFails("test_TestLauncher_cat11", "@Category;\n"));
     return this->result;
   }
 
@@ -311,6 +430,30 @@ struct test_TestLauncher final : public tfel::tests::TestCase {
     // report them
     std::remove(("TEST-" + n + ".xml").c_str());
     return r;
+  }
+  /*!
+   * \return true if parsing the content of the `.check` file fails
+   * \param[in] n: name of the test
+   * \param[in] c: content of the `.check` file
+   */
+  static bool parseFails(const std::string& n, const std::string& c) {
+    write(n + ".check", c);
+    // the tests are expected to fail: the JUnit report and the log file,
+    // written by the launcher, are removed so that the CI does not report
+    // them
+    auto remove_files = [&n] {
+      std::remove(("TEST-" + n + ".xml").c_str());
+      std::remove((n + ".checklog").c_str());
+    };
+    try {
+      auto configuration = tfel::check::Configuration{};
+      tfel::check::TestLauncher l(configuration, n + ".check");
+      remove_files();
+      return false;
+    } catch (std::exception&) {
+      remove_files();
+      return true;
+    }
   }
 };
 

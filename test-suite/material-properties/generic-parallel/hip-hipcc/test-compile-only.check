@@ -1,0 +1,27 @@
+// Compilation of the tests of the hip-hipcc configuration: the generated
+// libraries and the test programs are compiled, but not run, since the
+// execution of the tests on the GPUs is disabled (see test.check).
+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::hip-hipcc"};
+@Requires {"tfel::material_environment::no_gpu_runner"};
+
+@Environment {"LD_LIBRARY_PATH": "src"};
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../PoissonRatioTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../BoundsOrderTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../Inconel600_YoungModulus.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../Inconel600_YoungModulus-qt.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../UO2_YoungModulus_Martin1989.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../LinearDataInterpolationTest.mfront";
+@Command "@mfront@ --obuild --configuration-file=config-hip-hipcc.json";
+@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip @TFEL_HIPCC_LINKER_FLAGS@";
+
+// comparison with the `generic` interface (see compare.cxx): the compared
+// libraries and the comparison program are compiled, but not run
+@Command "sh ../build-libraries.sh @mfront@ config-hip-hipcc.json";
+@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPCC_LINKER_FLAGS@";
+
+// compilation with the runtime checks disabled
+@Command "sh ../build-no-runtime-checks.sh @mfront@ config-hip-hipcc.json";
+@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_HIP -DMFRONT_GPMP_TEST_BACKEND=hip -I @TFEL_INCLUDE_DIR@ -I include ../test-no-runtime-checks.cxx -o test-no-runtime-checks -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelInconel600-hip -ldl @TFEL_HIPCC_LINKER_FLAGS@";
+
+@CleanFiles {"compare", "test-no-runtime-checks", "no-runtime-checks.json"};
+@CleanDirectories {"include", "src"};

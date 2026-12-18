@@ -6,12 +6,12 @@ target_link_libraries(TFELGlossary
 target_include_directories(TFELGlossary
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 if(enable-static)
   target_link_libraries(TFELGlossary-static
     PRIVATE tfel::TFELUtilities-static)
   target_include_directories(TFELGlossary-static
      PUBLIC 
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 endif(enable-static)

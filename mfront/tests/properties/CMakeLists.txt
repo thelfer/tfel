@@ -14,9 +14,13 @@ function(add_mfront_generated_source lib interface ext file)
     set(mfront_flags "")
   endif(CMAKE_BUILD_TYPE STREQUAL "Debug")
   if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+    # `cmake -E env` is used instead of a `set PATH=…;%PATH%` command
+    # (which requires `cmd.exe` and may exceed its command line length
+    # limit, in particular with the `Ninja` generator)
+    # See https://github.com/thelfer/tfel/issues/1464
     add_custom_command(
       OUTPUT  "${mfront_output}"
-      COMMAND "set"
+      COMMAND "${CMAKE_COMMAND}" -E env
       ARGS "PATH=$<TARGET_FILE_DIR:TFELMFront>;\
 $<TARGET_FILE_DIR:MFrontLogStream>;\
 $<TARGET_FILE_DIR:TFELMaterial>;\
@@ -28,8 +32,8 @@ $<TARGET_FILE_DIR:TFELUtilities>;\
 $<TARGET_FILE_DIR:TFELException>;\
 $<TARGET_FILE_DIR:TFELConfig>;\
 $<TARGET_FILE_DIR:TFELUnicodeSupport>;\
-%PATH%"
-      COMMAND "${mfront_executable}"
+$ENV{PATH}"
+      ARGS "${mfront_executable}"
       ARGS    "--search-path=${PROJECT_SOURCE_DIR}/mfront/tests/properties"
       ARGS    "${mfront_flags}" "--interface=${interface}" "${mfront_file}"
       DEPENDS mfront
@@ -38,7 +42,7 @@ $<TARGET_FILE_DIR:TFELUnicodeSupport>;\
     else((CMAKE_HOST_WIN32) AND (NOT MSYS))
     add_custom_command(
       OUTPUT  "${mfront_output}"
-      COMMAND "${mfront_executable}"
+      COMMAND ${mfront_launcher} "${mfront_executable}"
       ARGS    "--search-path=${PROJECT_SOURCE_DIR}/mfront/tests/properties"
       ARGS    "${mfront_flags}" "--interface=${interface}" "${mfront_file}"
       DEPENDS mfront
@@ -47,7 +51,7 @@ $<TARGET_FILE_DIR:TFELUnicodeSupport>;\
     if(CMAKE_VERSION AND (${CMAKE_VERSION} GREATER "2.8.2"))
       file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generation-test")
       add_test(NAME mfront-${file}-${interface}
-	COMMAND ${mfront_executable} ${mfront_flags}
+	COMMAND ${mfront_launcher} ${mfront_executable} ${mfront_flags}
 	--interface=${interface}
 	--search-path=${PROJECT_SOURCE_DIR}/mfront/tests/properties
 	${mfront_file}
@@ -245,4 +249,10 @@ if(HAVE_FORTRAN)
       target_link_libraries(test-f "-lgcov")
     endif(CMAKE_BUILD_TYPE STREQUAL "Coverage")
   endif(GNU_FORTRAN_COMPILER)
+  if(${CMAKE_Fortran_COMPILER_ID} STREQUAL "IntelLLVM")
+    target_link_libraries(test-f "-nofor-main")
+  endif(${CMAKE_Fortran_COMPILER_ID} STREQUAL "IntelLLVM")
+  if(${CMAKE_Fortran_COMPILER_ID} STREQUAL "NVHPC")
+    target_link_libraries(test-f "-Mnomain")
+  endif(${CMAKE_Fortran_COMPILER_ID} STREQUAL "NVHPC")
 endif(HAVE_FORTRAN)

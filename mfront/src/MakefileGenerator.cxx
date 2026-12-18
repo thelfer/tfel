@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ostream>
 #include <sstream>
+#include <string_view>
 #include <fstream>
 #include <iterator>
 #include <algorithm>
@@ -197,55 +198,50 @@ namespace mfront {
       getLogStream() << "generating Makefile\n";
     }
     const auto& cm = ConfigurationManager::get();
+    // compiler given by the environment variable `env`, if not blank,
+    // without the blanks around it, or by the configuration files
     auto get_compiler = [&cm](const char* const env,
                               const ConfigurationManager::Language l)
         -> std::optional<std::string> {
-      const auto* const compiler = std::getenv(env);
-      if (compiler != nullptr) {
-        return compiler;
+      const auto* const value = std::getenv(env);
+      const auto compiler = std::string_view{value != nullptr ? value : ""};
+      const auto b = compiler.find_first_not_of(" \t");
+      if (b == std::string_view::npos) {
+        return cm.getCompiler(l);
       }
-      const auto ocompiler = cm.getCompiler(l);
-      if (ocompiler.has_value()) {
-        return *ocompiler;
-      }
-      return {};
+      return std::string{
+          compiler.substr(b, compiler.find_last_not_of(" \t") - b + 1)};
     };
     auto get_compilation_flags =
-        [&cm](const char* const env, const ConfigurationManager::Language l,
+        [&cm](const ConfigurationManager::Language l,
               const ConfigurationManager::LanguageOptionCategory c)
         -> std::vector<std::string> {
-      const auto* const opts = std::getenv(env);
-      if (opts != nullptr) {
-        return std::vector<std::string>{std::string{opts}};
-      }
-      const auto opts2 = cm.getCompilationOptions(l, c);
-      if (opts2.has_value()) {
-        return *opts2;
-      }
-      return {};
-    };
-    auto get_preprocessor_flags = [&cm](const ConfigurationManager::Language l)
-        -> std::vector<std::string> {
-      const auto opts =
-          cm.getCompilationOptions(l, ConfigurationManager::PREPROCESSOR_FLAGS);
+      const auto opts = cm.getCompilationOptions(l, c);
       if (opts.has_value()) {
         return *opts;
       }
       return {};
     };
-    auto get_linker_flags =
-        [&cm](const char* const env,
-              const ConfigurationManager::LinkerOptionCategory c)
-        -> std::vector<std::string> {
-      const auto* const opts = std::getenv(env);
-      if (opts != nullptr) {
-        return std::vector<std::string>{std::string{opts}};
+    // flags replacing the default flags of mfront for a language: the value
+    // of the environment variable `env`, if defined, or else the
+    // `optimisation_flags` of the configuration files, if they give
+    // compilation or optimisation flags for this language
+    auto get_optimisation_flags = [&get_compilation_flags](
+                                      const char* const env,
+                                      const ConfigurationManager::Language l)
+        -> std::optional<std::vector<std::string>> {
+      const auto* const flags = std::getenv(env);
+      if (flags != nullptr) {
+        return std::vector<std::string>{std::string{flags}};
       }
-      const auto opts2 = cm.getLinkerOptions(c);
-      if (opts2.has_value()) {
-        return *opts2;
+      auto oflags =
+          get_compilation_flags(l, ConfigurationManager::OPTIMISATION_FLAGS);
+      if (oflags.empty() &&
+          get_compilation_flags(l, ConfigurationManager::COMPILATION_FLAGS)
+              .empty()) {
+        return std::nullopt;
       }
-      return {};
+      return oflags;
     };
     auto transform_flag = [](const std::string& flag) {
       if ((tfel::utilities::starts_with(flag, "$(shell ")) ||
@@ -254,42 +250,63 @@ namespace mfront {
       }
       return flag;
     };
+    // C++ sources may be compiled by `nvcc` (see the `arcane` backend of the
+    // `generic-parallel` interface with an Arccore built by `nvcc`)
+    auto is_nvcc = [](const std::optional<std::string>& compiler) {
+      if (!compiler.has_value()) {
+        return false;
+      }
+      const auto pos = compiler->find_last_of('/');
+      return compiler->substr(pos == std::string::npos ? 0 : pos + 1) == "nvcc";
+    };
     MFrontLockGuard lock;
-    const auto c_compiler = get_compiler("CC", ConfigurationManager::C);
-    const auto cxx_compiler = get_compiler("CXX", ConfigurationManager::CXX);
+    const auto c_compiler =
+        get_compiler("MFRONT_C_COMPILER", ConfigurationManager::C);
+    const auto cxx_compiler =
+        get_compiler("MFRONT_CXX_COMPILER", ConfigurationManager::CXX);
     const auto cuda_compiler =
-        get_compiler("CUDA_COMPILER", ConfigurationManager::CUDA);
+        get_compiler("MFRONT_CUDA_COMPILER", ConfigurationManager::CUDA);
     const auto hip_compiler =
-        get_compiler("HIP_COMPILER", ConfigurationManager::HIP);
+        get_compiler("MFRONT_HIP_COMPILER", ConfigurationManager::HIP);
     const auto inc = ::getenv("INCLUDES");
     const auto include_paths = cm.getIncludePaths();
-    const auto cxx_preprocessor_flags =
-        get_preprocessor_flags(ConfigurationManager::CXX);
-    const auto cxxflags =
-        get_compilation_flags("CXXFLAGS", ConfigurationManager::CXX,
-                              ConfigurationManager::COMPILATION_FLAGS);
-    const auto c_preprocessor_flags =
-        get_preprocessor_flags(ConfigurationManager::C);
-    const auto cflags =
-        get_compilation_flags("CFLAGS", ConfigurationManager::C,
-                              ConfigurationManager::COMPILATION_FLAGS);
-    const auto cuda_preprocessor_flags =
-        get_preprocessor_flags(ConfigurationManager::CUDA);
-    const auto cuda_flags =
-        get_compilation_flags("CUDAFLAGS", ConfigurationManager::CUDA,
-                              ConfigurationManager::COMPILATION_FLAGS);
-    const auto hip_preprocessor_flags =
-        get_preprocessor_flags(ConfigurationManager::HIP);
-    const auto hip_flags =
-        get_compilation_flags("HIPFLAGS", ConfigurationManager::HIP,
-                              ConfigurationManager::COMPILATION_FLAGS);
-    const auto ldflags =
-        get_linker_flags("LDFLAGS", ConfigurationManager::LINKER_FLAGS);
+    const auto cxx_preprocessor_flags = get_compilation_flags(
+        ConfigurationManager::CXX, ConfigurationManager::PREPROCESSOR_FLAGS);
+    const auto cxx_flags = get_compilation_flags(
+        ConfigurationManager::CXX, ConfigurationManager::COMPILATION_FLAGS);
+    const auto cxx_optimisation_flags =
+        get_optimisation_flags("CXXFLAGS", ConfigurationManager::CXX);
+    const auto c_preprocessor_flags = get_compilation_flags(
+        ConfigurationManager::C, ConfigurationManager::PREPROCESSOR_FLAGS);
+    const auto c_flags = get_compilation_flags(
+        ConfigurationManager::C, ConfigurationManager::COMPILATION_FLAGS);
+    const auto c_optimisation_flags =
+        get_optimisation_flags("CFLAGS", ConfigurationManager::C);
+    const auto cuda_preprocessor_flags = get_compilation_flags(
+        ConfigurationManager::CUDA, ConfigurationManager::PREPROCESSOR_FLAGS);
+    const auto cuda_flags = get_compilation_flags(
+        ConfigurationManager::CUDA, ConfigurationManager::COMPILATION_FLAGS);
+    const auto cuda_optimisation_flags =
+        get_optimisation_flags("MFRONT_CUDA_FLAGS", ConfigurationManager::CUDA);
+    const auto hip_preprocessor_flags = get_compilation_flags(
+        ConfigurationManager::HIP, ConfigurationManager::PREPROCESSOR_FLAGS);
+    const auto hip_flags = get_compilation_flags(
+        ConfigurationManager::HIP, ConfigurationManager::COMPILATION_FLAGS);
+    const auto hip_optimisation_flags =
+        get_optimisation_flags("MFRONT_HIP_FLAGS", ConfigurationManager::HIP);
+    // the linker flags given by the `LDFLAGS` environment variable follow
+    // the ones of the configuration files
+    auto ldflags = cm.getLinkerOptions(ConfigurationManager::LINKER_FLAGS)
+                       .value_or(std::vector<std::string>{});
+    const auto* const env_ldflags = std::getenv("LDFLAGS");
+    if (env_ldflags != nullptr) {
+      ldflags.emplace_back(env_ldflags);
+    }
     const auto sb = o.silentBuild ? "@" : "";
     const auto cc = c_compiler.value_or("$(CC)");
     const auto cxx = cxx_compiler.value_or("$(CXX)");
-    const auto cuda = cuda_compiler.value_or("$(CUDA_COMPILER)");
-    const auto hip = hip_compiler.value_or("$(HIP_COMPILER)");
+    const auto cuda = cuda_compiler.value_or("$(CUDACXX)");
+    const auto hip = hip_compiler.value_or("$(HIPCXX)");
     const auto tfel_config = tfel::getTFELConfigExecutableName();
     auto mfile = d + tfel::system::dirStringSeparator() + f;
     std::ofstream m(mfile);
@@ -331,10 +348,10 @@ namespace mfront {
       m << "CXX := " << *(cxx_compiler) << "\n";
     }
     if (cuda_compiler.has_value()) {
-      m << "CUDA_COMPILER := " << *(cuda_compiler) << "\n";
+      m << "CUDACXX := " << *(cuda_compiler) << "\n";
     }
     if (hip_compiler.has_value()) {
-      m << "HIP_COMPILER := " << *(hip_compiler) << "\n";
+      m << "HIPCXX := " << *(hip_compiler) << "\n";
     }
     if ((c_compiler.has_value()) || (cxx_compiler.has_value()) ||
         (cuda_compiler.has_value())) {
@@ -397,6 +414,12 @@ namespace mfront {
       }
       m << " \n";
     }
+    auto write_flags =
+        [&m, &transform_flag](const std::vector<std::string>& flags) {
+          for (const auto& flag : flags) {
+            m << transform_flag(flag) << " ";
+          }
+        };
     auto write_default_c_cxx_flags = [&o, &m, &tfel_config] {
       switch (o.olevel) {
         case GeneratorOptions::LEVEL2:
@@ -416,13 +439,10 @@ namespace mfront {
     // CXXFLAGS
     if (!cppSources.empty()) {
       m << "CXXFLAGS := ";
-      for (const auto& flag : cxx_preprocessor_flags) {
-        m << transform_flag(flag) << " ";
-      }
-      if (!cxxflags.empty()) {
-        for (const auto& flag : cxxflags) {
-          m << transform_flag(flag) << " ";
-        }
+      write_flags(cxx_preprocessor_flags);
+      write_flags(cxx_flags);
+      if (cxx_optimisation_flags.has_value()) {
+        write_flags(*cxx_optimisation_flags);
       } else {
         m << "-Wall -Wfatal-errors ";
 #if !(defined _WIN32 || defined _WIN64 || defined __CYGWIN__)
@@ -432,6 +452,10 @@ namespace mfront {
       }
       if ((o.sys == "win32") || (o.sys == "cygwin")) {
         m << "-DWIN32 -DMFRONT_COMPILING $(INCLUDES) \n\n";
+      } else if (is_nvcc(cxx_compiler)) {
+        // `nvcc` does not understand `-fPIC`, which is forwarded to the C++
+        // compiler it calls
+        m << "-Xcompiler -fPIC $(INCLUDES) \n\n";
       } else {
         m << "-fPIC $(INCLUDES) \n\n";
       }
@@ -439,13 +463,10 @@ namespace mfront {
     // CFLAGS
     if (!cSources.empty()) {
       m << "CFLAGS := ";
-      for (const auto& flag : c_preprocessor_flags) {
-        m << transform_flag(flag) << " ";
-      }
-      if (!cflags.empty()) {
-        for (const auto& flag : cflags) {
-          m << transform_flag(flag) << " ";
-        }
+      write_flags(c_preprocessor_flags);
+      write_flags(c_flags);
+      if (c_optimisation_flags.has_value()) {
+        write_flags(*c_optimisation_flags);
       } else {
         m << "-W -Wall -Wfatal-errors ";
 #if !(defined _WIN32 || defined _WIN64 || defined __CYGWIN__)
@@ -461,25 +482,19 @@ namespace mfront {
     }
     if (!cudaSources.empty()) {
       m << "CUDAFLAGS := ";
-      for (const auto& flag : cuda_preprocessor_flags) {
-        m << transform_flag(flag) << " ";
-      }
-      if (!cuda_flags.empty()) {
-        for (const auto& flag : cuda_flags) {
-          m << transform_flag(flag) << " ";
-        }
+      write_flags(cuda_preprocessor_flags);
+      write_flags(cuda_flags);
+      if (cuda_optimisation_flags.has_value()) {
+        write_flags(*cuda_optimisation_flags);
       }
       m << "$(INCLUDES)\n\n";
     }
     if (!hipSources.empty()) {
       m << "HIPFLAGS := ";
-      for (const auto& flag : hip_preprocessor_flags) {
-        m << transform_flag(flag) << " ";
-      }
-      if (!hip_flags.empty()) {
-        for (const auto& flag : hip_flags) {
-          m << transform_flag(flag) << " ";
-        }
+      write_flags(hip_preprocessor_flags);
+      write_flags(hip_flags);
+      if (hip_optimisation_flags.has_value()) {
+        write_flags(*hip_optimisation_flags);
       }
       m << "$(INCLUDES)\n\n";
     }
