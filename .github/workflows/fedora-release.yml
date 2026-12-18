@@ -131,7 +131,14 @@ jobs:
     # actions: the interpreter and the utilities they rely on are not
     # part of the Fedora image
     - name: Prepare the container for the GitHub Actions actions
-      run: dnf -y install git nodejs tar gzip which
+      # The workspace is owned by the runner user (uid 1001) whereas the
+      # container runs as root: git refuses to operate on a repository it
+      # does not own ("detected dubious ownership in repository"). Mark
+      # the workspace as safe so that the `git archive` of the sources
+      # works.
+      run: |
+        dnf -y install git nodejs tar gzip which
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
     - uses: actions/checkout@v7
       with:
