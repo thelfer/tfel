@@ -33,7 +33,7 @@ include(cmake/modules/autotools.cmake)
 
 #major and minor version
 set(TFEL_DEVELOPMENT_VERSION ON)
-tfel_project(5 2 "1")
+tfel_project(6 0 "0")
 set(PACKAGE_BUGREPORT "tfel-contact@cea.fr")
 
 # load the list of rounding modes defined by the IEEE754 standard
