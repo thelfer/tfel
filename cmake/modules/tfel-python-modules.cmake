@@ -180,7 +180,10 @@ function(python_module_base fullname name)
     target_link_libraries(py_${fullname} PRIVATE pybind11::lto)
   endif(TARGET pybind11::lto)
   pybind11_extension(py_${fullname})
-  if(NOT MSVC AND NOT ${CMAKE_BUILD_TYPE} MATCHES Debug|RelWithDebInfo)
+  # `CMAKE_BUILD_TYPE` is not defined by the multi-configuration
+  # generators, whose modules are not stripped
+  if(NOT MSVC AND DEFINED CMAKE_BUILD_TYPE AND
+     NOT "${CMAKE_BUILD_TYPE}" MATCHES Debug|RelWithDebInfo)
     # Strip unnecessary sections of the binary on Linux/macOS
     pybind11_strip(py_${fullname})
   endif()

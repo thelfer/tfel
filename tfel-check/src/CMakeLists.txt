@@ -25,7 +25,7 @@ tfel_library(TFELCheck
 target_include_directories(TFELCheck
    PUBLIC 
    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/tfel-check/include>
-   $<INSTALL_INTERFACE:include>)
+   $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
 target_link_libraries(TFELCheck
   PUBLIC
   tfel::TFELMathCubicSpline
@@ -38,7 +38,7 @@ if(enable-static)
   target_include_directories(TFELCheck-static
      PUBLIC 
      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/tfel-check/include>
-     $<INSTALL_INTERFACE:include>)
+     $<INSTALL_INTERFACE:${TFEL_INCLUDEDIR}>)
   target_link_libraries(TFELCheck-static
     PUBLIC
     tfel::TFELMathCubicSpline-static
@@ -49,8 +49,15 @@ if(enable-static)
     tfel::TFELConfig-static)
 endif(enable-static)
 
-add_executable(tfel-check tfel-check.cxx)
+add_executable(tfel-check tfel-check.cxx TextualUserInterface.cxx)
 set_property(TARGET tfel-check PROPERTY POSITION_INDEPENDENT_CODE TRUE)
+
+# text user interface (requires ncurses; see the enable-ncurses-gui option)
+if(TFEL_HAVE_NCURSES)
+  target_compile_definitions(tfel-check PRIVATE TFEL_HAVE_NCURSES)
+  target_include_directories(tfel-check PRIVATE ${CURSES_INCLUDE_DIRS})
+  target_link_libraries(tfel-check ${CURSES_LIBRARIES})
+endif()
 
 # components
 if(tfel-check-components)

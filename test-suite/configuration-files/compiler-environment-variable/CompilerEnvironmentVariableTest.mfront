@@ -1,0 +1,13 @@
+@DSL MaterialProperty;
+@Law CompilerEnvironmentVariableTest;
+@Author Tristan Chenaille;
+@Description {
+  Checks that the compiler of a configuration file is replaced by the
+  `MFRONT_CXX_COMPILER` environment variable (see test.check).
+}
+
+@Output y;
+
+@Function{
+  y = 1;
+}

@@ -39,6 +39,7 @@ effect.
 | Entity kinds | `struct` (never `class`), public members first |
 | Data members and methods | always qualified by `this->` |
 | Integer types | no `long` nor `long long`, except for the API of a third-party library |
+| `const_cast` | avoided as much as possible, only for a non const parameter which the API of a library requires, with a comment stating why |
 | Documentation | every member, function and method documented with `doxygen` |
 | Error handling | `tfel::raise`, `tfel::raise_if`, exception classes, no macro |
 | Closing comments | `}  // end of <name>` on namespaces, types, functions and enumerations |
@@ -600,6 +601,40 @@ the definitions:
 Local variables are `const` by default: `const auto` is far more
 frequent than `auto`, and `for (const auto& x : ...)` far more
 frequent than `for (auto& x : ...)`.
+
+## Casting away constness
+
+`const_cast` shall be avoided as much as possible: an object which is
+modified is that of a non const declaration, and a function which modifies
+what it is given takes a non const reference or pointer, and never a const
+one which it casts. What cannot be avoided is that of the APIs of the `C`
+standard library or of a third-party library which declare a non const
+parameter for a value they do not modify, as `strtod`, which gives the
+address of the first character which is not a part of a number as a
+`char *`, although it modifies no character of the spelling of that
+number. Such a cast is hence that of a single place of the function which
+calls the conversion, and the comment it gives states why it is required:
+
+~~~~{.cpp}
+  // the conversion gives the address in a `char *`, although it modifies
+  // no character of the spelling
+  auto* q = const_cast<char*>(s);
+  const auto r = strtod(s, &q);
+~~~~
+
+Such a cast is often avoided by using what the non const parameter is
+given for: a conversion which writes an address it never dereferences, as
+that of the first character which is not a part of a number, only tells
+where that character is, and the caller reads that information as an
+offset in the spelling, as the conversions of a string to a floating
+point number of `tfel::utilities::convert` do:
+
+~~~~{.cpp}
+  auto* e = static_cast<char*>(nullptr);
+  const auto r = strtod(s, &e);
+  // the extent of the number in the spelling, as an offset
+  const auto o = static_cast<std::size_t>(e - s);
+~~~~
 
 ## Integer types
 

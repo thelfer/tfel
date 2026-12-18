@@ -20,6 +20,8 @@ eqnPrefixTemplate: "($$i$$)"
 The page describes the new functionalities of Version 3.0.18 of the
 `TFEL` project.
 
+This version was released on December 17, 2026.
+
 # Know incompatibilities
 
 - The `symmetric_product` function used to give wrong results

@@ -62,7 +62,7 @@ jobs:
         ctest --test-dir ${{github.workspace}}/build --build-config ${{env.BUILD_TYPE}} ${{ matrix.jobs_flag }}
 
     - name: Collect test results
-      if: ${{ matrix.os == 'ubuntu-latest' }}
+      if: ${{ always() && matrix.os == 'ubuntu-latest' }} # collect the test results even if the tests failed
       run: |
         mkdir ${{github.workspace}}/tests-results
         cp --parents $(find ${{github.workspace}}/build -path ${{github.workspace}}/build/Testing -prune -o -type f  -name "*.xml" -print) ${{github.workspace}}/tests-results

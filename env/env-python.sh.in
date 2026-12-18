@@ -4,7 +4,8 @@
 
 get_script_dir()
 {
-    local SOURCE_PATH="${BASH_SOURCE[0]}"
+    # `BASH_SOURCE` is only defined by `bash`, `%x` is its equivalent in `zsh`
+    local SOURCE_PATH="${BASH_SOURCE[0]:-${(%):-%x}}"
     local SYMLINK_DIR
     local SCRIPT_DIR
     # Resolve symlinks recursively

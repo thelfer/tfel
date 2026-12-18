@@ -88,18 +88,17 @@ namespace tfel::math::parser {
       const std::vector<double>& v) const {
     if constexpr (N == 0) {
       return std::make_shared<Number>("0", 0);
-    }
-    if constexpr (N == 1) {
+    } else if constexpr (N == 1) {
       return expr->differentiate(pos, v);
-    }
-    auto Nf = std::make_shared<Number>(std::to_string(N), N);
-    if constexpr (N == -16) {
+    } else if constexpr (N == -16) {
+      auto Nf = std::make_shared<Number>(std::to_string(N), N);
       auto dp = std::make_shared<BinaryOperation<OpMult>>(
           Nf,
           std::make_shared<GeneralPowerFunction>(this->expr->clone(v), -17));
       auto de = expr->differentiate(pos, v);
       return applyChainRule(dp, de);
     } else {
+      auto Nf = std::make_shared<Number>(std::to_string(N), N);
       auto dp = std::make_shared<BinaryOperation<OpMult>>(
           Nf, std::make_shared<PowerFunction<N - 1>>(this->expr->clone(v)));
       auto de = expr->differentiate(pos, v);

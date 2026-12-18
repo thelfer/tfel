@@ -13,14 +13,15 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <charconv>
 #include <fstream>
 #include <iterator>
+#include <locale>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "TFEL/Raise.hxx"
@@ -43,17 +44,64 @@ namespace std {
 
 namespace tfel::utilities {
 
-  // the functions of <cctype> require values representable as unsigned char
+  /*!
+   * \return true if the given character separates two tokens
+   * \param[in] c: character of the line which is tokenized
+   *
+   * The classification of the characters does not rely on `std::isspace`, which
+   * depends on the `LC_CTYPE` category of the locale of the process, whereas a
+   * file shall give the same tokens whatever the locale is: only the white
+   * space characters of the basic source character set separate two tokens, as
+   * they do for a compiler.
+   */
   static bool is_space(const char c) {
-    return std::isspace(static_cast<unsigned char>(c)) != 0;
+    return ((c == ' ') || (c == '\t') || (c == '\n') || (c == '\v') ||
+            (c == '\f') || (c == '\r'));
   }  // end of is_space
 
+  /*!
+   * \return true if the given character is a decimal digit
+   * \param[in] c: character of the line which is tokenized
+   *
+   * `std::isdigit` is not used since it depends on the locale of the process,
+   * see `is_space`
+   */
   static bool is_digit(const char c) {
-    return std::isdigit(static_cast<unsigned char>(c)) != 0;
+    return (c >= '0') && (c <= '9');
   }  // end of is_digit
 
+  static bool is_binary_digit(const char c) {
+    return (c == '0') || (c == '1');
+  }  // end of is_binary_digit
+
+  static bool is_octal_digit(const char c) {
+    return (c >= '0') && (c <= '7');
+  }  // end of is_octal_digit
+
+  static bool is_hexadecimal_digit(const char c) {
+    return (((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f')) ||
+            ((c >= 'A') && (c <= 'F')));
+  }  // end of is_hexadecimal_digit
+
+  /*!
+   * \return true if the given character is a letter, that is if it may be a
+   * part of an identifier, which a decimal digit cannot be, see `is_digit`
+   * \param[in] c: character of the line which is tokenized
+   *
+   * `std::isalpha` is not used since it depends on the locale of the process,
+   * see `is_space`: the letters are those of the basic source character set and
+   * those of the extended character set, that is those whose code is greater
+   * than 127, which are those of the accented letters in the encodings the
+   * source files may use, as `ISO-8859-1` or `UTF-8`. As `GCC` and `Clang` do,
+   * the tokenizer takes all of them for letters, whatever the locale of the
+   * process is, so that an identifier which holds an accented letter is a
+   * single token in any locale
+   */
   static bool is_alpha(const char c) {
-    return std::isalpha(static_cast<unsigned char>(c)) != 0;
+    if (((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z'))) {
+      return true;
+    }
+    return static_cast<unsigned char>(c) >= 128u;
   }  // end of is_alpha
 
   /*!
@@ -241,9 +289,9 @@ namespace tfel::utilities {
           grave_accent_as_separator(ba) {}  // end of is_separator
     bool operator()(const std::string::value_type& c) const {
       using ctype = std::string::value_type;
-      constexpr std::array<ctype, 24> s = {
-          {'?', ';', '/', '!', '&', '*', '|', '{', '}',  '[',  ']', '(',
-           ')', '%', '=', '^', ',', ':', '<', '>', '\'', '\"', '\\'}};
+      constexpr std::array<ctype, 25> s = {
+          {'?', ';', '/', '!', '&', '*', '|', '{', '}', '[',  ']',  '(',
+           ')', '%', '=', '^', ',', ':', '<', '>', '~', '\'', '\"', '\\'}};
       if (c == '.') {
         return this->dot_as_separator;
       }
@@ -299,6 +347,30 @@ namespace tfel::utilities {
     advance(o, p, np);
   }
 
+  /*!
+   * \return true if the given position holds the hexadecimal digits of a
+   * universal character name
+   * \param[in,out] o:         offset in the line
+   * \param[in,out] p:         first character which follows the `\u` or `\U`
+   * introducer
+   * \param[in]     pe:        end of the line
+   * \param[in]     nb_digits: number of hexadecimal digits, which is four for a
+   * `\u` introducer and eight for a `\U` one
+   */
+  static bool read_universal_character_name(
+      Token::size_type& o,
+      std::string::const_iterator& p,
+      const std::string::const_iterator pe,
+      const Token::size_type nb_digits) {
+    for (auto i = Token::size_type{}; i != nb_digits; ++i) {
+      if ((p == pe) || (!is_hexadecimal_digit(*p))) {
+        return false;
+      }
+      advance(o, p, 1u);
+    }
+    return true;
+  }  // end of read_universal_character_name
+
   void CxxTokenizer::parseChar(Token::size_type& o,
                                std::string::const_iterator& p,
                                const std::string::const_iterator pe,
@@ -308,27 +380,72 @@ namespace tfel::utilities {
     };
     if (this->charAsString) {
       this->parseString(o, p, pe, n, '\'');
-    } else {
-      const auto pn = std::next(p, 1);
-      throw_if(pn == pe, "unterminated char");
-      const auto pn2 = std::next(p, 2);
-      throw_if(pn2 == pe, "unterminated char");
-      const auto pn3 = std::next(p, 3);
-      if (*pn == '\\') {
-        throw_if(pn3 == pe, "unterminated char");
-        const auto pn4 = std::next(p, 4);
-        throw_if(*pn3 != '\'',
-                 "unexpected token '" + std::string(1u, *pn3) + "'");
-        this->tokens.emplace_back(std::string(p, pn4), n, o, Token::Char);
-        advance(o, p, pn4);
-      } else {
-        throw_if(*pn2 != '\'',
-                 "unexpected token '" + std::string(1u, *pn2) + "'");
-        this->tokens.emplace_back(std::string(p, pn3), n, o, Token::Char);
-        advance(o, p, pn3);
-      }
+      return;
     }
-  }
+    // the sequence of the characters of the literal, which the closing quote
+    // ends: an escape sequence is read as a whole so that the character it
+    // introduces is not taken for that quote, as in `'\''` or `'\x27'`
+    const auto b = p;
+    advance(o, p, 1u);
+    auto nb_chars = Token::size_type{};
+    while ((p != pe) && (*p != '\'')) {
+      if (*p != '\\') {
+        advance(o, p, 1u);
+        ++nb_chars;
+        continue;
+      }
+      advance(o, p, 1u);
+      throw_if(p == pe, "unterminated char");
+      if (*p == 'x') {
+        // the hexadecimal escape sequence, as `'\x41'`, which shall hold at
+        // least one digit. The value of the escape sequence is not checked
+        // against that of the character type, which is a condition of the
+        // `C++` standard, as the value of `'\400'` is out of the range of the
+        // `signed char` type
+        advance(o, p, 1u);
+        throw_if((p == pe) || (!is_hexadecimal_digit(*p)),
+                 "a hexadecimal escape sequence shall have at least one digit");
+        while ((p != pe) && (is_hexadecimal_digit(*p))) {
+          advance(o, p, 1u);
+        }
+      } else if ((*p == 'u') || (*p == 'U')) {
+        // the universal character name of the `C++11` standard, as `'\u00e9'`
+        // or `'\U0001F600'`, which is a character of the literal although it
+        // holds several characters of the source file
+        const auto nb_digits =
+            ((*p == 'u') ? Token::size_type{4u} : Token::size_type{8u});
+        advance(o, p, 1u);
+        throw_if(!read_universal_character_name(o, p, pe, nb_digits),
+                 "an incomplete universal character name");
+      } else if (is_octal_digit(*p)) {
+        // the octal escape sequence, as `'\7'` or `'\101'`, which holds at most
+        // three digits
+        auto nb_digits = Token::size_type{};
+        do {
+          advance(o, p, 1u);
+          ++nb_digits;
+        } while ((p != pe) && (nb_digits != 3u) && (is_octal_digit(*p)));
+      } else {
+        // a simple escape sequence, as `'\n'`, `'\''` or `'\"'`. An unknown
+        // escape sequence, as `'\q'`, is a diagnostic of a `C++` compiler and
+        // not an error of the grammar: the character which follows the
+        // backslash is taken for a part of the literal
+        advance(o, p, 1u);
+      }
+      ++nb_chars;
+    }
+    throw_if(p == pe, "unterminated char");
+    // A character literal of `C++` holds exactly one character, which is either
+    // a character of the source character set or an escape sequence: the
+    // multi-character character constants, as `'ab'`, are only supported by
+    // `C++` compilers and are rejected by the tokenizer since the sequences of
+    // characters which build them are those of the free form texts, as the
+    // apostrophe of `don't`, see issue #1460
+    throw_if(nb_chars == 0u, "empty char");
+    throw_if(nb_chars > 1u, "a char literal holds at most one character");
+    advance(o, p, 1u);
+    this->tokens.emplace_back(std::string(b, p), n, o, Token::Char);
+  }  // end of CxxTokenizer::parseChar
 
   void CxxTokenizer::parseString(Token::size_type& o,
                                  std::string::const_iterator& p,
@@ -406,6 +523,267 @@ namespace tfel::utilities {
     }
   }  // end of CxxTokenizer::try_join
 
+  /*!
+   * \return true if the given string is a valid suffix of an integer literal
+   * \param[in] s: suffix of an integer literal
+   *
+   * A suffix of an integer literal is one of `u`, `U`, `l`, `L`, `ll`, `LL`, or
+   * one of `u`, `U`, `l`, `L`, `ll`, `LL` followed by one of `u`, `U`, `l`,
+   * `L`. The two characters of a `long long` suffix have the same case, so that
+   * `1ll` and `1LL` are valid whereas `1lL` is not. The other combinations, as
+   * `1ulu`, are ill formed: they are rejected and not split in several tokens
+   * since a preprocessing token is the longest sequence of characters which can
+   * build one, see issue #1460.
+   */
+  static bool is_integer_suffix(const std::string_view s) {
+    auto is_unsigned_suffix_character = [](const char c) {
+      return (c == 'u') || (c == 'U');
+    };
+    auto is_long_suffix_character = [](const char c) {
+      return (c == 'l') || (c == 'L');
+    };
+    auto is_long_long_suffix = [&is_long_suffix_character](const char c1,
+                                                           const char c2) {
+      return ((c1 == c2) && (is_long_suffix_character(c1)));
+    };
+    switch (s.size()) {
+      case 1u:
+        return (is_unsigned_suffix_character(s[0])) ||
+               (is_long_suffix_character(s[0]));
+      case 2u:
+        return ((is_unsigned_suffix_character(s[0])) &&
+                (is_long_suffix_character(s[1]))) ||
+               ((is_long_suffix_character(s[0])) &&
+                (is_unsigned_suffix_character(s[1]))) ||
+               (is_long_long_suffix(s[0], s[1]));
+      case 3u:
+        return ((is_unsigned_suffix_character(s[0])) &&
+                (is_long_long_suffix(s[1], s[2]))) ||
+               ((is_long_long_suffix(s[0], s[1])) &&
+                (is_unsigned_suffix_character(s[2])));
+      default:
+        return false;
+    }
+  }  // end of is_integer_suffix
+
+  /*!
+   * \return true if the given string is the suffix of a user defined literal
+   * \param[in] s: suffix of a number
+   *
+   * The user defined literals of the `C++11` standard are literals followed by
+   * a suffix which starts with an underscore, as `1_km` or `0x1FFFu_k`. Such a
+   * suffix, which can neither be that of an integer literal nor that of a
+   * floating point literal, is a part of the value of the number token, see
+   * issue #1460.
+   */
+  static bool is_user_defined_literal_suffix(const std::string_view s) {
+    return (!s.empty()) && (s.front() == '_');
+  }  // end of is_user_defined_literal_suffix
+
+  /*!
+   * \return the prefix which introduces the radix of the given literal
+   * \param[in] v: spelling of a literal, whose sign has been removed
+   *
+   * The prefix of a binary literal is `0b` or `0B` and that of a hexadecimal
+   * literal is `0x` or `0X`. The octal literals are not supported: a number
+   * with a leading zero has no prefix and is read as a decimal literal, see
+   * issue #1460.
+   */
+  static std::string_view get_literal_prefix(const std::string_view v) {
+    if ((v.size() < 3u) || (v[0] != '0')) {
+      return {};
+    }
+    const auto c = v[1];
+    if ((c == 'x') || (c == 'X') || (c == 'b') || (c == 'B')) {
+      return v.substr(0u, 2u);
+    }
+    return {};
+  }  // end of get_literal_prefix
+
+  /*!
+   * \brief split the value of a number token into the digit sequence of the
+   * literal it holds and its suffixes
+   * \param[in]  v: value of a number token, whose digit separators have been
+   *                removed
+   * \param[out] o: offset of the first character of the suffixes of the literal
+   * \return true if the literal is a floating point literal
+   *
+   * The value of a number token is the spelling of a valid literal, so that its
+   * suffixes are made of the characters which follow its digit sequence, the
+   * tokenizer reading them at once, see issue #1460. The digit sequence of a
+   * literal is its base prefix, which introduces the radix of its digits, its
+   * integral and fractional parts and its exponent part, which is introduced by
+   * `p` for a hexadecimal literal.
+   */
+  static bool get_suffix_offset(const std::string& v,
+                                std::string::size_type& o) {
+    auto is_float = false;
+    auto p = v.cbegin();
+    const auto pe = v.cend();
+    if ((p != pe) && ((*p == '-') || (*p == '+'))) {
+      ++p;
+    }
+    const auto prefix = get_literal_prefix({p, pe});
+    const auto radix =
+        (prefix.size() != 2u)
+            ? 10u
+            : (((prefix[1] == 'x') || (prefix[1] == 'X')) ? 16u : 2u);
+    p += prefix.size();
+    auto is_digit_of_the_radix = [radix](const char c) {
+      if (radix == 2u) {
+        return is_binary_digit(c);
+      }
+      if (radix == 16u) {
+        return is_hexadecimal_digit(c);
+      }
+      return is_digit(c);
+    };
+    while ((p != pe) && (is_digit_of_the_radix(*p))) {
+      ++p;
+    }
+    if ((p != pe) && (*p == '.')) {
+      is_float = true;
+      ++p;
+      while ((p != pe) && (is_digit_of_the_radix(*p))) {
+        ++p;
+      }
+    }
+    // the exponent part is that of a floating point literal: an integer literal
+    // has none and the digits of the exponent are always decimal digits
+    if ((p != pe) && ((radix == 16u) ? ((*p == 'p') || (*p == 'P'))
+                                     : ((*p == 'e') || (*p == 'E')))) {
+      is_float = true;
+      ++p;
+      if ((p != pe) && ((*p == '+') || (*p == '-'))) {
+        ++p;
+      }
+      while ((p != pe) && (is_digit(*p))) {
+        ++p;
+      }
+    }
+    o = p - v.cbegin();
+    return is_float;
+  }  // end of get_suffix_offset
+
+  CxxTokenizer::ParseNumberArgument::ParseNumberArgument() = default;
+
+  /*!
+   * \return the spelling of the literal which the given number token holds,
+   * without its digit separators and without the suffixes which the given
+   * options allow to discard, so that its value can be read
+   * \param[in] t:      token
+   * \param[in] args:   how the spelling of the literal is interpreted
+   * \param[in] method: name of the calling method, used in the error messages
+   * \throw std::exception if the token is not a number or if it holds a suffix
+   * which the options do not allow to discard
+   *
+   * The value of a number token is the spelling of the literal with its two
+   * suffixes, as `1'000'000u_km`, see the description of the `CxxTokenizer`
+   * class: that of the literal itself, which tells the type of the value of the
+   * literal, as the `u` of `1'000'000u_km`, and that of the user defined
+   * literal it belongs to, as its `_km`. The latter is always removed, the
+   * former only if `discard_type_suffix` is true, see issue #1460.
+   */
+  static std::string get_number_literal_value(
+      const Token& t,
+      const CxxTokenizer::ParseNumberArgument& args,
+      const std::string& method) {
+    raise_if(t.flag != Token::Number,
+             method + ": given value is not a number (read '" + t.value + "')");
+    auto v = t.value;
+    replace_all(v, '\'', "");
+    auto o = std::string::size_type{};
+    get_suffix_offset(v, o);
+    const auto suffix = std::string_view{v}.substr(o);
+    const auto ud = suffix.find('_');
+    const auto type_suffix = suffix.substr(0u, ud);
+    if ((!args.discard_type_suffix) && (!type_suffix.empty())) {
+      raise(method + ": token '" + t.value +
+            "' holds a literal with the suffix '" + std::string{type_suffix} +
+            "'.");
+    }
+    if ((!args.discard_user_defined_literal) &&
+        (ud != std::string_view::npos)) {
+      raise(method + ": token '" + t.value +
+            "' holds a user defined literal '" +
+            std::string{suffix.substr(ud)} + "'.");
+    }
+    v.erase((args.discard_type_suffix) ? o : (o + type_suffix.size()));
+    return v;
+  }  // end of get_number_literal_value
+
+  /*!
+   * \brief convert the value of a number token to an integer
+   * \return true on success
+   * \param[out] r: integer
+   * \param[in] v: spelling of an integer literal, whose digit separators and
+   *               suffixes have been removed
+   *
+   * The spelling must be that of a decimal, binary or hexadecimal integer
+   * literal, as `3`, `-0x10` or `+0b1000`, in the range of the integer type: a
+   * fractional part or an exponent is rejected, even if it does not change the
+   * value of the literal (`3.0`). The octal literals are not supported: a
+   * number with a leading zero is read as a decimal integer, see issue #1460.
+   *
+   * \see `CxxTokenizer::readInt` and `get_number_literal_value`
+   */
+  template <typename IntegerType>
+  static bool convertToInteger(IntegerType& r, const std::string& v) {
+    // std::from_chars does not accept an explicit plus sign
+    auto s = std::string_view{v};
+    if ((!s.empty()) && (s.front() == '+')) {
+      s.remove_prefix(1u);
+    }
+    const auto negated = ((!s.empty()) && (s.front() == '-'));
+    if ((negated) && (!std::is_signed_v<IntegerType>)) {
+      return false;
+    }
+    // std::from_chars does not accept the base prefix of the binary and
+    // hexadecimal literals: the sign which may precede it is applied to the
+    // value which is read, so that a literal whose absolute value is out of the
+    // range of the type is rejected, as `-0x80000000` for an `int`. On the
+    // contrary, it reads the sign of a decimal literal, which is therefore kept
+    // so that the minimum value of the type, which has no positive counterpart,
+    // can be read
+    auto digits = (negated) ? s.substr(1u) : s;
+    auto radix = 10;
+    if ((digits.size() > 2u) && (digits[0] == '0')) {
+      if (((digits[1]) == 'x') || ((digits[1]) == 'X')) {
+        radix = 16;
+      } else if (((digits[1]) == 'b') || ((digits[1]) == 'B')) {
+        radix = 2;
+      }
+    }
+    if (radix != 10) {
+      digits.remove_prefix(2u);
+    } else {
+      digits = s;
+    }
+    const auto de = digits.data() + digits.size();
+    // std::from_chars reports the values out of the range of the type
+    auto i = IntegerType{};
+    const auto [pi, ec] = std::from_chars(digits.data(), de, i, radix);
+    if (ec != std::errc{}) {
+      return false;
+    }
+    const auto suffix = std::string_view(pi, de - pi);
+    if (suffix.find_first_not_of("uUlL") != std::string_view::npos) {
+      return false;
+    }
+    r = ((negated) && (radix != 10)) ? static_cast<IntegerType>(-i) : i;
+    return true;
+  }  // end of convertToInteger
+
+  /*!
+   * \return true if the given character may introduce the suffix of a numeric
+   * literal
+   * \param[in] c: character
+   */
+  static bool is_suffix_character(const char c) {
+    return ((c == 'u') || (c == 'U') || (c == 'l') || (c == 'L') ||
+            (c == 'f') || (c == 'F'));
+  }  // end of is_suffix_character
+
   void CxxTokenizer::parseNumber(Token::size_type& o,
                                  std::string::const_iterator& p,
                                  const std::string::const_iterator pe,
@@ -413,178 +791,182 @@ namespace tfel::utilities {
     auto throw_if = [](const bool b, const std::string& m) {
       raise_if(b, "CxxTokenizer::parseNumber: " + m);
     };
-    auto is_binary = [](const char c) { return (c == '0') || (c == '1'); };
-    auto is_hex = [](const char c) {
-      return (((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f')) ||
-              ((c >= 'A') && (c <= 'F')));
+    // reads the digit sequence which begins at `p` and whose digits are
+    // accepted by the given predicate. The digit separators of the `C++14`
+    // literals are only allowed between two digits, so that `1'`, `1''2` and
+    // `0x'1` are rejected. \return the number of digits which have been read
+    auto read_digit_sequence = [&](const auto& is_digit_of_the_radix) {
+      auto nb_digits = Token::size_type{};
+      while (p != pe) {
+        if (is_digit_of_the_radix(*p)) {
+          ++nb_digits;
+          ++p;
+        } else if ((nb_digits != 0u) && (*p == '\'')) {
+          // a digit separator, which is not a part of the value of the token
+          throw_if(++p == pe, "a digit separator shall be followed by a digit");
+          throw_if(!is_digit_of_the_radix(*p),
+                   "a digit separator shall be followed by a digit");
+          ++nb_digits;
+          ++p;
+        } else {
+          break;
+        }
+      }
+      return nb_digits;
     };
     const auto b = p;
-    // if true, reading a float point value, otherwise
-    // could be a float or an integer
-    auto is_float = false;
+    // In `C++`, the sign of a number is given by an operator and is not a part
+    // of the literal: holding the sign in the value of the token is a deviation
+    // of `TFEL` which is used by the parsers built on top of `CxxTokenizer`,
+    // see issue #1460
     auto is_signed = false;
-    auto is_binary_integer = false;
-    auto is_hex_integer = false;
     if ((*p == '-') || (*p == '+')) {
       if (*p == '-') {
         is_signed = true;
       }
-      // reading decimal part
       throw_if(++p == pe, "invalid number");
     }
     throw_if((!(is_digit(*p))) && (*p != '.'),
              std::string("expected digit, read '") + *p + '\'');
+    // a floating point literal has a fractional part or an exponent part: the
+    // sign of the exponent does not matter
+    auto is_float = false;
+    // radix of the digits which follow the base prefix of the literal
+    auto radix = 10u;
+    auto nb_digits = Token::size_type{};
     if (*p == '.') {
+      // a fractional-constant may begin with the decimal point, as `.5`. Only a
+      // decimal literal can start with the decimal point since the base prefix
+      // of a binary or hexadecimal literal comes first
       is_float = true;
       throw_if(++p == pe, "invalid number");
-      throw_if(!is_digit(*p),
-               std::string("expected digit, read '") + *p + '\'');
-    } else if (*p == '0') {
-      if (++p != pe) {
-        if ((*p == 'b') || (*p == 'B')) {
-          // reading binary integer
-          is_binary_integer = true;
-          throw_if(++p == pe, "invalid binary integer");
-          throw_if(!is_binary(*p), "invalid binary integer");
-          while ((p != pe) && ((is_digit(*p)) || (*p == '\''))) {
-            if (*p == '\'') {
-              throw_if(++p == pe, "invalid binary integer");
-            }
-            throw_if(!is_binary(*p), "invalid binary integer");
-            ++p;
-          }
-        } else if ((*p == 'x') || (*p == 'X')) {
-          // reading hex integer
-          is_hex_integer = true;
-          throw_if(++p == pe, "invalid hexadecimal integer");
-          throw_if(!is_hex(*p), "invalid hexadecimal integer");
-          while ((p != pe) && ((is_hex(*p)) || (*p == '\''))) {
-            if (*p == '\'') {
-              throw_if(++p == pe, "invalid hexadecimal integer");
-              throw_if(!is_hex(*p), "invalid hexadecimal integer");
-            }
-            ++p;
-          }
-        } else {
-          --p;
+      nb_digits = read_digit_sequence(is_digit);
+      throw_if(nb_digits == 0u,
+               "a fractional constant shall have at least one digit");
+    } else {
+      if ((*p == '0') && (std::next(p) != pe)) {
+        if ((*std::next(p) == 'b') || (*std::next(p) == 'B')) {
+          radix = 2u;
+          std::advance(p, 2);
+        } else if ((*std::next(p) == 'x') || (*std::next(p) == 'X')) {
+          radix = 16u;
+          std::advance(p, 2);
         }
       }
-    }
-    while ((p != pe) && ((is_digit(*p)) || (*p == '\''))) {
-      if (*p == '\'') {
-        throw_if(++p == pe, "invalid number");
-        throw_if(!is_digit(*p),
-                 std::string("expected digit, read '") + *p + '\'');
+      auto is_digit_of_the_radix = [&](const char c) {
+        if (radix == 2u) {
+          return is_binary_digit(c);
+        }
+        if (radix == 16u) {
+          return is_hexadecimal_digit(c);
+        }
+        return is_digit(c);
+      };
+      nb_digits = read_digit_sequence(is_digit_of_the_radix);
+      if ((radix != 10u) && (nb_digits == 0u)) {
+        // the digits of the integral part may be given by the fractional part,
+        // as in `0x.8p+2`
+        throw_if((p == pe) || (*p != '.'),
+                 (radix == 2u)
+                     ? "a binary literal shall have at least one "
+                       "binary digit"
+                     : "a hexadecimal literal shall have at least one "
+                       "hexadecimal digit");
       }
-      ++p;
     }
+    // the fractional part
     if ((p != pe) && (*p == '.')) {
-      throw_if(is_hex_integer, "invalid hexadecimal integer");
-      throw_if(is_binary_integer, "invalid binary integer");
+      throw_if(radix == 2u, "a binary literal has no fractional part");
       throw_if(is_float, "decimal sign multiply defined");
       is_float = true;
-      // the decimal part
       ++p;
-      while ((p != pe) && ((is_digit(*p)) || (*p == '\''))) {
-        if (*p == '\'') {
-          // C++14 digit separator
-          throw_if(++p == pe, "invalid number");
-          throw_if(!is_digit(*p),
-                   std::string("expected digit, read '") + *p + '\'');
-        }
+      if (radix == 16u) {
+        read_digit_sequence(is_hexadecimal_digit);
+      } else {
+        read_digit_sequence(is_digit);
+      }
+    }
+    // the exponent part, which is introduced by `e` for a decimal literal and
+    // by `p` for a hexadecimal literal: an integer literal has no exponent
+    // part, so that a binary literal, which is always an integer literal, has
+    // none
+    auto has_exponent = false;
+    if ((p != pe) &&
+        ((radix == 16u)
+             ? ((*p == 'p') || (*p == 'P'))
+             : ((radix == 2u) ? false : ((*p == 'e') || (*p == 'E'))))) {
+      is_float = true;
+      has_exponent = true;
+      ++p;
+      if ((p != pe) && ((*p == '+') || (*p == '-'))) {
         ++p;
       }
+      // the digits of the exponent part are always decimal digits
+      throw_if(read_digit_sequence(is_digit) == 0u,
+               "the exponent part of a number shall have at least one digit");
     }
-    throw_if((p != pe) && (*p == '.'), "invalid number");
-    if (p != pe) {
-      throw_if(is_hex_integer && ((*p == 'p') || (*p == 'P')),
-               "invalid hexadecimal integer");
-      if ((*p == 'e') || (*p == 'E')) {
-        throw_if(is_binary_integer, "invalid binary integer");
-        throw_if(++p == pe, "invalid number");
-        if ((*p == '+') || (*p == '-')) {
-          if (*p == '-') {
-            is_float = true;
-          }
-          throw_if(++p == pe, "invalid number");
-        }
-        throw_if(!(is_digit(*p)), "invalid number");
+    // a hexadecimal floating point literal has no decimal exponent: the
+    // exponent is required since it is the only way to tell it from an integer
+    // literal
+    throw_if((radix == 16u) && (is_float) && (!has_exponent),
+             "a hexadecimal floating point literal requires an exponent");
+    // a binary literal is always an integer literal: it has neither fractional
+    // part nor exponent part
+    throw_if((radix == 2u) && (p != pe) &&
+                 (((*p == 'e') || (*p == 'E') || (*p == 'p') || (*p == 'P'))),
+             "a binary literal is an integer literal, which has no exponent "
+             "part");
+    if (is_float) {
+      // the suffix of a floating point literal is `f`, `F`, `l` or `L`: the
+      // suffixes of the floating point types of `C++23`, as `f32`, are not
+      // supported, see issue #1460
+      throw_if((p != pe) && ((*p == 'u') || (*p == 'U')),
+               "invalid number (floating points can't be unsigned)");
+      if ((p != pe) &&
+          ((*p == 'f') || (*p == 'F') || (*p == 'l') || (*p == 'L'))) {
         ++p;
-        while ((p != pe) && ((is_digit(*p)) || (*p == '\''))) {
-          if (*p == '\'') {
-            throw_if(++p == pe, "invalid number");
-            throw_if(!is_digit(*p),
-                     std::string("expected digit, read '") + *p + '\'');
-          }
-          ++p;
-        }
+      }
+    } else {
+      // the suffix of an integer literal is read at once so that an ill formed
+      // one is rejected and not split in several tokens
+      auto suffix = std::string{};
+      while ((p != pe) &&
+             ((*p == 'u') || (*p == 'U') || (*p == 'l') || (*p == 'L'))) {
+        suffix += *p;
+        ++p;
+      }
+      if (!suffix.empty()) {
+        throw_if(!is_integer_suffix(suffix),
+                 "invalid suffix '" + suffix + "' on an integer literal");
+        throw_if(
+            (is_signed) && (suffix.find_first_of("uU") != std::string::npos),
+            "invalid number (unsigned can't be signed)");
       }
     }
-    throw_if((p != pe) && (*p == '.'), "invalid number");
-    if (p != pe) {
-      if (((is_float) &&
-           ((*p == 'l') || (*p == 'f') || (*p == 'L') || (*p == 'F'))) ||
-          ((!is_float) &&
-           ((*p == 'u') || (*p == 'U') || (*p == 'l') || (*p == 'L')))) {
-        throw_if(((*p == 'u') || (*p == 'U')) && (is_signed),
-                 "invalid number (unsigned can't be signed)");
-        if ((*p == 'f') || (*p == 'F')) {
-          ++p;
-        } else if ((*p == 'l') || (*p == 'L')) {
-          // long suffix
-          ++p;
-          if ((p != pe) && ((*p == 'l') || (*p == 'L'))) {
-            throw_if(is_float, "invalid float suffix");
-            // long long suffix
-            ++p;
-            if ((p != pe) && ((*p == 'u') || (*p == 'U'))) {
-              throw_if(is_float,
-                       "invalid number (floating points "
-                       "can't be unsigned)");
-              throw_if(is_signed,
-                       "invalid number (unsigned "
-                       "can't be signed)");
-              ++p;
-            }
-          } else if ((p != pe) && ((*p == 'u') || (*p == 'U'))) {
-            // long unsigned
-            throw_if(is_float,
-                     "invalid number (floating points "
-                     "can't be unsigned)");
-            throw_if(is_signed,
-                     "invalid number (unsigned "
-                     "can't be signed)");
-            ++p;
-          }
-        } else if ((*p == 'u') || (*p == 'U')) {
-          // usigned integer
-          throw_if(is_signed, "invalid number (unsigned can't be signed)");
-          ++p;
-          if ((p != pe) && ((*p == 'l') || (*p == 'L'))) {
-            // long usigned integer
-            ++p;
-            if ((p != pe) && ((*p == 'l') || (*p == 'L'))) {
-              // long long usigned integer
-              ++p;
-            }
-          }
-        } else {
-          ++p;
-        }
-      }
-    }
-    throw_if((p != pe) && (*p == '.'), "invalid number");
-    // C++11 user defined litterals
+    // the maximal munch rule of the preprocessing tokens, which states that a
+    // token is the longest sequence of characters which can build one, can not
+    // be applied as strictly as `C++` does it: the tokenizer is also used to
+    // read free form texts, as the `@Description` blocks of `MFront`, in which
+    // a number is often followed by an identifier, as `5Cr` or `21st`. So that
+    // only the characters which can not be explained by the literal which has
+    // just been read are rejected: a second decimal point, a digit which is not
+    // a digit of the radix of the literal, as the `2` of `0b10102`, and the
+    // characters of a suffix which is not a valid one. The identifier `123abc`
+    // is still split in `123` and `abc`, which a `C++` compiler will reject
+    // later on, see issue #1460.
     if ((p != pe) && (*p == '_')) {
+      // suffix of a user defined literal, which is a part of the value of the
+      // token
       throw_if(++p == pe, "invalid user litteral");
-      while (p != pe) {
-        if (!((is_alpha(*p)) || is_digit(*p) || (*p == '_'))) {
-          break;
-        }
+      while ((p != pe) && ((is_alpha(*p)) || (is_digit(*p)) || (*p == '_'))) {
         ++p;
       }
+    } else if ((p != pe) &&
+               ((*p == '.') || (is_digit(*p)) || (is_suffix_character(*p)))) {
+      throw_if(true,
+               std::string{"invalid numeric literal: unexpected character '"} +
+                   *p + "' after the literal");
     }
-    throw_if((p != pe) && (*p == '.'), "invalid number");
     this->tokens.emplace_back(replace_all(std::string{b, p}, "\'", ""), n, o,
                               Token::Number);
     const auto d = p - b;
@@ -818,6 +1200,65 @@ namespace tfel::utilities {
     this->parseStandardLine(o, p, p, pe, n);
   }  // end of CxxTokenizer::parsePreprocessorDirective
 
+  /*!
+   * \return the punctuator of C++ which begins at the given position, which is
+   * empty if the character at that position introduces no punctuator of more
+   * than one character
+   * \param[in] p:  first character of the punctuator
+   * \param[in] pe: end of the line
+   *
+   * A punctuator is the longest sequence of characters which can build a
+   * preprocessing token, so that the candidates are tested from the longest one
+   * to the shortest one: `a<<=b` holds the left shift assignment operator and
+   * not the left shift operator followed by the equal sign, see issue #1460.
+   *
+   * Only the punctuators of the branches of `parseStandardLine` which call this
+   * function are listed: `->`, `++` or `::` have a branch of their own, which
+   * handles the numbers with a leading sign or the comments. The digraphs, as
+   * `<:` for `[`, and the trigraphs, as `??(` for `[`, which a `C++` compiler
+   * only supports on request, are not supported.
+   */
+  static std::string_view match_punctuator(
+      const std::string::const_iterator p,
+      const std::string::const_iterator pe) {
+    static constexpr std::array<std::string_view, 13u> ps = {
+        {"<<=", ">>=", "<=>", "...", "&&", "&=", "^=", "<<", "<=", ">>",
+         ">=", ".*", ".."}};
+    // `..`, which is the range separator of `MFront`, is the last candidate so
+    // that `...`, the ellipsis of the variadic arguments, is matched first
+    for (const auto& s : ps) {
+      if ((static_cast<std::string::size_type>(pe - p) >= s.size()) &&
+          (std::equal(s.begin(), s.end(), p))) {
+        return s;
+      }
+    }
+    return {};
+  }  // end of match_punctuator
+
+  /*!
+   * \brief add the token of the punctuator which begins at the given position
+   * \param[in,out] ts:  tokens
+   * \param[in,out] o:   offset in the line
+   * \param[in,out] p:   first character of the punctuator
+   * \param[in]     pe:  end of the line
+   * \param[in]     n:   line number
+   * \param[in]     jcs: if false, the characters of a punctuator of more than
+   * one character are added as separate tokens, see
+   * `CxxTokenizerOptions::joinCxxTwoCharactersSeparators`
+   */
+  static void append_punctuator(std::vector<Token>& ts,
+                                Token::size_type& o,
+                                std::string::const_iterator& p,
+                                const std::string::const_iterator pe,
+                                const Token::size_type n,
+                                const bool jcs) {
+    const auto s = (jcs) ? match_punctuator(p, pe) : std::string_view{};
+    const auto nb_chars = (s.empty()) ? Token::size_type{1u} : s.size();
+    ts.emplace_back(std::string{p, std::next(p, nb_chars)}, n, o,
+                    Token::Standard);
+    advance(o, p, nb_chars);
+  }  // end of append_punctuator
+
   void CxxTokenizer::parseStandardLine(Token::size_type& o,
                                        std::string::const_iterator& p,
                                        const std::string::const_iterator b,
@@ -846,14 +1287,23 @@ namespace tfel::utilities {
           advance(o, p, pe - p);
         } else {
           auto pn = std::next(p);
-          if (pn == pe) {
-            throw_if(!this->allowStrayHashCharacter, "stray ‘#’");
+          if ((this->joinCxxTwoCharactersSeparators) && (pn != pe) &&
+              (*pn == '#')) {
+            // `##`, the token pasting operator of the preprocessor, as in
+            // `#define NAME(A) A ## _sfx`, which the `#` branch of a stray hash
+            // character would otherwise reject, see issue #1460
+            this->tokens.emplace_back("##", n, o, Token::Standard);
+            advance(o, p, 2u);
           } else {
-            throw_if((!this->allowStrayHashCharacter) && (!is_alpha(*pn)),
-                     "stray ‘#’");
+            if (pn == pe) {
+              throw_if(!this->allowStrayHashCharacter, "stray ‘#’");
+            } else {
+              throw_if((!this->allowStrayHashCharacter) && (!is_alpha(*pn)),
+                       "stray ‘#’");
+            }
+            this->tokens.emplace_back("#", n, o, Token::Standard);
+            advance(o, p, 1u);
           }
-          this->tokens.emplace_back("#", n, o, Token::Standard);
-          advance(o, p, 1u);
         }
       } else if (*p == '\\') {
         throw_if((!this->allowStrayBackSlash) && (p != std::prev(pe)),
@@ -904,10 +1354,13 @@ namespace tfel::utilities {
           this->tokens.emplace_back("\'", n, o, Token::Standard);
           advance(o, p, 1u);
         }
-      } else if (*p == '<') {
-        this->try_join(o, p, pe, n, '<', '=');
-      } else if (*p == '>') {
-        this->try_join(o, p, pe, n, '>', '=');
+      } else if ((*p == '<') || (*p == '>') || (*p == '&') || (*p == '^')) {
+        // the punctuators of more than one character, the longest first, so
+        // that
+        // `<<=`, `>>=`, `<=>` and the compound assignments are read as a single
+        // token, see `match_punctuator`
+        append_punctuator(this->tokens, o, p, pe, n,
+                          this->joinCxxTwoCharactersSeparators);
       } else if (*p == ':') {
         this->try_join(o, p, pe, n, ':');
       } else if ((*p == '+') || (*p == '-')) {
@@ -953,7 +1406,8 @@ namespace tfel::utilities {
       } else if ((*p == '*') || (*p == '%') || (*p == '!') || (*p == '=')) {
         this->try_join(o, p, pe, n, '=');
       } else if (*p == '&') {
-        this->try_join(o, p, pe, n, '&');
+        append_punctuator(this->tokens, o, p, pe, n,
+                          this->joinCxxTwoCharactersSeparators);
       } else if (*p == '.') {
         auto pn = std::next(p);
         if ((pn != pe) && (is_digit(*pn))) {
@@ -965,7 +1419,10 @@ namespace tfel::utilities {
             advance(o, p, 1u);
           }
         } else {
-          this->try_join(o, p, pe, n, '.', '*');
+          // `...`, the ellipsis of the variadic arguments, is read before `..`,
+          // the range separator of `MFront`, and before `.*`
+          append_punctuator(this->tokens, o, p, pe, n,
+                            this->joinCxxTwoCharactersSeparators);
         }
       } else if (*p == '|') {
         this->try_join(o, p, pe, n, '|', '=');
@@ -1322,27 +1779,56 @@ namespace tfel::utilities {
     return value;
   }  // end of CxxTokenizer::readString
 
-  double CxxTokenizer::readDouble(const_iterator& p, const const_iterator pe)
-
-  {
-    double res;
+  double CxxTokenizer::readDouble(const_iterator& p, const const_iterator pe) {
     CxxTokenizer::checkNotEndOfLine("CxxTokenizer::readDouble",
                                     "expected number", p, pe);
-    raise_if(p->flag != Token::Number,
-             "CxxTokenizer::readDouble: given value is not a number (read '" +
-                 p->value + "')");
-    const auto value = [&p] {
-      auto v = p->value;
-      replace_all(v, '\'', "");
-      return v;
-    }();
+    const auto res = CxxTokenizer::readDouble(*p, ParseNumberArgument{});
+    ++p;
+    return res;
+  }  // end of CxxTokenizer::readDouble
+
+  double CxxTokenizer::readDouble(const Token& t,
+                                  const ParseNumberArgument& args) {
+    const auto value =
+        get_number_literal_value(t, args, "CxxTokenizer::readDouble");
+    auto o = std::string::size_type{};
+    const auto is_float = get_suffix_offset(value, o);
+    // the digits of the literal, which may be preceded by a sign
+    auto digits = std::string_view{value};
+    if ((!digits.empty()) &&
+        ((digits.front() == '-') || (digits.front() == '+'))) {
+      digits.remove_prefix(1u);
+    }
+    if ((!is_float) && (!get_literal_prefix(digits).empty())) {
+      // the standard conversions do not read the radix which the base prefix of
+      // a binary or hexadecimal integer literal introduces: the value of such a
+      // literal is read as an integer and converted
+      auto i = 0ll;
+      if (convertToInteger(i, value)) {
+        return static_cast<double>(i);
+      }
+      auto j = 0ull;
+      if (convertToInteger(j, value)) {
+        return static_cast<double>(j);
+      }
+      raise(
+          "CxxTokenizer::readDouble: "
+          "could not read value from token '" +
+          t.value + "'.");
+    }
+    auto res = double{};
 #ifdef __CYGWIN__
     std::istringstream is(value);
+    // the value of the literal is read in the `C` locale, whose decimal point
+    // is that of the spelling of a number, and not in that of the global
+    // locale of the process, which may require a comma, as in the French
+    // locale, see the documentation of `readDouble`
+    is.imbue(std::locale::classic());
     is >> res;
     raise_if((is.fail()) || (!is.eof()),
              "CxxTokenizer::readDouble: "
              "could not read value from token '" +
-                 p->value + "'.");
+                 t.value + "'.");
 #else
     try {
       res = convert<double>(value);
@@ -1351,88 +1837,101 @@ namespace tfel::utilities {
           "CxxTokenizer::readDouble: "
           "could not read value from token "
           "'" +
-          p->value + "' (" + std::string(e.what()) + ").");
+          t.value + "' (" + std::string(e.what()) + ").");
     }
 #endif
-    ++p;
     return res;
   }  // end of CxxTokenizer::readDouble
 
-  /*!
-   * \brief convert the value of a number token to an integer
-   * \return true on success
-   * \param[out] r: integer
-   * \param[in] v: value of the token
-   *
-   * The value must be a decimal integer in the range of the integer
-   * type, possibly followed by an integer suffix (for example `3u`): a
-   * fractional part or an exponent is rejected, even if it does not change
-   * the value (`3.0`).
-   */
-  template <typename IntegerType>
-  static bool convertToInteger(IntegerType& r, const std::string& v) {
-    // std::from_chars does not accept an explicit plus sign
-    const auto b = v.data() + (((!v.empty()) && (v[0] == '+')) ? 1 : 0);
-    const auto e = v.data() + v.size();
-    // std::from_chars reports the values out of the range of the type
-    auto i = IntegerType{};
-    const auto [pi, ec] = std::from_chars(b, e, i);
-    if (ec != std::errc{}) {
-      return false;
-    }
-    const auto s = std::string_view(pi, e - pi);
-    if (s.find_first_not_of("uUlL") != std::string_view::npos) {
-      return false;
-    }
-    r = i;
-    return true;
-  }  // end of convertToInteger
-
-  int CxxTokenizer::readInt(const_iterator& p, const const_iterator pe)
-
-  {
-    int res;
+  int CxxTokenizer::readInt(const_iterator& p, const const_iterator pe) {
     CxxTokenizer::checkNotEndOfLine("CxxTokenizer::readInt", "expected number",
                                     p, pe);
-    raise_if(p->flag != Token::Number,
-             "CxxTokenizer::readInt: given value is not a number (read " +
-                 p->value + ")");
-    const auto value = [&p] {
-      auto v = p->value;
-      replace_all(v, '\'', "");
-      return v;
-    }();
+    const auto res = CxxTokenizer::readInt(*p, ParseNumberArgument{});
+    ++p;
+    return res;
+  }  // end of CxxTokenizer::readInt
+
+  int CxxTokenizer::readInt(const Token& t, const ParseNumberArgument& args) {
+    const auto value =
+        get_number_literal_value(t, args, "CxxTokenizer::readInt");
+    auto res = int{};
     raise_if(!convertToInteger(res, value),
              "CxxTokenizer::readInt: "
              "could not read value from token '" +
-                 p->value + "'.");
-    ++p;
+                 t.value + "'.");
     return res;
   }  // end of CxxTokenizer::readInt
 
   unsigned int CxxTokenizer::readUnsignedInt(const_iterator& p,
                                              const const_iterator pe) {
-    unsigned int res;
     CxxTokenizer::checkNotEndOfLine("CxxTokenizer::readUnsignedInt",
                                     "expected number", p, pe);
-    raise_if(p->flag != Token::Number,
-             "CxxTokenizer::readUnsignedInt: given value is not a number "
-             "(read " +
-                 p->value + ")");
-    const auto value = [&p] {
-      auto v = p->value;
-      replace_all(v, '\'', "");
-      return v;
-    }();
-    if (!convertToInteger(res, value)) {
-      tfel::raise(
-          "CxxTokenizer::readUnsignedInt: "
-          "could not read value from token '" +
-          p->value + "'.\n");
-    }
+    const auto res = CxxTokenizer::readUnsignedInt(*p, ParseNumberArgument{});
     ++p;
     return res;
   }  // end of CxxTokenizer::readUnsignedInt
+
+  unsigned int CxxTokenizer::readUnsignedInt(const Token& t,
+                                             const ParseNumberArgument& args) {
+    const auto value =
+        get_number_literal_value(t, args, "CxxTokenizer::readUnsignedInt");
+    auto res = 0u;
+    raise_if(!convertToInteger(res, value),
+             "CxxTokenizer::readUnsignedInt: "
+             "could not read value from token '" +
+                 t.value + "'.");
+    return res;
+  }  // end of CxxTokenizer::readUnsignedInt
+
+  std::string CxxTokenizer::extractNumberTypeSuffix(const Token& t) {
+    raise_if(t.flag != Token::Number,
+             "CxxTokenizer::extractNumberTypeSuffix: given value is not a "
+             "number (read '" +
+                 t.value + "')");
+    auto v = t.value;
+    replace_all(v, '\'', "");
+    auto o = std::string::size_type{};
+    const auto is_float = get_suffix_offset(v, o);
+    // the type suffix of the literal is that which precedes that of a user
+    // defined literal, if any
+    const auto suffix = std::string_view{v}.substr(o);
+    const auto type_suffix = suffix.substr(0u, suffix.find('_'));
+    if (is_float) {
+      // the suffix of a floating point literal is `f`, `F`, `l` or `L`
+      if ((type_suffix.size() == 1u) &&
+          ((type_suffix[0] == 'f') || (type_suffix[0] == 'F') ||
+           (type_suffix[0] == 'l') || (type_suffix[0] == 'L'))) {
+        return std::string{type_suffix};
+      }
+      return {};
+    }
+    if (is_integer_suffix(type_suffix)) {
+      return std::string{type_suffix};
+    }
+    return {};
+  }  // end of extractNumberTypeSuffix
+
+  std::string CxxTokenizer::extractNumberUserDefinedLiteral(const Token& t) {
+    raise_if(
+        t.flag != Token::Number,
+        "CxxTokenizer::extractNumberUserDefinedLiteral: given value is not "
+        "a number (read '" +
+            t.value + "')");
+    auto v = t.value;
+    replace_all(v, '\'', "");
+    auto o = std::string::size_type{};
+    get_suffix_offset(v, o);
+    const auto suffix = std::string_view{v}.substr(o);
+    const auto p = suffix.find('_');
+    if (p == std::string_view::npos) {
+      return {};
+    }
+    const auto ud_suffix = suffix.substr(p);
+    if (!is_user_defined_literal_suffix(ud_suffix)) {
+      return {};
+    }
+    return std::string{ud_suffix};
+  }  // end of extractNumberUserDefinedLiteral
 
   void CxxTokenizer::readList(std::vector<Token>& l,
                               const std::string& m,

@@ -96,7 +96,8 @@ namespace mfront {
                "by the cmake generator, use the make generator "
                "(--generator=make)");
       for (const auto c : {ConfigurationManager::PREPROCESSOR_FLAGS,
-                           ConfigurationManager::COMPILATION_FLAGS}) {
+                           ConfigurationManager::COMPILATION_FLAGS,
+                           ConfigurationManager::OPTIMISATION_FLAGS}) {
         throw_if(cm.getCompilationOptions(l, c).has_value(),
                  "compilation options defined in configuration files are not "
                  "supported by the cmake generator, use the make generator "

@@ -1,0 +1,23 @@
+// Compilation of the tests of the cuda-clang configuration: the generated
+// libraries and the test programs are compiled, but not run, since the
+// execution of the tests on the GPUs is disabled (see test.check).
+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::cuda-clang"};
+@Requires {"tfel::material_environment::no_gpu_runner"};
+
+@Environment {"LD_LIBRARY_PATH": "src"};
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../PoissonRatioTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../BoundsOrderTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../Inconel600_YoungModulus.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../Inconel600_YoungModulus-qt.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../UO2_YoungModulus_Martin1989.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../LinearDataInterpolationTest.mfront";
+@Command "@mfront@ --obuild --configuration-file=config-cuda-clang.json";
+@Command "@TFEL_CLANGXX_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-compile-host-device @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
+
+// comparison with the `generic` interface (see compare.cxx): the compared
+// libraries and the comparison program are compiled, but not run
+@Command "sh ../build-libraries.sh @mfront@ config-cuda-clang.json";
+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
+
+@CleanFiles {"compare"};
+@CleanDirectories {"include", "src"};
