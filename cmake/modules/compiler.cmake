@@ -104,6 +104,12 @@ MACRO(tfel_enable_cxx_compiler_flag out)
   ENDFOREACH(f)
 ENDMACRO(tfel_enable_cxx_compiler_flag)
 
+# C++ standard: the sources use dynamic exception specifications, which
+# C++17, the default of recent compilers, does not allow
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 98)
+endif(NOT CMAKE_CXX_STANDARD)
+
 #compiler specific options
 set(CMAKE_CXX_FLAGS         "")
 set(CMAKE_CXX_FLAGS_RELEASE "")
