@@ -41,6 +41,7 @@
 #include "MFront/InitInterfaces.hxx"
 #include "MFront/MFrontHeader.hxx"
 #include "MFront/MFrontBase.hxx"
+#include "MFront/CompatibilityMode.hxx"
 #include "MFront/ConfigurationManager.hxx"
 #include "MFront/MaterialPropertyQuery.hxx"
 #include "MFront/BehaviourQuery.hxx"
@@ -630,6 +631,11 @@ int main(const int argc, const char* const* const argv) {
       } else if (a == "--usage") {
         std::cout << "Usage : " << argv[0] << " [options] [files]\n";
         std::exit(EXIT_SUCCESS);
+      } else if (tfel::utilities::starts_with(
+                     a, "--default-compatibility-mode=")) {
+        // the default mode is read when the domain specific language is built
+        setDefaultCompatibilityMode(
+            a.substr(std::strlen("--default-compatibility-mode=")));
       } else if (tfel::utilities::starts_with(a, "--dsl-option=")) {
         MFrontBase::addDSLOption(a.substr(std::strlen("--dsl-option=")));
       } else if (tfel::utilities::starts_with(
