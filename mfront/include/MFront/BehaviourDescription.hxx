@@ -73,6 +73,25 @@ namespace mfront {
     static const char* const defaultConstructor;
     //! \brief standard option and attribute
     static const char* const finalClass;
+    /*!
+     * \brief standard option and attribute
+     *
+     * Boolean giving the default value of the options stating if variables are
+     * left uninitialized when the behaviour is built, i.e.
+     * `declareUninitializedLocalVariables` and
+     * `declareUninitializedInternalSolverObjects`.
+     */
+    static const char* const useUninitializedVariables;
+    /*!
+     * \brief standard option and attribute
+     * \see `areLocalVariablesLeftUninitialized`
+     */
+    static const char* const declareUninitializedLocalVariables;
+    /*!
+     * \brief standard option and attribute
+     * \see `areInternalSolverObjectsLeftUninitialized`
+     */
+    static const char* const declareUninitializedInternalSolverObjects;
     //! \brief standard attribute
     static const char* const saveThermalExpansion;
     //! \brief a simple alias
@@ -357,6 +376,29 @@ namespace mfront {
     bool shallDefineDefaultConstructor() const;
     //! \return if the generated class shall be declared final
     bool isFinal() const;
+    /*!
+     * \return if the arrays of local variables and the local variables whose
+     * types are fixed size mathematical objects are left uninitialized when the
+     * behaviour is built. This is not the case by default.
+     * \note the `setUninitialized` method, which is associated with the
+     * `VariableDescription::uninitialized` attribute, has precedence over this
+     * value.
+     */
+    bool areLocalVariablesLeftUninitialized() const;
+    /*!
+     * \return if the internal objects of the non linear solver which are
+     * computed before being used (residual, jacobian, etc.) are left
+     * uninitialized when the behaviour is built. This is the case by default,
+     * except in the `5.2.0` compatibility mode.
+     */
+    bool areInternalSolverObjectsLeftUninitialized() const;
+    /*!
+     * \return if the given local variable is left uninitialized when the
+     * behaviour is built. Scalar variables are not concerned.
+     * \param[in] v: local variable
+     */
+    [[nodiscard]] bool isLocalVariableLeftUninitialized(
+        const VariableDescription&) const;
     /*!
      * \return the internal namespace in which the behaviour class shall be
      * defined.

@@ -45,6 +45,13 @@ namespace mfront {
   const char* const BehaviourDescription::finalClass = "final";
   const char* const BehaviourDescription::internalNamespace =
       "internal_namespace";
+  const char* const BehaviourDescription::useUninitializedVariables =
+      "use_uninitialized_variables";
+  const char* const BehaviourDescription::declareUninitializedLocalVariables =
+      "declare_uninitialized_local_variables";
+  const char* const
+      BehaviourDescription::declareUninitializedInternalSolverObjects =
+          "declare_uninitialized_internal_solver_objects";
   const char* const BehaviourDescription::saveThermalExpansion =
       "save_thermal_expansion";
 
@@ -514,6 +521,22 @@ namespace mfront {
       }
       this->setAttribute(BehaviourDescription::internalNamespace, ns, false);
     }
+    for (const auto* const n :
+         {BehaviourDescription::useUninitializedVariables,
+          BehaviourDescription::declareUninitializedLocalVariables,
+          BehaviourDescription::declareUninitializedInternalSolverObjects}) {
+      if (!opts.contains(n)) {
+        continue;
+      }
+      const auto& opt = opts.at(n);
+      if (!opt.is<bool>()) {
+        tfel::raise(
+            "BehaviourDescription::BehaviourDescription: "
+            "invalid data type in option '" +
+            std::string{n} + "'");
+      }
+      this->setAttribute(n, opt.get<bool>(), false);
+    }
     // override parameters
     const auto oparameters =
         tfel::utilities::convert<std::map<std::string, double>>(
@@ -551,6 +574,34 @@ namespace mfront {
     }
     return this->getAttribute<bool>(BehaviourDescription::finalClass);
   }  // end of isFinal
+
+  bool BehaviourDescription::areLocalVariablesLeftUninitialized() const {
+    return this->getAttribute<bool>(
+        BehaviourDescription::declareUninitializedLocalVariables,
+        this->getAttribute<bool>(
+            BehaviourDescription::useUninitializedVariables, false));
+  }  // end of areLocalVariablesLeftUninitialized
+
+  bool BehaviourDescription::areInternalSolverObjectsLeftUninitialized() const {
+    return this->getAttribute<bool>(
+        BehaviourDescription::declareUninitializedInternalSolverObjects,
+        this->getAttribute<bool>(
+            BehaviourDescription::useUninitializedVariables,
+            getEffectiveCompatibilityMode(*this) > CompatibilityMode::v5_2_0));
+  }  // end of areInternalSolverObjectsLeftUninitialized
+
+  bool BehaviourDescription::isLocalVariableLeftUninitialized(
+      const VariableDescription& v) const {
+    // the `setUninitialized` method has precedence over the `DSL` options
+    if (v.hasAttribute(VariableDescription::uninitialized)) {
+      return v.getAttribute<bool>(VariableDescription::uninitialized);
+    }
+    if ((v.arraySize == 1u) &&
+        (!SupportedTypes::isFixedSizeArrayType(v.type))) {
+      return false;
+    }
+    return this->areLocalVariablesLeftUninitialized();
+  }  // end of isLocalVariableLeftUninitialized
 
   std::string BehaviourDescription::getInternalNamespace() const {
     if (!this->hasAttribute(BehaviourDescription::internalNamespace)) {

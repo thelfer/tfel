@@ -34,6 +34,10 @@ De.setUninitialized();
 The method takes an optional boolean argument: `De.setUninitialized(false)`
 states that the values of the variable shall be set to zero.
 
+The `declare_uninitialized_local_variables` option of the `@DSL` keyword
+gives the choice made for the local variables on which this method is not
+called. By default, those variables are set to zero.
+
 Reading a value of such a variable before its assignment is an undefined
 behaviour: it is up to the user to guarantee that the variable is
 assigned before being used.

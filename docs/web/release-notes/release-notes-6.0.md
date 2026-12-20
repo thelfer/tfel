@@ -38,7 +38,9 @@ This page describes the new functionalities of Version 6.0 of the
 The results of a `MFront` file which declares no
 [compatibility mode](mfront-compatibility-modes.html) are those of the
 `6.0.0` mode (see Issue #1386). This mode introduces the changes of the
-`future` mode of Version 5.2, i.e. it differs from the `5.2.0` mode by:
+`future` mode of Version 5.2, i.e. the first two items of the following
+list, and a change specific to Version 6.0. It differs from the `5.2.0`
+mode by:
 
 - the [values of the physical constants](physical-constants.html), which
   are the `CODATA` 2022 values with all their published digits,
@@ -47,7 +49,12 @@ The results of a `MFront` file which declares no
   `PowellDogLeg_Broyden` algorithms, which implement the classical trust
   region method. The `@PowellDogLegTrustRegionSize` keyword gives the
   initial radius of the trust region, and no longer a fixed limit of the
-  corrections.
+  corrections,
+- the internal objects of the non linear solvers which are computed before
+  being used (residual, jacobian, etc.), which are
+  [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
+  an implicit behaviour is built. The results are only affected if a code
+  block reads one of those objects before it is computed.
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -142,6 +149,30 @@ De.setUninitialized();
 It is up to the user to guarantee that the variable is assigned before
 being used. See the documentation of the `@LocalVariable` and
 `@IntegrationVariable` keywords for details.
+
+### New options of the domain specific languages
+
+The following boolean options are available:
+
+- `declare_uninitialized_local_variables`, for the behaviours, which
+  leaves uninitialized all the arrays of local variables and the local
+  variables whose types are fixed size mathematical objects, except the
+  ones for which `setUninitialized(false)` is called. This option is
+  `false` by default.
+- `declare_uninitialized_internal_solver_objects`, for the implicit
+  behaviours, which leaves uninitialized the internal objects of the non
+  linear solver which are computed before being used (residual, jacobian,
+  etc.). This option is `true` by default, and `false` in the `5.2.0`
+  [compatibility mode](mfront-compatibility-modes.html).
+- `use_uninitialized_variables`, for the behaviours, which gives the
+  default value of the two previous options. In particular, both are
+  disabled if this option is explicitly set to `false`.
+
+~~~~{.cpp}
+@DSL Implicit{
+  use_uninitialized_variables : true
+};
+~~~~
 
 # Acknowledgements
 

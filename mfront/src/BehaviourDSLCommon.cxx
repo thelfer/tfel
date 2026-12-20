@@ -86,6 +86,12 @@ namespace mfront {
             BehaviourDescription::internalNamespace)
         .addDataTypeValidator<bool>(BehaviourDescription::defaultConstructor)
         .addDataTypeValidator<bool>(BehaviourDescription::finalClass)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::useUninitializedVariables)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::declareUninitializedLocalVariables)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::declareUninitializedInternalSolverObjects)
         .addDataTypeValidator<std::vector<tfel::utilities::Data>>(
             BehaviourDescription::modellingHypotheses);
   }  // end of getDSLOptionsValidator
@@ -130,6 +136,9 @@ namespace mfront {
              BehaviourDescription::modellingHypotheses,
              BehaviourDescription::defaultConstructor,
              BehaviourDescription::finalClass,
+             BehaviourDescription::useUninitializedVariables,
+             BehaviourDescription::declareUninitializedLocalVariables,
+             BehaviourDescription::declareUninitializedInternalSolverObjects,
              BehaviourDescription::internalNamespace})),
         explicitlyDeclaredUsableInPurelyImplicitResolution(false) {
     //
@@ -279,6 +288,20 @@ namespace mfront {
              automaticDeclarationOfTheTemperatureAsFirstExternalStateVariable,
          "boolean stating if the temperature shall be automatically declared "
          "as an external state variable"});
+    opts.push_back(
+        {BehaviourDescription::useUninitializedVariables,
+         "boolean giving the default value of the options stating if "
+         "variables are left uninitialized when the behaviour is built"});
+    opts.push_back(
+        {BehaviourDescription::declareUninitializedLocalVariables,
+         "boolean stating if the arrays of local variables and the local "
+         "variables whose types are fixed size mathematical objects are left "
+         "uninitialized when the behaviour is built"});
+    opts.push_back(
+        {BehaviourDescription::declareUninitializedInternalSolverObjects,
+         "boolean stating if the internal objects of the non linear solver "
+         "(residual, jacobian, etc.) are left uninitialized when the "
+         "behaviour is built"});
     return opts;
   }  // end of getDSLOptions
 

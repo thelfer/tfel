@@ -239,6 +239,7 @@ struct DSLTest final : public tfel::tests::TestCase {
                 "a.setUninitialized(1);",
                 "Expected to read 'true' or 'false'");
     this->checkUninitializedVariables();
+    this->checkUninitializedVariablesOptions();
     // name of the DSL stored in the behaviour description
     for (const std::string n : {"ImplicitII", "IsotropicMisesCreep"}) {
       const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
@@ -318,6 +319,73 @@ struct DSLTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(isUninitialized("e"));
     TFEL_TESTS_ASSERT(!isUninitialized("f"));
   }  // end of checkUninitializedVariables
+  //! \brief checks the options related to uninitialized variables
+  void checkUninitializedVariablesOptions() {
+    using Options = mfront::AbstractDSL::DSLOptions;
+    constexpr auto h = tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    const auto create = [](const std::string& n, const Options& opts) {
+      return std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+          mfront::DSLFactory::getDSLFactory().createNewDSL(n, opts));
+    };
+    // l: local variables, s: internal objects of the non linear solver
+    const auto check = [this, &create](const Options& opts, const bool l,
+                                       const bool s) {
+      for (const auto& n : {"Implicit", "Default"}) {
+        const auto dsl = create(n, opts);
+        TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+        dsl->analyseString(
+            "@LocalVariable Stensor a;"
+            "@LocalVariable real b[2];"
+            "@LocalVariable real c;"
+            "@LocalVariable Stensor d;"
+            "@LocalVariable Stensor e;"
+            "d.setUninitialized(true);"
+            "e.setUninitialized(false);");
+        const auto& bd = dsl->getBehaviourDescription();
+        const auto isUninitialized = [&bd](const std::string& v) {
+          return bd.isLocalVariableLeftUninitialized(
+              bd.getBehaviourData(h).getVariableDescription(v));
+        };
+        TFEL_TESTS_CHECK_EQUAL(bd.areLocalVariablesLeftUninitialized(), l);
+        TFEL_TESTS_CHECK_EQUAL(bd.areInternalSolverObjectsLeftUninitialized(),
+                               s);
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("a"), l);
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("b"), l);
+        // scalar variables are not concerned
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("c"), false);
+        // the `setUninitialized` method has precedence over the options
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("d"), true);
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("e"), false);
+      }
+    };
+    const auto all = std::string{"use_uninitialized_variables"};
+    const auto locals = std::string{"declare_uninitialized_local_variables"};
+    const auto solver =
+        std::string{"declare_uninitialized_internal_solver_objects"};
+    const auto mode = std::string{"compatibility_mode"};
+    const auto v5_2_0 = std::string{"5.2.0"};
+    // default values
+    check({}, false, true);
+    check({{mode, std::string{"6.0.0"}}}, false, true);
+    check({{mode, std::string{"future"}}}, false, true);
+    check({{mode, v5_2_0}}, false, false);
+    // the general option gives the default value of the two others
+    check({{all, true}}, true, true);
+    check({{all, false}}, false, false);
+    check({{all, true}, {mode, v5_2_0}}, true, true);
+    // the specific options have precedence
+    check({{locals, true}}, true, true);
+    check({{solver, false}}, false, false);
+    check({{solver, true}, {mode, v5_2_0}}, false, true);
+    check({{all, true}, {locals, false}}, false, true);
+    check({{all, true}, {solver, false}}, true, false);
+    check({{all, false}, {locals, true}}, true, false);
+    check({{all, false}, {solver, true}}, false, true);
+    // invalid types
+    for (const auto& o : {all, locals, solver}) {
+      TFEL_TESTS_CHECK_THROW(create("Implicit", {{o, 1}}), std::runtime_error);
+    }
+  }  // end of checkUninitializedVariablesOptions
 };
 
 TFEL_TESTS_GENERATE_PROXY(DSLTest, "DSLTest");

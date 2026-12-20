@@ -3717,7 +3717,13 @@ namespace mfront {
       std::ostream& os, const Hypothesis h) const {
     this->checkBehaviourFile(os);
     const auto& md = this->bd.getBehaviourData(h);
-    this->writeVariablesDeclarations(os, md.getLocalVariables(), "", "", false);
+    for (auto v : md.getLocalVariables()) {
+      if (!v.hasAttribute(VariableDescription::uninitialized)) {
+        v.setAttribute(VariableDescription::uninitialized,
+                       this->bd.isLocalVariableLeftUninitialized(v), false);
+      }
+      this->writeVariableDeclaration(os, v, "", "", false);
+    }
     os << '\n';
     auto write_wrapper = [this, &os](const BehaviourVariableDescription& b) {
       const auto wrapper = getBehaviourWrapperClassName(b);

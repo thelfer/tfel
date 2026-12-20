@@ -55,7 +55,10 @@ The `6.0.0` mode differs from the `5.2.0` mode by:
 - the [values of the physical constants](physical-constants.html), which
   are the `CODATA` 2022 values with all their published digits,
 - the `PowellDogLeg` algorithms, which implement the
-  [classical trust region method](behaviours.html).
+  [classical trust region method](behaviours.html),
+- the default value of the `declare_uninitialized_internal_solver_objects`
+  option of the implicit `DSL`s: the internal objects of the non linear
+  solver which are computed before being used are no longer set to zero.
 
 ## Default compatibility mode
 
@@ -234,11 +237,11 @@ A behaviour using the `PowellDogLeg_Broyden` algorithm inherits from the
 `TinyPowellDogLegBroydenSolver` class of the same namespaces.
 
 The physical constants and the Powell dog leg solvers are, at the time
-of writing, the only entities whose behaviour is subject to a
-compatibility mode. Any other entity, such as a brick or another non
-linear solver, shall be treated in the same way: the code generated for
-an asset which declares a compatibility mode uses the implementation
-designated by this mode.
+of writing, the only entities of the `TFEL` libraries whose behaviour is
+subject to a compatibility mode. Any other entity, such as a brick or
+another non linear solver, shall be treated in the same way: the code
+generated for an asset which declares a compatibility mode uses the
+implementation designated by this mode.
 
 # Knowing the compatibility mode of an asset
 

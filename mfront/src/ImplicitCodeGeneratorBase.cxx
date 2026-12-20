@@ -117,6 +117,21 @@ namespace mfront {
        << ", NumericType, " << this->bd.getClassName() << ">;\n";
   }  // end of writeBehaviourFriends
 
+  std::string ImplicitCodeGeneratorBase::getBehaviourConstructorsInitializers(
+      const Hypothesis h) const {
+    const auto init =
+        BehaviourCodeGeneratorBase::getBehaviourConstructorsInitializers(h);
+    if ((!this->solver.allowsUninitializedInternalObjects()) ||
+        (!this->bd.areInternalSolverObjectsLeftUninitialized())) {
+      return init;
+    }
+    // the solver is a base class, initialized before the data members
+    const auto solver_init =
+        this->solver.getExternalAlgorithmClassName(this->bd, h) +
+        "(tfel::math::uninitialized)";
+    return init.empty() ? solver_init : solver_init + ",\n" + init;
+  }  // end of getBehaviourConstructorsInitializers
+
   void ImplicitCodeGeneratorBase::writeDerivativeView(
       std::ostream& os, const DerivativeViewDescription& d) const {
     const auto v1 = d.first_variable;
