@@ -600,7 +600,10 @@ namespace mfront {
         (!SupportedTypes::isFixedSizeArrayType(v.type))) {
       return false;
     }
-    return this->areLocalVariablesLeftUninitialized();
+    return v.getAttribute<bool>(VariableDescription::internalLocalVariable,
+                                false)
+               ? this->areInternalSolverObjectsLeftUninitialized()
+               : this->areLocalVariablesLeftUninitialized();
   }  // end of isLocalVariableLeftUninitialized
 
   std::string BehaviourDescription::getInternalNamespace() const {
@@ -1362,7 +1365,7 @@ namespace mfront {
     throw_if(hcs.size() != 6u, "invalid number of Hill coefficients");
     throw_if(v.arraySize != 1u, "invalid array size");
     throw_if(v.type != "tfel::math::st2tost2<N,real>", "invalid type");
-    this->addLocalVariable(ModellingHypothesis::UNDEFINEDHYPOTHESIS, v);
+    this->addInternalLocalVariable(ModellingHypothesis::UNDEFINEDHYPOTHESIS, v);
     HillTensor h;
     h.name = v.name;
     h.symbolic_form = v.symbolic_form;
@@ -3019,6 +3022,15 @@ namespace mfront {
     mptr f = &BehaviourData::addLocalVariable;
     this->addVariable(h, v, s, f);
   }
+
+  void BehaviourDescription::addInternalLocalVariable(
+      const Hypothesis h,
+      const VariableDescription& v,
+      const BehaviourData::RegistrationStatus s) {
+    auto iv = v;
+    iv.setAttribute(VariableDescription::internalLocalVariable, true, false);
+    this->addLocalVariable(h, iv, s);
+  }  // end of addInternalLocalVariable
 
   void BehaviourDescription::addParameter(
       const Hypothesis h,

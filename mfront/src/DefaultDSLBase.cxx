@@ -116,7 +116,7 @@ namespace mfront {
       D.description =
           "stiffness tensor computed from elastic "
           "material properties";
-      this->mb.addLocalVariable(h, D, BehaviourData::ALREADYREGISTRED);
+      this->mb.addInternalLocalVariable(h, D, BehaviourData::ALREADYREGISTRED);
     }
   }  // end of DefaultDSLBase::completeVariableDeclaration
 

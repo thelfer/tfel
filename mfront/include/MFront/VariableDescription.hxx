@@ -62,6 +62,14 @@ namespace mfront {
      * are not state variables.
      */
     static const char* const uninitialized;
+    /*!
+     * \brief standard variable attribute
+     *
+     * Boolean stating that a local variable has been added by `MFront` itself
+     * and is never read by the generated code before being assigned.
+     * \see `BehaviourDescription::addInternalLocalVariable`
+     */
+    static const char* const internalLocalVariable;
     //! \brief default constructor
     VariableDescription();
     //! \brief copy constructor

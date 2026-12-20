@@ -50,11 +50,13 @@ mode by:
   region method. The `@PowellDogLegTrustRegionSize` keyword gives the
   initial radius of the trust region, and no longer a fixed limit of the
   corrections,
-- the internal objects of the non linear solvers which are computed before
-  being used (residual, jacobian, etc.), which are
+- the internal objects of the non linear solvers (residual, jacobian, etc.)
+  and the local variables added by `MFront` itself (stiffness tensor, Hill
+  tensors, etc.), which are
   [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
-  an implicit behaviour is built. The results are only affected if a code
-  block reads one of those objects before it is computed.
+  the behaviour is built, since they are computed before being used. The
+  results are only affected if a code block reads one of those objects
+  before it is computed.
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -129,12 +131,12 @@ still set to zero, as are all of them by the default constructors.
 
 ## Variables left uninitialized {#sec:tfel:6.0:mfront:uninitialized_variables}
 
-The local variables, and the integration variables which are not state
-variables, are set to zero when the behaviour is built, i.e. at each
-integration point and at each time step, if they are arrays or if their
-types are fixed size mathematical objects. Those values are never read
-when the variable is assigned before being used, which is generally the
-case.
+By default, the local variables declared by the user, and the integration
+variables which are not state variables, are set to zero when the
+behaviour is built, i.e. at each integration point and at each time step,
+if they are arrays or if their types are fixed size mathematical objects.
+Those values are never read when the variable is assigned before being
+used, which is generally the case.
 
 ### The `setUninitialized` method
 
@@ -154,19 +156,23 @@ being used. See the documentation of the `@LocalVariable` and
 
 The following boolean options are available:
 
-- `declare_uninitialized_local_variables`, for the behaviours, which
-  leaves uninitialized all the arrays of local variables and the local
-  variables whose types are fixed size mathematical objects, except the
-  ones for which `setUninitialized(false)` is called. This option is
-  `false` by default.
-- `declare_uninitialized_internal_solver_objects`, for the implicit
-  behaviours, which leaves uninitialized the internal objects of the non
-  linear solver which are computed before being used (residual, jacobian,
-  etc.). This option is `true` by default, and `false` in the `5.2.0`
-  [compatibility mode](mfront-compatibility-modes.html).
-- `use_uninitialized_variables`, for the behaviours, which gives the
-  default value of the two previous options. In particular, both are
-  disabled if this option is explicitly set to `false`.
+- `declare_uninitialized_local_variables`, which leaves uninitialized all
+  the local variables declared by the user which are arrays or whose types
+  are fixed size mathematical objects, except the ones for which
+  `setUninitialized(false)` is called. This option is `false` by default.
+- `declare_uninitialized_internal_solver_objects`, which leaves
+  uninitialized the internal objects which are computed by the generated
+  code before being used. This option is `true` by default, and `false` in
+  the `5.2.0` [compatibility mode](mfront-compatibility-modes.html). Those
+  objects are:
+    - the internal objects of the non linear solver of the implicit
+      behaviours (residual, jacobian, etc.),
+    - the local variables that `MFront` itself adds: stiffness tensor, Hill
+      tensors, variables of the bricks, intermediate values of the
+      Runge-Kutta algorithms, etc.
+- `use_uninitialized_variables`, which gives the default value of the two
+  previous options. In particular, both are disabled if this option is
+  explicitly set to `false`.
 
 ~~~~{.cpp}
 @DSL Implicit{

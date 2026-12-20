@@ -79,7 +79,7 @@ namespace mfront::bbrick {
         mps[1] = mps[2] = mps[0];
         addParameter(bd, vn, en, 3, cmp.value);
       } else {
-        addLocalVariable(bd, vt, vn, 3);
+        addInternalLocalVariable(bd, vt, vn, 3);
       }
     }
     if (d.count(an)) {
@@ -113,7 +113,7 @@ namespace mfront::bbrick {
             checkIsStrictlyNegative(mps[i]);
           }
         }
-        addLocalVariable(bd, vt, vn, 3);
+        addInternalLocalVariable(bd, vt, vn, 3);
       }
     }
   }  // end of extractDDIF2MaterialProperty
@@ -191,7 +191,7 @@ namespace mfront::bbrick {
     efm.description = "fracture strain";
     bd.addAuxiliaryStateVariable(uh, efm);
     bd.setEntryName(uh, "efm", "MaximumFractureStrain");
-    addLocalVariable(bd, "StrainStensor", "nf", 3u);
+    addInternalLocalVariable(bd, "StrainStensor", "nf", 3u);
     // algorithm
     if (d.count("use_status_algorithm")) {
       const auto& b = d.at("use_status_algorithm");
@@ -226,7 +226,7 @@ namespace mfront::bbrick {
                                  "fracture_energies", "Gc", "real",
                                  "FractureEnergy", d, true);
     if (d.count("fracture_energy") || d.count("fracture_energies")) {
-      addLocalVariable(bd, "stress", "Rp", 3);
+      addInternalLocalVariable(bd, "stress", "Rp", 3);
     }
     if (d.count("handle_pressure_on_crack_surface")) {
       const auto& b = d.at("handle_pressure_on_crack_surface");

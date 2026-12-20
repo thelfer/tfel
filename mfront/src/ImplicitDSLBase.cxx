@@ -1365,7 +1365,7 @@ namespace mfront {
       D.description =
           "stiffness tensor computed from elastic "
           "material properties";
-      this->mb.addLocalVariable(uh, D, BehaviourData::ALREADYREGISTRED);
+      this->mb.addInternalLocalVariable(uh, D, BehaviourData::ALREADYREGISTRED);
       auto D_tdt =
           this->mb.areElasticMaterialPropertiesConstantDuringTheTimeStep()
               ? VariableDescription("StiffnessTensor&", "D_tdt", 1u, 0u)
@@ -1373,7 +1373,8 @@ namespace mfront {
       D_tdt.description =
           "stiffness tensor computed from elastic "
           "material properties";
-      this->mb.addLocalVariable(uh, D_tdt, BehaviourData::ALREADYREGISTRED);
+      this->mb.addInternalLocalVariable(uh, D_tdt,
+                                        BehaviourData::ALREADYREGISTRED);
     }
     if ((!this->mb.getAttribute(BehaviourDescription::computesStiffnessTensor,
                                 false)) &&
@@ -1439,7 +1440,7 @@ namespace mfront {
                                       0u);
         H_tdt.description =
             "Hill tensor '" + ht.name + "' at the end of the time step";
-        this->mb.addLocalVariable(uh, H_tdt);
+        this->mb.addInternalLocalVariable(uh, H_tdt);
       } else {
         const auto hsn = ht.symbolic_form + "\u2091\u209C\u209B";
         const auto hn = ht.name + "_tdt";
@@ -1451,7 +1452,7 @@ namespace mfront {
                                       1u, 0u);
         H_tdt.description =
             "Hill tensor '" + hsn + "' at the end of the time step";
-        this->mb.addLocalVariable(uh, H_tdt);
+        this->mb.addInternalLocalVariable(uh, H_tdt);
       }
     }
     // creating default parameters if not explicitely specified by the user

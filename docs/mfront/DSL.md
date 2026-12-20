@@ -153,15 +153,19 @@ The following options are available for all DSLs:
   `declare_uninitialized_internal_solver_objects`.
 - `declare_uninitialized_local_variables` (boolean), which states if the
   arrays of local variables and the local variables whose types are fixed
-  size mathematical objects are left uninitialized when the behaviour is
-  built, rather than set to zero, which is the default. The
-  `setUninitialized` method of a variable has precedence over this option.
+  size mathematical objects, declared by the user, are left uninitialized
+  when the behaviour is built, rather than set to zero, which is the
+  default. The `setUninitialized` method of a variable has precedence over
+  this option.
 - `declare_uninitialized_internal_solver_objects` (boolean), which states
-  if the internal objects of the non linear solver which are computed
-  before being used (residual, jacobian, etc.) are left uninitialized when
-  the behaviour is built. By default, this is the case, except in the
-  `5.2.0` compatibility mode. This option has no effect on user defined
-  non linear solvers.
+  if the internal objects which are computed by the generated code before
+  being used are left uninitialized when the behaviour is built, i.e. the
+  internal objects of the non linear solver (residual, jacobian, etc.) and
+  the local variables that `MFront` itself adds (stiffness tensor, Hill
+  tensors, variables of the bricks, intermediate values of the Runge-Kutta
+  algorithms, etc.). By default, this is the case, except in the `5.2.0`
+  compatibility mode. This option has no effect on user defined non linear
+  solvers.
 
 ## Example
 

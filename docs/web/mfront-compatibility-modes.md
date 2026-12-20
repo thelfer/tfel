@@ -57,8 +57,9 @@ The `6.0.0` mode differs from the `5.2.0` mode by:
 - the `PowellDogLeg` algorithms, which implement the
   [classical trust region method](behaviours.html),
 - the default value of the `declare_uninitialized_internal_solver_objects`
-  option of the implicit `DSL`s: the internal objects of the non linear
-  solver which are computed before being used are no longer set to zero.
+  option: the internal objects of the non linear solver and the local
+  variables added by `MFront` itself, which are computed before being used,
+  are no longer set to zero.
 
 ## Default compatibility mode
 

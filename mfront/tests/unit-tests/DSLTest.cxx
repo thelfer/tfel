@@ -16,9 +16,11 @@
 #endif /* NDEBUG */
 
 #include <string>
+#include <vector>
 #include <memory>
 #include <cstdlib>
 #include <iostream>
+#include <algorithm>
 #include <stdexcept>
 
 #include "TFEL/Tests/TestCase.hxx"
@@ -240,6 +242,7 @@ struct DSLTest final : public tfel::tests::TestCase {
                 "Expected to read 'true' or 'false'");
     this->checkUninitializedVariables();
     this->checkUninitializedVariablesOptions();
+    this->checkInternalLocalVariables();
     // name of the DSL stored in the behaviour description
     for (const std::string n : {"ImplicitII", "IsotropicMisesCreep"}) {
       const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
@@ -340,7 +343,10 @@ struct DSLTest final : public tfel::tests::TestCase {
             "@LocalVariable Stensor d;"
             "@LocalVariable Stensor e;"
             "d.setUninitialized(true);"
-            "e.setUninitialized(false);");
+            "e.setUninitialized(false);"
+            "@OrthotropicBehaviour<Pipe>;"
+            "@ComputeStiffnessTensor{1, 1, 1, 0, 0, 0, 1, 1, 1};"
+            "@Integrator{}");
         const auto& bd = dsl->getBehaviourDescription();
         const auto isUninitialized = [&bd](const std::string& v) {
           return bd.isLocalVariableLeftUninitialized(
@@ -356,6 +362,8 @@ struct DSLTest final : public tfel::tests::TestCase {
         // the `setUninitialized` method has precedence over the options
         TFEL_TESTS_CHECK_EQUAL(isUninitialized("d"), true);
         TFEL_TESTS_CHECK_EQUAL(isUninitialized("e"), false);
+        // the stiffness tensor is added by `MFront`
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("D"), s);
       }
     };
     const auto all = std::string{"use_uninitialized_variables"};
@@ -386,6 +394,50 @@ struct DSLTest final : public tfel::tests::TestCase {
       TFEL_TESTS_CHECK_THROW(create("Implicit", {{o, 1}}), std::runtime_error);
     }
   }  // end of checkUninitializedVariablesOptions
+  /*!
+   * \brief checks that the local variables added by `MFront` are distinguished
+   * from the ones declared by the user
+   */
+  void checkInternalLocalVariables() {
+    using mfront::VariableDescription;
+    constexpr auto h = tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    // u: internal variables on which the `setUninitialized` method is called
+    // with `false`, which has precedence over the options
+    const auto check = [this](const std::string& n, const std::string& s,
+                              const std::vector<std::string>& internals,
+                              const std::vector<std::string>& u = {}) {
+      const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+          mfront::DSLFactory::getDSLFactory().createNewDSL(n));
+      TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+      dsl->analyseString("@LocalVariable Stensor a;" + s);
+      const auto& mb = dsl->getBehaviourDescription();
+      const auto& bd = mb.getBehaviourData(h);
+      auto isInternal = [&bd](const std::string& v) {
+        return bd.getVariableDescription(v).getAttribute<bool>(
+            VariableDescription::internalLocalVariable, false);
+      };
+      TFEL_TESTS_CHECK_EQUAL(isInternal("a"), false);
+      for (const auto& v : internals) {
+        const auto b = std::find(u.begin(), u.end(), v) == u.end();
+        TFEL_TESTS_CHECK_EQUAL(isInternal(v), true);
+        TFEL_TESTS_CHECK_EQUAL(
+            mb.isLocalVariableLeftUninitialized(bd.getVariableDescription(v)),
+            b);
+      }
+    };
+    const auto D = std::string{
+        "@OrthotropicBehaviour<Pipe>;"
+        "@ComputeStiffnessTensor{1, 1, 1, 0, 0, 0, 1, 1, 1};"};
+    check("Default", D + "@Integrator{}", {"D"});
+    check("RungeKutta", D + "@StateVariable StrainStensor e; @Derivative{}",
+          {"D", "eto_", "deto_", "e_", "de_K1"});
+    check("Implicit",
+          D + "@HillTensor H{1, 1, 1, 1, 1, 1};"
+              "H.setUninitialized(false);"
+              "@Integrator{}",
+          {"D", "H"}, {"H"});
+    check("IsotropicMisesCreep", "", {"se", "n"});
+  }  // end of checkInternalLocalVariables
 };
 
 TFEL_TESTS_GENERATE_PROXY(DSLTest, "DSLTest");

@@ -295,13 +295,13 @@ namespace mfront {
     opts.push_back(
         {BehaviourDescription::declareUninitializedLocalVariables,
          "boolean stating if the arrays of local variables and the local "
-         "variables whose types are fixed size mathematical objects are left "
-         "uninitialized when the behaviour is built"});
+         "variables whose types are fixed size mathematical objects, declared "
+         "by the user, are left uninitialized when the behaviour is built"});
     opts.push_back(
         {BehaviourDescription::declareUninitializedInternalSolverObjects,
          "boolean stating if the internal objects of the non linear solver "
-         "(residual, jacobian, etc.) are left uninitialized when the "
-         "behaviour is built"});
+         "(residual, jacobian, etc.) and the local variables added by MFront "
+         "itself are left uninitialized when the behaviour is built"});
     return opts;
   }  // end of getDSLOptions
 

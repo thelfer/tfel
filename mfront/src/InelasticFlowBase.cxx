@@ -366,7 +366,7 @@ namespace mfront::bbrick {
       }  // other options must be treated in child classes
     }
     if (this->cosine_threshold < 1.5) {
-      addLocalVariable(bd, "Stensor", "np" + id);
+      addInternalLocalVariable(bd, "Stensor", "np" + id);
       CodeBlock init;
       init.code = "this->np" + id + " = Stensor(real(0));\n";
       bd.setCode(uh, BehaviourData::BeforeInitializeLocalVariables, init,
