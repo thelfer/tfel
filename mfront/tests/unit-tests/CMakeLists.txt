@@ -77,14 +77,29 @@ test_mfront(OrthotropicAxesConventionTest)
 # interface is enabled. It is a shell script, so it is only registered
 # where bash is available; like the other tests it must be reachable
 # from the `check` target, which would otherwise build nothing for it.
+# The script edits files with sed, using the GNU-only `sed -i` without a
+# backup suffix and the one-line `i\` insertion, so it is only registered
+# when a GNU sed is available (macOS ships BSD sed, which rejects both;
+# the script itself carries a matching guard for manual runs).
 if(HAVE_OPENRADIOSS)
   find_program(MFRONT_BASH_EXECUTABLE bash)
-  if(MFRONT_BASH_EXECUTABLE)
-    add_test(NAME mfront-openradioss-smoke
-      COMMAND ${MFRONT_BASH_EXECUTABLE}
-              ${CMAKE_CURRENT_SOURCE_DIR}/../openradioss/smoke.sh
-              $<TARGET_FILE:mfront>
-              ${PROJECT_SOURCE_DIR}/mfront/tests/behaviours)
-    add_dependencies(check mfront)
-  endif(MFRONT_BASH_EXECUTABLE)
+  find_program(MFRONT_SED_EXECUTABLE sed)
+  if(MFRONT_BASH_EXECUTABLE AND MFRONT_SED_EXECUTABLE)
+    execute_process(
+      COMMAND "${MFRONT_SED_EXECUTABLE}" --version
+      OUTPUT_VARIABLE MFRONT_SED_VERSION
+      ERROR_QUIET
+      OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(MFRONT_SED_VERSION MATCHES "GNU sed")
+      add_test(NAME mfront-openradioss-smoke
+        COMMAND ${MFRONT_BASH_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/../openradioss/smoke.sh
+                $<TARGET_FILE:mfront>
+                ${PROJECT_SOURCE_DIR}/mfront/tests/behaviours)
+      add_dependencies(check mfront)
+    else()
+      message(STATUS
+        "mfront-openradioss-smoke not registered: '${MFRONT_SED_EXECUTABLE}' is not a GNU sed")
+    endif()
+  endif()
 endif(HAVE_OPENRADIOSS)

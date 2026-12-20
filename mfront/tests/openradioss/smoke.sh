@@ -29,6 +29,20 @@ trap 'rm -rf "$W"' EXIT
 cd "$W" || exit 1
 fail() { echo "OPENRADIOSS SMOKE FAILED: $1"; exit 1; }
 
+# ---- portability guard -----------------------------------------------
+# Some steps below edit files with sed. `sed -i` without a backup suffix
+# and the one-line `i\` insertion are GNU sed extensions: BSD sed (shipped
+# by macOS) rejects them. CMake only registers this test when a GNU sed is
+# available, but the script can also be run by hand, so fail early with an
+# actionable message instead of dying mid-test with a confusing sed error.
+for tool in sed grep awk mktemp; do
+  command -v "$tool" > /dev/null 2>&1 \
+    || fail "required tool '$tool' was not found in PATH"
+done
+if ! sed --version 2>/dev/null | grep -q "GNU sed"; then
+  fail "GNU sed is required (found a non-GNU sed); on macOS install it with 'brew install gnu-sed' and prepend its libexec/gnubin directory to PATH, or run this test on Linux"
+fi
+
 SRC_ELASTIC="$BTEST/StandardElasticity/IsotropicStandardElasticity.mfront"
 SRC_PLASTIC="$BTEST/StandardElasticity/IsotropicJ2Plasticity.mfront"
 SRC_NO_STATE="$BTEST/ComputeThermalExpansion.mfront"
