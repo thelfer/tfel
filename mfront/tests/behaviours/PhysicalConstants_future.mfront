@@ -1,0 +1,18 @@
+@DSL DefaultModel{
+  compatibility_mode : "future",
+  automatic_declaration_of_the_temperature_as_first_external_state_variable :
+      false
+};
+@Model PhysicalConstants_future;
+@Author Tristan Chenaille;
+@Date 20/12/2026;
+@Description {
+  This model checks that the values of the physical constants are those of
+  the next major version in the "future" compatibility mode.
+}
+
+@AuxiliaryStateVariable real x;
+
+@Integrator {
+  x = PhysicalConstants::StefanBoltzmannConstant;
+}

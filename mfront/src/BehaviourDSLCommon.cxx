@@ -53,6 +53,7 @@
 #include "MFront/ModelDSL.hxx"
 #include "MFront/MFrontModelInterface.hxx"
 #include "MFront/ConfigurationManager.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/AbstractBehaviourCodeGenerator.hxx"
 #include "MFront/BehaviourVariableDescription.hxx"
 #include "MFront/BehaviourDSLUtilities.hxx"
@@ -2213,7 +2214,7 @@ namespace mfront {
         return mp;
       } else {
         BehaviourDescription::AnalyticMaterialProperty mp;
-        mp.f = f;
+        mp.f = selectPhysicalConstants(this->mb, f);
         return mp;
       }
     }

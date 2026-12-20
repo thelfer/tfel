@@ -19,13 +19,13 @@
 
 namespace tfel {
 
-  using tfel::v5_2_0::PhysicalConstants;
+  using tfel::v6_0_0::PhysicalConstants;
 
 }  // end of namespace tfel
 
 namespace tfel::constants {
 
-  using namespace tfel::constants::v5_2_0;
+  using namespace tfel::constants::v6_0_0;
 
 }  // end of namespace tfel::constants
 

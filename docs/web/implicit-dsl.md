@@ -115,8 +115,9 @@ library](tfel-math.html). The main steps of those algorithms and the
 associated code blocks are depicted in Figure
 @fig:mfront:implicit-dsl:resolution_steps.
 
-In the `5.2.0` compatibility mode, which is the default of Version 5.2,
-the `PowellDogLeg_` algorithms limit the corrections of the underlying
+In the `5.2.0`
+[compatibility mode](mfront-compatibility-modes.html), the
+`PowellDogLeg_` algorithms limit the corrections of the underlying
 algorithm using Powell's dog leg step: when the sum of the absolute
 values of the components of the correction exceeds \(N\) times the
 trust region size, \(N\) being the number of unknowns, the correction
@@ -134,7 +135,8 @@ progress per iteration is limited to about this size:
 @PowellDogLegTrustRegionSize 1.e-2;
 ~~~~
 
-In the `future` compatibility mode, the `PowellDogLeg_` algorithms
+In the `6.0.0` compatibility mode, which is the default of Version 6.0,
+and in the `future` compatibility mode, the `PowellDogLeg_` algorithms
 couple the corrections of the underlying algorithm with the classical
 trust region method: a correction whose euclidean norm exceeds the
 trust region radius is replaced by Powell's dog leg step, of norm equal

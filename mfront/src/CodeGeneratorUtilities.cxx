@@ -12,6 +12,7 @@
  * project under specific licensing conditions.
  */
 
+#include <regex>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -773,6 +774,16 @@ namespace mfront {
            << "tfel::future::PhysicalConstants<" << numeric_type
            << ", false>;\n";
       }
+    } else if (v == CompatibilityMode::v6_0_0) {
+      if (use_quantities) {
+        os << "using PhysicalConstants [[maybe_unused]] = "
+           << "tfel::v6_0_0::PhysicalConstants<" << numeric_type
+           << ", use_qt>;\n";
+      } else {
+        os << "using PhysicalConstants [[maybe_unused]] = "
+           << "tfel::v6_0_0::PhysicalConstants<" << numeric_type
+           << ", false>;\n";
+      }
     } else if (v == CompatibilityMode::v5_2_0) {
       if (use_quantities) {
         os << "using PhysicalConstants [[maybe_unused]] = "
@@ -795,6 +806,23 @@ namespace mfront {
       }
     }
   }  // end of writePhysicalConstantsAlias
+
+  std::string selectPhysicalConstants(const MaterialKnowledgeDescription& d,
+                                      const std::string& f) {
+    // the names which already mention a compatibility mode are left unchanged
+    static const auto re =
+        std::regex{"\\bCste\\s*::(?!\\s*(v[0-9]|future\\b))"};
+    const auto v = getEffectiveCompatibilityMode(d);
+    if (v == CompatibilityMode::future) {
+      return std::regex_replace(f, re, "Cste::future::");
+    } else if (v == CompatibilityMode::v6_0_0) {
+      return std::regex_replace(f, re, "Cste::v6_0_0::");
+    } else if (v == CompatibilityMode::v5_2_0) {
+      return std::regex_replace(f, re, "Cste::v5_2_0::");
+    }
+    // use the current version of the physical constants
+    return f;
+  }  // end of selectPhysicalConstants
 
   bool writeIfDifferentFromExistingFileContent(const std::string& f,
                                                const std::string& contents) {

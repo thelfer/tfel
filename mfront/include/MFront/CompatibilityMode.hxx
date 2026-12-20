@@ -77,8 +77,12 @@ namespace mfront {
     // \brief first version in which compatibility modes were introduced
     static inline constexpr auto v5_2_0 =
         Version{.major = 5, .minor = 2, .patch = 0};
+    //! \brief compatibility mode with version 6.0.0
+    static inline constexpr auto v6_0_0 =
+        Version{.major = 6, .minor = 0, .patch = 0};
     //! \brief list of compatibility modes
-    static inline constexpr auto known_compatibility_modes = std::array{v5_2_0};
+    static inline constexpr auto known_compatibility_modes =
+        std::array{v5_2_0, v6_0_0};
   };  // end of struct CompatibilityMode
 
   /*!

@@ -15,10 +15,6 @@
 #include <pybind11/stl.h>
 #include "TFEL/Config/TFELConfig.hxx"
 
-#ifndef TFEL_VERSION_MAJOR
-#error "TFEL_VERSION_MAJOR must be defined"
-#endif
-
 void declarePhysicalConstants(pybind11::module_& m);
 
 struct TFEL_VISIBILITY_LOCAL PhysicalConstants_v5_2_0 {
@@ -178,11 +174,7 @@ static void declarePhysicalConstants_v6_0_0(pybind11::module_& m) {
 
 struct PhysicalConstants_future : PhysicalConstants_v6_0_0 {};
 
-#if TFEL_VERSION_MAJOR < 6
-struct PhysicalConstants : PhysicalConstants_v5_2_0 {};
-#else
 struct PhysicalConstants : PhysicalConstants_v6_0_0 {};
-#endif
 
 void declarePhysicalConstants(pybind11::module_& m) {
   auto m_v5_2_0 =
@@ -196,11 +188,6 @@ void declarePhysicalConstants(pybind11::module_& m) {
       "future", "Compatibility module with unpublished versions of TFEL.");
   pybind11::class_<PhysicalConstants_future, PhysicalConstants_v6_0_0> w_future(
       m_future, "PhysicalConstants", "Physical constants");
-#if TFEL_VERSION_MAJOR < 6
-  pybind11::class_<PhysicalConstants, PhysicalConstants_v5_2_0> w(
-      m, "PhysicalConstants", "Physical constants");
-#else
   pybind11::class_<PhysicalConstants, PhysicalConstants_v6_0_0> w(
       m, "PhysicalConstants", "Physical constants");
-#endif
 }  // end of declarePhysicalConstants

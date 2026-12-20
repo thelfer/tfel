@@ -14,6 +14,7 @@
 #include "TFEL/Glossary/Glossary.hxx"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "MFront/ImplicitDSLBase.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/BehaviourBrick/BrickUtilities.hxx"
 #include "MFront/BehaviourBrick/StressCriterion.hxx"
 #include "MFront/BehaviourBrick/StressPotential.hxx"
@@ -57,7 +58,8 @@ namespace mfront::bbrick {
           "UserDefinedViscoplasticFlow::initialize: "
           "the strain rate (given by option 'vp') is not defined");
     }
-    this->vp.setFunction(d.at("vp").get<std::string>());
+    this->vp.setFunction(
+        selectPhysicalConstants(bd, d.at("vp").get<std::string>()));
     const auto& variables = this->vp.getVariablesNames();
     if (std::find(variables.begin(), variables.end(), "f") == variables.end()) {
       tfel::raise(
@@ -106,12 +108,13 @@ namespace mfront::bbrick {
     }
     //
     auto add_derivative_if =
-        [&variables,
+        [&variables, &bd,
          &d](const std::string& n) -> std::optional<tfel::math::Evaluator> {
       if (d.count(n) == 0) {
         return {};
       }
-      const auto df = tfel::math::Evaluator(d.at(n).get<std::string>());
+      const auto df = tfel::math::Evaluator(
+          selectPhysicalConstants(bd, d.at(n).get<std::string>()));
       const auto df_variables = df.getVariablesNames();
       for (const auto& v : df_variables) {
         if ((v == "vp") || (v == "seps")) {

@@ -44,14 +44,14 @@ mode it contains.
 
 This mechanism relies on names: the versioned entities are `constexpr`
 entities or templates which are resolved when the code using them is
-compiled, whatever the way this code has been generated. Only the
-`Python` bindings use a preprocessor definition, `TFEL_VERSION_MAJOR`,
-to select the values of the current version.
+compiled, whatever the way this code has been generated.
 
 The names which do not mention a mode, such as
 `tfel::PhysicalConstants`, refer to the entity of the mode of the
 current version of the library, whereas the entities of the previous
-modes stay available, as those of the next major version.
+modes stay available, as those of the next major version. As long as no
+change is planned for the next major version, as in Version 6.0, the
+`future` names refer to the entities of the current version.
 
 ## Naming convention
 
@@ -97,14 +97,14 @@ value of the molar gas constant is accessed in four different ways:
 ~~~~{.cxx}
 #include "TFEL/PhysicalConstants.hxx"
 
-// the value of the current version, 5.2.0 in Version 5.2
+// the value of the current version, 6.0.0 in Version 6.0
 constexpr auto r1 = tfel::constants::R<double>;
-// the value of a given mode
-constexpr auto r2 = tfel::constants::v5_2_0::R<double>;
+// so is the value of the mode of the current version
+constexpr auto r2 = tfel::constants::v6_0_0::R<double>;
+// the value of a previous mode
+constexpr auto r3 = tfel::constants::v5_2_0::R<double>;
 // the value of the next major version
-constexpr auto r3 = tfel::constants::future::R<double>;
-// so is the value of the mode of the next major version
-constexpr auto r4 = tfel::constants::v6_0_0::R<double>;
+constexpr auto r4 = tfel::constants::future::R<double>;
 ~~~~
 
 The same convention applies to the class which groups the constants of a
@@ -127,7 +127,7 @@ named after the mode, which is a submodule in `Python`:
 ~~~~{.python}
 >>> import tfel
 >>> tfel.PhysicalConstants.R
-8.31446
+8.31446261815324
 >>> tfel.v5_2_0.PhysicalConstants.R
 8.31446
 >>> tfel.future.PhysicalConstants.R
@@ -138,8 +138,9 @@ named after the mode, which is a submodule in `Python`:
 `tfel.v5_2_0.PhysicalConstants` those of the `5.2.0` compatibility mode
 and `tfel.future.PhysicalConstants` those of the next major version.
 
-A binding which is not versioned yet, such as the `Fortran` one, exposes
-the values of the next major version.
+The `Fortran` bindings, which provide one include file and one module
+per mode, are described in the page devoted to the
+[values of the physical constants](physical-constants.html#fortran).
 
 # Adding a new compatibility mode
 
@@ -174,7 +175,8 @@ libraries, without fixing an explicit bug, shall proceed as follows:
 4. Give access to the new entity in the language bindings which are
    versioned, following the convention of the language, as described in
    [the corresponding section](#versioned-language-bindings).
-5. Declare the new mode in `MFront`, in the `CompatibilityMode`
+5. When the development of the version associated with this mode starts,
+   declare the new mode in `MFront`, in the `CompatibilityMode`
    structure, as described in
    [this section](mfront-compatibility-modes.html#adding-a-new-compatibility-mode),
    so that `MFront` can generate code using the entities of this mode.
@@ -195,8 +197,6 @@ whose values are generated from a single data file.
 
 # Known limitations
 
-- The `Fortran` bindings are not versioned yet: they expose a single set
-  of constants, which is that of the next major version.
 - Compatibility modes only cover the entities which are versioned in
   this way at the time of writing, that is to say the physical constants
   and the Powell dog leg solvers of `TFEL/Math`. Extending them to other

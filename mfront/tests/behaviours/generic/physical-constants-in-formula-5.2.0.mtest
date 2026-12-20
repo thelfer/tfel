@@ -1,0 +1,6 @@
+@Behaviour<generic> @library@ 'PhysicalConstantsInFormula_v5_2_0';
+@StrainEpsilon 1e-14;
+@StressEpsilon 1e-3;
+@ImposedStrain 'EXX' {0 : 0, 1 : 1e-3};
+@Times{0, 1};
+@Test<function> 'SXX' '8.31446e6 * t' 1e-2;

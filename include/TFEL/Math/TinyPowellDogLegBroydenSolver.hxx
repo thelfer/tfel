@@ -20,9 +20,9 @@
 
 namespace tfel::math {
 
-  using tfel::math::v5_2_0::
+  using tfel::math::v6_0_0::
       StackAllocatedTinyPowellDogLegBroydenSolverWorkspace;
-  using tfel::math::v5_2_0::TinyPowellDogLegBroydenSolver;
+  using tfel::math::v6_0_0::TinyPowellDogLegBroydenSolver;
 
 }  // end of namespace tfel::math
 

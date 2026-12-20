@@ -1030,7 +1030,7 @@ The following options are available for all DSLs:
   has precedence over the default compatibility mode, which can be set
   globally using the `--default-compatibility-mode` command line argument: when no
   compatibility mode is declared, the generated code uses the entities and
-  the algorithms of the version of the `TFEL` libraries which compiles it.
+  the algorithms of the version of `MFront` which generates it.
   The compatibility mode of a file is recorded in the generated code as
   the `<entry point>_compatibility_mode` symbol, which is returned by the
   `ExternalLibraryManager::getCompatibilityMode` method. This symbol is

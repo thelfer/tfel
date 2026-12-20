@@ -73,6 +73,13 @@ struct qtTest final : public tfel::tests::TestCase {
         std::is_convertible_v<decltype(PhysicalConstants::F *
                                        qt<unit::Mole>(1.) / qt<unit::Time>(1.)),
                               qt<unit::Ampere>>));
+    // the names which do not mention a compatibility mode give the values of
+    // the mode of the current version
+    TFEL_TESTS_STATIC_ASSERT(
+        (std::is_same_v<PhysicalConstants,
+                        tfel::v6_0_0::PhysicalConstants<double, true>>));
+    TFEL_TESTS_STATIC_ASSERT(tfel::constants::R<double> ==
+                             tfel::constants::v6_0_0::R<double>);
   }  // end of test1
   void test2() {
     using namespace tfel::math;

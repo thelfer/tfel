@@ -180,6 +180,9 @@ set(mfront_tests_SOURCES
   BarBehaviour3
   PhysicalConstants_v5_2_0
   PhysicalConstants_v6_0_0
+  PhysicalConstants_default
+  PhysicalConstants_future
+  PhysicalConstantsInFormula_v5_2_0
   PowellDogLegNewtonRaphson_v5_2_0
   PowellDogLegNewtonRaphson_v6_0_0
   PowellDogLegBroyden_v5_2_0
@@ -820,6 +823,9 @@ test_generic(PoroElasticity)
 test_generic(PoroPlasticity PoroPlasticity.ref)
 test_generic(physical-constants-5.2.0)
 test_generic(physical-constants-6.0.0)
+test_generic(physical-constants-default)
+test_generic(physical-constants-future)
+test_generic(physical-constants-in-formula-5.2.0)
 test_generic(powell-dog-leg-newton-raphson-5.2.0)
 test_generic(powell-dog-leg-newton-raphson-6.0.0)
 test_generic(powell-dog-leg-broyden-5.2.0)

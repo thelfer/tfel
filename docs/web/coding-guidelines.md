@@ -124,7 +124,7 @@ Doing so implies that:
 
 - the code implementing the change is selected by the compatibility mode
   of the material knowledge description which is being generated, using
-  the `getCompatibilityMode` function, or, for the `TFEL` libraries, by
+  the `getEffectiveCompatibilityMode` function, or, for the `TFEL` libraries, by
   the versioned entity which this mode designates,
 - both behaviours are tested, one test asset per compatibility mode,
 - users who need the previous behaviour have a documented way to get it
