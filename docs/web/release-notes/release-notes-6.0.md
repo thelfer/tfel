@@ -103,6 +103,21 @@ kernel running on a GPU, where writing those zeros is not negligible.
 The values of class type, such as quantities or nested arrays, are built
 by their default constructors.
 
+### Non linear solvers
+
+The non linear solvers and the workspaces that they allocate on the stack
+have a constructor selected by the same tag, which leaves uninitialized
+the data members computed before being used:
+
+- the residual, for all the solvers,
+- the jacobian matrix, and the saved values of the residual and of this
+  matrix, for the algorithms which are not based on the Broyden updates,
+  i.e. the Newton-Raphson algorithm, its Powell dog leg variant and the
+  Levenberg-Marquardt algorithm.
+
+The other data members, such as the unknowns and the correction, are
+still set to zero, as are all of them by the default constructors.
+
 # Acknowledgements
 
 The authors are grateful to the many contributors to the `TFEL/MFront`
