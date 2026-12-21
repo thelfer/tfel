@@ -89,6 +89,14 @@ the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
 
+## Issue 1546: [tfel-math] `fpclassify`, `isnan` and `isfinite` are not usable at compile time with `long double`
+
+The `fpclassify`, `isnan` and `isfinite` functions of the
+`tfel::math::ieee754` namespace are now `constexpr` for `long double`, as
+for `float` and `double`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1546>
+
 ## Issue 1492: [mfront] partial inverse of the jacobian computed by a single substitution
 
 With the `Default` and `TDLS` linear solvers, the blocks of the inverse
