@@ -1,5 +1,5 @@
 @DSL DefaultModel{
-  compatibility_mode : "future",
+  compatibility_mode : "6.0.0",
   automatic_declaration_of_the_temperature_as_first_external_state_variable :
       false
 };

@@ -163,17 +163,17 @@ struct PowellDogLegNewtonRaphsonSolver5
 };  // end of struct PowellDogLegNewtonRaphsonSolver5
 
 // the names which do not mention a compatibility mode refer to the solver of
-// the 5.2.0 mode, those of the `future` namespace to the one of the next major
-// version
+// the mode of the current version, those of the `future` namespace to the one
+// of the next major version
 static_assert(
     std::is_same_v<tfel::math::TinyPowellDogLegNewtonRaphsonSolver<
                        1u,
                        double,
-                       PowellDogLegNewtonRaphsonSolver5>,
-                   tfel::math::v5_2_0::TinyPowellDogLegNewtonRaphsonSolver<
+                       PowellDogLegNewtonRaphsonSolver4>,
+                   tfel::math::v6_0_0::TinyPowellDogLegNewtonRaphsonSolver<
                        1u,
                        double,
-                       PowellDogLegNewtonRaphsonSolver5>>);
+                       PowellDogLegNewtonRaphsonSolver4>>);
 static_assert(
     std::is_same_v<tfel::math::future::TinyPowellDogLegNewtonRaphsonSolver<
                        1u,

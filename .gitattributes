@@ -2306,6 +2306,7 @@ mfront-query/src/mfront-query.cxx -text
 mfront-query/tests/CMakeLists.txt -text
 mfront-query/tests/Makefile.am -text
 mfront-query/tests/mfront-query.cmake -text
+mfront-query/tests/references/mfront-query-default-compatibility-mode.ref -text
 mfront-query/tests/references/mfront-query-finitestrainsinglecrystal.ref -text
 mfront-query/tests/references/mfront-query-norton-material-properites.ref -text
 mfront/CMakeLists.txt -text

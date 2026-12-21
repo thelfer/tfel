@@ -466,48 +466,52 @@ namespace tfel::math {
             }};
   }  // end of makeStandardFunctionGenerator
 
+  /*!
+   * \brief declare the physical constants of a compatibility mode
+   * \tparam Constants: class giving the values of the constants
+   * \param[in,out] constants: constants usable in a formula
+   * \param[in] n: prefix of the names of the constants
+   */
+  template <typename Constants>
+  static void insertPhysicalConstants(std::map<std::string, double>& constants,
+                                      const std::string& n) {
+    constants.insert({n + "AtomicMassConstant", Constants::AtomicMassConstant});
+    constants.insert({n + "mu", Constants::mu});
+    constants.insert({n + "AvogadroConstant", Constants::AvogadroConstant});
+    constants.insert({n + "Na", Constants::Na});
+    constants.insert({n + "BoltzmannConstant", Constants::BoltzmannConstant});
+    constants.insert({n + "kb", Constants::kb});
+    constants.insert({n + "ConductanceQuantum", Constants::ConductanceQuantum});
+    constants.insert({n + "G0", Constants::G0});
+    constants.insert({n + "ElectricConstant", Constants::ElectricConstant});
+    constants.insert({n + "e0", Constants::e0});
+    constants.insert({n + "ElectronMass", Constants::ElectronMass});
+    constants.insert({n + "me", Constants::me});
+    constants.insert({n + "ElectronVolt", Constants::ElectronVolt});
+    constants.insert({n + "eV", Constants::eV});
+    constants.insert({n + "ElementaryCharge", Constants::ElementaryCharge});
+    constants.insert({n + "e", Constants::e});
+    constants.insert({n + "FaradayConstant", Constants::FaradayConstant});
+    constants.insert({n + "F", Constants::F});
+    constants.insert(
+        {n + "FineStructureConstant", Constants::FineStructureConstant});
+    constants.insert({n + "a", Constants::a});
+    constants.insert({n + "MolarGasConstant", Constants::MolarGasConstant});
+    constants.insert({n + "R", Constants::R});
+    constants.insert(
+        {n + "StefanBoltzmannConstant", Constants::StefanBoltzmannConstant});
+    constants.insert({n + "s", Constants::s});
+  }  // end of insertPhysicalConstants
+
   Evaluator::FunctionGeneratorManager::FunctionGeneratorManager() {
-    this->constants.insert(
-        {"Cste::AtomicMassConstant",
-         tfel::PhysicalConstants<double>::AtomicMassConstant});
-    this->constants.insert({"Cste::mu", tfel::PhysicalConstants<double>::mu});
-    this->constants.insert({"Cste::AvogadroConstant",
-                            tfel::PhysicalConstants<double>::AvogadroConstant});
-    this->constants.insert({"Cste::Na", tfel::PhysicalConstants<double>::Na});
-    this->constants.insert(
-        {"Cste::BoltzmannConstant",
-         tfel::PhysicalConstants<double>::BoltzmannConstant});
-    this->constants.insert({"Cste::kb", tfel::PhysicalConstants<double>::kb});
-    this->constants.insert(
-        {"Cste::ConductanceQuantum",
-         tfel::PhysicalConstants<double>::ConductanceQuantum});
-    this->constants.insert({"Cste::G0", tfel::PhysicalConstants<double>::G0});
-    this->constants.insert({"Cste::ElectricConstant",
-                            tfel::PhysicalConstants<double>::ElectricConstant});
-    this->constants.insert({"Cste::e0", tfel::PhysicalConstants<double>::e0});
-    this->constants.insert(
-        {"Cste::ElectronMass", tfel::PhysicalConstants<double>::ElectronMass});
-    this->constants.insert({"Cste::me", tfel::PhysicalConstants<double>::me});
-    this->constants.insert(
-        {"Cste::ElectronVolt", tfel::PhysicalConstants<double>::ElectronVolt});
-    this->constants.insert({"Cste::eV", tfel::PhysicalConstants<double>::eV});
-    this->constants.insert({"Cste::ElementaryCharge",
-                            tfel::PhysicalConstants<double>::ElementaryCharge});
-    this->constants.insert({"Cste::e", tfel::PhysicalConstants<double>::e});
-    this->constants.insert({"Cste::FaradayConstant",
-                            tfel::PhysicalConstants<double>::FaradayConstant});
-    this->constants.insert({"Cste::F", tfel::PhysicalConstants<double>::F});
-    this->constants.insert(
-        {"Cste::FineStructureConstant",
-         tfel::PhysicalConstants<double>::FineStructureConstant});
-    this->constants.insert({"Cste::a", tfel::PhysicalConstants<double>::a});
-    this->constants.insert({"Cste::MolarGasConstant",
-                            tfel::PhysicalConstants<double>::MolarGasConstant});
-    this->constants.insert({"Cste::R", tfel::PhysicalConstants<double>::R});
-    this->constants.insert(
-        {"Cste::StefanBoltzmannConstant",
-         tfel::PhysicalConstants<double>::StefanBoltzmannConstant});
-    this->constants.insert({"Cste::s", tfel::PhysicalConstants<double>::s});
+    insertPhysicalConstants<tfel::PhysicalConstants<double>>(this->constants,
+                                                             "Cste::");
+    insertPhysicalConstants<tfel::v5_2_0::PhysicalConstants<double>>(
+        this->constants, "Cste::v5_2_0::");
+    insertPhysicalConstants<tfel::v6_0_0::PhysicalConstants<double>>(
+        this->constants, "Cste::v6_0_0::");
+    insertPhysicalConstants<tfel::future::PhysicalConstants<double>>(
+        this->constants, "Cste::future::");
     this->fctGenerators.insert(
         {makeStandardFunctionGenerator<exp>("exp"),
          makeStandardFunctionGenerator<exp2>("exp2"),

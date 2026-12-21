@@ -44,7 +44,14 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
     TFEL_TESTS_CHECK_EQUAL(v1, "5.2.0");
     const auto v2 =
         elm.getCompatibilityMode(this->library, "PhysicalConstants_v6_0_0");
-    TFEL_TESTS_CHECK_EQUAL(v2, "future");
+    TFEL_TESTS_CHECK_EQUAL(v2, "6.0.0");
+    const auto v3 =
+        elm.getCompatibilityMode(this->library, "PhysicalConstants_future");
+    TFEL_TESTS_CHECK_EQUAL(v3, "future");
+    // no compatibility mode is declared
+    const auto v4 =
+        elm.getCompatibilityMode(this->library, "PhysicalConstants_default");
+    TFEL_TESTS_CHECK(v4.empty());
     return this->result;
   }  // end of execute
 

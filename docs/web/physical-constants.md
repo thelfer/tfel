@@ -16,16 +16,15 @@ eqnPrefixTemplate: "($$i$$)"
 The physical constants are extracted from: <http://physics.nist.gov/cuu/Constants/index.htm>
 
 Their values are subject to compatibility modes: the values which are
-used by default are those of the compatibility mode of the version,
-whereas the values of the next major version, which use all the
-published digits of the `CODATA` 2022 values, are available in a
-specific namespace.
+used by default are those of the compatibility mode of the current
+version, whereas the values of the previous versions remain available in
+specific namespaces.
 Compatibility modes are described in the page devoted to
 [compatibility modes in the `TFEL` libraries](tfel-compatibility-modes.html).
 
 # Values of the physical constants
 
-Version 5.2 provides the following values, where the `5.2.0` column is
+Version 6.0 provides the following values, where the `6.0.0` column is
 the default:
 
 |   Symbol  |       Description         |     Value (`5.2.0`)          |     Value (`6.0.0`)                |        Unit            |
@@ -43,7 +42,7 @@ the default:
 | \(R\)     | Molar gas constant        | \(8.31446\)                  | \(8.31446261815324\)               | \(J.\mol^{-1}.K^{-1}\) |
 | \(s\)     | Stefan-Boltzmann constant | \(5.67037\,.10^{-8}\)        | \(5.6703744191844295\,.10^{-8}\)   | \(W.m^{-2}.K^{-4}\)    |
 
-The set of the next major version, `6.0.0`, uses the `CODATA` 2022
+The set of the current version, `6.0.0`, uses the `CODATA` 2022
 internationally recommended values with all their published digits. The
 constants which are exact since the 2019 revision of the International
 System of Units, or which derive from such constants, are given with all
@@ -75,14 +74,17 @@ those of the next major version, without naming a mode explicitly:
 
 | Alias | Values |
 |---|---|
-| `tfel::PhysicalConstants` | those of the current version, `5.2.0` in Version 5.2 |
-| `tfel::constants` | those of the current version, `5.2.0` in Version 5.2 |
-| `tfel::future::PhysicalConstants` | those of the next major version, `6.0.0` |
-| `tfel::constants::future` | those of the next major version, `6.0.0` |
+| `tfel::PhysicalConstants` | those of the current version, `6.0.0` in Version 6.0 |
+| `tfel::constants` | those of the current version, `6.0.0` in Version 6.0 |
+| `tfel::future::PhysicalConstants` | those of the next major version |
+| `tfel::constants::future` | those of the next major version |
 
-In Version 5.2, `tfel::PhysicalConstants` is
-`tfel::v5_2_0::PhysicalConstants`: the unversioned names give the values
-of Version 5.1.
+As long as no change of the values is planned for the next major version,
+which is the case in Version 6.0, the `future` names give the values of
+the current version.
+
+The names without suffix give the values of the `5.2.0` mode in
+Version 5.2, which are also those of Version 5.1.
 
 # `C++`
 
@@ -110,12 +112,12 @@ The same values are accessible through the variable templates of the
 
 ~~~~{.cxx}
 constexpr auto R = tfel::constants::R<double>;
-constexpr auto s = tfel::constants::v6_0_0::s<double>;
+constexpr auto s = tfel::constants::v5_2_0::s<double>;
 ~~~~
 
 The following example shows that the default value of the molar gas
-constant and the value of the set of the next major version differ, and
-how both are accessed:
+constant and the value of the set of the `5.2.0` mode differ, and how
+both are accessed:
 
 ~~~~{.cxx}
 #include <iostream>
@@ -141,7 +143,7 @@ only the path to the headers is needed to compile this example:
 ~~~~{.bash}
 $ g++ -std=c++20 $(tfel-config --includes) constants.cxx
 $ ./a.out
-8.3144600000000004 8.3144600000000004 8.3144626181532395 8.3144626181532395
+8.3144626181532395 8.3144600000000004 8.3144626181532395 8.3144626181532395
 ~~~~
 
 The call to `std::setprecision` is required: `std::cout` prints only six
@@ -171,7 +173,7 @@ version of `TFEL`:
 ~~~~{.python}
 >>> from tfel import PhysicalConstants as Cste
 >>> print(Cste.Na)
-6.02214e+23
+6.02214076e+23
 ~~~~
 
 The values of a given compatibility mode are available in the submodule
@@ -181,7 +183,7 @@ in the `future` submodule:
 ~~~~{.python}
 >>> import tfel
 >>> tfel.PhysicalConstants.R
-8.31446
+8.31446261815324
 >>> tfel.v5_2_0.PhysicalConstants.R
 8.31446
 >>> tfel.v6_0_0.PhysicalConstants.R
@@ -202,9 +204,10 @@ The `Fortran` bindings provide one `Fortran 77` include file and one
 
 The `TFELPHYSICALCONSTANTS.INC` file and the `TFEL_PHYSICAL_CONSTANTS`
 module expose the values of the current version of `TFEL`, which are
-those of the `5.2.0` mode. The `TFELPHYSICALCONSTANTS-future.INC` file
+those of the `6.0.0` mode. The `TFELPHYSICALCONSTANTS-future.INC` file
 and the `TFEL_PHYSICAL_CONSTANTS_FUTURE` module expose the values of the
-next major version, which are those of the `6.0.0` mode.
+next major version, which are also those of the `6.0.0` mode as long as
+no change is planned.
 
 The `Fortran` bindings of the `5.2.0` mode are not affected by the
 rounding of the values of the `C++` and `Python` bindings of this mode:
@@ -232,10 +235,24 @@ follows:
 
    The compatibility modes are declared in increasing order. The values
    of the last compatibility mode are those of the next major version of
-   `TFEL`, which are not used yet. Since the `Python` bindings select
-   the values to use with the `TFEL_VERSION_MAJOR` preprocessor variable
-   only, the major version of a new compatibility mode shall be greater
-   than that of the compatibility mode of the current version of `TFEL`.
+   `TFEL`. The values of the current version, which are those given by the
+   names without suffix, are those of the mode whose `current` field is
+   `true`:
+
+   ~~~~{.json}
+   {
+     mode: "6.0.0";
+     description: "Compatibility module with version 6.0.0.";
+     current: true;
+   }
+   ~~~~
+
+   At most one compatibility mode can follow the mode of the current
+   version, and its major version shall be greater, since the values only
+   change on major versions. Once the development of this major version
+   starts, the `current` field is moved to its mode and the files are
+   regenerated as described below: the `C++`, `Python` and `Fortran`
+   names without suffix then give the new values.
 2. Give the values of the next major version in the `value` field of the
    constants which change, and those of the compatibility mode those
    values replace in the `values` field of the same records:
@@ -264,8 +281,8 @@ follows:
    `fortran_value` field gives the value exposed by the `Fortran` bindings
    in a compatibility mode when it differs from the value of this mode.
    As the values of an already published compatibility mode shall never
-   change, the values of the mode of the current version of `TFEL` are
-   pinned in the `values` field of each constant whose values change:
+   change, the values of the modes already published are pinned in the
+   `values` field of each constant whose values change:
    without doing so, changing the values of the next major version would
    change those of the published compatibility mode.
 3. Regenerate the headers, the `Python` bindings and the page describing
@@ -314,9 +331,13 @@ follows:
 5. Describe the new values in the section giving the
    [values of the physical constants](#values-of-the-physical-constants),
    which tabulates the values of each compatibility mode.
-6. Declare the new mode in `MFront`, as described in the
+6. When the development of the version associated with this mode starts,
+   declare the new mode in `MFront`, as described in the
    [corresponding section](mfront-compatibility-modes.html#adding-a-new-compatibility-mode),
-   so that `MFront` generates code using the new values.
+   so that `MFront` generates code using the new values. The constants
+   used in formulas, such as `Cste::R`, are declared by the `Evaluator`
+   class (`src/Math/Evaluator.cxx`) and selected by the
+   `selectPhysicalConstants` function of `MFront`.
 7. Describe the change in the release notes of the version which
    introduces it and mention the compatibility modes which are
    affected.

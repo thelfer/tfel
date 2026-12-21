@@ -28,17 +28,19 @@
 // values of the current version of TFEL and those of the next major version.
 //
 // The compatibility modes are declared in increasing order in the
-// physical_constants.json file. The values of the last compatibility mode
-// are those of the next major version of TFEL, which are not used yet: the
-// values of the second last compatibility mode are those of the current
-// version of TFEL, i.e. those exposed by the names without suffix. Adding a
-// compatibility mode to the physical_constants.json file is the way of
-// taking into account a change in the values of the physical constants.
+// physical_constants.json file. The values of the current version of TFEL,
+// i.e. those exposed by the names without suffix, are those of the
+// compatibility mode whose `current` field is `true`. The values of the last
+// compatibility mode are those of the next major version of TFEL: this mode
+// is the one of the current version as long as no change of the values is
+// planned. Adding a compatibility mode to the physical_constants.json file
+// is the way of taking into account a change in the values of the physical
+// constants.
 //
-// The values of the next major version shall be defined in a compatibility
-// mode whose major version is greater than that of the compatibility mode of
-// the current version, since the `Python` bindings select the values to use
-// with the `TFEL_VERSION_MAJOR` preprocessor variable only.
+// The values of the next major version, when they differ from those of the
+// current version, shall be defined in a compatibility mode whose major
+// version is greater than that of the compatibility mode of the current
+// version, since the values only change on major versions.
 //
 // A `Fortran 77` include file and a `Fortran 95` module are generated for
 // each compatibility mode, together with the TFELPHYSICALCONSTANTS.INC file
@@ -74,6 +76,8 @@ struct CompatibilityMode {
   std::string version;
   // description of the compatibility mode, used in the `Python` bindings
   std::string description;
+  // boolean stating if this mode is the one of the current version of TFEL
+  bool current = false;
 };
 
 // compatibility modes, in increasing order. The values of the last
@@ -200,10 +204,17 @@ static std::size_t get_next_mode_index() {
 // \brief index of the compatibility mode of the current version of TFEL,
 // i.e. the compatibility mode whose values are those exposed by the names
 // without suffix
-// \return the index of the second last compatibility mode, or the index of
-// the only compatibility mode if the next major version is not defined
+// \return the index of the compatibility mode whose `current` field is `true`
 static std::size_t get_current_mode_index() {
-  return (modes.size() == 1u) ? 0u : modes.size() - 2u;
+  const auto p =
+      std::find_if(modes.begin(), modes.end(),
+                   [](const CompatibilityMode& m) { return m.current; });
+  if (p == modes.end()) {
+    throw(std::runtime_error(
+        "the compatibility mode of the current version of TFEL is not "
+        "defined"));
+  }
+  return static_cast<std::size_t>(p - modes.begin());
 }  // end of get_current_mode_index
 
 // \brief check if the values of the next major version differ from those of
@@ -226,7 +237,19 @@ static void check_modes() {
                                modes[i - 1u].version + "'"));
     }
   }
+  if (std::count_if(modes.begin(), modes.end(), [](const CompatibilityMode& m) {
+        return m.current;
+      }) != 1) {
+    throw(std::runtime_error(
+        "exactly one compatibility mode shall be the one of the current "
+        "version of TFEL"));
+  }
   if (next_mode_is_different()) {
+    if (get_current_mode_index() + 1u != get_next_mode_index()) {
+      throw(std::runtime_error(
+          "at most one compatibility mode can follow the compatibility mode "
+          "of the current version of TFEL"));
+    }
     const auto& current = read_version(modes[get_current_mode_index()].version);
     const auto& next = read_version(modes[get_next_mode_index()].version);
     if (next.major_number <= current.major_number) {
@@ -270,6 +293,16 @@ static CompatibilityMode extract_mode(
   if (p->value == "description") {
     read_tokens({"description", ":"});
     m.description = CxxTokenizer::readString(p, pe);
+    read_token(";");
+  }
+  CxxTokenizer::checkNotEndOfLine("extract", p, pe);
+  if (p->value == "current") {
+    read_tokens({"current", ":"});
+    CxxTokenizer::checkNotEndOfLine("extract", p, pe);
+    throw_if((p->value != "true") && (p->value != "false"),
+             "expected a boolean, read '" + p->value + "'");
+    m.current = p->value == "true";
+    ++p;
     read_token(";");
   }
   read_token("}");
@@ -474,16 +507,20 @@ static void generate_cxx(const std::vector<Constant>& cs, const std::size_t i) {
   const auto ns = "tfel::" + get_namespace_suffix(m);
   const auto guard =
       "LIB_TFEL_PHYSICALCONSTANTS_" + get_include_guard_suffix(m) + "_HXX";
-  // the values of the compatibility mode of the next major version of TFEL
-  // are not those used by the current version of TFEL: only the values of
-  // the already published compatibility modes are described as those which
-  // are used up to the corresponding version
-  const auto brief =
-      (i == get_next_mode_index())
-          ? std::string{"Values of the next major version of TFEL"}
-          : "This file corresponds to the value of the "
-            "constants used up to\n * version " +
-                m.version;
+  // description of the values with respect to the current version of TFEL
+  const auto brief = [&m, i]() -> std::string {
+    if (i < get_current_mode_index()) {
+      return "This file corresponds to the value of the "
+             "constants used up to\n * version " +
+             m.version;
+    }
+    if (i == get_current_mode_index()) {
+      return "This file corresponds to the value of the "
+             "constants used since\n * version " +
+             m.version;
+    }
+    return "Values of the next major version of TFEL";
+  }();
   auto os = std::ofstream((get_header_name(m) + ".hxx").c_str());
   os.precision(std::numeric_limits<double>::max_digits10);
   write_header_comment(os, "include/TFEL/" + get_header_name(m) + ".hxx",
@@ -606,22 +643,20 @@ static void generate_cxx_default() {
      << "\n"
      << "  using namespace tfel::constants::" << current_ns << ";\n"
      << "\n"
-     << "} // end of namespace tfel::constants\n";
-  if (next_mode_is_different()) {
-    os << "\n"
-       << "namespace tfel::future{\n"
-       << "\n"
-       << "  using tfel::" << next_ns << "::PhysicalConstants;\n"
-       << "\n"
-       << "} // end of namespace tfel::future\n"
-       << "\n"
-       << "namespace tfel::constants::future{\n"
-       << "\n"
-       << "  using namespace tfel::constants::" << next_ns << ";\n"
-       << "\n"
-       << "} // end of namespace tfel::constants::future\n";
-  }
-  os << "\n"
+     << "} // end of namespace tfel::constants\n"
+     << "\n"
+     << "namespace tfel::future{\n"
+     << "\n"
+     << "  using tfel::" << next_ns << "::PhysicalConstants;\n"
+     << "\n"
+     << "} // end of namespace tfel::future\n"
+     << "\n"
+     << "namespace tfel::constants::future{\n"
+     << "\n"
+     << "  using namespace tfel::constants::" << next_ns << ";\n"
+     << "\n"
+     << "} // end of namespace tfel::constants::future\n"
+     << "\n"
      << "#endif /* LIB_TFEL_PHYSICALCONSTANTS_HXX */\n";
 }  // end of generate_cxx_default
 
@@ -686,8 +721,6 @@ static void generate_python(const std::vector<Constant>& cs) {
       get_namespace_suffix(modes[get_current_mode_index()]);
   const auto next_name =
       "PhysicalConstants_" + get_namespace_suffix(modes[get_next_mode_index()]);
-  const auto next_major_number =
-      read_version(modes[get_next_mode_index()].version).major_number;
   std::ofstream os("PhysicalConstants-python.cxx");
   os.precision(std::numeric_limits<double>::max_digits10);
   write_header_comment(os, "bindings/python/tfel/PhysicalConstants.cxx", "");
@@ -695,10 +728,6 @@ static void generate_python(const std::vector<Constant>& cs) {
      << "#include <pybind11/pybind11.h>\n"
      << "#include <pybind11/stl.h>\n"
      << "#include\"TFEL/Config/TFELConfig.hxx\"\n"
-     << "\n"
-     << "#ifndef TFEL_VERSION_MAJOR\n"
-     << "#error \"TFEL_VERSION_MAJOR must be defined\"\n"
-     << "#endif\n"
      << "\n"
      << "void declarePhysicalConstants(pybind11::module_& m);\n"
      << "\n";
@@ -708,16 +737,8 @@ static void generate_python(const std::vector<Constant>& cs) {
   for (std::size_t i = 0; i != modes.size(); ++i) {
     generate_python_declaration(os, cs, i);
   }
-  if (next_mode_is_different()) {
-    os << "struct PhysicalConstants_future : " << next_name << " {};\n\n"
-       << "#if TFEL_VERSION_MAJOR < " << next_major_number << "\n"
-       << "struct PhysicalConstants : " << current_name << " {};\n"
-       << "#else\n"
-       << "struct PhysicalConstants : " << next_name << " {};\n"
-       << "#endif\n\n";
-  } else {
-    os << "struct PhysicalConstants : " << current_name << " {};\n\n";
-  }
+  os << "struct PhysicalConstants_future : " << next_name << " {};\n\n"
+     << "struct PhysicalConstants : " << current_name << " {};\n\n";
   os << "void declarePhysicalConstants(pybind11::module_& m)\n"
      << "{\n";
   for (const auto& m : modes) {
@@ -730,26 +751,16 @@ static void generate_python(const std::vector<Constant>& cs) {
     const auto n = get_namespace_suffix(modes[i]);
     os << "  declarePhysicalConstants_" << n << "(m_" << n << ");\n";
   }
-  if (next_mode_is_different()) {
-    os << "  //\n"
-       << "  auto m_future = m.def_submodule(\n"
-       << "      \"future\", \"Compatibility module with unpublished versions "
-          "of TFEL.\");\n"
-       << "  pybind11::class_<PhysicalConstants_future, " << next_name
-       << "> w_future(\n"
-       << "      m_future, \"PhysicalConstants\", \"Physical constants\");\n"
-       << "#if TFEL_VERSION_MAJOR < " << next_major_number << "\n"
-       << "  pybind11::class_<PhysicalConstants, " << current_name
-       << "> w(m, \"PhysicalConstants\", \"Physical constants\");\n"
-       << "#else\n"
-       << "  pybind11::class_<PhysicalConstants, " << next_name
-       << "> w(m, \"PhysicalConstants\", \"Physical constants\");\n"
-       << "#endif\n";
-  } else {
-    os << "  pybind11::class_<PhysicalConstants, " << current_name
-       << "> w(m, \"PhysicalConstants\", \"Physical constants\");\n";
-  }
-  os << "} // end of declarePhysicalConstants\n\n";
+  os << "  //\n"
+     << "  auto m_future = m.def_submodule(\n"
+     << "      \"future\", \"Compatibility module with unpublished versions "
+        "of TFEL.\");\n"
+     << "  pybind11::class_<PhysicalConstants_future, " << next_name
+     << "> w_future(\n"
+     << "      m_future, \"PhysicalConstants\", \"Physical constants\");\n"
+     << "  pybind11::class_<PhysicalConstants, " << current_name
+     << "> w(m, \"PhysicalConstants\", \"Physical constants\");\n"
+     << "} // end of declarePhysicalConstants\n\n";
 }  // end of generate_python
 
 // \return a name in upper case
@@ -844,10 +855,8 @@ static void generate_fortran77(const std::vector<Constant>& cs,
 static void generate_fortran77_default(const std::vector<Constant>& cs) {
   write_fortran77_file(cs, "TFELPHYSICALCONSTANTS.INC",
                        get_current_mode_index(), "current version of TFEL");
-  if (next_mode_is_different()) {
-    write_fortran77_file(cs, "TFELPHYSICALCONSTANTS-future.INC",
-                         get_next_mode_index(), "next major version of TFEL");
-  }
+  write_fortran77_file(cs, "TFELPHYSICALCONSTANTS-future.INC",
+                       get_next_mode_index(), "next major version of TFEL");
 }  // end of generate_fortran77_default
 
 /*!
@@ -943,11 +952,9 @@ static void generate_fortran90_default() {
   write_fortran90_alias_file(
       "tfel_physical_constants.f90", "TFEL_PHYSICAL_CONSTANTS",
       get_current_mode_index(), "current version of TFEL");
-  if (next_mode_is_different()) {
-    write_fortran90_alias_file(
-        "tfel_physical_constants_future.f90", "TFEL_PHYSICAL_CONSTANTS_FUTURE",
-        get_next_mode_index(), "next major version of TFEL");
-  }
+  write_fortran90_alias_file(
+      "tfel_physical_constants_future.f90", "TFEL_PHYSICAL_CONSTANTS_FUTURE",
+      get_next_mode_index(), "next major version of TFEL");
 }  // end of generate_fortran90_default
 
 static void generate_pandoc(const std::vector<Constant>& cs) {

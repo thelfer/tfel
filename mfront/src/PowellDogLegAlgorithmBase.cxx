@@ -96,6 +96,9 @@ namespace mfront {
     if (v == CompatibilityMode::future) {
       return NonLinearSystemSolverBase::buildExternalAlgorithmClassName(
           bd, h, "future::" + n);
+    } else if (v == CompatibilityMode::v6_0_0) {
+      return NonLinearSystemSolverBase::buildExternalAlgorithmClassName(
+          bd, h, "v6_0_0::" + n);
     } else if (v == CompatibilityMode::v5_2_0) {
       return NonLinearSystemSolverBase::buildExternalAlgorithmClassName(
           bd, h, "v5_2_0::" + n);

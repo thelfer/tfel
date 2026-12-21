@@ -13,6 +13,7 @@
 
 #include <sstream>
 #include "TFEL/Raise.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/BehaviourBrick/BrickUtilities.hxx"
 #include "MFront/BehaviourBrick/OptionDescription.hxx"
 #include "MFront/BehaviourBrick/UserDefinedIsotropicHardeningRule.hxx"
@@ -48,7 +49,7 @@ namespace mfront::bbrick {
           "UserDefinedIsotropicHardeningRule::initialize: "
           "option 'R' is not a string");
     }
-    this->R.setFunction(R_opt);
+    this->R.setFunction(selectPhysicalConstants(bd, R_opt.get<std::string>()));
     const auto& variables = this->R.getVariablesNames();
     if (std::find(variables.begin(), variables.end(), "p") == variables.end()) {
       tfel::raise(
@@ -84,7 +85,8 @@ namespace mfront::bbrick {
     }
     //
     if (d.count("dR_dp") != 0) {
-      this->dR_dp = tfel::math::Evaluator(d.at("dR_dp").get<std::string>());
+      this->dR_dp = tfel::math::Evaluator(
+          selectPhysicalConstants(bd, d.at("dR_dp").get<std::string>()));
       for (const auto& v : this->dR_dp->getVariablesNames()) {
         if (v == "R") {
           continue;

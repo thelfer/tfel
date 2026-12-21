@@ -44,16 +44,24 @@ libraries is described in
 | Compatibility mode | Description |
 |---|---|
 | `5.2.0` | Values and behaviours of Version 5.2. First version supporting compatibility modes. |
-| `future` | Values and behaviours of the next major version, which is still under development. |
+| `6.0.0` | Values and behaviours of Version 6.0, which are used by default. |
+| `future` | Values and behaviours of the next major version. |
 
 A compatibility mode is a version: a mode will be added for each
 version introducing a change of the default behaviour.
+
+The `6.0.0` mode differs from the `5.2.0` mode by:
+
+- the [values of the physical constants](physical-constants.html), which
+  are the `CODATA` 2022 values with all their published digits,
+- the `PowellDogLeg` algorithms, which implement the
+  [classical trust region method](behaviours.html).
 
 ## Default compatibility mode
 
 By default, no compatibility mode is declared: the generated code uses
 the greatest compatibility mode known by `MFront`, that is to say the
-mode of the current version (`5.2.0` in Version 5.2). A default mode
+mode of the current version (`6.0.0` in Version 6.0). A default mode
 can be declared globally, for all the files treated by a run of the
 tool, using the `--default-compatibility-mode` command line argument, as
 explained below.
@@ -62,9 +70,9 @@ Declaring a compatibility mode makes the results of the generated code
 independent of the version of the `TFEL` libraries used to compile it
 (except for the `future` compatibility mode): the generated code uses
 the entities of the mode it asks for, whatever this version is, as
-described [in the next section](#effect-on-the-generated-code). In
-Version 5.2, both approaches give the same results since the current
-values of the physical constants are those of the `5.2.0` mode.
+described [in the next section](#effect-on-the-generated-code).
+Declaring the `5.2.0` mode thus restores the results that Version 5.2
+gives by default.
 
 # Setting the compatibility mode
 
@@ -82,8 +90,7 @@ The accepted values are a version, such as `5.2.0` or `5.3.1`, or the
 `future` mode. A version which is not itself a known compatibility mode
 is associated with the greatest known compatibility mode which does not
 exceed it, which is reported by a warning: requesting `5.3.0` gives the
-`5.2.0` mode as long as no other mode has been introduced. A version
-strictly lower than `5.2.0` is rejected.
+`5.2.0` mode. A version strictly lower than `5.2.0` is rejected.
 
 > **Note**
 >
@@ -145,12 +152,11 @@ $ mfront --list-dsl-options=DefaultModel
 
 > **Note**
 >
-
-> To superseed to the compatibility mode declared by as a DSL option for
-> the command line, use the standard `--dsl-option` command as follows:
+> To supersede the compatibility mode declared in a file from the command
+> line, use the standard `--dsl-option` argument as follows:
 >
 > ~~~~{.bash}
-> mfront --dsl-option=compatiblity_mode:6.0.0 ...
+> $ mfront --dsl-option=compatibility_mode:\"6.0.0\" ...
 > ~~~~
 
 # Effect on the generated code
@@ -165,13 +171,24 @@ code refers to the entities of the greatest compatibility mode known by
 `MFront`, that is to say the mode of the current version, and follows
 therefore the current behaviour of that version.
 
+Two limits shall be kept in mind:
+
+- The mode declared by a file does not apply to the other `MFront` files
+  it calls, such as a material property or a model: those files use the
+  mode they declare, or the default one, which is set for all the files
+  by the `--default-compatibility-mode` argument.
+- The code blocks of a file are not modified: a code block which uses
+  `tfel::PhysicalConstants` or `tfel::constants` explicitly gets the
+  values of the current version, whatever the mode of the file. The
+  `PhysicalConstants` alias described below follows this mode.
+
 For instance, the alias giving access to the physical constants in the
 generated code is:
 
 ~~~~{.cxx}
-// no compatibility mode declared, in Version 5.2
+// no compatibility mode declared, in Version 6.0, or compatibility mode 6.0.0
 using PhysicalConstants [[maybe_unused]] =
-    tfel::v5_2_0::PhysicalConstants<NumericType, false>;
+    tfel::v6_0_0::PhysicalConstants<NumericType, false>;
 ~~~~
 
 ~~~~{.cxx}
@@ -189,12 +206,22 @@ using PhysicalConstants [[maybe_unused]] =
 For an asset which uses quantities (`@UseQt`), the second template
 argument of the alias is `use_qt` instead of `false`.
 
+The physical constants used in the formulas given as strings, for
+instance in the options of a brick, such as `Cste::R` in
+`"A * exp(-Q / (Cste::R * T))"`, are also those of the compatibility mode
+of the file.
+
 The Powell dog leg solvers are also versioned. A behaviour using the
 `PowellDogLeg_NewtonRaphson` or
 `PowellDogLeg_NewtonRaphson_NumericalJacobian` algorithm inherits from:
 
 ~~~~{.cxx}
-// no compatibility mode declared, in Version 5.2, or compatibility mode 5.2.0
+// no compatibility mode declared, in Version 6.0, or compatibility mode 6.0.0
+tfel::math::v6_0_0::TinyPowellDogLegNewtonRaphsonSolver<...>
+~~~~
+
+~~~~{.cxx}
+// compatibility mode 5.2.0
 tfel::math::v5_2_0::TinyPowellDogLegNewtonRaphsonSolver<...>
 ~~~~
 
@@ -203,9 +230,8 @@ tfel::math::v5_2_0::TinyPowellDogLegNewtonRaphsonSolver<...>
 tfel::math::future::TinyPowellDogLegNewtonRaphsonSolver<...>
 ~~~~
 
-A behaviour using the `PowellDogLeg_Broyden` algorithm inherits from
-`tfel::math::v5_2_0::TinyPowellDogLegBroydenSolver` or from
-`tfel::math::future::TinyPowellDogLegBroydenSolver` in the same way.
+A behaviour using the `PowellDogLeg_Broyden` algorithm inherits from the
+`TinyPowellDogLegBroydenSolver` class of the same namespaces.
 
 The physical constants and the Powell dog leg solvers are, at the time
 of writing, the only entities whose behaviour is subject to a
@@ -274,7 +300,10 @@ version, `tfel::future::PhysicalConstants`, and not to those of the
 current version.
 
 The `future` mode is by nature unstable: new changes can be added to it
-until the corresponding major version is released.
+until the corresponding major version is released. As long as no such
+change has been introduced, it gives the same results as the mode of the
+current version: this is the case in Version 6.0, where the `future` and
+`6.0.0` modes are equivalent.
 
 # Adding a new compatibility mode
 
@@ -284,11 +313,13 @@ be gated by the compatibility mode of the file it compiles. Such a
 development proceeds as follows:
 
 1. Determine the version which shall make the new behaviour the
-   default. If this is not the next major version, the change is added
-   to the `future` mode only.
-2. Declare the new mode in `MFront`, in
+   default. If the development of this version has not started yet, the
+   change is added to the `future` mode only.
+2. When the development of this version starts, declare its mode in
+   `MFront`, if this is not already done, in
    `mfront/include/MFront/CompatibilityMode.hxx`, by adding a new
-   version and inserting it in the `known_compatibility_modes` array:
+   version and inserting it in the `known_compatibility_modes` array.
+   This mode is then the default one:
 
    ~~~~{.cxx}
    static inline constexpr auto v6_0_0 =
@@ -304,31 +335,30 @@ development proceeds as follows:
    `getEffectiveCompatibilityMode` function, which returns the mode
    declared by the material knowledge description or, if it declares
    none, the greatest known compatibility mode, that is to say the mode
-   of the current version. An asset which declares no mode thus keeps
-   the behaviour of the current version. A change which becomes the
-   default in the next major version is gated as follows:
+   of the current version. An asset which declares no mode thus has the
+   behaviour of the current version. A change which becomes the default
+   in Version 6.0 is gated as follows:
 
    ~~~~{.cxx}
    const auto v = getEffectiveCompatibilityMode(d);
    if (v > CompatibilityMode::v5_2_0) {
-     // new behaviour: `future` mode, then default of Version 6.0
+     // new behaviour: `6.0.0` and `future` modes, or no mode in Version 6.0
    } else {
-     // previous behaviour: `5.2.0` mode, or no mode in Version 5.2
+     // previous behaviour: `5.2.0` mode
    }
    ~~~~
 
    This comparison is meant for the changes of the code generator
    itself. A versioned entity of the `TFEL` libraries is selected by one
    explicit branch per mode (`v == CompatibilityMode::future`,
-   `v == CompatibilityMode::v5_2_0`), as in the
+   `v == CompatibilityMode::v6_0_0`, ...), as in the
    `writePhysicalConstantsAlias` function, so that the code generated in
    a given mode keeps naming the entities of this mode.
 
 4. Test both behaviours: a test behaviour, or model, or material
    property, generated with each mode, and an `MTest` file checking the
    results it gives, as the `PhysicalConstants_v5_2_0` and
-   `PhysicalConstants_v6_0_0` test models do, the latter being generated
-   with the `future` mode.
+   `PhysicalConstants_v6_0_0` test models do.
 5. If the change affects the `TFEL` libraries, follow the checklist of
    the
    [corresponding section](tfel-compatibility-modes.html#adding-a-new-compatibility-mode).

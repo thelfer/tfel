@@ -102,6 +102,10 @@ namespace, as follows:
 Evaluator ev("exp(-Q/(Cste::R*T))");
 ~~~~
 
+The values are those of the current version of `TFEL`. The values of a
+given [compatibility mode](tfel-compatibility-modes.html) are accessible
+by naming this mode, as in `Cste::v5_2_0::R`.
+
 #### Unary functions
 
 Most unary function defined by the `C++11` standard have been bind and

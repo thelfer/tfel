@@ -1,6 +1,7 @@
 /*!
  * \file   include/TFEL/PhysicalConstants-6.0.0.hxx
- * \brief Values of the next major version of TFEL
+ * \brief This file corresponds to the value of the constants used since
+ * version 6.0.0
  *
  * \author Thomas Helfer
  * \date 18/08/2017

@@ -441,6 +441,15 @@ namespace mfront {
       const MaterialKnowledgeDescription&,
       std::string_view,
       const bool);
+  /*!
+   * \return the given formula, in which the physical constants, such as
+   * `Cste::R`, are those of the compatibility mode of the material knowledge
+   * description.
+   * \param[in] d: material knowledge description
+   * \param[in] f: formula
+   */
+  MFRONT_VISIBILITY_EXPORT std::string selectPhysicalConstants(
+      const MaterialKnowledgeDescription&, const std::string&);
 
   /*!
    * \brief write the contents of a generated file only if the file does

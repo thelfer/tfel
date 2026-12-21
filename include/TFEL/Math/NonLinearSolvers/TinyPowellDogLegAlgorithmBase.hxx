@@ -20,7 +20,8 @@
 
 namespace tfel::math {
 
-  using tfel::math::v5_2_0::applyPowellDogLegAlgorithm;
+  using tfel::math::v6_0_0::applyPowellDogLegAlgorithm;
+  using tfel::math::v6_0_0::updatePowellDogLegTrustRegionRadius;
 
 }  // end of namespace tfel::math
 

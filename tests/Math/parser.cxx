@@ -24,6 +24,7 @@
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
 
+#include "TFEL/PhysicalConstants.hxx"
 #include "TFEL/Math/Evaluator.hxx"
 
 struct ParserTest final : public tfel::tests::TestCase {
@@ -38,6 +39,16 @@ struct ParserTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(std::abs(ev.getValue() - 2.25) < 1.e-14);
     ev.setVariableValue("x", 3.);
     TFEL_TESTS_ASSERT(std::abs(ev.getValue() - 7.62) < 1.e-14);
+    // physical constants: values of the current version and values of a given
+    // compatibility mode
+    TFEL_TESTS_ASSERT(Evaluator("Cste::R").getValue() ==
+                      tfel::PhysicalConstants<double>::R);
+    TFEL_TESTS_ASSERT(Evaluator("Cste::v5_2_0::R").getValue() ==
+                      tfel::v5_2_0::PhysicalConstants<double>::R);
+    TFEL_TESTS_ASSERT(Evaluator("Cste::v6_0_0::R").getValue() ==
+                      tfel::v6_0_0::PhysicalConstants<double>::R);
+    TFEL_TESTS_ASSERT(Evaluator("Cste::future::R").getValue() ==
+                      tfel::future::PhysicalConstants<double>::R);
     return this->result;
   }  // end of execute
 };

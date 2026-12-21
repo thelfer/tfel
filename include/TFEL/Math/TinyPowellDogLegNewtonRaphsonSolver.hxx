@@ -20,9 +20,9 @@
 
 namespace tfel::math {
 
-  using tfel::math::v5_2_0::
+  using tfel::math::v6_0_0::
       StackAllocatedTinyPowellDogLegNewtonRaphsonSolverWorkspace;
-  using tfel::math::v5_2_0::TinyPowellDogLegNewtonRaphsonSolver;
+  using tfel::math::v6_0_0::TinyPowellDogLegNewtonRaphsonSolver;
 
 }  // end of namespace tfel::math
 

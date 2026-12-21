@@ -1,0 +1,20 @@
+@DSL Implicit{
+  compatibility_mode : "5.2.0",
+  automatic_declaration_of_the_temperature_as_first_external_state_variable :
+      false
+};
+@Behaviour PhysicalConstantsInFormula_v5_2_0;
+@Author Tristan Chenaille;
+@Date 20/12/2026;
+@Description {
+  This behaviour checks that the physical constants used in a formula are
+  those of the compatibility mode declared by the file.
+}
+
+@Epsilon 1.e-14;
+@Brick StandardElasticity{
+  young_modulus : "1.e9 * Cste::R",
+  poisson_ratio : 0.3
+};
+
+@Integrator {}

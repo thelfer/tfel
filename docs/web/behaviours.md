@@ -394,14 +394,14 @@ Several algorithms are available to solve the previous implicit system:
   time, this algorithm can in some cases outperform the Newton-Raphson
   algorithm.
 - `PowellDogLeg_XX` algorithm, where `XX` is one of the previous
-  algorithms. In the `5.2.0` compatibility mode, which is the default
-  of Version 5.2, those algorithms limit the corrections given by the
-  `XX` algorithm using Powell's dog leg step [see
-  @chen_modification_1981]: when the sum of the absolute values of the
-  components of the correction exceeds \(N\) times the trust region
-  size, \(N\) being the number of unknowns, the correction is replaced
-  by the point of the dog leg path (from the current estimate to the
-  minimum of the linearised residual along the steepest descent
+  algorithms. In the `5.2.0`
+  [compatibility mode](mfront-compatibility-modes.html), those algorithms
+  limit the corrections given by the `XX` algorithm using Powell's dog
+  leg step [see @chen_modification_1981]: when the sum of the absolute
+  values of the components of the correction exceeds \(N\) times the
+  trust region size, \(N\) being the number of unknowns, the correction
+  is replaced by the point of the dog leg path (from the current estimate
+  to the minimum of the linearised residual along the steepest descent
   direction, then to the correction) whose euclidean norm is equal to
   the trust region size. Contrary to the classical trust region methods,
   the trust region size is fixed: it is not updated from the ratio of
@@ -414,7 +414,8 @@ Several algorithms are available to solve the previous implicit system:
   otherwise, the algorithm may need many more iterations than the `XX`
   algorithm, or even fail where the latter converges.
 
-  In the `future` compatibility mode, those algorithms couple the
+  In the `6.0.0` compatibility mode, which is the default of Version 6.0,
+  and in the `future` compatibility mode, those algorithms couple the
   corrections given by the `XX` algorithm with the classical trust
   region method, using Powell's dog leg step. A correction whose euclidean
   norm exceeds the trust region radius is replaced by the point of the

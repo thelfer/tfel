@@ -21,6 +21,7 @@
 #include "TFEL/Material/ModellingHypothesis.hxx"
 #include "MFront/MaterialPropertyDescription.hxx"
 #include "MFront/AbstractBehaviourDSL.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/BehaviourDSLUtilities.hxx"
 
 namespace mfront {
@@ -52,7 +53,7 @@ namespace mfront {
       return emp;
     }
     BehaviourDescription::AnalyticMaterialProperty amp;
-    amp.f = mp;
+    amp.f = selectPhysicalConstants(dsl.getBehaviourDescription(), mp);
     return amp;
   }  // end of getBehaviourDescriptionMaterialProperty_impl
 

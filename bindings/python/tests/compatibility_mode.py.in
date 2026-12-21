@@ -13,7 +13,12 @@ class PyTFELSystemExternalLibraryManager(unittest.TestCase):
         v1 = elm.getCompatibilityMode(l, "PhysicalConstants_v5_2_0")
         self.assertTrue(v1 == "5.2.0")
         v2 = elm.getCompatibilityMode(l, "PhysicalConstants_v6_0_0")
-        self.assertTrue(v2 == "future")
+        self.assertTrue(v2 == "6.0.0")
+        v3 = elm.getCompatibilityMode(l, "PhysicalConstants_future")
+        self.assertTrue(v3 == "future")
+        # no compatibility mode is declared
+        v4 = elm.getCompatibilityMode(l, "PhysicalConstants_default")
+        self.assertTrue(v4 == "")
 
 if __name__ == '__main__':
     unittest.main()

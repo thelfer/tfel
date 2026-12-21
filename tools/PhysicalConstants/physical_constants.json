@@ -1,9 +1,11 @@
-// Compatibility modes, in increasing order. The values of the last
-// compatibility mode are those of the next major version of `TFEL`, which
-// are not used yet: this is the value of the `value` field of the constants.
-// The values of the other compatibility modes are given in the `values`
-// field of the constants, which is only used when those values differ from
-// the values of the next major version. In a compatibility mode, the
+// Compatibility modes, in increasing order. The compatibility mode of the
+// current version of `TFEL` is the one whose `current` field is `true`. The
+// values of the last compatibility mode, which are those of the next major
+// version of `TFEL`, are given by the `value` field of the constants. This
+// mode is the one of the current version as long as no change of the values
+// is planned. The values of the other compatibility modes are given in the
+// `values` field of the constants, which is only used when those values
+// differ from those of the last mode. In a compatibility mode, the
 // `fortran_value` field gives the value exposed by the `Fortran` bindings
 // when it differs from the value of the mode: the `Fortran` bindings of the
 // `5.2.0` mode are not affected by the rounding of the values of the `C++`
@@ -15,6 +17,7 @@
 {
   mode: "6.0.0";
   description: "Compatibility module with version 6.0.0.";
+  current: true;
 }
 
 {

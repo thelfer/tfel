@@ -29,6 +29,7 @@
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
 #include "MFront/CompatibilityMode.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/MaterialPropertyDescription.hxx"
 #include "MFront/MFrontLogStream.hxx"
 #include "MFront/MFrontWarningMode.hxx"
@@ -47,6 +48,7 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
     this->testCheck();
     this->testToString();
     this->testFromString();
+    this->testSelectPhysicalConstants();
     // those tests modify a global variable: they must be the last ones
     this->testSetDefaultCompatibilityMode();
     return this->result;
@@ -150,6 +152,10 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
     TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::v5_2_0.major, std::size_t{5});
     TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::v5_2_0.minor, std::size_t{2});
     TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::v5_2_0.patch, std::size_t{0});
+    // the numbers of the compatibility mode of Version 6.0
+    TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::v6_0_0.major, std::size_t{6});
+    TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::v6_0_0.minor, std::size_t{0});
+    TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::v6_0_0.patch, std::size_t{0});
     // the `future` compatibility mode is the next major version, which is
     // the greatest version which can be described
     TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::future.major, max_size);
@@ -173,14 +179,13 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
     TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::known_compatibility_modes.front(),
                            CompatibilityMode::v5_2_0);
     // a file which declares no compatibility mode uses the greatest known
-    // compatibility mode, `5.2.0` in Version 5.2, which preserves the
-    // compatibility with Version 5.1. This test shall only change when the
-    // compatibility mode of a new major version is introduced.
+    // compatibility mode, `6.0.0` in Version 6.0. This test shall only change
+    // when the compatibility mode of a new major version is introduced.
     TFEL_TESTS_CHECK(mfront::getGreatestCompatibilityMode() ==
-                     CompatibilityMode::v5_2_0);
+                     CompatibilityMode::v6_0_0);
     TFEL_TESTS_CHECK(mfront::getEffectiveCompatibilityMode(
                          mfront::MaterialPropertyDescription{}) ==
-                     CompatibilityMode::v5_2_0);
+                     CompatibilityMode::v6_0_0);
   }  // end of testKnownCompatibilityModes
   //
   void testCheck() {
@@ -204,6 +209,7 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
   void testToString() {
     using mfront::CompatibilityMode;
     TFEL_TESTS_CHECK_EQUAL(to_string(CompatibilityMode::v5_2_0), "5.2.0");
+    TFEL_TESTS_CHECK_EQUAL(to_string(CompatibilityMode::v6_0_0), "6.0.0");
     TFEL_TESTS_CHECK_EQUAL(to_string(make_version(5, 3, 0)), "5.3.0");
     TFEL_TESTS_CHECK_EQUAL(to_string(make_version(10, 11, 12)), "10.11.12");
     // the `future` compatibility mode has a specific representation
@@ -236,6 +242,17 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
     // a string which describes a known compatibility mode
     TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::fromString("5.2.0"),
                            CompatibilityMode::v5_2_0);
+    TFEL_TESTS_CHECK_EQUAL(CompatibilityMode::fromString("6.0.0"),
+                           CompatibilityMode::v6_0_0);
+    // a version between two known compatibility modes is clamped to the
+    // lowest one
+    auto o53 = std::optional<Version>{};
+    const auto w53 = this->capture_warnings(
+        [&o53] { o53 = CompatibilityMode::fromString("5.3.0"); });
+    TFEL_TESTS_ASSERT(o53.has_value());
+    TFEL_TESTS_CHECK_EQUAL(*o53, CompatibilityMode::v5_2_0);
+    TFEL_TESTS_ASSERT(contains(w53, "clamping version '5.3.0'"));
+    TFEL_TESTS_ASSERT(contains(w53, "closest compatibility mode '5.2.0'"));
     // a version which is not a known compatibility mode is clamped to the
     // closest compatibility mode strictly lower, which is reported as a
     // warning
@@ -278,6 +295,30 @@ struct CompatibilityModeTest final : public tfel::tests::TestCase {
                              std::runtime_error);
     }
   }  // end of testFromString
+  // the physical constants used in a formula are those of the compatibility
+  // mode of the material knowledge description
+  void testSelectPhysicalConstants() {
+    using mfront::MaterialKnowledgeDescription;
+    using mfront::selectPhysicalConstants;
+    const auto select = [](const std::string& m, const std::string& f) {
+      auto d = mfront::MaterialPropertyDescription{};
+      d.setAttribute(MaterialKnowledgeDescription::compatibilityMode, m, false);
+      return selectPhysicalConstants(d, f);
+    };
+    const auto f = std::string{"exp(-Q/(Cste::R*T))"};
+    TFEL_TESTS_CHECK_EQUAL(select("5.2.0", f), "exp(-Q/(Cste::v5_2_0::R*T))");
+    TFEL_TESTS_CHECK_EQUAL(select("6.0.0", f), "exp(-Q/(Cste::v6_0_0::R*T))");
+    TFEL_TESTS_CHECK_EQUAL(select("future", f), "exp(-Q/(Cste::future::R*T))");
+    // no compatibility mode is declared
+    TFEL_TESTS_CHECK_EQUAL(
+        selectPhysicalConstants(mfront::MaterialPropertyDescription{}, f),
+        "exp(-Q/(Cste::v6_0_0::R*T))");
+    // the other names and the constants of a given mode are left unchanged
+    for (const std::string u :
+         {"2*T", "MyCste*T", "Cste::v6_0_0::R*T", "Cste:: future::R*T"}) {
+      TFEL_TESTS_CHECK_EQUAL(select("5.2.0", u), u);
+    }
+  }  // end of testSelectPhysicalConstants
   //
   void testSetDefaultCompatibilityMode() {
     using mfront::CompatibilityMode;

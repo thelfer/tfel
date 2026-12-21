@@ -34,5 +34,9 @@ mfront_query_test("--material-properties"
 mfront_query_test("--slip-systems-by-index"
   "FiniteStrainSingleCrystal/FiniteStrainSingleCrystal.mfront"
   "mfront-query-finitestrainsinglecrystal.ref")
+mfront_query_test(
+  "--default-compatibility-mode=5.2.0\\\\;--attribute-value=compatibility_mode"
+  "Norton.mfront"
+  "mfront-query-default-compatibility-mode.ref")
 # mfront_query_test("--state-variables" "Norton.mfront"
 #   "mfront-query-norton-material-properites.ref")
