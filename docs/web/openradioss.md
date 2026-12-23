@@ -134,7 +134,10 @@ Notes:
   `FFLAGS` plus `%.f`/`%.f90` rules. `FFLAGS` only receives `-I`
   include paths: the C++ flags from
   `tfel-config --cppflags --compiler-flags` (e.g. `-std=c++20`) are
-  never forwarded to the Fortran compiler.
+  never forwarded to the Fortran compiler. When a library contains
+  Fortran sources, the generated link rule uses `$(FC)` so the Fortran
+  runtime of the selected compiler (e.g. `gfortran`, `flang` or `ifx`)
+  is brought in without hard-coding a runtime library name.
 - The `-DMYREAL8 -DR8` flags (double precision) and the `-fopenmp`
   flag must match the solver build; the SDK script sets them.
 - The `TFELNUMODIS` library is required by the generated behaviour
@@ -578,6 +581,17 @@ SDK). Everything a law can see or return goes through it:
 The `EINT` argument of the generated `LUSER` routine is read-only for
 the interface: the engine accumulates the internal-energy work increment
 after the user-law call. The interface does not overwrite it.
+
+The `OFF` argument is a double-precision array (`OFF = 1` for active
+elements, `OFF = 0` for deleted elements), matching the SDK contract:
+`OFF` is declared as `my_real` (i.e. `DOUBLE PRECISION` in the
+double-precision build targeted by this interface) in
+`Tools/userlib_sdk/source/interface_routines/eng_sigeps99.F`, and the
+SDK solid user-law template
+(`examples/USER_material_laws_for_solids_and_shells/Solids/luser01.f`)
+declares `DOUBLE PRECISION OFF(NEL)`. Killed elements (`OFF = 0`) and
+zero or negative time steps are skipped entirely: the interface does not
+integrate, post-process or write back their state.
 
 There is **no** user work buffer for solid laws in this SDK (no
 scratch space the law can allocate). Therefore:

@@ -1313,6 +1313,26 @@ variational bound (1992), within the framework of non-linear elasticity.
 
 # New features in `MFront`
 
+## The `OpenRadioss` interface
+
+`MFront` provides an `OpenRadioss` interface generating user material
+laws for the explicit `OpenRadioss` solver through the `USER` bridge of
+its `userlib` SDK (`/MAT/USER<NN>` cards). It supports small-strain and
+finite-strain behaviours, isotropic or orthotropic, and is enabled at
+build time with `-Denable-openradioss=ON`. See [the dedicated
+page](openradioss.html) for the generation and build workflow, the
+`OpenRadioss`-specific keywords, failure and erosion wiring, and the
+known limitations.
+
+### Change of the interface name exported by the `generic` interface
+
+The `GenericBehaviourInterface::getInterfaceName()` method now returns
+`"generic"` instead of `"Generic"`. Generated header and source names
+as well as library names are unchanged, but the public
+`<Class>_mfront_interface` string exported by generated `generic`
+behaviours changes from `"Generic"` to `"generic"`. External tools that
+match this exported string should be updated.
+
 ## The `@LinearSystemSolver` keyword
 
 The `@LinearSystemSolver` keyword is used to select the linear system

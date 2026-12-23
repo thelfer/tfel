@@ -29,19 +29,29 @@ trap 'rm -rf "$W"' EXIT
 cd "$W" || exit 1
 fail() { echo "OPENRADIOSS SMOKE FAILED: $1"; exit 1; }
 
-# ---- portability guard -----------------------------------------------
-# Some steps below edit files with sed. `sed -i` without a backup suffix
-# and the one-line `i\` insertion are GNU sed extensions: BSD sed (shipped
-# by macOS) rejects them. CMake only registers this test when a GNU sed is
-# available, but the script can also be run by hand, so fail early with an
-# actionable message instead of dying mid-test with a confusing sed error.
+# Required tools: fail early with an actionable message when one is missing.
 for tool in sed grep awk mktemp; do
   command -v "$tool" > /dev/null 2>&1 \
     || fail "required tool '$tool' was not found in PATH"
 done
-if ! sed --version 2>/dev/null | grep -q "GNU sed"; then
-  fail "GNU sed is required (found a non-GNU sed); on macOS install it with 'brew install gnu-sed' and prepend its libexec/gnubin directory to PATH, or run this test on Linux"
-fi
+
+# Portable in-place replacement helpers: GNU `sed -i` and its one-line
+# `i\` insertion are not understood by BSD sed (macOS), so write to a
+# temporary file and move it back instead.
+in_place_sed() {  # file, sed arguments...
+  local file="$1"
+  shift
+  sed "$@" "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+}
+
+insert_strict_stiffness_policy() {  # file
+  local file="$1"
+  awk '!done && $0 == "@Integrator{" {
+         print "@OpenRadiossStiffnessPolicy[OpenRadioss] strict;"
+         done = 1
+       }
+       { print }' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+}
 
 SRC_ELASTIC="$BTEST/StandardElasticity/IsotropicStandardElasticity.mfront"
 SRC_PLASTIC="$BTEST/StandardElasticity/IsotropicJ2Plasticity.mfront"
@@ -97,6 +107,11 @@ fi
 # EINT is engine-maintained and must not be overwritten by the interface
 grep -q 'EINT is read-only' vol-behaviour/src/luser01.f \
   || fail "EINT read-only contract is not documented in the generated code"
+# OFF is a double-precision array in the SDK contract
+grep -q 'DOUBLE PRECISION OFF(NEL)' vol-behaviour/src/luser01.f \
+  || fail "OFF is not declared double precision"
+grep -q 'OFF is a double-precision array' vol-behaviour/src/luser01.f \
+  || fail "OFF contract is not documented in the generated code"
 # a behaviour without state variables still initialises the dummy slot
 # which the wrapper reads
 gen nostate "$SRC_NO_STATE"
@@ -111,8 +126,7 @@ grep -q 'invalid_f' fsincrement/src/luser01-interface.cxx \
 # strict orthotropic stiffness policy must use MAX(C11,C22,C33)
 mkdir -p ortho
 cp "$SRC_ORTHO" ortho/ortho.mfront
-sed -i '/^@Integrator{/i @OpenRadiossStiffnessPolicy[OpenRadioss] strict;' \
-  ortho/ortho.mfront
+insert_strict_stiffness_policy ortho/ortho.mfront
 (cd ortho && "$MFRONT" --interface=OpenRadioss ortho.mfront \
      > gen.log 2>&1) \
   || { cat ortho/gen.log 2>/dev/null; fail "strict stiffness generation"; }
@@ -132,13 +146,11 @@ fi
 # fixed-form columns in both generated routines
 mkdir -p ortho-params
 cp "$SRC_ORTHO" ortho-params/ortho.mfront
-sed -i \
+in_place_sed ortho-params/ortho.mfront \
   -e 's/@MaterialProperty stress E1;/@Parameter E1 = 123456.78901234567;/' \
   -e 's/@MaterialProperty stress E2;/@Parameter E2 = 234567.89012345678;/' \
-  -e 's/@MaterialProperty stress E3;/@Parameter E3 = 345678.90123456789;/' \
-  ortho-params/ortho.mfront
-sed -i '/^@Integrator{/i @OpenRadiossStiffnessPolicy[OpenRadioss] strict;' \
-  ortho-params/ortho.mfront
+  -e 's/@MaterialProperty stress E3;/@Parameter E3 = 345678.90123456789;/'
+insert_strict_stiffness_policy ortho-params/ortho.mfront
 (cd ortho-params && "$MFRONT" --interface=OpenRadioss ortho.mfront \
      > gen.log 2>&1) \
   || { cat ortho-params/gen.log 2>/dev/null; \
@@ -194,6 +206,8 @@ fi
 grep -q "IsotropicStandardElasticity-OpenRadioss.hxx" \
   vol-behaviour/src/luser01-interface.cxx \
   || fail "refused generation overwrote the other behaviour's wrapper"
+grep -Fq "remove the stale generated files" vol-behaviour/clash.log \
+  || fail "ownership error does not mention removing stale generated sources"
 
 # 8. the sqrt(2) Kelvin factor must be evaluated in double precision
 grep -q "SQRT2  = SQRT(2.D0)" vol-behaviour/src/luser01.f \
@@ -223,6 +237,11 @@ if grep -E "^(FFLAGS|FINCLUDES) :=" "$MK" | grep -q -- "-std=c++"; then
   fail "C++ flags leak into the Fortran flags"
 fi
 grep -q "lecmuser01\.o" "$MK" || fail "Fortran objects missing from Makefile.mfront"
+grep -Eq '^[[:space:]]+@?\$\(FC\) .*-shared ' "$MK" \
+  || fail "Fortran library is not linked with FC in Makefile.mfront"
+if grep -q -- "-lgfortran" "$MK"; then
+  fail "Makefile.mfront hard-codes -lgfortran"
+fi
 
 # 10. a behaviour declaring an @InitializeFunction, generated for two
 #     interfaces that both reuse the generic-interface machinery

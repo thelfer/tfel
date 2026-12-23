@@ -62,9 +62,8 @@ struct BehaviourDataTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(!bd.hasFloattingPointParameterDefaultValue("E"));
     bd.setParameterDefaultValue("E", 2.0);
     TFEL_TESTS_ASSERT(bd.hasFloattingPointParameterDefaultValue("E"));
-    TFEL_TESTS_ASSERT(
-        std::abs(bd.getFloattingPointParameterDefaultValue("E") - 2.0) <
-        1.e-14);
+    TFEL_TESTS_ASSERT(std::abs(bd.getFloattingPointParameterDefaultValue("E") -
+                               2.0) < 1.e-14);
     TFEL_TESTS_ASSERT(!bd.hasFloattingPointParameterDefaultValue("missing"));
   }  // end of test5
 

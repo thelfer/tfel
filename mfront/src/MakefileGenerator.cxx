@@ -172,19 +172,20 @@ namespace mfront {
     return res;
   }  // end of getLibraryLinkFlags(const std::string&)
 
-  // res.first.first : true if the target has C++ source files
-  // res.first.second: true if the target has CUDA source files
-  // res.first.second: true if the target has CUDA source files
+  // res.first[0]: true if the target has C++ source files
+  // res.first[1]: true if the target has Fortran source files
+  // res.first[2]: true if the target has CUDA source files
+  // res.first[3]: true if the target has HIP source files
   // res.second.first : list of object files
-  // res.second.first : list of library dependencies
-  static std::pair<std::array<bool, 3u>, std::pair<std::string, std::string>>
+  // res.second.second: list of library dependencies
+  static std::pair<std::array<bool, 4u>, std::pair<std::string, std::string>>
   getLibrarySourcesAndDependencies(const TargetsDescription& t,
                                    const GeneratorOptions& o,
                                    const std::string& name) {
     const auto& l = t.getLibrary(name);
     auto res =
-        std::pair<std::array<bool, 3u>, std::pair<std::string, std::string>>{};
-    res.first = {false, false};
+        std::pair<std::array<bool, 4u>, std::pair<std::string, std::string>>{};
+    res.first = {false, false, false, false};
     for (const auto& s : l.sources) {
       if ((s.ends_with(".cpp")) || (s.ends_with(".cxx"))) {
         res.first[0] = true;
@@ -195,17 +196,19 @@ namespace mfront {
       }
       // Fortran sources (used by interfaces such as OpenRadioss)
       if (s.ends_with(".f90")) {
+        res.first[1] = true;
         res.second.first += s.substr(0, s.size() - 4) + ".o ";
       }
       if (s.ends_with(".f")) {
+        res.first[1] = true;
         res.second.first += s.substr(0, s.size() - 2) + ".o ";
       }
       if (s.ends_with(".cu")) {
-        res.first[1] = true;
+        res.first[2] = true;
         res.second.first += s.substr(0, s.size() - 3) + ".o ";
       }
       if (s.ends_with(".hip")) {
-        res.first[2] = true;
+        res.first[3] = true;
         res.second.first += s.substr(0, s.size() - 4) + ".o ";
       }
     }
@@ -409,10 +412,9 @@ namespace mfront {
     if (hip_compiler.has_value()) {
       m << "HIP_COMPILER := " << *(hip_compiler) << "\n";
     }
-    auto compilers_written = (c_compiler.has_value()) ||
-                             (cxx_compiler.has_value()) ||
-                             (cuda_compiler.has_value()) ||
-                             (hip_compiler.has_value());
+    auto compilers_written =
+        (c_compiler.has_value()) || (cxx_compiler.has_value()) ||
+        (cuda_compiler.has_value()) || (hip_compiler.has_value());
     if (env_fc != nullptr) {
       m << "FC := " << env_fc << "\n";
       compilers_written = true;
@@ -756,8 +758,9 @@ namespace mfront {
       m << getLibraryFullName(l) << " : ";
       auto dep = getLibrarySourcesAndDependencies(t, o, l.name);
       const auto hasCxxSources = dep.first[0];
-      const auto hasCUDASources = dep.first[1];
-      const auto hasHIPSources = dep.first[2];
+      const auto hasFortranSources = dep.first[1];
+      const auto hasCUDASources = dep.first[2];
+      const auto hasHIPSources = dep.first[3];
       if (hasCUDASources && hasHIPSources) {
         tfel::raise(
             "generateMakeFile: can't mix HIP and CUDA sources in library '" +
@@ -775,6 +778,11 @@ namespace mfront {
         m << sb << cuda << " ";
       } else if (hasHIPSources) {
         m << sb << hip << " ";
+      } else if (hasFortranSources) {
+        // link with the Fortran compiler driver so that the Fortran
+        // runtime of the selected compiler (gfortran, flang, ifx, ...)
+        // is brought in without hard-coding a library name
+        m << sb << fc << " ";
       } else if (hasCxxSources) {
         m << sb << cxx << " ";
       } else {

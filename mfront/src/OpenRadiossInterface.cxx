@@ -254,7 +254,7 @@ namespace mfront {
 
   //! \brief number of extra UVAR slots used by the interface
   static unsigned getExtraUVARCount(const Formulation f,
-                                   const bool frame_objective) {
+                                    const bool frame_objective) {
     // small strain: 6 slots for the accumulated strain (see the engine
     // routine comment)
     // finite strain: 9 slots for the previous deformation gradient
@@ -333,11 +333,12 @@ namespace mfront {
    * \param[in] expected_header: behaviour-specific header included by the
    * wrapper of the behaviour being generated
    */
-  static void checkGeneratedSourcesOwnership(const std::string& mnum,
-                                             const std::string& lecmuser_f,
-                                             const std::string& luser_f,
-                                             const std::string& interface_name,
-                                             const std::string& expected_header) {
+  static void checkGeneratedSourcesOwnership(
+      const std::string& mnum,
+      const std::string& lecmuser_f,
+      const std::string& luser_f,
+      const std::string& interface_name,
+      const std::string& expected_header) {
     const auto wrapper_f = "src/" + wrapperFileName(mnum);
     auto wrapper = std::ifstream(wrapper_f);
     if (!wrapper) {
@@ -348,8 +349,8 @@ namespace mfront {
           tfel::raise(
               "file 'src/" + f2check + "' exists but '" + wrapper_f +
               "' does not: the previous generation in this directory was "
-              "interrupted. Remove 'src/" + f2check +
-              "' and run mfront again.");
+              "interrupted. Remove 'src/" +
+              f2check + "' and run mfront again.");
         }
       }
       return;
@@ -361,8 +362,8 @@ namespace mfront {
     // MFront/GenericBehaviour/BehaviourData.hxx: only the include of the
     // behaviour-specific header identifies the owner
     const auto interface_suffix = "-" + interface_name + ".hxx\"";
-    const auto is_owner_include = [&include_prefix, &interface_suffix](
-                                      const std::string& l) {
+    const auto is_owner_include = [&include_prefix,
+                                   &interface_suffix](const std::string& l) {
       return (l.compare(0, include_prefix.size(), include_prefix) == 0) &&
              (l.size() >= include_prefix.size() + interface_suffix.size()) &&
              (l.compare(l.size() - interface_suffix.size(),
@@ -387,8 +388,14 @@ namespace mfront {
         (owner.empty() ? std::string("an unknown behaviour") : owner) +
         "' while this behaviour expects '" + expected_header +
         "'. Material numbers must be unique within a library: either give "
-        "this behaviour another number (@OpenRadiossMaterialNumber) or "
-        "generate it in a dedicated directory.");
+        "this behaviour another number (@OpenRadiossMaterialNumber), "
+        "generate it in a dedicated directory, or remove the stale "
+        "generated files (including 'src/lecmuser" +
+        mnum + ".f', 'src/luser" + mnum + ".f', 'src/luser" + mnum +
+        "-interface.cxx', and the previous behaviour's '-OpenRadioss.cxx' "
+        "source and '.hxx' header) if they no longer correspond to this "
+        "behaviour (for example after renaming the behaviour or its "
+        "@Library).");
   }  // end of checkGeneratedSourcesOwnership
 
   std::string OpenRadiossInterface::getName() { return "OpenRadioss"; }
@@ -407,8 +414,8 @@ namespace mfront {
 
   unsigned short OpenRadiossInterface::getMaterialNumber(
       const BehaviourDescription& bd) {
-    return bd.getAttribute<unsigned short>(
-        OpenRadiossInterface::materialNumber, 1u);
+    return bd.getAttribute<unsigned short>(OpenRadiossInterface::materialNumber,
+                                           1u);
   }  // end of getMaterialNumber
 
   std::string OpenRadiossInterface::getMaterialNumberString(
@@ -472,8 +479,9 @@ namespace mfront {
       } else {
         check_interface_restriction();
       }
-      throw_if(bd.hasAttribute(OpenRadiossInterface::volumetricCorrectionPolicy),
-               "the volumetric correction policy has already been defined");
+      throw_if(
+          bd.hasAttribute(OpenRadiossInterface::volumetricCorrectionPolicy),
+          "the volumetric correction policy has already been defined");
       throw_if(current == end, "unexpected end of file");
       const auto policy = [&current, &throw_if]() -> std::string {
         if ((current->value == "native") || (current->value == "behaviour")) {
@@ -484,8 +492,8 @@ namespace mfront {
                            "', expected 'native' or 'behaviour'");
         return {};
       }();
-      bd.setAttribute(OpenRadiossInterface::volumetricCorrectionPolicy,
-                      policy, false);
+      bd.setAttribute(OpenRadiossInterface::volumetricCorrectionPolicy, policy,
+                      false);
       throw_if(++current == end, "unexpected end of file");
       throw_if(current->value != ";",
                "expected ';', read '" + current->value + "'");
@@ -555,8 +563,7 @@ namespace mfront {
       throw_if(bd.hasAttribute(OpenRadiossInterface::materialNumber),
                "the material number has already been defined");
       throw_if(current == end, "unexpected end of file");
-      const auto n =
-          [&current, &end, &throw_if]() -> unsigned short {
+      const auto n = [&current, &end, &throw_if]() -> unsigned short {
         try {
           const auto v = CxxTokenizer::readUnsignedInt(current, end);
           if (v > 99u) {
@@ -571,9 +578,9 @@ namespace mfront {
         }
         return 0;
       }();
-      throw_if((n < 1) || (n > 99),
-               "invalid material number '" + std::to_string(n) +
-                   "', expected an integer in [1:99]");
+      throw_if((n < 1) || (n > 99), "invalid material number '" +
+                                        std::to_string(n) +
+                                        "', expected an integer in [1:99]");
       bd.setAttribute(OpenRadiossInterface::materialNumber, n, false);
       throw_if(current == end, "unexpected end of file");
       throw_if(current->value != ";",
@@ -593,10 +600,9 @@ namespace mfront {
   OpenRadiossInterface::getModellingHypothesesToBeTreated(
       const BehaviourDescription& bd) const {
     const auto& bh = bd.getModellingHypotheses();
-    tfel::raise_if(
-        bh.find(ModellingHypothesis::TRIDIMENSIONAL) == bh.end(),
-        "OpenRadiossInterface::getModellingHypothesesToBeTreated: "
-        "the 'Tridimensional' hypothesis is required");
+    tfel::raise_if(bh.find(ModellingHypothesis::TRIDIMENSIONAL) == bh.end(),
+                   "OpenRadiossInterface::getModellingHypothesesToBeTreated: "
+                   "the 'Tridimensional' hypothesis is required");
     return {ModellingHypothesis::TRIDIMENSIONAL};
   }  // end of getModellingHypothesesToBeTreated
 
@@ -623,8 +629,7 @@ namespace mfront {
     }
     const auto formulation = getFormulation(bd);
     const auto gsize = getGradientSize(formulation);
-    const auto is_finite_strain =
-        formulation == Formulation::FINITE_STRAIN;
+    const auto is_finite_strain = formulation == Formulation::FINITE_STRAIN;
     // volumetric correction policy ('native' by default)
     const auto volumetric_behaviour =
         bd.getAttribute<std::string>(
@@ -645,8 +650,7 @@ namespace mfront {
     // see a rotation (USERBUF%R11..R33 is all zeros without
     // /PROP/TYPE6, verified empirically): the extra slots and transforms
     // are only emitted for orthotropic behaviours.
-    const auto is_orthotropic =
-        bd.getSymmetryType() == mfront::ORTHOTROPIC;
+    const auto is_orthotropic = bd.getSymmetryType() == mfront::ORTHOTROPIC;
     const auto frame_objective =
         is_orthotropic &&
         (bd.getAttribute<std::string>(OpenRadiossInterface::framePolicy,
@@ -685,9 +689,8 @@ namespace mfront {
       }
       return r.getValueForModellingHypothesis(h);
     }();
-    const auto nstatev =
-        mfront::getTypeSize(d.getPersistentVariables())
-            .getValueForModellingHypothesis(h);
+    const auto nstatev = mfront::getTypeSize(d.getPersistentVariables())
+                             .getValueForModellingHypothesis(h);
     // The engine zero-initialises UVAR, so nstatev == 0 is a valid
     // configuration (purely elastic laws without persistent variables).
     // However, the generated Fortran working arrays STATEV_BTS/ETS and
@@ -734,8 +737,8 @@ namespace mfront {
     //    state variable simply named 'p'): plastic strain
     //  - Broken: element is deleted when the variable is non-zero
     //  - Damage: element is deleted when the variable reaches 1
-    const auto find_statevar = [&d, &h](const std::initializer_list<
-                                            const char*> names) -> int {
+    const auto find_statevar =
+        [&d, &h](const std::initializer_list<const char*> names) -> int {
       const auto& pv = d.getPersistentVariables();
       for (const auto n : names) {
         // findByExternalName resolves the glossary name, else the entry
@@ -750,13 +753,11 @@ namespace mfront {
       }
       return 0;
     };
-    const auto plaidx =
-        find_statevar({"EquivalentPlasticStrain",
-                       "EquivalentViscoplasticStrain", "p"});
+    const auto plaidx = find_statevar(
+        {"EquivalentPlasticStrain", "EquivalentViscoplasticStrain", "p"});
     const auto brkidx = find_statevar({"Broken"});
     const auto dmgidx = brkidx == 0 ? find_statevar({"Damage"}) : 0;
-    const auto sigyidx =
-        find_statevar({"YieldStrength", "YieldStress"});
+    const auto sigyidx = find_statevar({"YieldStrength", "YieldStress"});
     const auto has_pla = plaidx != 0;
 
     // ============================================================
@@ -777,9 +778,9 @@ namespace mfront {
       auto first = true;
       while (!remaining.empty()) {
         const auto width =
-            first ? std::string::size_type{66 - std::min(
-                                                  std::string::size_type{66},
-                                                  head.size())}
+            first ? std::string::size_type{66 -
+                                           std::min(std::string::size_type{66},
+                                                    head.size())}
                   : std::string::size_type{66};
         const auto len = std::min(width, remaining.size());
         os << (first ? "      " + head : "     &") << remaining.substr(0, len)
@@ -885,8 +886,8 @@ namespace mfront {
       }
       return -1;
     };
-    const auto get_numeric_value = [&d, &findByExternalName_ =
-                                        findByExternalName](
+    const auto get_numeric_value = [&d,
+                                    &findByExternalName_ = findByExternalName](
                                        const std::string& n, double& v) {
       const auto& ps = d.getParameters();
       auto p = findByExternalName_(ps, n);
@@ -922,8 +923,8 @@ namespace mfront {
       }
       return r;
     };
-    const auto quantity = [&](const std::initializer_list<const char*> ns)
-        -> std::string {
+    const auto quantity =
+        [&](const std::initializer_list<const char*> ns) -> std::string {
       for (const auto n : ns) {
         const auto s = std::string{n};
         const auto i = get_uparam_index(s);
@@ -990,8 +991,7 @@ namespace mfront {
         is_orthotropic ? quantity({"PoissonRatio13", "nu13"}) : std::string{};
     const auto has_ortho_constants =
         (!ortho_E1.empty()) && (!ortho_E2.empty()) && (!ortho_E3.empty()) &&
-        (!ortho_nu12.empty()) && (!ortho_nu23.empty()) &&
-        (!ortho_nu13.empty());
+        (!ortho_nu12.empty()) && (!ortho_nu23.empty()) && (!ortho_nu13.empty());
     // orthotropic candidates. They take precedence over the isotropic
     // aliases when both are available: an orthotropic behaviour must not
     // silently use an isotropic bulk/stiffness just because it also
@@ -1076,16 +1076,19 @@ namespace mfront {
       stifint_emitted = true;
     } else if (strict_stiffness) {
       out << "      WRITE(IOUT,*)' ** WARNING : strict stiffness policy'\n"
-          << "      WRITE(IOUT,*)'    requested but the orthotropic constants'\n";
+          << "      WRITE(IOUT,*)'    requested but the orthotropic "
+             "constants'\n";
       if (!ortho_stiffness_expr.empty()) {
         out << "      WRITE(IOUT,*)'    are incomplete; using the available'\n"
             << "      WRITE(IOUT,*)'    Young moduli for STIFINT.'\n";
       } else if (stiffness_expr.empty()) {
-        out << "      WRITE(IOUT,*)'    are incomplete and no elastic property'\n"
+        out << "      WRITE(IOUT,*)'    are incomplete and no elastic "
+               "property'\n"
             << "      WRITE(IOUT,*)'    is available for STIFINT.'\n";
       } else {
         out << "      WRITE(IOUT,*)'    are incomplete; using the available'\n"
-            << "      WRITE(IOUT,*)'    isotropic elastic properties for STIFINT.'\n";
+            << "      WRITE(IOUT,*)'    isotropic elastic properties for "
+               "STIFINT.'\n";
       }
     }
     if (stifint_emitted) {
@@ -1138,6 +1141,13 @@ namespace mfront {
         << "      DOUBLE PRECISION SOUNDSP(NEL),VISCMAX(NEL)\n"
         << "      TYPE(ULAWINTBUF) :: USERBUF\n"
         << "      DOUBLE PRECISION UVAR(NEL,NUVAR)\n"
+        << "C     OFF is a double-precision array (1=active, 0=deleted),\n"
+        << "C     matching the SDK contract: OFF is my_real (DOUBLE\n"
+        << "C     PRECISION in the double-precision build targeted here)\n"
+        << "C     in Tools/userlib_sdk/source/interface_routines/\n"
+        << "C     eng_sigeps99.F, and the SDK solid user-law template\n"
+        << "C     (examples/USER_material_laws_for_solids_and_shells/\n"
+        << "C     Solids/luser01.f) declares DOUBLE PRECISION OFF(NEL).\n"
         << "      DOUBLE PRECISION OFF(NEL),PLA(NEL), SIGY(NEL)\n"
         << "C     working arrays\n"
         << "      DOUBLE PRECISION\n"
@@ -1187,7 +1197,8 @@ namespace mfront {
       out << ", ORWARN";
     }
     out << "\n";
-    out << "C     The flags above only gate one-time diagnostics; they are not\n"
+    out << "C     The flags above only gate one-time diagnostics; they are "
+           "not\n"
         << "C     part of the material state. No OpenMP directive is emitted:\n"
         << "C     Radioss owns task scheduling. Under concurrent user-law\n"
         << "C     calls, a one-time message may be printed more than once\n"
@@ -1302,13 +1313,13 @@ namespace mfront {
             // per cycle
             << "      IF ((ORDEN.GT.0.D0).AND.(ORDET.GT.0.D0)) THEN\n"
             << "        BULKV = 1.D0/ORDEN\n";
-      if (strict_stiffness) {
-        out << "        C11 = (ORS22*ORS33-ORS23*ORS23)/ORDET\n"
-            << "        C22 = (ORS11*ORS33-ORS13*ORS13)/ORDET\n"
-            << "        C33 = (ORS11*ORS22-ORS12*ORS12)/ORDET\n"
-            << "        ALONG = MAX(C11,C22,C33)\n";
-      }
-      out << "      ELSE\n"
+        if (strict_stiffness) {
+          out << "        C11 = (ORS22*ORS33-ORS23*ORS23)/ORDET\n"
+              << "        C22 = (ORS11*ORS33-ORS13*ORS13)/ORDET\n"
+              << "        C33 = (ORS11*ORS22-ORS12*ORS12)/ORDET\n"
+              << "        ALONG = MAX(C11,C22,C33)\n";
+        }
+        out << "      ELSE\n"
             << "        BULKV = 0.D0\n"
             << "        IF (ORWARN) THEN\n"
             << "        WRITE(6,*)' ** WARNING : singular compliance'\n"
@@ -1410,7 +1421,9 @@ namespace mfront {
         out << "        END IF\n";
       }
     }
-    // integrate only active elements with a positive time step
+    // integrate only active elements with a positive time step. All
+    // post-processing and write-back stay inside this branch so that
+    // killed elements (OFF = 0) are never touched.
     out << "        IF ((OFF(IDX).EQ.1).AND.(TIMESTEP.GT.0.D0)) THEN\n";
     if (frame_objective) {
       // frame-objective handling for orthotropic behaviours under
@@ -1427,8 +1440,8 @@ namespace mfront {
       // axes in global coordinates); the component transform
       // old-local -> new-local is therefore Q = R_new^T R_old
       // (single-sided for two-point tensors, two-sided for strains).
-      const auto rbase = unsigned(nstatev) +
-                         getExtraUVARCount(formulation, false) + 1u;
+      const auto rbase =
+          unsigned(nstatev) + getExtraUVARCount(formulation, false) + 1u;
       out << "          R9N(1) = USERBUF%R11(IDX)\n"
           << "          R9N(2) = USERBUF%R12(IDX)\n"
           << "          R9N(3) = USERBUF%R13(IDX)\n"
@@ -1487,7 +1500,7 @@ namespace mfront {
           << "                    Q33(II,KK) = 1.D0\n"
           << "                  ELSE\n"
           << "                    Q33(II,KK) = 0.D0\n"
-                  << "                  END IF\n"
+          << "                  END IF\n"
           << "                END DO\n"
           << "              END DO\n"
           << "            END IF\n"
@@ -1509,41 +1522,68 @@ namespace mfront {
       for (const auto& fg : fgradients) {
         const auto o = fg.first;  // 0-based offset within the isv array
         out << "          X33(1,1) =\n"
-            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 1) << ")+\n"
-            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 1) << ")+\n"
-            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 1) << ")\n"
+            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 1)
+            << ")+\n"
+            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 1)
+            << ")+\n"
+            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 1)
+            << ")\n"
             << "          X33(1,2) =\n"
-            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 2) << ")+\n"
-            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 2) << ")+\n"
-            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 2) << ")\n"
+            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 2)
+            << ")+\n"
+            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 2)
+            << ")+\n"
+            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 2)
+            << ")\n"
             << "          X33(1,3) =\n"
-            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 3) << ")+\n"
-            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 3) << ")+\n"
-            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 3) << ")\n"
+            << "     .            Q33(1,1)*STATEV_BTS(" << o + tslot(1, 3)
+            << ")+\n"
+            << "     .            Q33(1,2)*STATEV_BTS(" << o + tslot(2, 3)
+            << ")+\n"
+            << "     .            Q33(1,3)*STATEV_BTS(" << o + tslot(3, 3)
+            << ")\n"
             << "          X33(2,1) =\n"
-            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 1) << ")+\n"
-            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 1) << ")+\n"
-            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 1) << ")\n"
+            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 1)
+            << ")+\n"
+            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 1)
+            << ")+\n"
+            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 1)
+            << ")\n"
             << "          X33(2,2) =\n"
-            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 2) << ")+\n"
-            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 2) << ")+\n"
-            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 2) << ")\n"
+            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 2)
+            << ")+\n"
+            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 2)
+            << ")+\n"
+            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 2)
+            << ")\n"
             << "          X33(2,3) =\n"
-            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 3) << ")+\n"
-            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 3) << ")+\n"
-            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 3) << ")\n"
+            << "     .            Q33(2,1)*STATEV_BTS(" << o + tslot(1, 3)
+            << ")+\n"
+            << "     .            Q33(2,2)*STATEV_BTS(" << o + tslot(2, 3)
+            << ")+\n"
+            << "     .            Q33(2,3)*STATEV_BTS(" << o + tslot(3, 3)
+            << ")\n"
             << "          X33(3,1) =\n"
-            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 1) << ")+\n"
-            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 1) << ")+\n"
-            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 1) << ")\n"
+            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 1)
+            << ")+\n"
+            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 1)
+            << ")+\n"
+            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 1)
+            << ")\n"
             << "          X33(3,2) =\n"
-            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 2) << ")+\n"
-            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 2) << ")+\n"
-            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 2) << ")\n"
+            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 2)
+            << ")+\n"
+            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 2)
+            << ")+\n"
+            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 2)
+            << ")\n"
             << "          X33(3,3) =\n"
-            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 3) << ")+\n"
-            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 3) << ")+\n"
-            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 3) << ")\n"
+            << "     .            Q33(3,1)*STATEV_BTS(" << o + tslot(1, 3)
+            << ")+\n"
+            << "     .            Q33(3,2)*STATEV_BTS(" << o + tslot(2, 3)
+            << ")+\n"
+            << "     .            Q33(3,3)*STATEV_BTS(" << o + tslot(3, 3)
+            << ")\n"
             << "          STATEV_BTS(" << o + tslot(1, 1) << ") = X33(1,1)\n"
             << "          STATEV_BTS(" << o + tslot(2, 2) << ") = X33(2,2)\n"
             << "          STATEV_BTS(" << o + tslot(3, 3) << ") = X33(3,3)\n"
@@ -1588,7 +1628,7 @@ namespace mfront {
             << "          E33(3,3) = ACC_EPS(3)\n"
             << "          E33(1,2) = ACC_EPS(4)/SQRT2\n"
             << "          E33(2,1) = E33(1,2)\n"
-<< "          E33(1,3) = ACC_EPS(5)/SQRT2\n"
+            << "          E33(1,3) = ACC_EPS(5)/SQRT2\n"
             << "          E33(3,1) = E33(1,3)\n"
             << "          E33(2,3) = ACC_EPS(6)/SQRT2\n"
             << "          E33(3,2) = E33(2,3)\n";
@@ -1596,24 +1636,18 @@ namespace mfront {
         for (unsigned j = 1u; j <= 3u; ++j) {
           for (unsigned k = 1u; k <= 3u; ++k) {
             out << "          X33(" << j << "," << k << ") =\n"
-                << "     .            E33(" << j << ",1)*Q33(" << k
-                << ",1)+\n"
-                << "     .            E33(" << j << ",2)*Q33(" << k
-                << ",2)+\n"
-                << "     .            E33(" << j << ",3)*Q33(" << k
-                << ",3)\n";
+                << "     .            E33(" << j << ",1)*Q33(" << k << ",1)+\n"
+                << "     .            E33(" << j << ",2)*Q33(" << k << ",2)+\n"
+                << "     .            E33(" << j << ",3)*Q33(" << k << ",3)\n";
           }
         }
         // step 2: E' = Q X  (E'(i,k) = sum_j Q(i,j) X(j,k))
         for (unsigned i = 1u; i <= 3u; ++i) {
           for (unsigned k = 1u; k <= 3u; ++k) {
             out << "          E33(" << i << "," << k << ") =\n"
-                << "     .            Q33(" << i << ",1)*X33(1," << k
-                << ")+\n"
-                << "     .            Q33(" << i << ",2)*X33(2," << k
-                << ")+\n"
-                << "     .            Q33(" << i << ",3)*X33(3," << k
-                << ")\n";
+                << "     .            Q33(" << i << ",1)*X33(1," << k << ")+\n"
+                << "     .            Q33(" << i << ",2)*X33(2," << k << ")+\n"
+                << "     .            Q33(" << i << ",3)*X33(3," << k << ")\n";
           }
         }
         out << "          ACC_EPS(1) = E33(1,1)\n"
@@ -1683,12 +1717,9 @@ namespace mfront {
         for (unsigned i = 1u; i <= 3u; ++i) {
           for (unsigned k = 1u; k <= 3u; ++k) {
             out << "          X33(" << i << "," << k << ") =\n"
-                << "     .            Q33(" << i << ",1)*E33(1," << k
-                << ")+\n"
-                << "     .            Q33(" << i << ",2)*E33(2," << k
-                << ")+\n"
-                << "     .            Q33(" << i << ",3)*E33(3," << k
-                << ")\n";
+                << "     .            Q33(" << i << ",1)*E33(1," << k << ")+\n"
+                << "     .            Q33(" << i << ",2)*E33(2," << k << ")+\n"
+                << "     .            Q33(" << i << ",3)*E33(3," << k << ")\n";
           }
         }
         // back to MFront tensor order (diagonal-first — see tslot());
@@ -1733,21 +1764,10 @@ namespace mfront {
           << "            UVAR(IDX," << base << " + J - 1) = EPS_ETS(J)\n"
           << "          END DO\n";
     }
-    out << "          CALL MFRONT_LUSER" << mnum << "_WRAPPER(SIG_ETS, SOUNDSP0,\n"
+    out << "          CALL MFRONT_LUSER" << mnum
+        << "_WRAPPER(SIG_ETS, SOUNDSP0,\n"
         << "     .       STATEV_ETS, EPS_BTS, EPS_ETS, SIG_BTS, STATEV_BTS,\n"
         << "     .       UPARAM, RHO0, T, TIMESTEP)\n"
-        << "        ELSE\n"
-        << "          DO J = 1," << gsize << "\n"
-        << "            EPS_ETS(J) = UVAR(IDX," << unsigned(nstatev) + 1u
-        << " + J - 1)\n"
-        << "          END DO\n"
-        << "          DO J = 1,6\n"
-        << "            SIG_ETS(J) = SIG_BTS(J)\n"
-        << "          END DO\n"
-        << "          DO J = 1," << estatev << "\n"
-        << "            STATEV_ETS(J) = STATEV_BTS(J)\n"
-        << "          END DO\n"
-        << "        ENDIF\n"
         << "        DO J = 1,6\n"
         << "          IF (SIG_ETS(J).NE.SIG_ETS(J)) THEN\n"
         << "            PRINT *,'** MFront/OpenRadioss error: NaN in'\n"
@@ -1845,6 +1865,8 @@ namespace mfront {
           << "          UVAR(IDX,J) = STATEV_ETS(J)\n"
           << "        END DO\n";
     }
+    // close the active-element branch opened above
+    out << "        ENDIF\n";
     // (the Fortran-side DEBUG dump was removed: it was unreachable
     // (DEBUG hardcoded to 0) and superseded by the C++-side
     // -DMFRONT_OR_DEBUG dump, which is the documented mechanism)
@@ -1897,11 +1919,12 @@ namespace mfront {
         << "  constexpr unsigned STRESS_SIZE = 6u;\n"
         << "  // Request flags for the generic-behaviour integration, see\n"
         << "  // mfront/include/MFront/GenericBehaviour/Integrate.hxx:\n"
-        << "  //  - K[0] = 100: no tangent operator requested, but compute\n"
-        << "  //    the speed of sound (K[0] > 50 selects the 'bs' branch,\n"
-        << "  //    Ke = K[0] - 100 < 0); Radioss rebuilds its own stiffness\n"
-        << "  //    from SOUNDSP/VISCMAX, so the tangent operator is never\n"
-        << "  //    used;\n"
+        << "  //  - K[0] = 100: K[0] > 50 selects the 'bs' (speed of\n"
+        << "  //    sound) branch and gives Ke = K[0] - 100 = 0, so the\n"
+        << "  //    NOSTIFFNESSREQUESTED branch (Ke < 0.5) is taken: no\n"
+        << "  //    tangent operator is requested, but the speed of sound\n"
+        << "  //    is computed. Radioss rebuilds its own stiffness from\n"
+        << "  //    SOUNDSP/VISCMAX, so the tangent operator is never used;\n"
         << "  //  - K[1] = 0: Cauchy stress measure (what Radioss user laws\n"
         << "  //    must return, including at Ismstr=10);\n"
         << "  //  - K[2] = 0: unused (no tangent operator exported).\n"
@@ -1952,7 +1975,8 @@ namespace mfront {
         << "  d.dt = dt;\n"
         << "#ifdef MFRONT_OR_DEBUG\n"
         << "  auto dump = [&](const char* tag, int rc) {\n"
-        << "    fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%.17g\\n\", tag,\n"
+        << "    fprintf(stderr, \"MFRONTDBG %s r=%i rdt=%g dt=%.17g\\n\", "
+           "tag,\n"
         << "           rc, rdt, d.dt);\n"
         << "    for (unsigned i = 0; i != GSIZE; ++i)\n"
         << "      fprintf(stderr, \"  e0[%u]=%.17g e1[%u]=%.17g\\n\", i,\n"
@@ -1974,7 +1998,8 @@ namespace mfront {
         << "  error_msg[0] = '\\0';\n";
     if (is_finite_strain) {
       out << "  // Linear interpolation of F is used only as a fallback when\n"
-          << "  // the behaviour asks for a smaller time step or fails. Reject\n"
+          << "  // the behaviour asks for a smaller time step or fails. "
+             "Reject\n"
           << "  // sub-steps whose interpolated deformation gradient is not\n"
           << "  // invertible instead of feeding a non-physical state to the\n"
           << "  // behaviour.\n"
@@ -2042,7 +2067,8 @@ namespace mfront {
         << "      dump(\"sub_step\", int(r));\n"
         << "      if (r <= 0) break;\n"
         << "      for (unsigned k = 0; k != GSIZE; ++k) e0[k] = e1[k];\n"
-        << "      for (unsigned k = 0; k != STRESS_SIZE; ++k) sig0[k] = sig_ets[k];\n"
+        << "      for (unsigned k = 0; k != STRESS_SIZE; ++k) sig0[k] = "
+           "sig_ets[k];\n"
         << "      for (unsigned k = 0; k != ESTATEV; ++k)\n"
         << "        isv0[k] = statev_ets[k];\n"
         << "    }\n"
@@ -2052,7 +2078,8 @@ namespace mfront {
         << "    // partially integrated state (r==0) would leave the stored\n"
         << "    // gradients and state variables inconsistent, so treat it\n"
         << "    // as a failure\n"
-        << "    fprintf(stderr, \"MFront/OpenRadioss: integration failed\\n\");\n"
+        << "    fprintf(stderr, \"MFront/OpenRadioss: integration "
+           "failed\\n\");\n"
         << "    if (r == 0) {\n"
         << "      fprintf(stderr, \"MFront/OpenRadioss: persistent dt\"\n"
         << "                      \" reduction request could not be\"\n"
