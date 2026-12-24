@@ -1017,11 +1017,7 @@ namespace mfront {
       m.setInterface(i);
     }
     for (const auto& f : files) {
-      const auto t = m.treatFile(f, dsl_options);
-      mergeTargetsDescription(this->td, t, false);
-      // the sources have just been generated using the compatibility mode of
-      // the file `f`, which may differ from the one used to analyse it
-      mergeCompatibilityModes(this->td, t);
+      mergeTargetsDescription(this->td, m.treatFile(f, dsl_options), false);
     }
   }  // end of callMFront
 
@@ -1427,8 +1423,8 @@ namespace mfront {
 
   void DSLBase::completeTargetsDescription() {
     // at this stage, the main targets only contain the sources generated from
-    // the current file, whose compatibility mode does not apply to the other
-    // files it calls
+    // the current file. The other files it calls may declare another
+    // compatibility mode.
     const auto cm =
         getCompatibilityMode(this->getMaterialKnowledgeDescription());
     if (cm.has_value()) {

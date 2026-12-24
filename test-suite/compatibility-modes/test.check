@@ -4,5 +4,9 @@
 @Command "@mfront@ --interface=generic CallingFile_v5_2_0.mfront CallingFile_v6_0_0.mfront"{
   shall_fail: true
 };
+@Command "@mfront@ -Werror --interface=generic CallingFile_v6_0_0.mfront"{
+  shall_fail: true
+};
+@Command "@mfront@ -Werror --interface=generic CallingFile_v6_0_0.mfront";
 
 @CleanDirectories {"include", "src"};

@@ -227,7 +227,8 @@ mode.
 `mfront` now reports an error if a file which does not declare its
 compatibility mode is called by files using different ones, as the
 generated sources would depend on the order in which those files are
-treated.
+treated. If those files are treated by successive commands in the same
+directory, a warning is reported.
 
 A behaviour called by another one is no longer required to use the `@DSL`
 keyword.
