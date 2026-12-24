@@ -379,7 +379,8 @@ namespace mfront {
   static void writeRotationMatrixDefinition(std::ostream& os, const bool b) {
     os << "const auto r = [&rv]() -> tfel::math::tmatrix<3,3,mfront::gb::real> "
           "{\n";
-    os << "auto m = tfel::math::tmatrix<3,3,mfront::gb::real>{};\n"
+    os << "auto m = tfel::math::tmatrix<3,3,mfront::gb::real>("
+       << "tfel::math::uninitialized);\n"
        << "tfel::fsalgo::copy<9u>::exe(rv,m.begin());\n";
     if (b) {
       os << "return tfel::math::transpose(m);\n";
@@ -493,7 +494,7 @@ namespace mfront {
     const auto d = tfel::material::getSpaceDimension(args.hypothesis);
     if ((args.variable_offset == 0) && (args.array_offset.empty())) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src, src + " << args.variable_name << ".size(), "
               << args.variable_name << ".begin());\n"
               << "auto " << args.variable_name
@@ -503,7 +504,7 @@ namespace mfront {
               << args.variable_name << ",r);\n";
     } else if (args.variable_offset == 0) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.array_offset << ", src + "
               << args.array_offset << " + " << args.variable_name << ".size(), "
               << args.variable_name << ".begin());\n"
@@ -514,7 +515,7 @@ namespace mfront {
               << args.variable_name << ",r);\n";
     } else if (args.array_offset.empty()) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.variable_offset << ", src + "
               << args.variable_offset << " + " << args.variable_name
               << ".size(), " << args.variable_name << ".begin());\n"
@@ -525,7 +526,7 @@ namespace mfront {
               << args.variable_name << ",r);\n";
     } else {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.array_offset << "+"
               << args.variable_offset << ", src + " << args.array_offset
               << " + " << args.variable_offset << " + " << args.variable_name

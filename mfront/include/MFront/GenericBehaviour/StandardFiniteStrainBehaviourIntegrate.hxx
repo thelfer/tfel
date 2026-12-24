@@ -51,9 +51,9 @@ namespace mfront::gb::finite_strain {
       reportError(d, "invalid choice for the stress measure");
       return -1;
     }
-    tfel::math::tensor<N, real> F0;
-    tfel::math::stensor<N, real> s0;
-    tfel::math::stensor<N, real> s1;
+    tfel::math::tensor<N, real> F0(tfel::math::uninitialized);
+    tfel::math::stensor<N, real> s0(tfel::math::uninitialized);
+    tfel::math::stensor<N, real> s1(tfel::math::uninitialized);
     auto* const thermodynamic_forces0_old = d.s0.thermodynamic_forces;
     auto* const thermodynamic_forces1_old = d.s1.thermodynamic_forces;
     if (sm != StressMeasure::CAUCHY) {
@@ -144,12 +144,12 @@ namespace mfront::gb::finite_strain {
     }
     const auto bs = d.K[0] > 50;
     const auto Ke = bs ? d.K[0] - 100 : d.K[0];
-    tfel::math::stensor<N, real> s0;
-    tfel::math::stensor<N, real> s1;
+    tfel::math::stensor<N, real> s0(tfel::math::uninitialized);
+    tfel::math::stensor<N, real> s1(tfel::math::uninitialized);
     auto* const thermodynamic_forces0_old = d.s0.thermodynamic_forces;
     auto* const thermodynamic_forces1_old = d.s1.thermodynamic_forces;
     if (sm != StressMeasure::CAUCHY) {
-      tfel::math::tensor<N, real> F0;
+      tfel::math::tensor<N, real> F0(tfel::math::uninitialized);
       tfel::fsalgo::copy<TensorSize>::exe(d.s0.gradients, F0.begin());
       if constexpr ((hypothesis == ModellingHypothesis::PLANESTRESS) ||
                     (hypothesis == ModellingHypothesis::
@@ -191,7 +191,7 @@ namespace mfront::gb::finite_strain {
     if (Ke > -0.25) {  // not a prediction
       // r is 0 if the integration succeeded but a smaller time step is proposed
       if ((r != -1) && (sm != StressMeasure::CAUCHY)) {
-        tfel::math::tensor<N, real> F1;
+        tfel::math::tensor<N, real> F1(tfel::math::uninitialized);
         tfel::fsalgo::copy<TensorSize>::exe(d.s1.gradients, F1.begin());
         if constexpr ((hypothesis == ModellingHypothesis::PLANESTRESS) ||
                       (hypothesis ==
@@ -261,13 +261,13 @@ namespace mfront::gb::finite_strain {
       reportError(d, "invalid choice for the stress measure");
       return -1;
     }
-    tfel::math::stensor<N, real> s0;
-    tfel::math::stensor<N, real> s1;
+    tfel::math::stensor<N, real> s0(tfel::math::uninitialized);
+    tfel::math::stensor<N, real> s1(tfel::math::uninitialized);
     auto* const thermodynamic_forces0_old = d.s0.thermodynamic_forces;
     auto* const thermodynamic_forces1_old = d.s1.thermodynamic_forces;
     if (sm != StressMeasure::CAUCHY) {
-      tfel::math::tensor<N, real> F0;
-      tfel::math::tensor<N, real> F1;
+      tfel::math::tensor<N, real> F0(tfel::math::uninitialized);
+      tfel::math::tensor<N, real> F1(tfel::math::uninitialized);
       tfel::fsalgo::copy<TensorSize>::exe(d.s0.gradients, F0.begin());
       tfel::fsalgo::copy<TensorSize>::exe(d.s1.gradients, F1.begin());
       if constexpr ((hypothesis == ModellingHypothesis::PLANESTRESS) ||
