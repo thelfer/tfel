@@ -931,8 +931,12 @@ namespace mfront {
         try {
           tfel::utilities::CxxTokenizer tokenizer{fn};
           auto c = tokenizer.begin();
-          mergeTargetsDescription(
-              t, read<TargetsDescription>(c, tokenizer.end()), false);
+          const auto current_targets =
+              read<TargetsDescription>(c, tokenizer.end());
+          mergeTargetsDescription(t, current_targets, false);
+          // the other sources may have been generated again with another
+          // compatibility mode
+          mergeCompatibilityModes(t, current_targets, this->generated_sources);
         } catch (std::exception& e) {
           getLogStream() << "can't read file '" << fn << "': " << e.what()
                          << '\n';
@@ -973,6 +977,9 @@ namespace mfront {
         try {
           const auto td = this->treatFile(i);
           mergeTargetsDescription(this->targets, td, true);
+          for (const auto& l : td.libraries) {
+            this->generated_sources.insert(l.sources.begin(), l.sources.end());
+          }
         } catch (std::exception& e) {
           errors.push_back({i, e.what()});
         }

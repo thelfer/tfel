@@ -1043,8 +1043,12 @@ namespace mfront {
       }
       this->atds.push_back(std::move(t));
       if (dsl->getCodeGenerator()->isSrcFileRequired()) {
-        insert_if(this->additional_libraries_sources,
-                  dsl->getBehaviourDescription().getSrcFileName());
+        const auto src = dsl->getBehaviourDescription().getSrcFileName();
+        insert_if(this->additional_libraries_sources, src);
+        const auto cm = getCompatibilityMode(dsl->getBehaviourDescription());
+        if (cm.has_value()) {
+          this->td.compatibility_modes.insert_or_assign(src, *cm);
+        }
       }
       this->mb.addExternalMFrontFile(path, {"mfront"}, dsl_options);
     } catch (std::exception& e) {

@@ -39,7 +39,7 @@ The results of a `MFront` file which declares no
 [compatibility mode](mfront-compatibility-modes.html) are those of the
 `6.0.0` mode (see Issue #1386). This mode introduces the changes of the
 `future` mode of Version 5.2, i.e. the first two items of the following
-list, and a change specific to Version 6.0. It differs from the `5.2.0`
+list, and changes specific to Version 6.0. It differs from the `5.2.0`
 mode by:
 
 - the [values of the physical constants](physical-constants.html), which
@@ -56,7 +56,9 @@ mode by:
   [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
   the behaviour is built, since they are computed before being used. The
   results are only affected if a code block reads one of those objects
-  before it is computed.
+  before it is computed,
+- the optimisation flags used by `mfront --obuild`, such as `-O3` instead of
+  `-O2` (see Issue #1512).
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -215,6 +217,50 @@ France) and Framatome. Homogenization developments were conducted within
 the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
+
+## Issue 1512: [cmake] [tests] `-O2` by default slower than `-O3` with `gcc`, tests failing with `-ffast-math`, a test failing randomly
+
+`TFEL` and the shared libraries built by `mfront --obuild` are now
+compiled with `-O3` by `gcc`, `clang`, `icpx`, `icpc` and `nvc++` (`-O2`
+previously). For the 347 behaviours of the tests called by an `mtest`
+test, an integration is on average 8.9 % faster with `gcc` 14 (167
+behaviours are more than 5 % faster, 17 are more than 5 % slower) and
+2.3 % faster with `clang` 22 (76 and 20). With `-ffast-math`, it is
+12.4 % and 7.8 % faster. No difference is measured with `nvc++` 25.11.
+
+The `optimisation_flags` of the configuration files of the
+`generic-parallel` interface delivered with `TFEL` now also use `-O3`.
+
+The flags of Version 5.2 are returned by the new `--compatibility-mode`
+option of `tfel-config`, for instance `tfel-config --oflags
+--compatibility-mode=5.2.0`. `mfront --obuild` uses this option for the
+sources generated from the files which declare a
+[compatibility mode](mfront-compatibility-modes.html#optimisation-flags),
+with the `make` and the `cmake` generators.
+
+`-fno-finite-math-only` now follows `-ffast-math` with `gcc` and `clang`
+(options `enable-fast-math` and `mfront --obuild=level2`). Without it,
+`clang` removes the checks based on `tfel::math::ieee754` and `gcc` may
+call the vector mathematical functions of the `glibc`, which are only
+accurate when rounding to nearest.
+
+The product of a `tmatrix` and a `tvector` no longer copies the vector
+for each component of the result.
+
+The tolerances of three unit tests of `TFEL/Math` are now at the
+rounding level. The `IsotropicDamageHookeLaw_nj` test behaviour now
+defines `@Epsilon`. The stress criterion of an `mtest` test which failed
+randomly in 1 to 2 % of the runs is now the one of the solver.
+
+With `nvc++`, `-Kieee` is now used unless `enable-fast-math` is set and
+the formula evaluator is compiled with `-Mnobuiltin`: by default,
+`nvc++` calls its own mathematical functions, which are only accurate
+when rounding to nearest. `-ffinite-math-only` is no longer used. All
+the tests pass with `nvc++` 25.11. With `enable-fast-math`, `nvc++`
+keeps its own mathematical functions and about 100 tests of the
+rounding modes other than to nearest fail.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1512>
 
 ## Issue 1492: [mfront] partial inverse of the jacobian computed by a single substitution
 
