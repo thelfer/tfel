@@ -89,6 +89,23 @@ A `C++` class which inherits from the unversioned
 now provide the `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1`
 members in this workspace.
 
+## Values of the `unroll_inner_loop` option of the `TDLS` linear solver
+
+This option is no longer a boolean. Its values are the names of the
+unrolling policies of the `TDLS` library:
+
+- `forced`, which replaces `true`,
+- `compiler_choice`, which replaces `false`,
+- `forbidden`, which is new.
+
+~~~~{.cxx}
+@LinearSystemSolver TDLS{
+  unroll_inner_loop : "compiler_choice"
+};
+~~~~
+
+This option requires a version of `TDLS` later than 0.3.0.
+
 # New `TFEL/Math` features
 
 ## Fixed size arrays left uninitialized {#sec:tfel:6.0:tfel_math:uninitialized}

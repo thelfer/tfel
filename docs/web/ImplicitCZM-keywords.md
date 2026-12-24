@@ -1850,12 +1850,17 @@ The following options are supported:
   at the first candidate whose corrected magnitude reaches the
   out-of-tile search threshold. With `full_scan`, all the rows below
   the tile are scanned and the best corrected candidate wins.
-- `unroll_inner_loop`: expected values are either `true` or `false`. If
-  `true`, loops indexing register tiles carry a forced-unroll pragma,
-  the guard that keeps tiles in registers on GPU backends, where a
-  rolled loop indexes the tile dynamically and demotes it to slow local
-  memory. If `false`, no unroll pragma anywhere, for faster compiles,
-  GPU performance not guaranteed.
+- `unroll_inner_loop`: expected values are either `forced` (or
+  equivalently `Forced`), `compiler_choice` (or equivalently
+  `compiler-choice` or `CompilerChoice`) or `forbidden` (or
+  equivalently `Forbidden`). With `forced`, loops indexing register tiles
+  carry a forced-unroll pragma, the guard that keeps tiles in registers
+  on GPU backends, where a rolled loop indexes the tile dynamically and
+  demotes it to slow local memory. With `compiler_choice`, no unroll
+  pragma anywhere, for faster compiles, GPU performance not guaranteed.
+  With `forbidden`, those loops carry a pragma that forbids the
+  unrolling, where the compiler has one, for tests and measurements. This
+  option requires a version of `TDLS` later than 0.3.0.
 - `out_of_tile_search_threshold`: acceptable-pivot threshold of the
   out-of-tile search. An in-tile pivot candidate whose magnitude reaches
   this value is accepted without looking outside the tile; below it, the
@@ -1894,10 +1899,10 @@ If a parameter is not defined, the default values are inherited from the
 details. At the time of writing this documentation, those default values
 are:
 
-- `3` for `tile_size`
+- `4` for `tile_size` (`3` up to `TDLS` 0.3.0)
 - `right_looking` for `schedule`
 - `first_acceptable` for `out_of_tile_search_strategy`
-- `true` for `unroll_inner_loop`
+- `forced` for `unroll_inner_loop`
 - `1e-10` for `out_of_tile_search_threshold` (or `1e-4` for single
   precision)
 - `0.1` for `relative_pivot_threshold` (`TDLS` 0.2.0 takes the largest
@@ -1916,7 +1921,7 @@ are:
 ~~~~ {#LinearSystemSolver .cpp}
 @LinearSystemSolver TDLS{
   tile_size: 4,
-  unroll_inner_loop: false
+  unroll_inner_loop: "compiler_choice"
 };
 ~~~~
 
