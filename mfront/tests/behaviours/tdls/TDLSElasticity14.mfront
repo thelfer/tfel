@@ -1,0 +1,6 @@
+@DSL Implicit;
+@Behaviour TDLSElasticity14;
+@LinearSystemSolver TDLS {
+  unroll_inner_loop : "forbidden"
+};
+@Import "TDLSElasticity-common.mfront";

@@ -28,7 +28,7 @@ namespace mfront {
             .addDataTypeValidator<int, std::string>("tile_size")
             .addDataTypeValidator<std::string>("schedule")
             .addDataTypeValidator<std::string>("out_of_tile_search_strategy")
-            .addDataTypeValidator<bool>("unroll_inner_loop")
+            .addDataTypeValidator<bool, std::string>("unroll_inner_loop")
             .addDataTypeValidator<int, double>("out_of_tile_search_threshold")
             .addDataTypeValidator<int, double>("relative_pivot_threshold")
             .addDataTypeValidator<int, double>("singular_pivot_threshold")
@@ -51,7 +51,28 @@ namespace mfront {
       }
     }
     if (opts.contains("unroll_inner_loop")) {
-      this->unroll_inner = get<bool>(opts, "unroll_inner_loop");
+      if (is<bool>(opts, "unroll_inner_loop")) {
+        this->unroll_inner = get<bool>(opts, "unroll_inner_loop")
+                                 ? CodegenPolicy::FORCED
+                                 : CodegenPolicy::COMPILER_CHOICE;
+      } else {
+        const auto& p = get<std::string>(opts, "unroll_inner_loop");
+        if ((p == "forced") || (p == "Forced")) {
+          this->unroll_inner = CodegenPolicy::FORCED;
+        } else if ((p == "compiler_choice") ||  //
+                   (p == "compiler-choice") ||  //
+                   (p == "CompilerChoice")) {
+          this->unroll_inner = CodegenPolicy::COMPILER_CHOICE;
+        } else if ((p == "forbidden") || (p == "Forbidden")) {
+          this->unroll_inner = CodegenPolicy::FORBIDDEN;
+        } else {
+          tfel::raise(
+              "TDLSLinearSystemSolver: "  //
+              "invalid value for the 'unroll_inner_loop' option (expected a "
+              "boolean, 'forced', 'compiler_choice' or 'forbidden', got '" +
+              p + "')");
+        }
+      }
     }
     if (opts.contains("out_of_tile_search_diagnostics")) {
       this->out_of_tile_search_diagnostics =
@@ -247,10 +268,12 @@ namespace mfront {
     }
     if (this->unroll_inner.has_value()) {
       os << "\n.unroll_loops = ";
-      if (*(this->unroll_inner)) {
+      if (*(this->unroll_inner) == CodegenPolicy::FORCED) {
         os << "tdls::CodegenPolicy::Forced,";
-      } else {
+      } else if (*(this->unroll_inner) == CodegenPolicy::COMPILER_CHOICE) {
         os << "tdls::CodegenPolicy::CompilerChoice,";
+      } else {
+        os << "tdls::CodegenPolicy::Forbidden,";
       }
     }
     os << "};\n\n";

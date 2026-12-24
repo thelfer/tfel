@@ -60,6 +60,7 @@ mfront_behaviour_brick_check_library(MFrontTDLSBehaviours
     TDLSElasticity3
     TDLSElasticity4
     TDLSElasticity11
+    TDLSElasticity14
     TDLSPartialJacobianInvertTest
     TDLSPartialJacobianInvertTest2)
 
@@ -75,3 +76,4 @@ mfront_tdls_unit_test(TDLSElasticity9 WILL_FAIL)
 mfront_tdls_unit_test(TDLSElasticity10 WILL_FAIL)
 mfront_tdls_unit_test(TDLSElasticity12 WILL_FAIL)
 mfront_tdls_unit_test(TDLSElasticity13 WILL_FAIL)
+mfront_tdls_unit_test(TDLSElasticity15 WILL_FAIL)
