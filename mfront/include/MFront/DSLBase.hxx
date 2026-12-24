@@ -214,6 +214,21 @@ namespace mfront {
     // \return options for child DSL (DSL called by this DSL)
     [[nodiscard]] virtual DSLOptions buildDSLOptions() const = 0;
     /*!
+     * \return the options used to generate the sources of the external `MFront`
+     * files, i.e. the compatibility mode of the current file, if any.
+     * \note The compatibility mode declared by an external file has precedence
+     * over the transmitted one, see `MFrontBase::getDSL`.
+     */
+    [[nodiscard]] DSLOptions getExternalMFrontFilesDSLOptions() const;
+    /*!
+     * \return the options used to analyse an external `MFront` file, i.e. the
+     * options for child DSL, except for the compatibility mode, which is the
+     * one used to generate the sources of this file.
+     * \param[in] dsl: DSL returned by `MFrontBase::getDSL` for this file using
+     * the options returned by `getExternalMFrontFilesDSLOptions`
+     */
+    [[nodiscard]] DSLOptions buildChildDSLOptions(const AbstractDSL&) const;
+    /*!
      * \brief register a name.
      * \param[in] n : name
      */

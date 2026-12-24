@@ -24,8 +24,10 @@
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
+#include "TFEL/Utilities/CxxTokenizer.hxx"
 
 #include "MFront/InitDSLs.hxx"
+#include "MFront/MFrontBase.hxx"
 #include "MFront/DSLFactory.hxx"
 #include "MFront/AbstractBehaviourDSL.hxx"
 
@@ -211,6 +213,7 @@ struct DSLTest final : public tfel::tests::TestCase {
                 "@Brick StandardElasticity;"
                 "@Integrator{}",
                 "is not declared for all specialisations");
+    this->checkTransmittedCompatibilityMode();
     // name of the DSL stored in the behaviour description
     for (const std::string n : {"ImplicitII", "IsotropicMisesCreep"}) {
       const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
@@ -259,6 +262,37 @@ struct DSLTest final : public tfel::tests::TestCase {
     TestCase::registerResult(
         "analysing '" + s + "' did *not* throw as expected", false);
   }
+  /*!
+   * \brief checks the compatibility mode of a file called by another one, which
+   * transmits its own compatibility mode
+   */
+  void checkTransmittedCompatibilityMode() {
+    using namespace mfront;
+    const auto get = [](const std::string& f,
+                        const tfel::utilities::DataMap& opts) {
+      auto t = tfel::utilities::CxxTokenizer{};
+      t.parseString(f);
+      const auto dsl = MFrontBase::getDSL(t.begin(), t.end(), opts);
+      return getCompatibilityMode(dsl->getMaterialKnowledgeDescription());
+    };
+    const auto opts =
+        tfel::utilities::DataMap{{"compatibility_mode", std::string{"future"}}};
+    for (const auto& n : {"Default", "DefaultModel", "MaterialProperty"}) {
+      const auto dsl = "@DSL " + std::string{n};
+      TFEL_TESTS_ASSERT(!get(dsl + ";", {}).has_value());
+      TFEL_TESTS_ASSERT(get(dsl + ";", opts) == CompatibilityMode::future);
+      // the mode declared by the file has precedence
+      TFEL_TESTS_ASSERT(get(dsl + "{compatibility_mode : \"5.2.0\"};", opts) ==
+                        CompatibilityMode::v5_2_0);
+    }
+    // no `@DSL` keyword
+    TFEL_TESTS_ASSERT(get("@Behaviour Test;", opts) ==
+                      CompatibilityMode::future);
+    // the other options can't be given twice
+    TFEL_TESTS_CHECK_THROW(
+        get("@DSL Default{final : true};", {{"final", false}}),
+        std::runtime_error);
+  }  // end of checkTransmittedCompatibilityMode
 };
 
 TFEL_TESTS_GENERATE_PROXY(DSLTest, "DSLTest");

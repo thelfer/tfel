@@ -87,6 +87,11 @@ namespace mfront {
             }
             return options.get<tfel::utilities::DataMap>();
           }();
+          if (opts.count(DSLBase::compatibilityModeOption) != 0) {
+            // the compatibility mode declared by the file has precedence over
+            // the one transmitted by the file which calls it
+            ldsl_options.erase(DSLBase::compatibilityModeOption);
+          }
           ldsl_options = tfel::utilities::merge(ldsl_options, opts, false);
         }
         throw_if(pt == pte,
@@ -146,8 +151,10 @@ namespace mfront {
         getLogStream()
             << "MFrontBase::getDSL : no dsl specified, using default\n";
       }
-      dsl = dslFactory.createNewDSL(DefaultDSL::getName(),
-                                    global_options.getBehaviourDSLOptions());
+      dsl = dslFactory.createNewDSL(
+          DefaultDSL::getName(),
+          tfel::utilities::merge(global_options.getBehaviourDSLOptions(),
+                                 ldsl_options, true));
     }
     return dsl;
   }  // end of getDSL

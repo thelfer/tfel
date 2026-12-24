@@ -1,0 +1,15 @@
+@DSL MaterialProperty;
+@Law CompatibilityModeOfACalledLaw;
+@Author Tristan Chenaille;
+@Description {
+  Material property which does not declare its compatibility mode and checks
+  that this mode is the one of the calling file, "future" (see test.check).
+}
+
+@Output y;
+
+@Function{
+  static_assert(PhysicalConstants::R ==
+                tfel::future::PhysicalConstants<real, false>::R);
+  y = PhysicalConstants::R;
+}

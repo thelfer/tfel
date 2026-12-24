@@ -1,0 +1,16 @@
+@DSL Default{
+  compatibility_mode : "future"
+};
+@Behaviour CallingFile_v6_0_0;
+@Author Tristan Chenaille;
+@Description {
+  Behaviour which transmits the "future" compatibility mode to the files it calls
+  (see test.check).
+}
+
+@MaterialLaw "CompatibilityModeOfACalledLaw.mfront";
+@Model "CompatibilityModeOfACalledModel.mfront";
+
+@Integrator{
+  sig = CompatibilityModeOfACalledLaw() * stress(1) * (eto + deto);
+}
