@@ -29,6 +29,20 @@ namespace tfel::math {
    */
   template <unsigned short N, typename NumericType>
   struct StackAllocatedTinyNonLinearSolverWorkspace {
+    //! \brief default constructor, setting the data members to zero
+    StackAllocatedTinyNonLinearSolverWorkspace() = default;
+    /*!
+     * \brief constructor leaving the residual uninitialized: it is computed at
+     * each iteration before being used
+     *
+     * The unknowns and the correction are set to zero: the correction may be
+     * read before being computed, when the first evaluation of the residual
+     * fails for instance.
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE constexpr explicit StackAllocatedTinyNonLinearSolverWorkspace(
+        const UninitializedTag t) noexcept
+        : fzeros(t) {}
     //! \brief residual vector
     tvector<N, NumericType> fzeros;
     //! \brief current estimate of the unknowns

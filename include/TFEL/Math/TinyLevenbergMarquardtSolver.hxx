@@ -29,6 +29,19 @@ namespace tfel::math {
   template <unsigned short N, typename NumericType>
   struct StackAllocatedTinyLevenbergMarquardtSolverWorkspace
       : public StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType> {
+    //! \brief default constructor, setting the data members to zero
+    StackAllocatedTinyLevenbergMarquardtSolverWorkspace() = default;
+    /*!
+     * \brief constructor leaving uninitialized the residual, the jacobian
+     * matrix and their saved values, which are all assigned before being used
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE constexpr explicit StackAllocatedTinyLevenbergMarquardtSolverWorkspace(
+        const UninitializedTag t) noexcept
+        : StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType>(t),
+          jacobian(t),
+          levmar_jacobian_1(t),
+          levmar_fzeros_1(t) {}
     //! \brief jacobian matrix
     tmatrix<N, N, NumericType> jacobian;
     tmatrix<N, N, NumericType> levmar_jacobian_1;
@@ -67,6 +80,15 @@ namespace tfel::math {
                   "invalid numeric type");
     //! \brief default constructor
     TinyLevenbergMarquardtSolver() = default;
+    /*!
+     * \brief constructor leaving uninitialized the data members of the
+     * workspace which are computed before being used
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE explicit TinyLevenbergMarquardtSolver(
+        const UninitializedTag t) noexcept
+        : TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>(t) {
+    }
     //! \brief default constructor
     TinyLevenbergMarquardtSolver(TinyLevenbergMarquardtSolver&) noexcept =
         default;

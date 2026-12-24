@@ -85,7 +85,7 @@ namespace mfront::bbrick {
       }();
       addParameter(bd, an, ean, 6, values);
     } else {
-      addLocalVariable(bd, "real", an, 6);
+      addInternalLocalVariable(bd, "real", an, 6);
     }
     // J3O coefficients
     if (d.count("b") == 0) {
@@ -115,7 +115,7 @@ namespace mfront::bbrick {
       }();
       addParameter(bd, bn, ebn, 11, values);
     } else {
-      addLocalVariable(bd, "real", bn, 11);
+      addInternalLocalVariable(bd, "real", bn, 11);
     }
     this->cp = getBehaviourDescriptionMaterialProperty(dsl, "c", d.at("c"));
     declareParameterOrLocalVariable(bd, this->cp, "real", cn);

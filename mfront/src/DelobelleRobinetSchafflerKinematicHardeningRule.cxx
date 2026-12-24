@@ -69,7 +69,7 @@ namespace mfront::bbrick {
         dsl, bd, d, "Rs", Rsn + "_coefficients",
         "SecondBackStrainRateLinearTransformationCoefficients");
     for (const auto& n : {Ecn, Rdn, Rsn}) {
-      addLocalVariable(bd, "Stensor4", n);
+      addInternalLocalVariable(bd, "Stensor4", n);
     }
     //
     if (d.count("D") != 0) {
