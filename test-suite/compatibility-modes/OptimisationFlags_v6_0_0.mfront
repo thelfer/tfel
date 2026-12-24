@@ -1,0 +1,26 @@
+@DSL MaterialProperty{
+  compatibility_mode : "6.0.0"
+};
+@Law OptimisationFlags_v6_0_0;
+@Author Tristan Chenaille;
+@Description {
+  Checks that the optimisation flags are the ones of the "6.0.0"
+  compatibility mode (see test.check).
+}
+
+@Includes{
+// With `--obuild=level2`, the finite math only mode was enabled in Version 5.2
+// and is disabled since Version 6.0. `enable-fast-math` does not change this.
+// `__FINITE_MATH_ONLY__` only gives this information with `gcc` and `clang`.
+#if (defined __GNUC__) && (!defined __INTEL_LLVM_COMPILER) && (!defined __NVCOMPILER)
+#if __FINITE_MATH_ONLY__ != 0
+#error "the flags are not the ones of the 6.0.0 compatibility mode"
+#endif
+#endif
+}
+
+@Output y;
+
+@Function{
+  y = 1;
+}

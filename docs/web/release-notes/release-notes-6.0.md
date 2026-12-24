@@ -39,7 +39,7 @@ The results of a `MFront` file which declares no
 [compatibility mode](mfront-compatibility-modes.html) are those of the
 `6.0.0` mode (see Issue #1386). This mode introduces the changes of the
 `future` mode of Version 5.2, i.e. the first two items of the following
-list, and a change specific to Version 6.0. It differs from the `5.2.0`
+list, and changes specific to Version 6.0. It differs from the `5.2.0`
 mode by:
 
 - the [values of the physical constants](physical-constants.html), which
@@ -56,7 +56,9 @@ mode by:
   [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
   the behaviour is built, since they are computed before being used. The
   results are only affected if a code block reads one of those objects
-  before it is computed.
+  before it is computed,
+- the optimisation flags used by `mfront --obuild`, such as `-O3` instead of
+  `-O2` (see Issue #1512).
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -211,6 +213,13 @@ behaviours are more than 5 % faster, 17 are more than 5 % slower) and
 
 The `optimisation_flags` of the configuration files of the
 `generic-parallel` interface delivered with `TFEL` now also use `-O3`.
+
+The flags of Version 5.2 are returned by the new `--compatibility-mode`
+option of `tfel-config`, for instance `tfel-config --oflags
+--compatibility-mode=5.2.0`. `mfront --obuild` uses this option for the
+sources generated from the files which declare a
+[compatibility mode](mfront-compatibility-modes.html#optimisation-flags),
+with the `make` and the `cmake` generators.
 
 `-fno-finite-math-only` now follows `-ffast-math` with `gcc` and `clang`
 (options `enable-fast-math` and `mfront --obuild=level2`). Without it,

@@ -1,0 +1,4 @@
+@Command "@mfront@ --obuild=level2 --generator=make --interface=generic OptimisationFlags_v5_2_0.mfront OptimisationFlags_v6_0_0.mfront";
+@Command "@mfront@ --obuild=level2 --generator=cmake --interface=generic OptimisationFlags_v5_2_0.mfront OptimisationFlags_v6_0_0.mfront";
+
+@CleanDirectories {"include", "src"};
