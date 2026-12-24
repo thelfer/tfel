@@ -307,9 +307,6 @@ namespace mfront {
       const MatrixDecompositionVariables& s) const {
     const auto results =
         this->getMatrixDecompositionResults(bd, solver, h, s.matrix);
-    const auto tdls_solver = "::tdls::TiledLUppSolverStatic<NumericType, " +
-                             results.matrix_size +
-                             ", MFrontTDLSLinearSystemConfiguration>";
     if (results.variables.size() != 1) {
       tfel::raise(
           "TDLSLinearSystemSolver::writeMatrixDecomposition: "
@@ -330,9 +327,6 @@ namespace mfront {
       std::ostream& os,
       const MatrixDecompositionResult& r,
       const LinearSystemSubstitutionVariables& s) const {
-    const auto tdls_solver = "::tdls::TiledLUppSolverStatic<NumericType, " +
-                             r.matrix_size +
-                             ", MFrontTDLSLinearSystemConfiguration>";
     if (r.variables.size() != 1) {
       tfel::raise(
           "invalide number of variables resulting from the matrix "

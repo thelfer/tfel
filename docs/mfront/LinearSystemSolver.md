@@ -100,7 +100,7 @@ If a parameter is not defined, the default values are inherited from the
 details. At the time of writing this documentation, those default values
 are:
 
-- `3` for `tile_size`
+- `4` for `tile_size` (`3` up to `TDLS` 0.3.0)
 - `right_looking` for `schedule`
 - `first_acceptable` for `out_of_tile_search_strategy`
 - `true` for `unroll_inner_loop`
