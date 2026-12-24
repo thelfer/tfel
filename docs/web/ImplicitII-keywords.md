@@ -1895,8 +1895,8 @@ The following options are supported:
   out-of-tile search threshold. With `full_scan`, all the rows below
   the tile are scanned and the best corrected candidate wins.
 - `unroll_inner_loop`: expected values are either `forced` (or
-  equivalently `Forced` or `true`), `compiler_choice` (or equivalently
-  `compiler-choice`, `CompilerChoice` or `false`) or `forbidden` (or
+  equivalently `Forced`), `compiler_choice` (or equivalently
+  `compiler-choice` or `CompilerChoice`) or `forbidden` (or
   equivalently `Forbidden`). With `forced`, loops indexing register tiles
   carry a forced-unroll pragma, the guard that keeps tiles in registers
   on GPU backends, where a rolled loop indexes the tile dynamically and
@@ -1965,7 +1965,7 @@ are:
 ~~~~ {#LinearSystemSolver .cpp}
 @LinearSystemSolver TDLS{
   tile_size: 4,
-  unroll_inner_loop: false
+  unroll_inner_loop: "compiler_choice"
 };
 ~~~~
 

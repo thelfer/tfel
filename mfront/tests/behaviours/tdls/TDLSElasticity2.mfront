@@ -4,6 +4,6 @@
   tile_size : "StensorSize",
   schedule : "RightLooking",
   out_of_tile_search_strategy : "FirstAcceptable",
-  unroll_inner_loop : true
+  unroll_inner_loop : "forced"
 };
 @Import "TDLSElasticity-common.mfront";
