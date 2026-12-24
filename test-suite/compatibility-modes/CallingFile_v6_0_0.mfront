@@ -1,0 +1,15 @@
+@DSL Default{
+  compatibility_mode : "6.0.0"
+};
+@Behaviour CallingFile_v6_0_0;
+@Author Tristan Chenaille;
+@Description {
+  Behaviour which transmits the "6.0.0" compatibility mode to the files it calls
+  (see test.check).
+}
+
+@MaterialLaw "CompatibilityModeOfACalledLaw.mfront";
+
+@Integrator{
+  sig = CompatibilityModeOfACalledLaw() * stress(1) * (eto + deto);
+}

@@ -996,6 +996,19 @@ namespace mfront {
     }
   }  // end of treatTFELLibraries
 
+  AbstractDSL::DSLOptions DSLBase::getExternalMFrontFilesDSLOptions() const {
+    return tfel::utilities::extract(this->buildDSLOptions(),
+                                    {DSLBase::compatibilityModeOption});
+  }  // end of getExternalMFrontFilesDSLOptions
+
+  AbstractDSL::DSLOptions DSLBase::buildChildDSLOptions(
+      const AbstractDSL& dsl) const {
+    const auto mode = tfel::utilities::extract(
+        DSLBase::buildCommonDSLOptions(dsl.getMaterialKnowledgeDescription()),
+        {DSLBase::compatibilityModeOption});
+    return tfel::utilities::merge(mode, this->buildDSLOptions(), true);
+  }  // end of buildChildDSLOptions
+
   void DSLBase::callMFront(const std::vector<std::string>& files,
                            const std::vector<std::string>& interfaces,
                            const tfel::utilities::DataMap& dsl_options) {
@@ -1029,7 +1042,8 @@ namespace mfront {
     this->readSpecifiedToken("DSLBase::treatMfront", "}");
     this->readSpecifiedToken("DSLBase::treatMfront", ";");
     for (const auto& f : vfiles) {
-      this->addExternalMFrontFile(f, vinterfaces, {});
+      this->addExternalMFrontFile(f, vinterfaces,
+                                  this->getExternalMFrontFilesDSLOptions());
     }
   }  // end of treatMfront
 
@@ -1101,12 +1115,14 @@ namespace mfront {
     const auto& global_options =
         static_cast<const GlobalDomainSpecificLanguageOptionsManager&>(
             ConfigurationManager::get());
-    auto mp = MaterialPropertyDSL{
-        tfel::utilities::merge(global_options.getMaterialPropertyDSLOptions(),
-                               this->buildDSLOptions(), true)};
     try {
       MFrontMaterialPropertyInterface minterface;
-      const auto& path = SearchPathsHandler::search(f);
+      const auto path = SearchPathsHandler::search(f);
+      const auto dsl_options = this->getExternalMFrontFilesDSLOptions();
+      const auto dsl = MFrontBase::getDSL(path, dsl_options);
+      auto mp = MaterialPropertyDSL{
+          tfel::utilities::merge(global_options.getMaterialPropertyDSLOptions(),
+                                 this->buildChildDSLOptions(*dsl), true)};
       mp.setInterfaces({"mfront"});
       mp.analyseFile(path);
       const auto t = mp.getTargetsDescription();
@@ -1126,7 +1142,8 @@ namespace mfront {
           ".hxx\"");
       this->addMaterialLaw(mname);
       this->atds.push_back(std::move(t));
-      this->addExternalMFrontFile(path, {"mfront"}, {});
+      this->addExternalMFrontFile(path, {"mfront"}, dsl_options);
+      return std::make_shared<MaterialPropertyDescription>(mpd);
     } catch (std::exception& e) {
       this->throwRuntimeError(
           "DSLBase::handleMaterialPropertyDescription",
@@ -1135,8 +1152,6 @@ namespace mfront {
       this->throwRuntimeError("DSLBase::handleMaterialPropertyDescription",
                               "error while treating file '" + f + "'");
     }
-    const auto& m = mp.getMaterialPropertyDescription();
-    return std::make_shared<MaterialPropertyDescription>(m);
   }  // end of handleMaterialPropertyDescription
 
   void DSLBase::treatMaterialLaw() {

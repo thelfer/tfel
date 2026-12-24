@@ -1,0 +1,16 @@
+@DSL DefaultModel;
+@Model CompatibilityModeOfACalledModel;
+@Author Tristan Chenaille;
+@Description {
+  Model which does not declare its compatibility mode and checks that this mode
+  is the one of the calling file, "5.2.0" (see test.check).
+}
+
+@StateVariable real y;
+y.setEntryName("ModelOutput");
+
+@Integrator{
+  static_assert(PhysicalConstants::R ==
+                tfel::v5_2_0::PhysicalConstants<real, false>::R);
+  dy = PhysicalConstants::R;
+}
