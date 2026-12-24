@@ -70,10 +70,9 @@ option of the domain specific language:
 ~~~~
 
 or, for all the files treated by a run of `mfront`, by the
-`--default-compatibility-mode=5.2.0` command line argument. This argument
-also applies to the other `MFront` files called by a file, such as a
-material property or a model, contrary to the mode declared in a file by
-the `@DSL` keyword.
+`--default-compatibility-mode=5.2.0` command line argument. The mode
+declared by a file is transmitted to the other `MFront` files it calls,
+such as a material property or a model (see Issue #1550).
 
 In the same way, the names of the `TFEL` libraries which do not mention a
 compatibility mode, such as `tfel::PhysicalConstants` or
@@ -217,6 +216,24 @@ France) and Framatome. Homogenization developments were conducted within
 the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
+
+## Issue 1550: [mfront] the compatibility mode of a file is not transmitted to the files it calls
+
+The [compatibility mode](mfront-compatibility-modes.html#called-files) of a
+file is now transmitted to the other `MFront` files it calls (material
+properties, models and behaviours), unless those files declare their own
+mode.
+
+`mfront` now reports an error if a file which does not declare its
+compatibility mode is called by files using different ones, as the
+generated sources would depend on the order in which those files are
+treated. If those files are treated by successive commands in the same
+directory, a warning is reported.
+
+A behaviour called by another one is no longer required to use the `@DSL`
+keyword.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1550>
 
 ## Issue 1512: [cmake] [tests] `-O2` by default slower than `-O3` with `gcc`, tests failing with `-ffast-math`, a test failing randomly
 
