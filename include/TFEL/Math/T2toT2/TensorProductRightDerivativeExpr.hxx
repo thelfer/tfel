@@ -14,6 +14,8 @@
 #ifndef LIB_TFEL_MATH_TENSORPRODUCTRIGHTDERIVATIVEEXPR_HXX
 #define LIB_TFEL_MATH_TENSORPRODUCTRIGHTDERIVATIVEEXPR_HXX
 
+#include "TFEL/Math/Forward/tensor.hxx"
+#include "TFEL/Math/Forward/t2tot2.hxx"
 #include "TFEL/Math/General/EmptyRunTimeProperties.hxx"
 #include "TFEL/Math/ExpressionTemplates/SparseProductExpr.hxx"
 #include "TFEL/Math/T2toT2/T2toT2Concept.hxx"
