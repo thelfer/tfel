@@ -90,15 +90,16 @@ namespace mfront {
             "100 * std::numeric_limits<NumericType>::epsilon();\n";
     }
     os << "tfel::math::tvector<" << this->flows.size()
-       << ", NumericType> vdp;\n";
+       << ", NumericType> vdp(tfel::math::uninitialized);\n";
     n = 0;
     for (auto p = this->flows.begin(); p != this->flows.end(); ++p, ++n) {
       os << "vdp(" << n << ") = this->dp" << n << ";\n";
     }
     os << "tfel::math::tvector<" << this->flows.size()
-       << ", NumericType> newton_f;\n"
+       << ", NumericType> newton_f(tfel::math::uninitialized);\n"
        << "tfel::math::tmatrix<" << this->flows.size() << ","
-       << this->flows.size() << ", NumericType> newton_df;\n";
+       << this->flows.size()
+       << ", NumericType> newton_df(tfel::math::uninitialized);\n";
 
     genericTheta = false;
     n = 0;
@@ -474,8 +475,10 @@ namespace mfront {
       os << "constexpr auto newton_epsilon = "
             "100 * std::numeric_limits<NumericType>::epsilon();\n";
     }
-    os << "tfel::math::tvector<" << nflows << ", NumericType> mfront_ccto_d;\n"
-       << "tfel::math::tvector<" << nflows << ", NumericType> mfront_ccto_k;\n";
+    os << "tfel::math::tvector<" << nflows
+       << ", NumericType> mfront_ccto_d(tfel::math::uninitialized);\n"
+       << "tfel::math::tvector<" << nflows
+       << ", NumericType> mfront_ccto_k(tfel::math::uninitialized);\n";
     auto n = std::size_t{};
     for (const auto& f : this->flows) {
       const auto mu3_theta = "3 * (" + theta(f) + ") * (this->mu)";
@@ -509,8 +512,9 @@ namespace mfront {
        << "// -mfront_ccto_w(i) * mfront_ccto_k(i) / (3 * mu * theta_i),\n"
        << "// where mfront_ccto_w is the solution of the transposed system.\n"
        << "tfel::math::tmatrix<" << nflows << ", " << nflows
-       << ", NumericType> mfront_ccto_tJ;\n"
-       << "tfel::math::tvector<" << nflows << ", NumericType> mfront_ccto_w;\n"
+       << ", NumericType> mfront_ccto_tJ(tfel::math::uninitialized);\n"
+       << "tfel::math::tvector<" << nflows
+       << ", NumericType> mfront_ccto_w(tfel::math::uninitialized);\n"
        << "for(unsigned short mfront_i = 0; mfront_i != " << nflows
        << "; ++mfront_i){\n"
        << "mfront_ccto_w(mfront_i) = NumericType(1);\n"
