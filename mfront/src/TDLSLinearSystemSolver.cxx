@@ -268,8 +268,9 @@ namespace mfront {
     const auto& d = bd.getBehaviourData(h);
     const auto& ivs = d.getIntegrationVariables();
     const auto n = ivs.getTypeSize();
-    os << "auto mfront_tdls_pivot = "
-       << "tfel::math::fsarray<" << n << ", int>{};\n";
+    // the pivots are initialized by the factorization
+    os << "tfel::math::fsarray<" << n << ", int> "
+       << "mfront_tdls_pivot(tfel::math::uninitialized);\n";
     if (s.returned_value.has_value()) {
       os << *(s.returned_value) << " = ";
     }
@@ -315,8 +316,9 @@ namespace mfront {
           "TDLSLinearSystemSolver::writeMatrixDecomposition: "
           "invalid number of variables resulting from the decomposition");
     }
+    // the pivots are initialized by the factorization
     for (const auto& v : results.variables) {
-      os << "auto " << v.name << " = " << v.type << "{};\n";
+      os << v.type << " " << v.name << "(tfel::math::uninitialized);\n";
     }
     if (s.returned_value.has_value()) {
       os << *(s.returned_value) << " = ";
