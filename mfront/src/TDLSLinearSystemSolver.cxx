@@ -248,9 +248,9 @@ namespace mfront {
     if (this->unroll_inner.has_value()) {
       os << "\n.unroll_loops = ";
       if (*(this->unroll_inner)) {
-        os << "true,";
+        os << "tdls::CodegenPolicy::Forced,";
       } else {
-        os << "false,";
+        os << "tdls::CodegenPolicy::CompilerChoice,";
       }
     }
     os << "};\n\n";

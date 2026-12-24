@@ -35,6 +35,7 @@ namespace mfront {
     [[nodiscard]] bool
     requiresJacobianToBeReinitialisedToIdentityAtEachIterations()
         const override;
+    [[nodiscard]] bool allowsUninitializedInternalObjects() const override;
     [[nodiscard]] std::pair<bool, tokens_iterator> treatSpecificKeywords(
         BehaviourDescription&,
         const std::string&,

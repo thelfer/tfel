@@ -38,7 +38,9 @@ This page describes the new functionalities of Version 6.0 of the
 The results of a `MFront` file which declares no
 [compatibility mode](mfront-compatibility-modes.html) are those of the
 `6.0.0` mode (see Issue #1386). This mode introduces the changes of the
-`future` mode of Version 5.2, i.e. it differs from the `5.2.0` mode by:
+`future` mode of Version 5.2, i.e. the first two items of the following
+list, and a change specific to Version 6.0. It differs from the `5.2.0`
+mode by:
 
 - the [values of the physical constants](physical-constants.html), which
   are the `CODATA` 2022 values with all their published digits,
@@ -47,7 +49,14 @@ The results of a `MFront` file which declares no
   `PowellDogLeg_Broyden` algorithms, which implement the classical trust
   region method. The `@PowellDogLegTrustRegionSize` keyword gives the
   initial radius of the trust region, and no longer a fixed limit of the
-  corrections.
+  corrections,
+- the internal objects of the non linear solvers (residual, jacobian, etc.)
+  and the local variables added by `MFront` itself (stiffness tensor, Hill
+  tensors, etc.), which are
+  [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
+  the behaviour is built, since they are computed before being used. The
+  results are only affected if a code block reads one of those objects
+  before it is computed.
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -77,6 +86,107 @@ A `C++` class which inherits from the unversioned
 `TinyPowellDogLegNewtonRaphsonSolver` class with its own workspace must
 now provide the `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1`
 members in this workspace.
+
+# New `TFEL/Math` features
+
+## Fixed size arrays left uninitialized {#sec:tfel:6.0:tfel_math:uninitialized}
+
+The default constructors of the fixed size mathematical objects
+(`fsarray`, `tvector`, `tmatrix`, `stensor`, `tensor`, `st2tost2`,
+`t2tot2`, `t2tost2`, `st2tot2`, etc.) set their values to zero. This is
+unchanged.
+
+Those objects now have an explicit constructor, selected by the
+`tfel::math::uninitialized` tag, which leaves their values uninitialized:
+
+~~~~{.cxx}
+tmatrix<6, 6, double> m(tfel::math::uninitialized);
+~~~~
+
+This constructor is meant for objects whose values are all assigned
+before being read, when the compiler can't remove the initialization by
+itself. This is typically the case of data members assigned in a method
+called after the constructor, and of the objects built on the stack of a
+kernel running on a GPU, where writing those zeros is not negligible.
+
+The values of class type, such as quantities or nested arrays, are built
+by their default constructors.
+
+### Non linear solvers
+
+The non linear solvers and the workspaces that they allocate on the stack
+have a constructor selected by the same tag, which leaves uninitialized
+the data members computed before being used:
+
+- the residual, for all the solvers,
+- the jacobian matrix, and the saved values of the residual and of this
+  matrix, for the algorithms which are not based on the Broyden updates,
+  i.e. the Newton-Raphson algorithm, its Powell dog leg variant and the
+  Levenberg-Marquardt algorithm.
+
+The other data members, such as the unknowns and the correction, are
+still set to zero, as are all of them by the default constructors.
+
+# New features of `MFront`
+
+## Variables left uninitialized {#sec:tfel:6.0:mfront:uninitialized_variables}
+
+By default, the local variables declared by the user, and the integration
+variables which are not state variables, are set to zero when the
+behaviour is built, i.e. at each integration point and at each time step,
+if they are arrays or if their types are fixed size mathematical objects.
+Those values are never read when the variable is assigned before being
+used, which is generally the case.
+
+### The `setUninitialized` method
+
+The `setUninitialized` method states that the values of such a variable
+shall be left uninitialized:
+
+~~~~{.cpp}
+@LocalVariable Stensor4 De;
+De.setUninitialized();
+~~~~
+
+It is up to the user to guarantee that the variable is assigned before
+being used. See the documentation of the `@LocalVariable` and
+`@IntegrationVariable` keywords for details.
+
+### New options of the domain specific languages
+
+The following boolean options are available:
+
+- `declare_uninitialized_local_variables`, which leaves uninitialized all
+  the local variables declared by the user which are arrays or whose types
+  are fixed size mathematical objects, except the ones for which
+  `setUninitialized(false)` is called. This option is `false` by default.
+- `declare_uninitialized_internal_solver_objects`, which leaves
+  uninitialized the internal objects which are computed by the generated
+  code before being used. This option is `true` by default, and `false` in
+  the `5.2.0` [compatibility mode](mfront-compatibility-modes.html). Those
+  objects are:
+    - the internal objects of the non linear solver of the implicit
+      behaviours (residual, jacobian, etc.),
+    - the local variables that `MFront` itself adds: stiffness tensor, Hill
+      tensors, variables of the bricks, intermediate values of the
+      Runge-Kutta algorithms, etc.
+- `use_uninitialized_variables`, which gives the default value of the two
+  previous options. In particular, both are disabled if this option is
+  explicitly set to `false`.
+
+~~~~{.cpp}
+@DSL Implicit{
+  use_uninitialized_variables : true
+};
+~~~~
+
+### Gradients in the `generic` interface
+
+The constructors of the behaviour data and of the integration data
+generated by the `generic` interface, which take a
+`mfront::gb::BehaviourData` object as argument, leave the tensorial
+gradients uninitialized. Those gradients were set to zero before being
+assigned by the constructor of the behaviour, which is unchanged.
 
 # Acknowledgements
 
@@ -141,6 +251,16 @@ option of those solvers:
 ~~~~
 
 For more details, see <https://github.com/thelfer/tfel/issues/1492>
+
+## Issue 1490: [tfel-math] [mfront] fixed size arrays left uninitialized when they are assigned before being read
+
+The fixed size arrays can be left uninitialized, as described in the
+[section](#sec:tfel:6.0:tfel_math:uninitialized) devoted to `TFEL/Math`
+and in the
+[section](#sec:tfel:6.0:mfront:uninitialized_variables) devoted to
+`MFront`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1490>
 
 ## Issue 1488: [tfel-material] [mfront] copies of the tangent operator in the conversions generated by MFront
 

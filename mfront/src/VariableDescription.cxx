@@ -33,6 +33,9 @@ namespace mfront {
       "errorNormalisationFactor";
   const char* const VariableDescription::variableDeclaredInBaseClass =
       "variableDeclaredInBaseClass";
+  const char* const VariableDescription::uninitialized = "uninitialized";
+  const char* const VariableDescription::internalLocalVariable =
+      "internal_local_variable";
 
   VariableDescription::VariableDescription() = default;
 

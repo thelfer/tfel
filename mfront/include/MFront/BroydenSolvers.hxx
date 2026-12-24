@@ -36,6 +36,7 @@ namespace mfront {
     [[nodiscard]] bool
     requiresJacobianToBeReinitialisedToIdentityAtEachIterations()
         const override;
+    [[nodiscard]] bool allowsUninitializedInternalObjects() const override;
     void writeSpecificInitializeMethodPart(std::ostream&,
                                            const BehaviourDescription&,
                                            const Hypothesis) const override;

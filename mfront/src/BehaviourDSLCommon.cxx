@@ -86,6 +86,12 @@ namespace mfront {
             BehaviourDescription::internalNamespace)
         .addDataTypeValidator<bool>(BehaviourDescription::defaultConstructor)
         .addDataTypeValidator<bool>(BehaviourDescription::finalClass)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::useUninitializedVariables)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::declareUninitializedLocalVariables)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::declareUninitializedInternalSolverObjects)
         .addDataTypeValidator<std::vector<tfel::utilities::Data>>(
             BehaviourDescription::modellingHypotheses);
   }  // end of getDSLOptionsValidator
@@ -130,6 +136,9 @@ namespace mfront {
              BehaviourDescription::modellingHypotheses,
              BehaviourDescription::defaultConstructor,
              BehaviourDescription::finalClass,
+             BehaviourDescription::useUninitializedVariables,
+             BehaviourDescription::declareUninitializedLocalVariables,
+             BehaviourDescription::declareUninitializedInternalSolverObjects,
              BehaviourDescription::internalNamespace})),
         explicitlyDeclaredUsableInPurelyImplicitResolution(false) {
     //
@@ -279,6 +288,20 @@ namespace mfront {
              automaticDeclarationOfTheTemperatureAsFirstExternalStateVariable,
          "boolean stating if the temperature shall be automatically declared "
          "as an external state variable"});
+    opts.push_back(
+        {BehaviourDescription::useUninitializedVariables,
+         "boolean giving the default value of the options stating if "
+         "variables are left uninitialized when the behaviour is built"});
+    opts.push_back(
+        {BehaviourDescription::declareUninitializedLocalVariables,
+         "boolean stating if the arrays of local variables and the local "
+         "variables whose types are fixed size mathematical objects, declared "
+         "by the user, are left uninitialized when the behaviour is built"});
+    opts.push_back(
+        {BehaviourDescription::declareUninitializedInternalSolverObjects,
+         "boolean stating if the internal objects of the non linear solver "
+         "(residual, jacobian, etc.) and the local variables added by MFront "
+         "itself are left uninitialized when the behaviour is built"});
     return opts;
   }  // end of getDSLOptions
 
@@ -2706,6 +2729,8 @@ namespace mfront {
       this->mb.setGlossaryName(h, n, this->treatSetGlossaryNameMethod());
     } else if (this->current->value == "setEntryName") {
       this->mb.setEntryName(h, n, this->treatSetEntryNameMethod());
+    } else if (this->current->value == "setUninitialized") {
+      this->treatSetUninitializedMethod(h, n);
     } else {
       this->treatUnknownVariableMethod(h, n);
     }
@@ -2713,13 +2738,45 @@ namespace mfront {
     this->readSpecifiedToken("BehaviourDSLCommon::treatVariableMethod", ";");
   }  // end of treatVariableMethod
 
+  void BehaviourDSLCommon::treatSetUninitializedMethod(const Hypothesis h,
+                                                       const std::string& n) {
+    const auto m = "BehaviourDSLCommon::treatSetUninitializedMethod";
+    this->readSpecifiedToken(m, "setUninitialized");
+    this->readSpecifiedToken(m, "(");
+    this->checkNotEndOfFile(m);
+    const auto b =
+        (this->current->value == ")") ? true : this->readBooleanValue(m);
+    this->readSpecifiedToken(m, ")");
+    const auto& d = this->mb.getBehaviourData(h);
+    if ((!d.isLocalVariableName(n)) &&
+        ((!d.isIntegrationVariableName(n)) || (d.isStateVariableName(n)))) {
+      this->throwRuntimeError(
+          m,
+          "the 'setUninitialized' method is only available for local "
+          "variables and integration variables which are not state "
+          "variables ('" +
+              n + "' is neither)");
+    }
+    const auto& v = d.getVariableDescription(n);
+    if ((v.arraySize == 1u) && (v.isScalar())) {
+      this->throwRuntimeError(
+          m,
+          "the 'setUninitialized' method is not available for scalar "
+          "variables ('" +
+              n + "' is a scalar)");
+    }
+    this->mb.setVariableAttribute(h, n, VariableDescription::uninitialized,
+                                  VariableAttribute(b), false);
+  }  // end of treatSetUninitializedMethod
+
   void BehaviourDSLCommon::treatUnknownVariableMethod(const Hypothesis,
                                                       const std::string& n) {
     this->throwRuntimeError(
         "BehaviourDSLCommon::treatUnknownVariableMethod : ",
         "unknown method '" + this->current->value + "' for variable '" + n +
             "', "
-            "valid methods are 'setGlossaryName' or 'setEntryName'");
+            "valid methods are 'setGlossaryName', 'setEntryName' or "
+            "'setUninitialized'");
   }  // end of treatUnknownVariableMethod
 
   void BehaviourDSLCommon::treatUnknownKeyword() {
