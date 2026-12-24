@@ -16,9 +16,11 @@
 #endif /* NDEBUG */
 
 #include <string>
+#include <vector>
 #include <memory>
 #include <cstdlib>
 #include <iostream>
+#include <algorithm>
 #include <stdexcept>
 
 #include "TFEL/Tests/TestCase.hxx"
@@ -28,6 +30,7 @@
 #include "MFront/InitDSLs.hxx"
 #include "MFront/DSLFactory.hxx"
 #include "MFront/AbstractBehaviourDSL.hxx"
+#include "MFront/BehaviourDescription.hxx"
 
 struct DSLTest final : public tfel::tests::TestCase {
   DSLTest() : tfel::tests::TestCase("MFront", "DSLTest") {}  // end of DSLTest
@@ -211,6 +214,35 @@ struct DSLTest final : public tfel::tests::TestCase {
                 "@Brick StandardElasticity;"
                 "@Integrator{}",
                 "is not declared for all specialisations");
+    // variables which can't be left uninitialized
+    for (const auto& t : {"MaterialProperty", "StateVariable",
+                          "AuxiliaryStateVariable", "ExternalStateVariable"}) {
+      this->check("Implicit",
+                  "@" + std::string(t) +
+                      " Stensor a;"
+                      "a.setUninitialized();",
+                  "only available for local variables");
+    }
+    this->check("Implicit",
+                "@LocalVariable real a;"
+                "a.setUninitialized();",
+                "not available for scalar variables");
+    this->check("Implicit",
+                "@IntegrationVariable strain a;"
+                "a.setUninitialized();",
+                "not available for scalar variables");
+    this->check("Implicit",
+                "@LocalVariable Stensor a;"
+                "a.setUninitialized();"
+                "a.setUninitialized();",
+                "already declared");
+    this->check("Implicit",
+                "@LocalVariable Stensor a;"
+                "a.setUninitialized(1);",
+                "Expected to read 'true' or 'false'");
+    this->checkUninitializedVariables();
+    this->checkUninitializedVariablesOptions();
+    this->checkInternalLocalVariables();
     // name of the DSL stored in the behaviour description
     for (const std::string n : {"ImplicitII", "IsotropicMisesCreep"}) {
       const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
@@ -259,6 +291,153 @@ struct DSLTest final : public tfel::tests::TestCase {
     TestCase::registerResult(
         "analysing '" + s + "' did *not* throw as expected", false);
   }
+  //! \brief checks the variables flagged by the `setUninitialized` method
+  void checkUninitializedVariables() {
+    using mfront::VariableDescription;
+    constexpr auto h = tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+        mfront::DSLFactory::getDSLFactory().createNewDSL("Implicit"));
+    TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+    dsl->analyseString(
+        "@LocalVariable Stensor a;"
+        "@LocalVariable real b[2];"
+        "@LocalVariable Stensor c;"
+        "@IntegrationVariable StrainStensor d;"
+        "@LocalVariable Stensor e;"
+        "@LocalVariable Stensor f;"
+        "a.setUninitialized();"
+        "b.setUninitialized();"
+        "d.setUninitialized();"
+        "e.setUninitialized(true);"
+        "f.setUninitialized(false);");
+    const auto& bd = dsl->getBehaviourDescription().getBehaviourData(h);
+    auto isUninitialized = [&bd](const std::string& n) {
+      return bd.getVariableDescription(n).getAttribute<bool>(
+          VariableDescription::uninitialized, false);
+    };
+    TFEL_TESTS_ASSERT(isUninitialized("a"));
+    TFEL_TESTS_ASSERT(isUninitialized("b"));
+    TFEL_TESTS_ASSERT(!isUninitialized("c"));
+    TFEL_TESTS_ASSERT(isUninitialized("d"));
+    TFEL_TESTS_ASSERT(isUninitialized("e"));
+    TFEL_TESTS_ASSERT(!isUninitialized("f"));
+  }  // end of checkUninitializedVariables
+  //! \brief checks the options related to uninitialized variables
+  void checkUninitializedVariablesOptions() {
+    using Options = mfront::AbstractDSL::DSLOptions;
+    constexpr auto h = tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    const auto create = [](const std::string& n, const Options& opts) {
+      return std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+          mfront::DSLFactory::getDSLFactory().createNewDSL(n, opts));
+    };
+    // l: local variables, s: internal objects of the non linear solver
+    const auto check = [this, &create](const Options& opts, const bool l,
+                                       const bool s) {
+      for (const auto& n : {"Implicit", "Default"}) {
+        const auto dsl = create(n, opts);
+        TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+        dsl->analyseString(
+            "@LocalVariable Stensor a;"
+            "@LocalVariable real b[2];"
+            "@LocalVariable real c;"
+            "@LocalVariable Stensor d;"
+            "@LocalVariable Stensor e;"
+            "d.setUninitialized(true);"
+            "e.setUninitialized(false);"
+            "@OrthotropicBehaviour<Pipe>;"
+            "@ComputeStiffnessTensor{1, 1, 1, 0, 0, 0, 1, 1, 1};"
+            "@Integrator{}");
+        const auto& bd = dsl->getBehaviourDescription();
+        const auto isUninitialized = [&bd](const std::string& v) {
+          return bd.isLocalVariableLeftUninitialized(
+              bd.getBehaviourData(h).getVariableDescription(v));
+        };
+        TFEL_TESTS_CHECK_EQUAL(bd.areLocalVariablesLeftUninitialized(), l);
+        TFEL_TESTS_CHECK_EQUAL(bd.areInternalSolverObjectsLeftUninitialized(),
+                               s);
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("a"), l);
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("b"), l);
+        // scalar variables are not concerned
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("c"), false);
+        // the `setUninitialized` method has precedence over the options
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("d"), true);
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("e"), false);
+        // the stiffness tensor is added by `MFront`
+        TFEL_TESTS_CHECK_EQUAL(isUninitialized("D"), s);
+      }
+    };
+    const auto all = std::string{"use_uninitialized_variables"};
+    const auto locals = std::string{"declare_uninitialized_local_variables"};
+    const auto solver =
+        std::string{"declare_uninitialized_internal_solver_objects"};
+    const auto mode = std::string{"compatibility_mode"};
+    const auto v5_2_0 = std::string{"5.2.0"};
+    // default values
+    check({}, false, true);
+    check({{mode, std::string{"6.0.0"}}}, false, true);
+    check({{mode, std::string{"future"}}}, false, true);
+    check({{mode, v5_2_0}}, false, false);
+    // the general option gives the default value of the two others
+    check({{all, true}}, true, true);
+    check({{all, false}}, false, false);
+    check({{all, true}, {mode, v5_2_0}}, true, true);
+    // the specific options have precedence
+    check({{locals, true}}, true, true);
+    check({{solver, false}}, false, false);
+    check({{solver, true}, {mode, v5_2_0}}, false, true);
+    check({{all, true}, {locals, false}}, false, true);
+    check({{all, true}, {solver, false}}, true, false);
+    check({{all, false}, {locals, true}}, true, false);
+    check({{all, false}, {solver, true}}, false, true);
+    // invalid types
+    for (const auto& o : {all, locals, solver}) {
+      TFEL_TESTS_CHECK_THROW(create("Implicit", {{o, 1}}), std::runtime_error);
+    }
+  }  // end of checkUninitializedVariablesOptions
+  /*!
+   * \brief checks that the local variables added by `MFront` are distinguished
+   * from the ones declared by the user
+   */
+  void checkInternalLocalVariables() {
+    using mfront::VariableDescription;
+    constexpr auto h = tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    // u: internal variables on which the `setUninitialized` method is called
+    // with `false`, which has precedence over the options
+    const auto check = [this](const std::string& n, const std::string& s,
+                              const std::vector<std::string>& internals,
+                              const std::vector<std::string>& u = {}) {
+      const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+          mfront::DSLFactory::getDSLFactory().createNewDSL(n));
+      TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+      dsl->analyseString("@LocalVariable Stensor a;" + s);
+      const auto& mb = dsl->getBehaviourDescription();
+      const auto& bd = mb.getBehaviourData(h);
+      auto isInternal = [&bd](const std::string& v) {
+        return bd.getVariableDescription(v).getAttribute<bool>(
+            VariableDescription::internalLocalVariable, false);
+      };
+      TFEL_TESTS_CHECK_EQUAL(isInternal("a"), false);
+      for (const auto& v : internals) {
+        const auto b = std::find(u.begin(), u.end(), v) == u.end();
+        TFEL_TESTS_CHECK_EQUAL(isInternal(v), true);
+        TFEL_TESTS_CHECK_EQUAL(
+            mb.isLocalVariableLeftUninitialized(bd.getVariableDescription(v)),
+            b);
+      }
+    };
+    const auto D = std::string{
+        "@OrthotropicBehaviour<Pipe>;"
+        "@ComputeStiffnessTensor{1, 1, 1, 0, 0, 0, 1, 1, 1};"};
+    check("Default", D + "@Integrator{}", {"D"});
+    check("RungeKutta", D + "@StateVariable StrainStensor e; @Derivative{}",
+          {"D", "eto_", "deto_", "e_", "de_K1"});
+    check("Implicit",
+          D + "@HillTensor H{1, 1, 1, 1, 1, 1};"
+              "H.setUninitialized(false);"
+              "@Integrator{}",
+          {"D", "H"}, {"H"});
+    check("IsotropicMisesCreep", "", {"se", "n"});
+  }  // end of checkInternalLocalVariables
 };
 
 TFEL_TESTS_GENERATE_PROXY(DSLTest, "DSLTest");

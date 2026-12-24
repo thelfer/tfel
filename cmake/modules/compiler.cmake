@@ -161,6 +161,7 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "PGI")
 else(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   message(FATAL_ERROR "unsupported compiler id ${CMAKE_CXX_COMPILER_ID}")
 endif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+include(cmake/modules/compatibility-mode-5.2.0.cmake)
 
 file(WRITE "${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/CMakeTmp/src.cxx"
   "[[ noreturn ]] void f(void);

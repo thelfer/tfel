@@ -54,6 +54,10 @@ namespace mfront {
     return false;
   }  // end of allowsJacobianInitialisation
 
+  bool SecondBroydenSolver::allowsUninitializedInternalObjects() const {
+    return true;
+  }  // end of allowsUninitializedInternalObjects
+
   bool SecondBroydenSolver::requiresNumericalJacobian() const { return false; }
 
   std::pair<bool, SecondBroydenSolver::tokens_iterator>

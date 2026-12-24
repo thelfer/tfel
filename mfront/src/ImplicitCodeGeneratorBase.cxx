@@ -117,6 +117,21 @@ namespace mfront {
        << ", NumericType, " << this->bd.getClassName() << ">;\n";
   }  // end of writeBehaviourFriends
 
+  std::string ImplicitCodeGeneratorBase::getBehaviourConstructorsInitializers(
+      const Hypothesis h) const {
+    const auto init =
+        BehaviourCodeGeneratorBase::getBehaviourConstructorsInitializers(h);
+    if ((!this->solver.allowsUninitializedInternalObjects()) ||
+        (!this->bd.areInternalSolverObjectsLeftUninitialized())) {
+      return init;
+    }
+    // the solver is a base class, initialized before the data members
+    const auto solver_init =
+        this->solver.getExternalAlgorithmClassName(this->bd, h) +
+        "(tfel::math::uninitialized)";
+    return init.empty() ? solver_init : solver_init + ",\n" + init;
+  }  // end of getBehaviourConstructorsInitializers
+
   void ImplicitCodeGeneratorBase::writeDerivativeView(
       std::ostream& os, const DerivativeViewDescription& d) const {
     const auto v1 = d.first_variable;
@@ -1170,8 +1185,14 @@ namespace mfront {
        << "using namespace tfel::math;\n"
        << "tvector<" << n << ", NumericType> tzeros(this->zeros);\n"
        << "tvector<" << n << ", NumericType> tfzeros(this->fzeros);\n"
+       << "// the jacobian, which the evaluations of the residual may\n"
+       << "// modify, is only saved if it is not the matrix computed here\n"
+       << "const auto mfront_save_jacobian = &njacobian != &(this->jacobian);\n"
        << "tmatrix<" << n << "," << n
-       << ", NumericType> tjacobian(this->jacobian);\n"
+       << ", NumericType> tjacobian(tfel::math::uninitialized);\n"
+       << "if(mfront_save_jacobian){\n"
+       << "tjacobian = this->jacobian;\n"
+       << "}\n"
        << "auto mfront_success = true;\n"
        << "for(ushort mfront_idx = 0; mfront_idx != " << n
        << "; ++mfront_idx){\n"
@@ -1212,7 +1233,7 @@ namespace mfront {
        << "break;\n"
        << "}\n"
        << "}\n"
-       << "if(&njacobian!=&(this->jacobian)){\n"
+       << "if(mfront_save_jacobian){\n"
        << "this->jacobian = tjacobian;\n"
        << "}\n"
        << "return mfront_success;\n"

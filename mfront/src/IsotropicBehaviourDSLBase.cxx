@@ -553,7 +553,7 @@ namespace mfront {
       CodeBlock ib;
       for (const auto& v : ev) {
         const auto currentVarName = v.name + "_";
-        this->mb.addLocalVariable(
+        this->mb.addInternalLocalVariable(
             elem, VariableDescription(v.type, currentVarName, v.arraySize, 0u));
         ib.code += "this->" + currentVarName + " = this->" + v.name + "+(" +
                    this->mb.getClassName() + "::theta)*(this->d" + v.name +

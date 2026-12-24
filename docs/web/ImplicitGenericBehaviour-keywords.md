@@ -1111,6 +1111,24 @@ The following options are available for all DSLs:
 - `overriding_parameters`, which allows to specify overriding
   parameters. This parameters must be a map associating variables names
   and default values of the overriding parameters.
+- `use_uninitialized_variables` (boolean), which gives the default value
+  of the options `declare_uninitialized_local_variables` and
+  `declare_uninitialized_internal_solver_objects`.
+- `declare_uninitialized_local_variables` (boolean), which states if the
+  arrays of local variables and the local variables whose types are fixed
+  size mathematical objects, declared by the user, are left uninitialized
+  when the behaviour is built, rather than set to zero, which is the
+  default. The `setUninitialized` method of a variable has precedence over
+  this option.
+- `declare_uninitialized_internal_solver_objects` (boolean), which states
+  if the internal objects which are computed by the generated code before
+  being used are left uninitialized when the behaviour is built, i.e. the
+  internal objects of the non linear solver (residual, jacobian, etc.) and
+  the local variables that `MFront` itself adds (stiffness tensor, Hill
+  tensors, variables of the bricks, intermediate values of the Runge-Kutta
+  algorithms, etc.). By default, this is the case, except in the `5.2.0`
+  compatibility mode. This option has no effect on user defined non linear
+  solvers.
 
 ## Example
 
@@ -1576,6 +1594,20 @@ except the first:
 One may declare an array of integration variables by specifying the array
 size after the integration variable name.
 
+## Uninitialized integration variables
+
+The `setUninitialized` method states that the values of an integration
+variable which is not a state variable shall be left uninitialized when
+the behaviour is built, rather than set to zero (see the
+`@LocalVariable` keyword for details). The variable must then be
+assigned before the integration, in the `@InitializeLocalVariables` code
+block for instance.
+
+~~~~{.cpp}
+@IntegrationVariable StrainStensor evp;
+evp.setUninitialized();
+~~~~
+
 ## Example
 
 ~~~~{.cpp}
@@ -1869,12 +1901,17 @@ The following options are supported:
   at the first candidate whose corrected magnitude reaches the
   out-of-tile search threshold. With `full_scan`, all the rows below
   the tile are scanned and the best corrected candidate wins.
-- `unroll_inner_loop`: expected values are either `true` or `false`. If
-  `true`, loops indexing register tiles carry a forced-unroll pragma,
-  the guard that keeps tiles in registers on GPU backends, where a
-  rolled loop indexes the tile dynamically and demotes it to slow local
-  memory. If `false`, no unroll pragma anywhere, for faster compiles,
-  GPU performance not guaranteed.
+- `unroll_inner_loop`: expected values are either `forced` (or
+  equivalently `Forced`), `compiler_choice` (or equivalently
+  `compiler-choice` or `CompilerChoice`) or `forbidden` (or
+  equivalently `Forbidden`). With `forced`, loops indexing register tiles
+  carry a forced-unroll pragma, the guard that keeps tiles in registers
+  on GPU backends, where a rolled loop indexes the tile dynamically and
+  demotes it to slow local memory. With `compiler_choice`, no unroll
+  pragma anywhere, for faster compiles, GPU performance not guaranteed.
+  With `forbidden`, those loops carry a pragma that forbids the
+  unrolling, where the compiler has one, for tests and measurements. This
+  option requires a version of `TDLS` later than 0.3.0.
 - `out_of_tile_search_threshold`: acceptable-pivot threshold of the
   out-of-tile search. An in-tile pivot candidate whose magnitude reaches
   this value is accepted without looking outside the tile; below it, the
@@ -1913,10 +1950,10 @@ If a parameter is not defined, the default values are inherited from the
 details. At the time of writing this documentation, those default values
 are:
 
-- `3` for `tile_size`
+- `4` for `tile_size` (`3` up to `TDLS` 0.3.0)
 - `right_looking` for `schedule`
 - `first_acceptable` for `out_of_tile_search_strategy`
-- `true` for `unroll_inner_loop`
+- `forced` for `unroll_inner_loop`
 - `1e-10` for `out_of_tile_search_threshold` (or `1e-4` for single
   precision)
 - `0.1` for `relative_pivot_threshold` (`TDLS` 0.2.0 takes the largest
@@ -1935,7 +1972,7 @@ are:
 ~~~~ {#LinearSystemSolver .cpp}
 @LinearSystemSolver TDLS{
   tile_size: 4,
-  unroll_inner_loop: false
+  unroll_inner_loop: "compiler_choice"
 };
 ~~~~
 
@@ -1971,7 +2008,73 @@ The `@LocalVar` keyword is a deprecated synonymous of
 
 # The `@LocalVariable` keyword
 
-The keyword `@LocalVariable` is not documented yet
+The `@LocalVariable` keyword introduces one or several new local
+variables. It is followed by a type name and the name(s) of the
+variable(s) declared, separated by commas.
+
+Local variables are data members of the behaviour class. They are
+typically used to store values computed in a code block, such as
+`@InitializeLocalVariables`, and used in others. Their values are not
+saved from one time step to the other.
+
+## Arrays
+
+One may declare an array of local variables by specifying the array
+size after the local variable name.
+
+## Uninitialized local variables
+
+The values of the arrays of local variables and of the local variables
+whose types are fixed size mathematical objects (symmetric tensors,
+tensors, tiny vectors, tiny matrices, fourth order tensors, etc.) are
+set to zero when the behaviour is built, i.e. at each integration point
+and at each time step.
+
+The `setUninitialized` method states that the values of a local variable
+shall be left uninitialized. This spares writing values which are never
+read when the variable is assigned before being used, which is
+significant for large objects, in particular when the behaviour is
+integrated on a GPU.
+
+~~~~{.cpp}
+@LocalVariable Stensor4 De;
+De.setUninitialized();
+~~~~
+
+The method takes an optional boolean argument: `De.setUninitialized(false)`
+states that the values of the variable shall be set to zero.
+
+The `declare_uninitialized_local_variables` option of the `@DSL` keyword
+gives the choice made for the local variables on which this method is not
+called. By default, those variables are set to zero.
+
+Reading a value of such a variable before its assignment is an undefined
+behaviour: it is up to the user to guarantee that the variable is
+assigned before being used.
+
+The `setUninitialized` method:
+
+- is only available for local variables and for integration variables
+  which are not state variables (see the `@IntegrationVariable`
+  keyword),
+- is not available for scalar variables,
+- is meant for the fixed size mathematical objects of the `TFEL/Math`
+  library: other types lead to a compilation error,
+- does not affect the values of class type, such as quantities, which
+  are still built by their default constructors,
+- has no effect on dynamically allocated arrays.
+
+## Example
+
+~~~~{.cpp}
+// scalar local variable
+@LocalVariable stress mu;
+// array of local variables
+@LocalVariable real fv[2];
+// symmetric tensor local variable, left uninitialized
+@LocalVariable Stensor n;
+n.setUninitialized();
+~~~~
 
 # The `@MFront` keyword
 

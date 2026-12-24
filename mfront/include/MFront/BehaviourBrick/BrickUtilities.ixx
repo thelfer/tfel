@@ -98,7 +98,7 @@ namespace mfront::bbrick {
       }
     } else {
       VariableDescription m(t, n, N, 0u);
-      bd.addLocalVariable(h, m);
+      bd.addInternalLocalVariable(h, m);
     }
   }  // end of declareParameterOrLocalVariable
 

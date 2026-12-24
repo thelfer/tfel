@@ -38,7 +38,9 @@ This page describes the new functionalities of Version 6.0 of the
 The results of a `MFront` file which declares no
 [compatibility mode](mfront-compatibility-modes.html) are those of the
 `6.0.0` mode (see Issue #1386). This mode introduces the changes of the
-`future` mode of Version 5.2, i.e. it differs from the `5.2.0` mode by:
+`future` mode of Version 5.2, i.e. the first two items of the following
+list, and changes specific to Version 6.0. It differs from the `5.2.0`
+mode by:
 
 - the [values of the physical constants](physical-constants.html), which
   are the `CODATA` 2022 values with all their published digits,
@@ -47,7 +49,16 @@ The results of a `MFront` file which declares no
   `PowellDogLeg_Broyden` algorithms, which implement the classical trust
   region method. The `@PowellDogLegTrustRegionSize` keyword gives the
   initial radius of the trust region, and no longer a fixed limit of the
-  corrections.
+  corrections,
+- the internal objects of the non linear solvers (residual, jacobian, etc.)
+  and the local variables added by `MFront` itself (stiffness tensor, Hill
+  tensors, etc.), which are
+  [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
+  the behaviour is built, since they are computed before being used. The
+  results are only affected if a code block reads one of those objects
+  before it is computed,
+- the optimisation flags used by `mfront --obuild`, such as `-O3` instead of
+  `-O2` (see Issue #1512).
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -78,7 +89,62 @@ A `C++` class which inherits from the unversioned
 now provide the `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1`
 members in this workspace.
 
+## Values of the `unroll_inner_loop` option of the `TDLS` linear solver
+
+This option is no longer a boolean. Its values are the names of the
+unrolling policies of the `TDLS` library:
+
+- `forced`, which replaces `true`,
+- `compiler_choice`, which replaces `false`,
+- `forbidden`, which is new.
+
+~~~~{.cxx}
+@LinearSystemSolver TDLS{
+  unroll_inner_loop : "compiler_choice"
+};
+~~~~
+
+This option requires a version of `TDLS` later than 0.3.0.
+
 # New `TFEL/Math` features
+
+## Fixed size arrays left uninitialized {#sec:tfel:6.0:tfel_math:uninitialized}
+
+The default constructors of the fixed size mathematical objects
+(`fsarray`, `tvector`, `tmatrix`, `stensor`, `tensor`, `st2tost2`,
+`t2tot2`, `t2tost2`, `st2tot2`, etc.) set their values to zero. This is
+unchanged.
+
+Those objects now have an explicit constructor, selected by the
+`tfel::math::uninitialized` tag, which leaves their values uninitialized:
+
+~~~~{.cxx}
+tmatrix<6, 6, double> m(tfel::math::uninitialized);
+~~~~
+
+This constructor is meant for objects whose values are all assigned
+before being read, when the compiler can't remove the initialization by
+itself. This is typically the case of data members assigned in a method
+called after the constructor, and of the objects built on the stack of a
+kernel running on a GPU, where writing those zeros is not negligible.
+
+The values of class type, such as quantities or nested arrays, are built
+by their default constructors.
+
+### Non linear solvers
+
+The non linear solvers and the workspaces that they allocate on the stack
+have a constructor selected by the same tag, which leaves uninitialized
+the data members computed before being used:
+
+- the residual, for all the solvers,
+- the jacobian matrix, and the saved values of the residual and of this
+  matrix, for the algorithms which are not based on the Broyden updates,
+  i.e. the Newton-Raphson algorithm, its Powell dog leg variant and the
+  Levenberg-Marquardt algorithm.
+
+The other data members, such as the unknowns and the correction, are
+still set to zero, as are all of them by the default constructors.
 
 ## Products with the derivatives of the product of two tensors and of the Cauchy-Green tensors
 
@@ -129,6 +195,67 @@ The null components of an expression are described by the
 `SparsityPattern` metafunction, declared in the
 `TFEL/Math/ExpressionTemplates/SparseProductExpr.hxx` header.
 
+# New features of `MFront`
+
+## Variables left uninitialized {#sec:tfel:6.0:mfront:uninitialized_variables}
+
+By default, the local variables declared by the user, and the integration
+variables which are not state variables, are set to zero when the
+behaviour is built, i.e. at each integration point and at each time step,
+if they are arrays or if their types are fixed size mathematical objects.
+Those values are never read when the variable is assigned before being
+used, which is generally the case.
+
+### The `setUninitialized` method
+
+The `setUninitialized` method states that the values of such a variable
+shall be left uninitialized:
+
+~~~~{.cpp}
+@LocalVariable Stensor4 De;
+De.setUninitialized();
+~~~~
+
+It is up to the user to guarantee that the variable is assigned before
+being used. See the documentation of the `@LocalVariable` and
+`@IntegrationVariable` keywords for details.
+
+### New options of the domain specific languages
+
+The following boolean options are available:
+
+- `declare_uninitialized_local_variables`, which leaves uninitialized all
+  the local variables declared by the user which are arrays or whose types
+  are fixed size mathematical objects, except the ones for which
+  `setUninitialized(false)` is called. This option is `false` by default.
+- `declare_uninitialized_internal_solver_objects`, which leaves
+  uninitialized the internal objects which are computed by the generated
+  code before being used. This option is `true` by default, and `false` in
+  the `5.2.0` [compatibility mode](mfront-compatibility-modes.html). Those
+  objects are:
+    - the internal objects of the non linear solver of the implicit
+      behaviours (residual, jacobian, etc.),
+    - the local variables that `MFront` itself adds: stiffness tensor, Hill
+      tensors, variables of the bricks, intermediate values of the
+      Runge-Kutta algorithms, etc.
+- `use_uninitialized_variables`, which gives the default value of the two
+  previous options. In particular, both are disabled if this option is
+  explicitly set to `false`.
+
+~~~~{.cpp}
+@DSL Implicit{
+  use_uninitialized_variables : true
+};
+~~~~
+
+### Gradients in the `generic` interface
+
+The constructors of the behaviour data and of the integration data
+generated by the `generic` interface, which take a
+`mfront::gb::BehaviourData` object as argument, leave the tensorial
+gradients uninitialized. Those gradients were set to zero before being
+assigned by the constructor of the behaviour, which is unchanged.
+
 # Acknowledgements
 
 The authors are grateful to the many contributors to the `TFEL/MFront`
@@ -139,6 +266,50 @@ France) and Framatome. Homogenization developments were conducted within
 the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
+
+## Issue 1512: [cmake] [tests] `-O2` by default slower than `-O3` with `gcc`, tests failing with `-ffast-math`, a test failing randomly
+
+`TFEL` and the shared libraries built by `mfront --obuild` are now
+compiled with `-O3` by `gcc`, `clang`, `icpx`, `icpc` and `nvc++` (`-O2`
+previously). For the 347 behaviours of the tests called by an `mtest`
+test, an integration is on average 8.9 % faster with `gcc` 14 (167
+behaviours are more than 5 % faster, 17 are more than 5 % slower) and
+2.3 % faster with `clang` 22 (76 and 20). With `-ffast-math`, it is
+12.4 % and 7.8 % faster. No difference is measured with `nvc++` 25.11.
+
+The `optimisation_flags` of the configuration files of the
+`generic-parallel` interface delivered with `TFEL` now also use `-O3`.
+
+The flags of Version 5.2 are returned by the new `--compatibility-mode`
+option of `tfel-config`, for instance `tfel-config --oflags
+--compatibility-mode=5.2.0`. `mfront --obuild` uses this option for the
+sources generated from the files which declare a
+[compatibility mode](mfront-compatibility-modes.html#optimisation-flags),
+with the `make` and the `cmake` generators.
+
+`-fno-finite-math-only` now follows `-ffast-math` with `gcc` and `clang`
+(options `enable-fast-math` and `mfront --obuild=level2`). Without it,
+`clang` removes the checks based on `tfel::math::ieee754` and `gcc` may
+call the vector mathematical functions of the `glibc`, which are only
+accurate when rounding to nearest.
+
+The product of a `tmatrix` and a `tvector` no longer copies the vector
+for each component of the result.
+
+The tolerances of three unit tests of `TFEL/Math` are now at the
+rounding level. The `IsotropicDamageHookeLaw_nj` test behaviour now
+defines `@Epsilon`. The stress criterion of an `mtest` test which failed
+randomly in 1 to 2 % of the runs is now the one of the solver.
+
+With `nvc++`, `-Kieee` is now used unless `enable-fast-math` is set and
+the formula evaluator is compiled with `-Mnobuiltin`: by default,
+`nvc++` calls its own mathematical functions, which are only accurate
+when rounding to nearest. `-ffinite-math-only` is no longer used. All
+the tests pass with `nvc++` 25.11. With `enable-fast-math`, `nvc++`
+keeps its own mathematical functions and about 100 tests of the
+rounding modes other than to nearest fail.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1512>
 
 ## Issue 1492: [mfront] partial inverse of the jacobian computed by a single substitution
 
@@ -155,6 +326,16 @@ option of those solvers:
 ~~~~
 
 For more details, see <https://github.com/thelfer/tfel/issues/1492>
+
+## Issue 1490: [tfel-math] [mfront] fixed size arrays left uninitialized when they are assigned before being read
+
+The fixed size arrays can be left uninitialized, as described in the
+[section](#sec:tfel:6.0:tfel_math:uninitialized) devoted to `TFEL/Math`
+and in the
+[section](#sec:tfel:6.0:mfront:uninitialized_variables) devoted to
+`MFront`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1490>
 
 ## Issue 1488: [tfel-material] [mfront] copies of the tangent operator in the conversions generated by MFront
 

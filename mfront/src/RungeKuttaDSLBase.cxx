@@ -599,9 +599,9 @@ namespace mfront {
     // driving variables
     for (const auto& v : this->mb.getMainVariables()) {
       const auto& dv = v.first;
-      this->mb.addLocalVariable(
+      this->mb.addInternalLocalVariable(
           uh, VariableDescription(dv.type, dv.name + "_", 1u, 0u));
-      this->mb.addLocalVariable(
+      this->mb.addInternalLocalVariable(
           uh,
           VariableDescription(SupportedTypes::getTimeDerivativeType(dv.type),
                               "d" + dv.name + "_", 1u, 0u));
@@ -633,7 +633,7 @@ namespace mfront {
                   << "' hypothesis\n";
             }
           }
-          this->mb.addLocalVariable(
+          this->mb.addInternalLocalVariable(
               h,
               VariableDescription(iv.type, currentVarName, iv.arraySize, 0u));
         }
@@ -648,7 +648,7 @@ namespace mfront {
                 << "' hypothesis\n";
           }
         }
-        this->mb.addLocalVariable(
+        this->mb.addInternalLocalVariable(
             h, VariableDescription(iv.type, currentVarName, iv.arraySize, 0u));
       }
       for (const auto& iv : aivs) {
@@ -666,7 +666,7 @@ namespace mfront {
                 << "' hypothesis\n";
           }
         }
-        this->mb.addLocalVariable(
+        this->mb.addInternalLocalVariable(
             h, VariableDescription(iv.type, currentVarName, iv.arraySize, 0u));
       }
       for (const auto& ev : evs) {
@@ -681,7 +681,7 @@ namespace mfront {
                 << "' hypothesis\n";
           }
         }
-        this->mb.addLocalVariable(
+        this->mb.addInternalLocalVariable(
             h, VariableDescription(ev.type, currentVarName, ev.arraySize, 0u));
       }
     }
@@ -697,7 +697,7 @@ namespace mfront {
       D.description =
           "stiffness tensor computed from elastic "
           "material properties";
-      this->mb.addLocalVariable(uh, D, BehaviourData::ALREADYREGISTRED);
+      this->mb.addInternalLocalVariable(uh, D, BehaviourData::ALREADYREGISTRED);
     }
     if (getVerboseMode() >= VERBOSE_DEBUG) {
       getLogStream() << "RungeKuttaDSLBase::completeVariableDeclaration: end\n";

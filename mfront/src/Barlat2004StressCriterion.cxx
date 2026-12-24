@@ -81,10 +81,10 @@ namespace mfront::bbrick {
           handleEigenSolverOption(d.at("eigen_solver").get<std::string>());
     }
     declareParameterOrLocalVariable(bd, this->a, "real", an);
-    addLocalVariable(bd, "Stensor4",
-                     StressCriterion::getVariableId("l1", id, r));
-    addLocalVariable(bd, "Stensor4",
-                     StressCriterion::getVariableId("l2", id, r));
+    addInternalLocalVariable(bd, "Stensor4",
+                             StressCriterion::getVariableId("l1", id, r));
+    addInternalLocalVariable(bd, "Stensor4",
+                             StressCriterion::getVariableId("l2", id, r));
   }  // end of initialize
 
   void Barlat2004StressCriterion::endTreatment(BehaviourDescription& bd,
