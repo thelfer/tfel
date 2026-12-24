@@ -16,6 +16,7 @@
 #ifndef LIB_TFEL_MATH_EXPRESSIONTEMPLATES_SPARSEPRODUCTEXPR_HXX
 #define LIB_TFEL_MATH_EXPRESSIONTEMPLATES_SPARSEPRODUCTEXPR_HXX
 
+#include <cstddef>
 #include <utility>
 #include <type_traits>
 #include "TFEL/Config/TFELConfig.hxx"
@@ -46,9 +47,8 @@ namespace tfel::math {
     //! \brief boolean stating if some components are null by construction
     static constexpr bool isSparse = false;
     /*!
-     * \return true if the given component is null by construction
-     * \param[in] i: row index
-     * \param[in] j: column index
+     * \return true if the component whose row and column indices are given is
+     * null by construction
      */
     [[nodiscard]] static constexpr bool isNull(const unsigned short,
                                                const unsigned short) noexcept {
@@ -84,6 +84,21 @@ namespace tfel::math {
   struct SparsityPattern<Expr<ResultType, ObjectScalarOperation<T1, T2, Op>>>
       : SparsityPattern<std::decay_t<T1>> {};
 
+  namespace internals {
+
+    /*!
+     * \return the size of a mathematical object along the given dimension
+     * \tparam T: type of the mathematical object
+     * \param[in] d: dimension
+     */
+    template <typename T>
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr unsigned short getSize(
+        const unsigned short d) noexcept {
+      return typename EvaluationResult<T>::indexing_policy().size(d);
+    }  // end of getSize
+
+  }  // end of namespace internals
+
   /*!
    * \brief sparsity pattern of an expression built from a single argument.
    *
@@ -107,12 +122,43 @@ namespace tfel::math {
      */
     [[nodiscard]] static constexpr bool isNull(
         const unsigned short i, const unsigned short j) noexcept {
-      return tfel::math::ieee754::fpclassify(pattern(i, j)) == FP_ZERO;
+      return pattern.null[i][j];
     }
 
    private:
-    //! \brief expression built from an argument filled with ones
-    static constexpr auto pattern = ExprType(ArgumentType(1));
+    //! \brief number of rows
+    static constexpr auto rows = internals::getSize<ExprType>(0);
+    //! \brief number of columns
+    static constexpr auto columns = internals::getSize<ExprType>(1);
+    //! \brief boolean associated with each component
+    struct Pattern {
+      bool null[rows][columns] = {};
+    };
+    /*!
+     * \return the null components of the expression built from an argument
+     * filled with ones.
+     *
+     * This expression is a local variable because nvcc rejects a constexpr
+     * expression before its version 12.3. The argument is filled component by
+     * component because nvcc rejects its constructor from a value before its
+     * version 12.2.
+     */
+    [[nodiscard]] static constexpr Pattern build() noexcept {
+      auto a = ArgumentType{};
+      for (unsigned short i = 0; i != a.size(); ++i) {
+        a[i] = 1;
+      }
+      const auto e = ExprType(a);
+      auto p = Pattern{};
+      for (unsigned short i = 0; i != rows; ++i) {
+        for (unsigned short j = 0; j != columns; ++j) {
+          p.null[i][j] = tfel::math::ieee754::fpclassify(e(i, j)) == FP_ZERO;
+        }
+      }
+      return p;
+    }  // end of build
+    //! \brief null components
+    static constexpr auto pattern = build();
   };  // end of struct SingleArgumentExprSparsityPattern
 
   /*!
@@ -124,7 +170,7 @@ namespace tfel::math {
    * components of one of them at least are null by construction (see
    * `SparsityPattern`). The terms associated with those components are not
    * computed. The other terms are summed in the same order as in the standard
-   * product, the first two ones being swapped when this leads a compiler
+   * product, the first two being swapped when this leads a compiler
    * contracting floating-point expressions to the operations of the standard
    * product, which does not change their sum. The results are thus the same,
    * except that:
@@ -155,90 +201,98 @@ namespace tfel::math {
   namespace internals {
 
     /*!
-     * \return the size of a mathematical object along the given dimension
-     * \tparam T: type of the mathematical object
-     * \param[in] d: dimension
-     */
-    template <typename T>
-    [[nodiscard]] constexpr unsigned short getSize(const unsigned short d) {
-      return typename EvaluationResult<T>::indexing_policy().size(d);
-    }  // end of getSize
-
-    /*!
-     * \brief structure in charge of computing the component (i, j) of the
-     * product of two objects, i.e. the sum of the terms a(i, k) * b(k, j)
-     * which are not null by construction.
+     * \brief a structure listing, for each component of the product of two
+     * objects, the terms a(i, k) * b(k, j) which are not null by construction,
+     * in the order in which they are summed.
      * \tparam A: type of the left hand side
      * \tparam B: type of the right hand side
-     * \tparam i: row index
-     * \tparam j: column index
      */
-    template <typename A, typename B, unsigned short i, unsigned short j>
-    struct SparseProductComponent {
-      //! \brief number of terms of the standard product
+    template <typename A, typename B>
+    struct SparseProductTerms {
+      //! \brief number of rows of the product
+      static constexpr auto rows = getSize<A>(0);
+      //! \brief number of columns of the product
+      static constexpr auto columns = getSize<B>(1);
+      //! \brief maximum number of terms of a component
       static constexpr auto n = getSize<A>(1);
-      /*!
-       * \return the index of the first term which is not null by
-       * construction, starting from the given one, or n if there is no such
-       * term.
-       * \param[in] k: index of the first term considered
-       */
-      [[nodiscard]] static constexpr unsigned short next(
-          unsigned short k) noexcept {
-        while ((k < n) && (SparsityPattern<A>::isNull(i, k) ||
-                           SparsityPattern<B>::isNull(k, j))) {
-          ++k;
+      //! \brief default constructor
+      constexpr SparseProductTerms() noexcept {
+        for (unsigned short i = 0; i != rows; ++i) {
+          for (unsigned short j = 0; j != columns; ++j) {
+            const auto c = i * columns + j;
+            for (unsigned short k = 0; k != n; ++k) {
+              if (!(SparsityPattern<A>::isNull(i, k) ||
+                    SparsityPattern<B>::isNull(k, j))) {
+                this->indices[c][this->sizes[c]++] = k;
+              }
+            }
+            // A compiler contracting the standard product rounds the second
+            // term (k = 1) and fuses the other ones with the partial sum. If
+            // one of the first two terms is null by construction, the first
+            // remaining term is thus the rounded one: listing it in second
+            // position leads to the same operations.
+            if ((this->sizes[c] > 1) && (this->indices[c][1] != 1)) {
+              const auto k = this->indices[c][0];
+              this->indices[c][0] = this->indices[c][1];
+              this->indices[c][1] = k;
+            }
+          }
         }
-        return k;
-      }  // end of next
-      /*!
-       * \return the sum of the given partial sum and of the terms following
-       * the k-th one
-       * \tparam k: index of the last term of the partial sum
-       * \param[in] s: partial sum
-       * \param[in] a: left hand side
-       * \param[in] b: right hand side
-       */
-      template <unsigned short k>
-      [[nodiscard]] TFEL_HOST_DEVICE static constexpr auto add(
-          const auto& s, const A& a, const B& b) noexcept {
-        constexpr auto k2 = next(k + 1);
-        if constexpr (k2 == n) {
-          return s;
-        } else {
-          return add<k2>(s + a(i, k2) * b(k2, j), a, b);
-        }
-      }  // end of add
-      /*!
-       * \return the component (i, j) of the product
-       * \tparam ValueType: type of the result
-       * \param[in] a: left hand side
-       * \param[in] b: right hand side
-       */
-      template <typename ValueType>
-      [[nodiscard]] TFEL_HOST_DEVICE static constexpr ValueType exe(
-          const A& a, const B& b) noexcept {
-        constexpr auto k1 = next(0);
-        constexpr auto k2 = k1 == n ? n : next(k1 + 1);
-        if constexpr (k1 == n) {
-          return ValueType{};
-        } else if constexpr (k2 == n) {
-          return a(i, k1) * b(k1, j);
-        } else if constexpr (k2 == 1) {
-          return add<k2>(a(i, k1) * b(k1, j) + a(i, k2) * b(k2, j), a, b);
-        } else {
-          // The standard product sums every term in order. A compiler
-          // contracting this sum fuses the multiplication of each term with
-          // the addition of the partial sum, except for the second term,
-          // which is rounded: the first one is fused with its addition. The
-          // first term which is not null is thus rounded as soon as one of
-          // the first two terms is null, the following ones being fused.
-          // Writing the second term which is not null first leads the
-          // compiler to the same operations.
-          return add<k2>(a(i, k2) * b(k2, j) + a(i, k1) * b(k1, j), a, b);
-        }
-      }  // end of exe
-    };  // end of struct SparseProductComponent
+      }  // end of SparseProductTerms
+      //! \brief number of terms of each component
+      unsigned short sizes[rows * columns] = {};
+      //! \brief values of k associated with the terms of each component
+      unsigned short indices[rows * columns][n] = {};
+    };  // end of struct SparseProductTerms
+
+    //! \brief terms of the product of two objects
+    template <typename A, typename B>
+    inline constexpr auto sparse_product_terms = SparseProductTerms<A, B>{};
+
+    /*!
+     * \brief value of k associated with the given term.
+     *
+     * This value is a template argument because `sparse_product_terms` can't
+     * be used in the code executed on a device.
+     *
+     * \tparam A: type of the left hand side
+     * \tparam B: type of the right hand side
+     * \tparam c: index of the component
+     * \tparam t: index of the term
+     */
+    template <typename A, typename B, std::size_t c, std::size_t t>
+    using SparseProductIndex =
+        std::integral_constant<unsigned short,
+                               sparse_product_terms<A, B>.indices[c][t]>;
+
+    /*!
+     * \return a component of the product of two objects
+     * \tparam ValueType: type of the component
+     * \tparam c: index of the component
+     * \tparam A: type of the left hand side
+     * \tparam B: type of the right hand side
+     * \tparam t: indices of the terms of this component
+     * \param[in] a: first term of the product
+     * \param[in] b: second term of the product
+     */
+    template <typename ValueType,
+              std::size_t c,
+              typename A,
+              typename B,
+              std::size_t... t>
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr ValueType
+    computeSparseProductComponent(const A& a,
+                                  const B& b,
+                                  const std::index_sequence<t...>&) noexcept {
+      if constexpr (sizeof...(t) == 0) {
+        return ValueType{};
+      } else {
+        constexpr unsigned short i = c / getSize<B>(1);
+        constexpr unsigned short j = c % getSize<B>(1);
+        return (... + (a(i, SparseProductIndex<A, B, c, t>::value) *
+                       b(SparseProductIndex<A, B, c, t>::value, j)));
+      }
+    }  // end of computeSparseProductComponent
 
   }  // end of namespace internals
 
@@ -248,7 +302,7 @@ namespace tfel::math {
    * \tparam ResultType: type of the result of the product
    */
   template <typename ResultType>
-  struct Expr<ResultType, SparseProductExpr>
+  struct TFEL_VISIBILITY_LOCAL Expr<ResultType, SparseProductExpr>
       : public ConceptRebind<typename ComputeObjectTag<ResultType>::type,
                              Expr<ResultType, SparseProductExpr>>::type,
         public array_holder<internals::getSize<ResultType>(0) *
@@ -263,12 +317,8 @@ namespace tfel::math {
      * \param[in] b: second term of the product
      */
     template <typename A, typename B>
-    TFEL_HOST_DEVICE constexpr Expr(const A& a, const B& b) noexcept {
-      static_assert(internals::getSize<A>(0) == rows);
-      static_assert(internals::getSize<A>(1) == internals::getSize<B>(0));
-      static_assert(internals::getSize<B>(1) == columns);
-      this->compute(a, b, std::make_index_sequence<rows * columns>());
-    }  // end of Expr
+    TFEL_HOST_DEVICE constexpr Expr(const A& a, const B& b) noexcept
+        : Expr(a, b, std::make_index_sequence<rows * columns>()) {}
     /*!
      * \brief access operator
      * \param[in] i: row index
@@ -290,18 +340,23 @@ namespace tfel::math {
     //! \brief number of columns
     static constexpr auto columns = internals::getSize<ResultType>(1);
     /*!
-     * \brief compute the components of the product
-     * \tparam c: indices of the components
      * \param[in] a: first term of the product
      * \param[in] b: second term of the product
+     * \tparam c: indices of the components
      */
     template <typename A, typename B, std::size_t... c>
-    TFEL_HOST_DEVICE constexpr void compute(
-        const A& a, const B& b, const std::index_sequence<c...>&) noexcept {
-      ((this->v[c] = internals::SparseProductComponent<
-            A, B, c / columns, c % columns>::template exe<value_type>(a, b)),
+    TFEL_HOST_DEVICE constexpr Expr(const A& a,
+                                    const B& b,
+                                    const std::index_sequence<c...>&) noexcept {
+      static_assert(internals::getSize<A>(0) == rows);
+      static_assert(internals::getSize<A>(1) == internals::getSize<B>(0));
+      static_assert(internals::getSize<B>(1) == columns);
+      ((this->v[c] = internals::computeSparseProductComponent<value_type, c>(
+            a, b,
+            std::make_index_sequence<
+                internals::sparse_product_terms<A, B>.sizes[c]>())),
        ...);
-    }  // end of compute
+    }  // end of Expr
   };  // end of struct Expr<ResultType, SparseProductExpr>
 
 }  // end of namespace tfel::math
