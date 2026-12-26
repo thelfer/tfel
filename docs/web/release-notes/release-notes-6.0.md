@@ -146,6 +146,66 @@ the data members computed before being used:
 The other data members, such as the unknowns and the correction, are
 still set to zero, as are all of them by the default constructors.
 
+## Products with the derivatives of the product of two tensors and of the Cauchy-Green tensors {#sec:tfel:6.0:tfel_math:sparse_products}
+
+Many components of the fourth order tensors returned by
+`t2tot2<N, T>::tpld(B)`, `t2tot2<N, T>::tprd(A)`,
+`t2tost2<N, T>::dCdF(F)` and `t2tost2<N, T>::dBdF(F)` are null whatever
+the values of their argument. In 3D, only \(27\) of the \(81\)
+components of the derivatives of the product of two tensors and \(27\)
+of the \(54\) components of the derivatives of the Cauchy-Green tensors
+are not null.
+
+The products of those objects with a fourth order tensor (`t2tot2`,
+`t2tost2`, `st2tot2`, `st2tost2`), or with one another, no longer compute
+the terms which are null by construction:
+
+~~~~{.cxx}
+// each component is the sum of 3 terms in 3D, 9 terms were computed before
+const t2tost2<3u, real> dS_dF = dS_dFe * t2tot2<3u, real>::tpld(iFp);
+~~~~
+
+The opposite of those derivatives and their products or divisions by a
+scalar have the same null components: the terms which are null by
+construction are not computed either in
+`-t2tost2<3u, real>::dCdF(Fe) * dFe_dF / 2`.
+
+The other terms are summed in the same order as in the standard product.
+The results are thus unchanged, with the following exceptions:
+
+- a non finite value of an operand is only propagated by the terms which
+  are computed. The result is still non finite, but fewer of its
+  components may be affected.
+- a null component of the result may have a different sign.
+- a compiler contracting floating-point expressions (see the
+  `-ffp-contract` option of `gcc` and `clang`) may fuse different
+  multiplications and additions, which may change the rounding errors of
+  the result.
+
+The standard product is still used with:
+
+- a derivative stored in a fourth order tensor before the product
+  (`const t2tot2<3u, real> dFe_dF = t2tot2<3u, real>::tpld(iFp);`). The
+  derivative can be stored as an expression to avoid this
+  (`const auto dFe_dF = t2tot2<3u, real>::tpld(iFp);`).
+- the sum or the difference of two derivatives.
+- the derivatives of the product of two symmetric tensors, returned by
+  `st2tot2<N, T>::tpld(B)` and `st2tot2<N, T>::tprd(A)`.
+
+The overloads of `tpld` and `tprd` which take two arguments, such as
+`t2tot2<N, T>::tpld(B, C)`, are unchanged: they already took into account
+the null components of the derivative with respect to `A`, but not those
+of `C`.
+
+The types of the expressions describing those derivatives and their
+products have changed. The `eval` function can be used if a derivative or
+a product must have the same type as another one, for instance in a
+conditional expression.
+
+The null components of an expression are described by the
+`SparsityPattern` metafunction, declared in the
+`TFEL/Math/ExpressionTemplates/SparseProductExpr.hxx` header.
+
 # New features of `MFront`
 
 ## Variables left uninitialized {#sec:tfel:6.0:mfront:uninitialized_variables}
@@ -261,6 +321,14 @@ keeps its own mathematical functions and about 100 tests of the
 rounding modes other than to nearest fail.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1512>
+
+## Issue 1496: [tfel-math] products with tpld, tprd, dCdF and dBdF: terms associated with null components
+
+The products with those derivatives no longer compute the terms which are
+null by construction, as described in this
+[section](#sec:tfel:6.0:tfel_math:sparse_products).
+
+For more details, see <https://github.com/thelfer/tfel/issues/1496>
 
 ## Issue 1492: [mfront] partial inverse of the jacobian computed by a single substitution
 

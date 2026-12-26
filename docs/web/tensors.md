@@ -396,11 +396,11 @@ Let \(\tns{a}\) and \(\tns{b}\) two non symmetric tensors and
 
 The derivative \(\deriv{\tns{c}}{\tns{a}}\) is an object of the
 `t2tot2` type, i.e. a linear transformation of a non symmetric tensor to a
-non symmetric tensor. It can be computed using the `st2tost2::tpld`
+non symmetric tensor. It can be computed using the `t2tot2::tpld`
 method (tensor product left derivative) as follows:
 
 ~~~~cxx
-const auto dc_da = st2tost2<N,real>::tpld(b);
+const auto dc_da = t2tot2<N,real>::tpld(b);
 ~~~~
 
 Note that the `t2tot2::tpld` method takes the tensor \(\tns{b}\)
@@ -414,10 +414,11 @@ be computed by chain rule:
 const auto dc_dd = t2tot2<N,real>::tpld(b) * da_dd;
 ~~~~
 
-However, as \(\deriv{\tns{c}}{\tns{a}}\) is a fourth order tensor
-with many zeros, this operation may be inefficient. A specialisation of
-the `t2tot2::tpld` method has thus been introduced and can be used as
-follows:
+Most components of \(\deriv{\tns{c}}{\tns{a}}\) are null. This product
+does not compute the associated terms, unless this derivative has been
+stored in an object of the `t2tot2` type beforehand. A specialisation of
+the `t2tot2::tpld` method, which does not compute those terms either, can
+also be used as follows:
 
 ~~~~cxx
 const auto dc_dd = t2tot2<N,real>::tpld(b, da_dd);
