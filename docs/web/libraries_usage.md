@@ -81,6 +81,11 @@ linker flags:
 - `--oflags2` : returns some aggressive optimisation flags, possibly at
   the expense of numerical precision. This shall be added to `--oflags`
   results.
+- `--compatibility-mode=<version>` : selects the
+  [compatibility mode](mfront-compatibility-modes.html#optimisation-flags)
+  of the flags returned by `--oflags0`, `--oflags` and `--oflags2`. For
+  instance, `tfel-config --oflags --compatibility-mode=5.2.0` returns the
+  optimisation flags of Version 5.2.
 
 Note that those flags are consistent with the compiler used to compile
 the `TFEL` project.

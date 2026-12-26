@@ -39,7 +39,7 @@ The results of a `MFront` file which declares no
 [compatibility mode](mfront-compatibility-modes.html) are those of the
 `6.0.0` mode (see Issue #1386). This mode introduces the changes of the
 `future` mode of Version 5.2, i.e. the first two items of the following
-list, and a change specific to Version 6.0. It differs from the `5.2.0`
+list, and changes specific to Version 6.0. It differs from the `5.2.0`
 mode by:
 
 - the [values of the physical constants](physical-constants.html), which
@@ -56,7 +56,9 @@ mode by:
   [left uninitialized](#sec:tfel:6.0:mfront:uninitialized_variables) when
   the behaviour is built, since they are computed before being used. The
   results are only affected if a code block reads one of those objects
-  before it is computed.
+  before it is computed,
+- the optimisation flags used by `mfront --obuild`, such as `-O3` instead of
+  `-O2` (see Issue #1512).
 
 The results of Version 5.2 are restored by the `compatibility_mode`
 option of the domain specific language:
@@ -86,6 +88,23 @@ A `C++` class which inherits from the unversioned
 `TinyPowellDogLegNewtonRaphsonSolver` class with its own workspace must
 now provide the `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1`
 members in this workspace.
+
+## Values of the `unroll_inner_loop` option of the `TDLS` linear solver
+
+This option is no longer a boolean. Its values are the names of the
+unrolling policies of the `TDLS` library:
+
+- `forced`, which replaces `true`,
+- `compiler_choice`, which replaces `false`,
+- `forbidden`, which is new.
+
+~~~~{.cxx}
+@LinearSystemSolver TDLS{
+  unroll_inner_loop : "compiler_choice"
+};
+~~~~
+
+This option requires a version of `TDLS` later than 0.3.0.
 
 # New `TFEL/Math` features
 
@@ -126,6 +145,66 @@ the data members computed before being used:
 
 The other data members, such as the unknowns and the correction, are
 still set to zero, as are all of them by the default constructors.
+
+## Products with the derivatives of the product of two tensors and of the Cauchy-Green tensors {#sec:tfel:6.0:tfel_math:sparse_products}
+
+Many components of the fourth order tensors returned by
+`t2tot2<N, T>::tpld(B)`, `t2tot2<N, T>::tprd(A)`,
+`t2tost2<N, T>::dCdF(F)` and `t2tost2<N, T>::dBdF(F)` are null whatever
+the values of their argument. In 3D, only \(27\) of the \(81\)
+components of the derivatives of the product of two tensors and \(27\)
+of the \(54\) components of the derivatives of the Cauchy-Green tensors
+are not null.
+
+The products of those objects with a fourth order tensor (`t2tot2`,
+`t2tost2`, `st2tot2`, `st2tost2`), or with one another, no longer compute
+the terms which are null by construction:
+
+~~~~{.cxx}
+// each component is the sum of 3 terms in 3D, 9 terms were computed before
+const t2tost2<3u, real> dS_dF = dS_dFe * t2tot2<3u, real>::tpld(iFp);
+~~~~
+
+The opposite of those derivatives and their products or divisions by a
+scalar have the same null components: the terms which are null by
+construction are not computed either in
+`-t2tost2<3u, real>::dCdF(Fe) * dFe_dF / 2`.
+
+The other terms are summed in the same order as in the standard product.
+The results are thus unchanged, with the following exceptions:
+
+- a non finite value of an operand is only propagated by the terms which
+  are computed. The result is still non finite, but fewer of its
+  components may be affected.
+- a null component of the result may have a different sign.
+- a compiler contracting floating-point expressions (see the
+  `-ffp-contract` option of `gcc` and `clang`) may fuse different
+  multiplications and additions, which may change the rounding errors of
+  the result.
+
+The standard product is still used with:
+
+- a derivative stored in a fourth order tensor before the product
+  (`const t2tot2<3u, real> dFe_dF = t2tot2<3u, real>::tpld(iFp);`). The
+  derivative can be stored as an expression to avoid this
+  (`const auto dFe_dF = t2tot2<3u, real>::tpld(iFp);`).
+- the sum or the difference of two derivatives.
+- the derivatives of the product of two symmetric tensors, returned by
+  `st2tot2<N, T>::tpld(B)` and `st2tot2<N, T>::tprd(A)`.
+
+The overloads of `tpld` and `tprd` which take two arguments, such as
+`t2tot2<N, T>::tpld(B, C)`, are unchanged: they already took into account
+the null components of the derivative with respect to `A`, but not those
+of `C`.
+
+The types of the expressions describing those derivatives and their
+products have changed. The `eval` function can be used if a derivative or
+a product must have the same type as another one, for instance in a
+conditional expression.
+
+The null components of an expression are described by the
+`SparsityPattern` metafunction, declared in the
+`TFEL/Math/ExpressionTemplates/SparseProductExpr.hxx` header.
 
 # New features of `MFront`
 
@@ -228,6 +307,57 @@ no longer set to zero, as described in the
 variables left uninitialized. The results are unchanged.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1548>
+## Issue 1512: [cmake] [tests] `-O2` by default slower than `-O3` with `gcc`, tests failing with `-ffast-math`, a test failing randomly
+
+`TFEL` and the shared libraries built by `mfront --obuild` are now
+compiled with `-O3` by `gcc`, `clang`, `icpx`, `icpc` and `nvc++` (`-O2`
+previously). For the 347 behaviours of the tests called by an `mtest`
+test, an integration is on average 8.9 % faster with `gcc` 14 (167
+behaviours are more than 5 % faster, 17 are more than 5 % slower) and
+2.3 % faster with `clang` 22 (76 and 20). With `-ffast-math`, it is
+12.4 % and 7.8 % faster. No difference is measured with `nvc++` 25.11.
+
+The `optimisation_flags` of the configuration files of the
+`generic-parallel` interface delivered with `TFEL` now also use `-O3`.
+
+The flags of Version 5.2 are returned by the new `--compatibility-mode`
+option of `tfel-config`, for instance `tfel-config --oflags
+--compatibility-mode=5.2.0`. `mfront --obuild` uses this option for the
+sources generated from the files which declare a
+[compatibility mode](mfront-compatibility-modes.html#optimisation-flags),
+with the `make` and the `cmake` generators.
+
+`-fno-finite-math-only` now follows `-ffast-math` with `gcc` and `clang`
+(options `enable-fast-math` and `mfront --obuild=level2`). Without it,
+`clang` removes the checks based on `tfel::math::ieee754` and `gcc` may
+call the vector mathematical functions of the `glibc`, which are only
+accurate when rounding to nearest.
+
+The product of a `tmatrix` and a `tvector` no longer copies the vector
+for each component of the result.
+
+The tolerances of three unit tests of `TFEL/Math` are now at the
+rounding level. The `IsotropicDamageHookeLaw_nj` test behaviour now
+defines `@Epsilon`. The stress criterion of an `mtest` test which failed
+randomly in 1 to 2 % of the runs is now the one of the solver.
+
+With `nvc++`, `-Kieee` is now used unless `enable-fast-math` is set and
+the formula evaluator is compiled with `-Mnobuiltin`: by default,
+`nvc++` calls its own mathematical functions, which are only accurate
+when rounding to nearest. `-ffinite-math-only` is no longer used. All
+the tests pass with `nvc++` 25.11. With `enable-fast-math`, `nvc++`
+keeps its own mathematical functions and about 100 tests of the
+rounding modes other than to nearest fail.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1512>
+
+## Issue 1496: [tfel-math] products with tpld, tprd, dCdF and dBdF: terms associated with null components
+
+The products with those derivatives no longer compute the terms which are
+null by construction, as described in this
+[section](#sec:tfel:6.0:tfel_math:sparse_products).
+
+For more details, see <https://github.com/thelfer/tfel/issues/1496>
 
 ## Issue 1492: [mfront] partial inverse of the jacobian computed by a single substitution
 

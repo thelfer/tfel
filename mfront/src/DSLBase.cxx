@@ -1004,7 +1004,11 @@ namespace mfront {
       m.setInterface(i);
     }
     for (const auto& f : files) {
-      mergeTargetsDescription(this->td, m.treatFile(f, dsl_options), false);
+      const auto t = m.treatFile(f, dsl_options);
+      mergeTargetsDescription(this->td, t, false);
+      // the sources have just been generated using the compatibility mode of
+      // the file `f`, which may differ from the one used to analyse it
+      mergeCompatibilityModes(this->td, t);
     }
   }  // end of callMFront
 
@@ -1407,6 +1411,18 @@ namespace mfront {
   }  // end of readDouble
 
   void DSLBase::completeTargetsDescription() {
+    // at this stage, the main targets only contain the sources generated from
+    // the current file, whose compatibility mode does not apply to the other
+    // files it calls
+    const auto cm =
+        getCompatibilityMode(this->getMaterialKnowledgeDescription());
+    if (cm.has_value()) {
+      for (const auto& l : this->td.libraries) {
+        for (const auto& s : l.sources) {
+          this->td.compatibility_modes.insert_or_assign(s, *cm);
+        }
+      }
+    }
     for (auto& l : this->td.libraries) {
       l.ldflags.insert(l.ldflags.end(), this->ldflags.begin(),
                        this->ldflags.end());
