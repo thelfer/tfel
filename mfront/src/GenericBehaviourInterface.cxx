@@ -379,7 +379,8 @@ namespace mfront {
   static void writeRotationMatrixDefinition(std::ostream& os, const bool b) {
     os << "const auto r = [&rv]() -> tfel::math::tmatrix<3,3,mfront::gb::real> "
           "{\n";
-    os << "auto m = tfel::math::tmatrix<3,3,mfront::gb::real>{};\n"
+    os << "auto m = tfel::math::tmatrix<3,3,mfront::gb::real>("
+       << "tfel::math::uninitialized);\n"
        << "tfel::fsalgo::copy<9u>::exe(rv,m.begin());\n";
     if (b) {
       os << "return tfel::math::transpose(m);\n";
@@ -493,7 +494,7 @@ namespace mfront {
     const auto d = tfel::material::getSpaceDimension(args.hypothesis);
     if ((args.variable_offset == 0) && (args.array_offset.empty())) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src, src + " << args.variable_name << ".size(), "
               << args.variable_name << ".begin());\n"
               << "auto " << args.variable_name
@@ -503,7 +504,7 @@ namespace mfront {
               << args.variable_name << ",r);\n";
     } else if (args.variable_offset == 0) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.array_offset << ", src + "
               << args.array_offset << " + " << args.variable_name << ".size(), "
               << args.variable_name << ".begin());\n"
@@ -514,7 +515,7 @@ namespace mfront {
               << args.variable_name << ",r);\n";
     } else if (args.array_offset.empty()) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.variable_offset << ", src + "
               << args.variable_offset << " + " << args.variable_name
               << ".size(), " << args.variable_name << ".begin());\n"
@@ -525,7 +526,7 @@ namespace mfront {
               << args.variable_name << ",r);\n";
     } else {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>{};\n"
+              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.array_offset << "+"
               << args.variable_offset << ", src + " << args.array_offset
               << " + " << args.variable_offset << " + " << args.variable_name
@@ -1964,6 +1965,25 @@ namespace mfront {
     return (g.arraySize == 1u) && (!g.isScalar());
   }  // end of GenericBehaviourInterface_isLeftUninitialized
 
+  /*!
+   * \return if the given variable is left uninitialized by the initializer
+   * lists of the constructors of the behaviour data and of the integration
+   * data.
+   *
+   * The thermodynamic forces, the arrays of variables and the increments of
+   * the external state variables are assigned in the body of those
+   * constructors: setting their values to zero before is useless.
+   * \param[in] bd: behaviour description
+   * \param[in] v: variable, which is not a gradient
+   */
+  static bool GenericBehaviourInterface_isLeftUninitialized(
+      const BehaviourDescription& bd, const VariableDescription& v) {
+    if (v.arraySize == 1u) {
+      return !v.isScalar();
+    }
+    return !bd.useDynamicallyAllocatedVector(v.arraySize);
+  }  // end of GenericBehaviourInterface_isLeftUninitialized
+
   static void GenericBehaviourInterface_initializeVariable(
       std::ostream& os,
       const BehaviourDescription& bd,
@@ -2128,12 +2148,22 @@ namespace mfront {
       std::ostream& os,
       const Hypothesis h,
       const BehaviourDescription& bd) const {
+    // write the initializer of a variable assigned in the body of the
+    // constructor
+    auto wui = [&os](bool& first, const std::string& n) {
+      os << (first ? "\n: " : ",\n") << n << "(tfel::math::uninitialized)";
+      first = false;
+    };  // end of wui
     // write variable initializer
     // this is captured for gcc 4.7.2
-    auto wvi = [&os](bool& first, const VariableDescription& v,
-                     const std::string& src, const SupportedTypes::TypeSize& o,
-                     const std::string& eo) {
+    auto wvi = [&os, &bd, &wui](bool& first, const VariableDescription& v,
+                                const std::string& src,
+                                const SupportedTypes::TypeSize& o,
+                                const std::string& eo) {
       if (v.arraySize != 1u) {
+        if (GenericBehaviourInterface_isLeftUninitialized(bd, v)) {
+          wui(first, v.name);
+        }
         return;
       }
       os << (first ? "\n: " : ",\n");
@@ -2269,13 +2299,20 @@ namespace mfront {
       }
       mps_offset += ">::value";
     }
-    for (const auto& mv : bd.getMainVariables()) {
-      const auto& g = mv.first;
+    if (bd.getAttribute(BehaviourDescription::requiresStiffnessTensor, false)) {
+      wui(first, "D");
+    }
+    if (bd.getAttribute(
+            BehaviourDescription::requiresThermalExpansionCoefficientTensor,
+            false)) {
+      wui(first, "A");
+    }
+    for (const auto& [g, th] : bd.getMainVariables()) {
       if (GenericBehaviourInterface_isLeftUninitialized(g)) {
-        os << (first ? "\n: " : ",\n")
-           << (Gradient::isIncrementKnown(g) ? g.name : g.name + "0")
-           << "(tfel::math::uninitialized)";
-        first = false;
+        wui(first, Gradient::isIncrementKnown(g) ? g.name : g.name + "0");
+      }
+      if (GenericBehaviourInterface_isLeftUninitialized(bd, th)) {
+        wui(first, th.name);
       }
     }
     for (const auto& mp : d.getMaterialProperties()) {
@@ -2410,6 +2447,9 @@ namespace mfront {
     auto o = SupportedTypes::TypeSize{};
     for (const auto& ev : evs) {
       if ((ev.arraySize != 1u) || (!ev.isScalar())) {
+        if (GenericBehaviourInterface_isLeftUninitialized(bd, ev)) {
+          os << ",\nd" << ev.name << "(tfel::math::uninitialized)";
+        }
         o += this->getTypeSize(ev.type, ev.arraySize);
         continue;
       }

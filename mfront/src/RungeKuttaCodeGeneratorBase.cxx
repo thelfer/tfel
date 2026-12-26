@@ -1337,7 +1337,7 @@ namespace mfront {
     writeAlgorithmConstant(os, "1", "6");
     os << "time t   = time(0);\n"
        << "time dt_ = this->dt;\n"
-       << "StressStensor sigf;\n"
+       << "StressStensor sigf(tfel::math::uninitialized);\n"
        << "stress errabs;\n"
        << "bool failed = false\n;";
     if (this->bd.hasCode(h, BehaviourData::ComputeThermodynamicForces)) {
