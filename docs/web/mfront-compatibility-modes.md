@@ -153,6 +153,28 @@ $ mfront --list-dsl-options=DefaultModel
 > mfront --dsl-option=compatiblity_mode:6.0.0 ...
 > ~~~~
 
+## For the files called by another file {#called-files}
+
+The compatibility mode of a file is transmitted to the other `MFront`
+files it calls, such as a material property, a model or a behaviour, and
+to the files that those files call. The compatibility mode of a called
+file is thus, by order of precedence:
+
+- the one given on the command line, or in a configuration file, by the
+  `compatibility_mode` option,
+- the one declared by the called file itself,
+- the one of the calling file,
+- the one given by the `--default-compatibility-mode` argument.
+
+The names of the sources generated from a file do not depend on its
+compatibility mode. A file which does not declare its mode can thus not be
+shared by files using different ones: `mfront` reports an error if those
+files are treated by the same command. There are two solutions:
+
+- the shared file declares its compatibility mode, which is then used by all
+  the files which call it,
+- the files using different modes are treated in separate directories.
+
 # Effect on the generated code
 
 When a compatibility mode is declared, the generated code only refers to
@@ -225,9 +247,9 @@ MFRONT_EXPORT_SYMBOL(const char*, Norton_compatibility_mode, "5.2.0");
 ~~~~
 
 This symbol is generated whatever the way the mode has been declared, by
-the `compatibility_mode` option of the `DSL` of the file or by the
-`--default-compatibility-mode` argument: it is not generated when no
-compatibility mode is declared. The `ExternalLibraryManager` class of the
+the `compatibility_mode` option of the `DSL` of the file, by the file which
+calls it or by the `--default-compatibility-mode` argument: it is not
+generated when no compatibility mode is declared. The `ExternalLibraryManager` class of the
 `TFEL/System` library returns it:
 
 ~~~~{.cxx}

@@ -1,0 +1,6 @@
+@Command "@mfront@ --obuild --interface=generic CallingFile_v6_0_0.mfront";
+@Command "@mfront@ --interface=generic CallingFile_v6_0_0.mfront CallingFile_v5_2_0.mfront"{
+  shall_fail: true
+};
+
+@CleanDirectories {"include", "src"};
