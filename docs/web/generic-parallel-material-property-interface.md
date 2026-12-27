@@ -70,11 +70,11 @@ In addition, the `generic-parallel` interface also exports:
   generated function (see below);
 - the `S_generic_parallel_memory_space` symbol (a `const char*`), which
   tells where the values and the statuses of the points must be located
-  (`host`, `device` or `any`). The statistics must
-  also be readable by the host (see below). The
-  name of the backend does not suffice: for instance, the `stlpar` backend
-  computes on the host or on a GPU depending on the compiler. This memory
-  space is set when the library is compiled (see
+  (`host`, `device` or `any`). The statistics must also be readable by the
+  host (see below). The name of the backend does not suffice: for
+  instance, the `stlpar` backend computes on the host or on a GPU depending
+  on the compiler and on the execution policy. This memory space is set
+  when the library is compiled (see
   `MFront/GenericParallel/MemorySpace.hxx`);
 - a function allowing to modify at runtime the value of the parameters
   of the material property, if modification of parameters is allowed
@@ -670,6 +670,48 @@ Those options are the ones of the `stlpar-parunseq-nvhpc-gpu`
 configuration, which also gives the GPU architectures set by
 `CMAKE_CUDA_ARCHITECTURES`, if any (see below).
 
+#### Offloading to other GPUs {#sec:mfront:gpmp:stlpar:offload}
+
+The parallel algorithms can also be offloaded by the following compilers,
+whose flags are given by the configurations delivered with `TFEL`:
+
+- `clang++ --hipstdpar`, the compiler of ROCm, for AMD GPUs
+  (`stlpar-parunseq-hipstdpar`);
+- `icpx -fsycl`, for the default `SYCL` device, for instance an Intel GPU
+  (`stlpar-parunseq-icpx-sycl`). The algorithms are the ones of oneDPL,
+  whose version 2022.9 is required;
+- `acpp --acpp-stdpar`, for the default `SYCL` device, for instance an AMD,
+  Intel or NVIDIA GPU (`stlpar-parunseq-acpp-generic`).
+
+With the default execution policy, the memory space of the libraries built
+by those compilers is `device`: the arrays must be accessible by the device.
+The calling code can be compiled by any compiler, and allocates them:
+
+- in the memory of the device, or in managed or shared memory: `hipMalloc`
+  or `hipMallocManaged`, `sycl::malloc_device` or `sycl::malloc_shared`
+  (with the default context of the default device), or the memory of the
+  runtime used by `acpp` (for instance `cudaMalloc`);
+- in the ordinary memory of the host (`std::vector`) if the device accesses
+  it. For an AMD GPU, this access requires the support of page faults by
+  the GPU (XNACK), which must be enabled (`HSA_XNACK=1`). A library built
+  without specifying this feature in the GPU architecture (`gfx90a`, and
+  not `gfx90a:xnack+`) can be used in both cases.
+
+By default, those compilers can also replace the memory allocations of the
+code that they compile, so that `std::vector` is accessible by the device.
+The configurations of `TFEL` do not use this feature, since a library whose
+allocations are replaced may crash if the calling code is not compiled with
+the same options:
+
+- `--hipstdpar-interpose-alloc` is not given to `clang++`;
+- `--acpp-stdpar-system-usm` disables this replacement with `acpp`, and
+  `--acpp-stdpar-unconditional-offload` ensures that the computations are
+  always performed on the device, where the arrays are;
+- oneDPL is called directly, rather than by the `-fsycl-pstl-offload` option
+  of `icpx`, which has no option to disable this replacement.
+
+The calling code may use this feature for its own arrays.
+
 ### Options
 
 Two options are available:
@@ -695,6 +737,11 @@ for details.
   a multithreading approach. This note applies to the current
   implementations provided by the `Visual Studio`, `gcc`, `clang++` or
   `icpx` compilers and the standard libraries they rely on.
+- `nvc++` and `acpp` offload the computations with the `parallel_policy`
+  and `parallel_unsequenced_policy` policies, `clang++ --hipstdpar` and
+  `icpx -fsycl` only with `parallel_unsequenced_policy`. With the other
+  policies, the computations are performed on the host, and the memory
+  space of the library is `host`.
 - The compiler flag `-stdpar=gpu` provided by the `nvhpc` compiler has
   two effects:
   - all memory allocations made by standard containers (including
@@ -1138,8 +1185,8 @@ Each configuration runs:
 
 The tests of the configurations which evaluate the material properties on
 the GPUs (`cuda-nvcc`, `cuda-clang`, `hip-hipcc`, `hip-clang` on the
-NVIDIA platform, `sycl-gpu-acpp` and `stlpar-parunseq-nvhpc-gpu`) are run
-only if the execution of the tests on the GPUs is enabled, which is the
+NVIDIA platform, `sycl-gpu-acpp`, `stlpar-parunseq-nvhpc-gpu` and
+`stlpar-parunseq-hipstdpar`) are run only if the execution of the tests on the GPUs is enabled, which is the
 case by default: the `cmake` option `enable-tests-execution-on-gpus` is
 set to `ON`. Its state is reported to `tfel-check` by the components
 `tfel::material_environment::gpu_runner` (`ON`) and `tfel::material_environment::no_gpu_runner` (`OFF`). The tests which evaluate
@@ -1168,6 +1215,12 @@ The following tests configurations are currently supported:
   with TBB).
 - `stlpar-parunseq-nvhpc-gpu`: parallel algorithms offloaded to an NVIDIA
   GPU by `nvc++ -stdpar=gpu`.
+- `stlpar-parunseq-hipstdpar`: parallel algorithms offloaded to an AMD GPU
+  by the `clang++` compiler of ROCm (`--hipstdpar`).
+- `stlpar-parunseq-icpx-sycl`: parallel algorithms offloaded by `icpx` and
+  oneDPL to the default `SYCL` device, which may be the CPU.
+- `stlpar-parunseq-acpp-generic`: parallel algorithms offloaded by `acpp`
+  to its default device, which may be the CPU, using the `generic` target.
 - `sycl-default-icpx`: compilation of `SYCL` files using the `icpx` compiler.
 - `sycl-default-acpp`: compilation of `SYCL` files using the `acpp`
   compiler on the CPU.
@@ -1193,7 +1246,9 @@ must be either `nvidia` or `amd`. If `HIP_PLATFORM` is `nvidia`, the
 `CUDA` platform must be available. The value of `HIP_PLATFORM` is cached,
 so that a reconfiguration does not depend on the environment. The
 `arcane` configuration does not require `HIP_PLATFORM`: its `HIP`
-platform is the one of Arccore (see below).
+platform is the one of Arccore (see below). The
+`stlpar-parunseq-hipstdpar` configuration does not require it either, and
+only supports the `amd` platform.
 
 The `C++` compiler of `TFEL` used by some configurations (`arcane`
 without accelerator, `kokkos` with `nvcc_wrapper`, and the ones calling
@@ -1205,8 +1260,8 @@ the `kokkos` configuration with `nvcc_wrapper` (see below). Another path
 to this compiler must be given if `CMAKE_CXX_COMPILER` only works in the
 build environment, as with the compiler wrappers of Spack. The other
 compilers (`TFEL_GXX_COMPILER`, `TFEL_CLANGXX_COMPILER`,
-`TFEL_ICPX_COMPILER`, `TFEL_NVHPC_COMPILER`, `TFEL_ACPP_COMPILER` and
-`TFEL_HIPCC_COMPILER`), unless they are given, are searched for by the
+`TFEL_ICPX_COMPILER`, `TFEL_NVHPC_COMPILER`, `TFEL_ACPP_COMPILER`,
+`TFEL_HIPSTDPAR_COMPILER` and `TFEL_HIPCC_COMPILER`), unless they are given, are searched for by the
 `find_program` function of `cmake`, in particular in `PATH`, where such
 an environment may also put compiler wrappers: the paths of the real
 compilers must then be given too.
@@ -1238,7 +1293,8 @@ The GPU architectures of the `cuda-nvcc` and `cuda-clang`
 configurations, of the `hip-hipcc` and `hip-clang` configurations on the
 NVIDIA platform, and of the `stlpar-parunseq-nvhpc-gpu` configuration,
 are given by the `CMAKE_CUDA_ARCHITECTURES` variable of `cmake`. The
-ones of the `hip-hipcc` configuration on the AMD platform are given by
+ones of the `hip-hipcc` configuration on the AMD platform and of the
+`stlpar-parunseq-hipstdpar` configuration are given by
 `CMAKE_HIP_ARCHITECTURES`. They follow the format of `cmake`, and are
 translated for `nvcc`, `clang++` and `hipcc` as for the `arcane`
 configuration, which reads its own variable
@@ -1253,14 +1309,25 @@ the same devices. As for the `CUDA` language of `cmake`,
 environment variable, whose value is then cached. Without these
 variables, or if they are false (for instance `OFF`), `nvcc`, `nvc++`
 and `hipcc` use their default architectures, and `clang++` targets the
-GPUs of the machine (`--cuda-gpu-arch=native`). With `cuda-nvcc`, and
-with `hip-hipcc` on the NVIDIA platform, the architectures are appended
-to the compiler, as the host compiler is. The other configurations give
+GPUs of the machine (`--cuda-gpu-arch=native`, or `--offload-arch=native`
+for the `stlpar-parunseq-hipstdpar` configuration): the architectures
+must thus be given on a machine without GPU, even if the tests are only
+compiled. With `cuda-nvcc`, and with `hip-hipcc` on the NVIDIA platform,
+the architectures are appended to the compiler, as the host compiler is. The other configurations give
 them in their compilation flags, and also in their linker flags for
-`stlpar-parunseq-nvhpc-gpu`.
+`stlpar-parunseq-nvhpc-gpu` and `stlpar-parunseq-hipstdpar`.
 
-For the `stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
-`stlpar-parunseq-icpx` configurations, TBB is found by its `cmake`
+For the `stlpar-parunseq-hipstdpar` configuration, the `HIP` and rocThrust
+packages are found by `find_package`: the installation directory of ROCm
+may be given by `CMAKE_PREFIX_PATH`. The compiler is by default the
+`clang++` compiler of this installation, or `amdclang++`: another one may
+be given by `TFEL_HIPSTDPAR_COMPILER`. For the `stlpar-parunseq-icpx-sycl`
+configuration, the installation directory of oneDPL may be given by
+`oneDPL_ROOT`, passed to `cmake` or defined in the environment, or by the
+`DPL_ROOT` environment variable, which oneAPI defines.
+
+For all the `stlpar` configurations, except `stlpar-parunseq-nvhpc-gpu`,
+TBB is found by its `cmake`
 configuration file (`TBBConfig.cmake`): its installation directory may
 be given by `TBB_ROOT`, passed to `cmake` or defined in the environment.
 The generated sources are compiled and linked with the usage

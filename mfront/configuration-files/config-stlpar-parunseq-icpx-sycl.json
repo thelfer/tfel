@@ -1,0 +1,18 @@
+interfaces_options: {
+  generic-parallel: {
+    backend: {stlpar: {
+        execution_policy: "parallel_unsequenced_policy"
+      }
+    }
+  }
+},
+compilation_options : {
+  cxx : {
+    compiler: "@TFEL_ICPX_COMPILER@",
+    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -fsycl @TFEL_ONEDPL_CXX_FLAGS@ @TFEL_TBB_ICPX_CXX_FLAGS@",
+    optimisation_flags: "-O3 -march=native"
+  }
+},
+linking_options : {
+  linker_flags : "-fsycl @TFEL_TBB_ICPX_LINKER_FLAGS@ -Wl,-z,nodelete"
+}

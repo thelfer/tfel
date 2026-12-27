@@ -20,8 +20,24 @@
 #include <iterator>
 #include <numeric>
 #include <execution>
+#include <type_traits>
+// `icpx -fsycl`: the algorithms are the ones of oneDPL (see `forEach`)
+#if defined(__INTEL_LLVM_COMPILER) && defined(SYCL_LANGUAGE_VERSION) && \
+    !defined(__ACPP__)
+#define MFRONT_GENERICPARALLEL_STLPAR_USE_ONEDPL
+#endif
+#ifdef MFRONT_GENERICPARALLEL_STLPAR_USE_ONEDPL
+#include <oneapi/dpl/execution>
+#include <oneapi/dpl/algorithm>
+#include <oneapi/dpl/numeric>
+#if (ONEDPL_VERSION_MAJOR < 2022) || \
+    ((ONEDPL_VERSION_MAJOR == 2022) && (ONEDPL_VERSION_MINOR < 9))
+#error "the stlpar backend requires oneDPL 2022.9 with `icpx -fsycl`"
+#endif
+#endif /* MFRONT_GENERICPARALLEL_STLPAR_USE_ONEDPL */
 #include "MFront/GenericParallel/CountingIterator.hxx"
 #include "MFront/GenericParallel/DeviceStackSize.hxx"
+#include "MFront/GenericParallel/MemorySpace.hxx"
 #include "MFront/GenericParallel/ParallelSTLBackendExecutionPolicy.hxx"
 #include "MFront/GenericParallel/Batch.hxx"
 
@@ -31,6 +47,101 @@ namespace mfront::generic_parallel::stlpar {
   using CountingIterator = generic_parallel::CountingIterator<size_type>;
 
   static_assert(std::random_access_iterator<CountingIterator>);
+
+  /*!
+   * \return the memory space of the computations performed with an execution
+   * policy: some compilers offload them to a device, for the policies which
+   * they support. Except for `nvc++`, the access of this device to the
+   * ordinary memory of the host depends on the machine, and is not known at
+   * compile time.
+   * \tparam ExecutionPolicy: execution policy
+   */
+  template <typename ExecutionPolicy>
+  constexpr const char* getMemorySpace(const ExecutionPolicy&) noexcept {
+    [[maybe_unused]] constexpr auto par =
+        std::is_same_v<ExecutionPolicy, std::execution::parallel_policy>;
+    [[maybe_unused]] constexpr auto par_unseq =
+        std::is_same_v<ExecutionPolicy,
+                       std::execution::parallel_unsequenced_policy>;
+#if defined(__NVCOMPILER_STDPAR_GPU)
+    return par || par_unseq ? getNVHPCOffloadMemorySpace() : host_memory_space;
+#elif defined(__ACPP_STDPAR__)
+    return par || par_unseq ? device_memory_space : host_memory_space;
+#elif defined(__HIPSTDPAR__) || \
+    defined(MFRONT_GENERICPARALLEL_STLPAR_USE_ONEDPL)
+    return par_unseq ? device_memory_space : host_memory_space;
+#else
+    return host_memory_space;
+#endif
+  }  // end of getMemorySpace
+
+  /*!
+   * \brief call a function for each index of a range
+   * \param[in] policy: execution policy
+   * \param[in] n: number of indices
+   * \param[in] f: function
+   */
+  template <typename ExecutionPolicy, typename Function>
+  void forEach(const ExecutionPolicy& policy,
+               const size_type n,
+               const Function& f) {
+    std::for_each(policy, CountingIterator{0}, CountingIterator{n}, f);
+  }  // end of forEach
+
+  /*!
+   * \return the reduction of the values of a function for each index of a
+   * range
+   * \param[in] policy: execution policy
+   * \param[in] n: number of indices
+   * \param[in] init: initial value
+   * \param[in] reduce: reduction operation
+   * \param[in] f: function
+   */
+  template <typename ExecutionPolicy,
+            typename ValueType,
+            typename ReductionOperation,
+            typename Function>
+  ValueType transformReduce(const ExecutionPolicy& policy,
+                            const size_type n,
+                            const ValueType& init,
+                            const ReductionOperation& reduce,
+                            const Function& f) {
+    return std::transform_reduce(policy, CountingIterator{0},
+                                 CountingIterator{n}, init, reduce, f);
+  }  // end of transformReduce
+
+#ifdef MFRONT_GENERICPARALLEL_STLPAR_USE_ONEDPL
+
+  // With `icpx -fsycl`, the algorithms called with the `par_unseq` policy are
+  // offloaded by oneDPL to the default SYCL device, as they are with the
+  // `-fsycl-pstl-offload` option. This option is not used since it also
+  // replaces the memory allocations of the library, which are then released
+  // by the SYCL runtime with the functions of the calling program: this
+  // program crashes if it is not compiled with the same option.
+
+  //! \brief overload of `forEach` for the computations offloaded by oneDPL
+  template <typename Function>
+  void forEach(const std::execution::parallel_unsequenced_policy&,
+               const size_type n,
+               const Function& f) {
+    oneapi::dpl::for_each(oneapi::dpl::execution::dpcpp_default,
+                          CountingIterator{0}, CountingIterator{n}, f);
+  }  // end of forEach
+
+  //! \brief overload of `transformReduce` for the computations offloaded by
+  //! oneDPL
+  template <typename ValueType, typename ReductionOperation, typename Function>
+  ValueType transformReduce(const std::execution::parallel_unsequenced_policy&,
+                            const size_type n,
+                            const ValueType& init,
+                            const ReductionOperation& reduce,
+                            const Function& f) {
+    return oneapi::dpl::transform_reduce(oneapi::dpl::execution::dpcpp_default,
+                                         CountingIterator{0},
+                                         CountingIterator{n}, init, reduce, f);
+  }  // end of transformReduce
+
+#endif /* MFRONT_GENERICPARALLEL_STLPAR_USE_ONEDPL */
 
   /*!
    * \brief apply a function at the points of a batch and report the
@@ -97,13 +208,12 @@ namespace mfront::generic_parallel::stlpar {
       // the statistics are neither combined nor reported. The function is
       // captured by value: the stack of the host may not be accessible by
       // the device (`nvc++ -stdpar=gpu`)
-      std::for_each(policy, CountingIterator{0}, CountingIterator{n},
-                    [f](const size_type i) { static_cast<void>(f(i)); });
+      stlpar::forEach(policy, n,
+                      [f](const size_type i) { static_cast<void>(f(i)); });
       return s.status;
     }
     const auto r =
-        std::transform_reduce(policy, CountingIterator{0}, CountingIterator{n},
-                              h.initial(), CombineStatistics{}, f);
+        stlpar::transformReduce(policy, n, h.initial(), CombineStatistics{}, f);
     return h.report(s, e.statistics, r);
   }  // end of apply
 

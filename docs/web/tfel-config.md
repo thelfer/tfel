@@ -35,10 +35,15 @@ defined if `TFEL` is configured with a configuration of the
 - `TFEL_GXX_COMPILER`: `stlpar-parunseq-gcc`,
 - `TFEL_CLANGXX_COMPILER`: `cuda-clang`, `hip-clang` or
   `stlpar-parunseq-clang`,
-- `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx` or `sycl-default-icpx`,
-- `TFEL_ACPP_COMPILER`: `sycl-default-acpp` or `sycl-gpu-acpp`,
+- `TFEL_ICPX_COMPILER`: `stlpar-parunseq-icpx`,
+  `stlpar-parunseq-icpx-sycl` or `sycl-default-icpx`,
+- `TFEL_ONEDPL_CXX_FLAGS`: `stlpar-parunseq-icpx-sycl`,
+- `TFEL_ACPP_COMPILER`: `stlpar-parunseq-acpp-generic`,
+  `sycl-default-acpp` or `sycl-gpu-acpp`,
 - `TFEL_NVHPC_COMPILER` and `TFEL_NVHPC_FLAGS`:
   `stlpar-parunseq-nvhpc-gpu`,
+- `TFEL_HIPSTDPAR_COMPILER`, `TFEL_HIPSTDPAR_CXX_FLAGS` and
+  `TFEL_HIPSTDPAR_LINKER_FLAGS`: `stlpar-parunseq-hipstdpar`,
 - `TFEL_HIPCC_COMPILER`, `TFEL_HIPCC_FLAGS`, `TFEL_HIPCC_NVCC_FLAGS`,
   `TFEL_HIPCC_LINKER_FLAGS` and `TFEL_HIP_INCLUDE_DIR`: `hip-hipcc` or
   `hip-clang`,
@@ -57,7 +62,11 @@ defined if `TFEL` is configured with a configuration of the
 - `TFEL_TBB_CLANGXX_CXX_FLAGS` and `TFEL_TBB_CLANGXX_LINKER_FLAGS`:
   `stlpar-parunseq-clang`,
 - `TFEL_TBB_ICPX_CXX_FLAGS` and `TFEL_TBB_ICPX_LINKER_FLAGS`:
-  `stlpar-parunseq-icpx`.
+  `stlpar-parunseq-icpx` or `stlpar-parunseq-icpx-sycl`,
+- `TFEL_TBB_HIPSTDPAR_CXX_FLAGS` and `TFEL_TBB_HIPSTDPAR_LINKER_FLAGS`:
+  `stlpar-parunseq-hipstdpar`,
+- `TFEL_TBB_ACPP_CXX_FLAGS` and `TFEL_TBB_ACPP_LINKER_FLAGS`:
+  `stlpar-parunseq-acpp-generic`.
 
 Without such a configuration, these keys are not substituted, and the
 variables `TFEL_xxx_COMPILER` passed to `cmake` are not used.
@@ -125,6 +134,28 @@ given by the `TFEL_CXX_COMPILER` variable of `cmake` (by default,
   1. by passing the variable `TFEL_HIPCC_COMPILER` during the invocation
     of `cmake`,
   2. by searching `hipcc` using `cmake`'s `find_program` function.
+- `TFEL_HIPSTDPAR_COMPILER`: path to the `clang++` compiler of ROCm. The
+  value associated with this key is determined as follows, by order of
+  priority:
+
+  1. by passing the variable `TFEL_HIPSTDPAR_COMPILER` during the
+    invocation of `cmake`,
+  2. by using the `clang++` compiler of the installation of ROCm which
+    holds the `HIP` package found by `cmake`,
+  3. by searching `amdclang++` using `cmake`'s `find_program` function.
+
+### Substitutions related to the offloading of the parallel algorithms
+
+- `TFEL_HIPSTDPAR_CXX_FLAGS`: compilation flags of the `clang++` compiler
+  of ROCm: offloading of the parallel algorithms (`--hipstdpar`), GPU
+  architectures set by the `CMAKE_HIP_ARCHITECTURES` variable of `cmake`
+  (by default, the ones of the GPUs of the machine), prefix and include
+  directory of the `HIP` package, and include directories of the rocThrust
+  and rocPRIM packages found by `cmake`.
+- `TFEL_HIPSTDPAR_LINKER_FLAGS`: linker flags of this compiler: same
+  offloading and architectures, and directory of the runtime of the `HIP`
+  package.
+- `TFEL_ONEDPL_CXX_FLAGS`: include directory of oneDPL.
 
 ### Substitutions related to the `HIPCC` compiler
 
@@ -249,12 +280,14 @@ installation of Kokkos found by `cmake` (`kokkos` configuration):
 
 Those substitutions are read in the `TBB::tbb` target of the
 installation of TBB found by `cmake`, for the compiler of each
-configuration (`stlpar-parunseq-gcc`, `stlpar-parunseq-clang` and
-`stlpar-parunseq-icpx`):
+configuration (all the `stlpar` configurations, except
+`stlpar-parunseq-nvhpc-gpu`):
 
-- `TFEL_TBB_GXX_CXX_FLAGS`, `TFEL_TBB_CLANGXX_CXX_FLAGS` and
-  `TFEL_TBB_ICPX_CXX_FLAGS`: compile options, compile definitions and
+- `TFEL_TBB_GXX_CXX_FLAGS`, `TFEL_TBB_CLANGXX_CXX_FLAGS`,
+  `TFEL_TBB_ICPX_CXX_FLAGS`, `TFEL_TBB_HIPSTDPAR_CXX_FLAGS` and
+  `TFEL_TBB_ACPP_CXX_FLAGS`: compile options, compile definitions and
   include directories of TBB and of the libraries it links.
-- `TFEL_TBB_GXX_LINKER_FLAGS`, `TFEL_TBB_CLANGXX_LINKER_FLAGS` and
-  `TFEL_TBB_ICPX_LINKER_FLAGS`: link options of TBB, `tbb` library and
+- `TFEL_TBB_GXX_LINKER_FLAGS`, `TFEL_TBB_CLANGXX_LINKER_FLAGS`,
+  `TFEL_TBB_ICPX_LINKER_FLAGS`, `TFEL_TBB_HIPSTDPAR_LINKER_FLAGS` and
+  `TFEL_TBB_ACPP_LINKER_FLAGS`: link options of TBB, `tbb` library and
   libraries it links, with their directories as run paths.
