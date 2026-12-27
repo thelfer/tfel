@@ -115,6 +115,21 @@ namespace tfel::math::ieee754 {
 
 }  // end of namespace tfel::math::ieee754
 
+// std::bit_cast requires C++-20, but the builtin function on which it is based
+// can be used in C++-17. It is available in gcc since version 11, in clang
+// since version 9 and in Visual Studio since version 16.7.
+#ifdef __has_builtin
+#if !__has_builtin(__builtin_bit_cast)
+#define TFEL_MATH_IEEE754_USE_LEGACY_IMPLEMENTATION
+#endif
+#elif !(defined _MSC_VER) || (_MSC_VER < 1927)
+#define TFEL_MATH_IEEE754_USE_LEGACY_IMPLEMENTATION
+#endif
+
+#ifdef TFEL_MATH_IEEE754_USE_LEGACY_IMPLEMENTATION
+#include "TFEL/Math/General/IEEE754-legacy.ixx"
+#else
 #include "TFEL/Math/General/IEEE754.ixx"
+#endif
 
 #endif /* LIB_TFEL_MATH_IEEE754_HXX */
