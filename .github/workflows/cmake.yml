@@ -15,7 +15,7 @@ jobs:
 
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         include:
           - os: ubuntu-latest
             jobs_flag: '-j $(nproc)'
@@ -25,12 +25,10 @@ jobs:
               -Denable-abaqus=ON -Denable-ansys=ON -Denable-calculix=ON
               -Denable-cyrano=ON -Denable-diana-fea=ON -Denable-lsdyna=ON
               -Denable-comsol=ON
-          - os: macos-latest
-            jobs_flag: '-j $(sysctl -n hw.ncpu)'
 
     runs-on: ${{ matrix.os }}
 
-    steps:
+    steps: &steps
     - uses: actions/checkout@v7
       with:
         path: tfel
@@ -108,3 +106,15 @@ jobs:
     - name: Save ccache
       if: ${{ !cancelled() && steps.ccache.outcome == 'success' }}
       uses: ./tfel/.github/actions/save-ccache
+
+  build-macos:
+    # skipped by the rerun of skip-macos-without-runner.yml
+    if: ${{ github.run_attempt == 1 || github.triggering_actor != 'github-actions[bot]' }}
+    strategy:
+      matrix:
+        os: [macos-latest]
+        include:
+          - os: macos-latest
+            jobs_flag: '-j $(sysctl -n hw.ncpu)'
+    runs-on: ${{ matrix.os }}
+    steps: *steps
