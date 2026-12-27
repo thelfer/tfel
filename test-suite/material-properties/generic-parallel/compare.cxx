@@ -218,6 +218,13 @@ static bool compare(const Functions& f,
   mfront_gpmp_initializeStatistics(statistics.values);
   const auto asynchronous_policy =
       makeExecutionPolicy(f.execution_policy, {.asynchronous = true});
+  // the C++ parallel algorithms have a default policy, even if the memory
+  // holding the data is the one of a runtime without default queue
+  const auto* const synchronous_policy =
+      f.execution_policy == mfront::generic_parallel::
+                                ParallelSTLBackendExecutionPolicy::identifier()
+          ? nullptr
+          : executionPolicy();
   const auto d = mfront_gpmp_BatchData{
       .number_of_points = n,
       .output = mfront_gpmp_Field{.values = output.values,
@@ -229,7 +236,7 @@ static bool compare(const Functions& f,
       .statuses = statuses.values,
       .statistics = asynchronous ? statistics.values : nullptr,
       .execution_policy =
-          asynchronous ? asynchronous_policy.get() : executionPolicy()};
+          asynchronous ? asynchronous_policy.get() : synchronous_policy};
   auto o = mfront_gpmp_OutputStatus{};
   auto r = f.batch(&o, &d);
   if (asynchronous) {

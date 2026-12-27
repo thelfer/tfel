@@ -288,6 +288,25 @@ mode, since the results can't be affected:
   thermodynamic forces and the tangent operators in the `generic`
   interface.
 
+## Offloading of the `stlpar` backend to AMD and Intel GPUs {#sec:tfel:6.0:mfront:stlpar_offload}
+
+The computations of the `stlpar` backend of the `generic-parallel`
+interface, based on the parallel algorithms of the `C++` standard library,
+were only offloaded to NVIDIA GPUs by `nvc++`. Three other compilers are
+now supported, by the following configurations:
+
+- `stlpar-parunseq-hipstdpar`: AMD GPUs, with the `clang++` compiler of
+  ROCm (`--hipstdpar`);
+- `stlpar-parunseq-icpx-sycl`: default `SYCL` device, for instance an Intel
+  GPU, with `icpx -fsycl` and oneDPL;
+- `stlpar-parunseq-acpp-generic`: default `SYCL` device, for instance an
+  AMD, Intel or NVIDIA GPU, with `acpp --acpp-stdpar` (AdaptiveCpp).
+
+The memory space given by the generated libraries now depends on the
+execution policy: it is `device` only for the policies whose computations
+are offloaded by the compiler. See the [documentation of the
+interface](generic-parallel-material-property-interface.html) for details.
+
 # Acknowledgements
 
 The authors are grateful to the many contributors to the `TFEL/MFront`
@@ -315,6 +334,14 @@ The `fpclassify`, `isnan` and `isfinite` functions of the
 for `float` and `double`.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1546>
+
+## Issue 1544: [mfront] generic-parallel: offload the stlpar backend to AMD and Intel GPUs
+
+The computations of the `stlpar` backend can be offloaded by the `clang++`
+compiler of ROCm, by `icpx` and by `acpp`, as described in the
+[section](#sec:tfel:6.0:mfront:stlpar_offload) devoted to `MFront`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1544>
 
 ## Issue 1512: [cmake] [tests] `-O2` by default slower than `-O3` with `gcc`, tests failing with `-ffast-math`, a test failing randomly
 

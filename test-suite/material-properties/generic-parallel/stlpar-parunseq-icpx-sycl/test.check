@@ -1,0 +1,20 @@
+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::stlpar-parunseq-icpx-sycl"};
+
+@Environment {"LD_LIBRARY_PATH": "src"};
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-icpx-sycl.json ../PoissonRatioTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-icpx-sycl.json ../BoundsOrderTest.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-icpx-sycl.json ../Inconel600_YoungModulus.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-icpx-sycl.json ../Inconel600_YoungModulus-qt.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-icpx-sycl.json ../UO2_YoungModulus_Martin1989.mfront";
+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-icpx-sycl.json ../LinearDataInterpolationTest.mfront";
+@Command "@mfront@ --obuild --configuration-file=config-stlpar-parunseq-icpx-sycl.json";
+@Command "@TFEL_ICPX_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -fsycl --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -DMFRONT_GPMP_EXPECTED_MEMORY_SPACE=device ../test-cxx.cxx -o test-stlpar -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-stlpar -lGenericParallelInconel600-stlpar -lGenericParallelMaterialLaw-stlpar";
+@Command "./test-stlpar test-stlpar-parunseq-icpx-sycl";
+
+// comparison with the `generic` interface (see compare.cxx)
+@Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-icpx-sycl.json";
+@Command "@TFEL_ICPX_COMPILER@ -O2 -march=native -fsycl --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+@Command "sh ../compare-all.sh ./compare stlpar --tolerance=1e-13";
+
+@CleanFiles {"test-stlpar", "compare"};
+@CleanDirectories {"include", "src"};

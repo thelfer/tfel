@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <concepts>
 #include <iterator>
+#include <type_traits>
 
 namespace mfront::generic_parallel {
 
@@ -89,6 +90,16 @@ namespace mfront::generic_parallel {
     }
     friend constexpr auto operator<=>(const CountingIterator&,
                                       const CountingIterator&) = default;
+    /*!
+     * \brief customization point of oneDPL, found by argument-dependent
+     * lookup: this iterator refers to no memory of the host and can be used
+     * in the kernels. By default, oneDPL copies the range described by an
+     * iterator that it does not know in a buffer.
+     */
+    friend constexpr std::true_type is_onedpl_indirectly_device_accessible(
+        const CountingIterator&) noexcept {
+      return {};
+    }
     //! \brief current index
     IndexType i;
   };

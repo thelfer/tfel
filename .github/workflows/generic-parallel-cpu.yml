@@ -11,9 +11,11 @@ name: Generic-parallel interface on CPU
 # - kokkos: Kokkos built for the host only, with the Serial execution
 #   space.
 #
-# The configurations which require a GPU (cuda-nvcc, cuda-clang, hip-hipcc,
-# hip-clang, sycl-default-icpx, sycl-gpu-acpp and
-# stlpar-parunseq-nvhpc-gpu) are not tested.
+# The configurations which require a GPU or a SYCL compiler (cuda-nvcc,
+# cuda-clang, hip-hipcc, hip-clang, sycl-default-icpx, sycl-gpu-acpp,
+# stlpar-parunseq-nvhpc-gpu, stlpar-parunseq-hipstdpar,
+# stlpar-parunseq-icpx-sycl and stlpar-parunseq-acpp-generic) are not
+# tested.
 #
 # The tests of the generic-parallel interface are run in the installation
 # directory (see docs/web/generic-parallel-material-property-interface.md):
