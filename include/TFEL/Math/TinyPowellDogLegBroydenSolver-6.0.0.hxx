@@ -30,6 +30,14 @@ namespace tfel::math::v6_0_0 {
   template <unsigned short N, typename NumericType>
   struct StackAllocatedTinyPowellDogLegBroydenSolverWorkspace
       : public StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType> {
+    /*!
+     * \brief inherit the constructor leaving the residual uninitialized
+     *
+     * The other data members are set to zero: they are initialized by the user
+     * or may be read before being computed.
+     */
+    using StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType>::
+        StackAllocatedTinyNonLinearSolverWorkspace;
     //! \brief approximation of the invert of the jacobian matrix
     tmatrix<N, N, NumericType> jacobian;
     //! \brief residual of the previous iterations
@@ -70,6 +78,15 @@ namespace tfel::math::v6_0_0 {
                   "invalid numeric type");
     //! \brief default constructor
     TinyPowellDogLegBroydenSolver() = default;
+    /*!
+     * \brief constructor leaving uninitialized the data members of the
+     * workspace which are computed before being used
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE explicit TinyPowellDogLegBroydenSolver(
+        const UninitializedTag t) noexcept
+        : TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>(t) {
+    }
     //! \brief default constructor
     TinyPowellDogLegBroydenSolver(TinyPowellDogLegBroydenSolver&) noexcept =
         default;

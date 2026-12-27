@@ -43,6 +43,10 @@ namespace mfront {
     return !this->requiresNumericalJacobian();
   }  // end of requiresJacobianToBeReinitialisedToIdentityAtEachIterations
 
+  bool NewtonRaphsonSolverBase::allowsUninitializedInternalObjects() const {
+    return true;
+  }  // end of allowsUninitializedInternalObjects
+
   std::pair<bool, NewtonRaphsonSolverBase::tokens_iterator>
   NewtonRaphsonSolverBase::treatSpecificKeywords(BehaviourDescription&,
                                                  const std::string&,

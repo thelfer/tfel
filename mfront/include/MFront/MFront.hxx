@@ -138,6 +138,8 @@ namespace mfront {
 
     //! description of the targets that can be build
     TargetsDescription targets;
+    //! \brief sources generated during this session
+    std::set<std::string> generated_sources;
 
     //! generator options
     GeneratorOptions opts;

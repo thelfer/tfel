@@ -423,6 +423,37 @@ namespace mfront {
     return *oflag == SupportedTypes::SCALAR;
   }  // end of isScalarType
 
+  bool SupportedTypes::isFixedSizeArrayType(const std::string_view type) {
+    auto t = TypeInformation{};
+    try {
+      t = SupportedTypes::getTypeInformation(type, TypeParsingOptions());
+    } catch (const std::exception&) {
+      return false;
+    }
+    const auto oflag = SupportedTypes::getTypeFlag(t);
+    if (oflag.has_value()) {
+      return *oflag != SupportedTypes::SCALAR;
+    }
+    if (t.type == "tfel::math::derivative_type") {
+      // fourth order tensor or matrix, if both types are known
+      return std::all_of(
+          t.template_arguments->begin(), t.template_arguments->end(),
+          [](const auto& a) {
+            return SupportedTypes::getTypeFlag(std::get<TypeInformation>(a))
+                .has_value();
+          });
+    }
+    const auto aliases = getST2toST2TypeAliases();
+    if (std::find(aliases.begin(), aliases.end(), t.type) != aliases.end()) {
+      return true;
+    }
+    auto types = SupportedTypes::getSupportedTFELMathTensorialTypes();
+    types.insert(types.end(), {"fsarray", "tvector", "tmatrix"});
+    return std::any_of(types.begin(), types.end(), [&t](const auto& n) {
+      return t.type == "tfel::math::" + n;
+    });
+  }  // end of isFixedSizeArrayType
+
   int SupportedTypes::getTypeIdentifier(const std::string_view type) {
     return SupportedTypes::getTypeIdentifier(
                SupportedTypes::getTypeInformation(type, TypeParsingOptions()))

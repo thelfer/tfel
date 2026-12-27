@@ -444,6 +444,16 @@ namespace mfront::bbrick {
     bd.addLocalVariable(h, v);
   }  // end of addLocalVariable
 
+  void addInternalLocalVariable(BehaviourDescription& bd,
+                                const std::string& t,
+                                const std::string& n,
+                                const unsigned short s) {
+    using tfel::material::ModellingHypothesis;
+    const auto h = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    VariableDescription v(t, n, s, 0u);
+    bd.addInternalLocalVariable(h, v);
+  }  // end of addInternalLocalVariable
+
   void addParameter(BehaviourDescription& bd,
                     const std::string& n,
                     const tfel::glossary::GlossaryEntry& g,
@@ -733,7 +743,7 @@ namespace mfront::bbrick {
       }
     } else {
       VariableDescription m(t, n, mps.size(), 0u);
-      bd.addLocalVariable(h, m);
+      bd.addInternalLocalVariable(h, m);
     }
   }  // end of declareParameterOrLocalVariable
 
@@ -796,7 +806,7 @@ namespace mfront::bbrick {
       }
       addParameter(bd, std::string(vn), std::string(en), 9, values);
     } else {
-      addLocalVariable(bd, "real", std::string(vn), 9);
+      addInternalLocalVariable(bd, "real", std::string(vn), 9);
     }
     return l;
   }  // end of extractLinearTransformation
@@ -830,7 +840,7 @@ namespace mfront::bbrick {
       }
       addParameter(bd, std::string(vn), std::string(en), 6, values);
     } else {
-      addLocalVariable(bd, "real", std::string(vn), 6);
+      addInternalLocalVariable(bd, "real", std::string(vn), 6);
     }
     return l;
   }  // end of extractHillTensorCoefficients

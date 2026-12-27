@@ -284,6 +284,15 @@ namespace mfront {
      */
     static bool isScalarType(const std::string_view);
     /*!
+     * \return if the given type describes a fixed size array of the
+     * `TFEL/Math` library, such as a tiny vector, a tiny matrix or a tensorial
+     * object
+     * \note `false` is returned for the types which can't be analysed, such as
+     * references or local data structures.
+     * \param[in] t : type
+     */
+    static bool isFixedSizeArrayType(const std::string_view);
+    /*!
      * \return the flag associated with the given type
      * \param[in] t : type
      */

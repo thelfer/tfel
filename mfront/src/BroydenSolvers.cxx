@@ -36,6 +36,10 @@ namespace mfront {
     return false;
   }
 
+  bool BroydenSolverBase::allowsUninitializedInternalObjects() const {
+    return true;
+  }  // end of allowsUninitializedInternalObjects
+
   void BroydenSolverBase::writeSpecificMembers(std::ostream&,
                                                const BehaviourDescription&,
                                                const Hypothesis) const {

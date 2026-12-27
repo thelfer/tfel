@@ -197,20 +197,50 @@ namespace mfront {
       << "find_program(TFEL_CONFIG " << tfel_config << ")\n"
       << "message(STATUS \"tfel-config         : ${TFEL_CONFIG}\")\n"
       << "\n";
-    switch (o.olevel) {
-      case GeneratorOptions::LEVEL2:
-        m << "spawn(TFEL_OFLAGS ${TFEL_CONFIG} \"--oflags\" \"--oflags2\")\n";
-        break;
-      case GeneratorOptions::LEVEL1:
-        m << "spawn(TFEL_OFLAGS ${TFEL_CONFIG} \"--oflags\")\n";
-        break;
-      case GeneratorOptions::LEVEL0:
-        m << "spawn(TFEL_OFLAGS ${TFEL_CONFIG} \"--oflags0\")\n";
-        break;
+    // name of the variable containing the optimisation flags of a
+    // compatibility mode
+    auto get_oflags_variable =
+        [](const std::optional<CompatibilityMode::Version>& v) {
+          auto n = std::string{"TFEL_OFLAGS"};
+          if (v.has_value()) {
+            n += "_" + to_string(*v);
+            std::replace(n.begin(), n.end(), '.', '_');
+          }
+          return n;
+        };
+    auto write_oflags = [&m, &o, &get_oflags_variable](
+                            const std::optional<CompatibilityMode::Version>& v,
+                            const std::string& msg) {
+      const auto n = get_oflags_variable(v);
+      m << "spawn(" << n << " ${TFEL_CONFIG} ";
+      switch (o.olevel) {
+        case GeneratorOptions::LEVEL2:
+          m << "\"--oflags\" \"--oflags2\"";
+          break;
+        case GeneratorOptions::LEVEL1:
+          m << "\"--oflags\"";
+          break;
+        case GeneratorOptions::LEVEL0:
+          m << "\"--oflags0\"";
+          break;
+      }
+      if (v.has_value()) {
+        m << " \"--compatibility-mode=" << to_string(*v) << "\"";
+      }
+      m << ")\n\n"
+        << "message(STATUS \"" << msg << " : ${" << n << "}\")\n"
+        << "\n";
+    };
+    write_oflags({}, "tfel oflags        ");
+    {
+      auto modes = std::set<CompatibilityMode::Version>{};
+      for (const auto& cm_source : t.compatibility_modes) {
+        modes.insert(cm_source.second);
+      }
+      for (const auto& v : modes) {
+        write_oflags(v, "tfel oflags (" + to_string(v) + ")");
+      }
     }
-    m << "\n"
-      << "message(STATUS \"tfel oflags         : ${TFEL_OFLAGS}\")\n"
-      << "\n";
     // debug flags
     if (o.debugFlags) {
       m << "spawn(TFEL_DEBUG_FLAGS ${TFEL_CONFIG} \"--debug-flags\")\n"
@@ -285,10 +315,39 @@ namespace mfront {
       if ((l.name == "MFrontMaterialLaw") || (l.name == "MFrontBehaviour")) {
         continue;
       }
+      const auto sources = [&o, &l, &t] {
+        auto r = l.sources;
+        if (o.melt) {
+          for (const auto& ld : l.deps) {
+            const auto& dsources = t.getLibrary(ld).sources;
+            r.insert(r.end(), dsources.begin(), dsources.end());
+          }
+        }
+        return r;
+      }();
+      // The optimisation flags depend on the compatibility mode. If a source
+      // is generated from a file declaring a mode, those flags are given
+      // source by source.
+      const auto sorted_sources = sortSourcesByCompatibilityMode(t, sources);
+      const auto has_compatibility_modes = std::any_of(
+          sorted_sources.begin(), sorted_sources.end(),
+          [](const auto& vsources) { return vsources.first.has_value(); });
       // cppflags
       m << "# Setting compile flags for " << l.name << '\n'
-        << "set(" << l.name << "_COMPILE_FLAGS)\n"
-        << "list(APPEND " << l.name << "_COMPILE_FLAGS ${TFEL_OFLAGS})\n";
+        << "set(" << l.name << "_COMPILE_FLAGS)\n";
+      if (has_compatibility_modes) {
+        for (const auto& [v, vsources] : sorted_sources) {
+          m << "set_source_files_properties(";
+          for (const auto& s : vsources) {
+            m << s << " ";
+          }
+          m << "\n"
+            << "PROPERTIES COMPILE_OPTIONS \"${" << get_oflags_variable(v)
+            << "}\")\n";
+        }
+      } else {
+        m << "list(APPEND " << l.name << "_COMPILE_FLAGS ${TFEL_OFLAGS})\n";
+      }
       if (o.debugFlags) {
         m << "list(APPEND " << l.name
           << "_COMPILE_FLAGS ${TFEL_DEBUG_FLAGS})\n";
@@ -332,15 +391,8 @@ namespace mfront {
           << "  \"${" << l.name << "_LINK_FLAGS}\")\n";
       }
       m << "add_library(" << l.name << " SHARED\n";
-      for (const auto& s : l.sources) {
+      for (const auto& s : sources) {
         m << s << " ";
-      }
-      if (o.melt) {
-        for (const auto& ld : l.deps) {
-          for (const auto& s : t.getLibrary(ld).sources) {
-            m << s << " ";
-          }
-        }
       }
       m << ")\n";
       if (!l.link_libraries.empty()) {

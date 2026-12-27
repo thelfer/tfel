@@ -37,6 +37,7 @@ struct SupportedTypesTest final : public tfel::tests::TestCase {
     this->test4();
     this->test5();
     this->test6();
+    this->test7();
     return this->result;
   }  // end of execute
 
@@ -169,6 +170,29 @@ struct SupportedTypesTest final : public tfel::tests::TestCase {
     };
     check(SupportedTypes::getTypeFlag("tvector<3u,strain>"),
           SupportedTypes::TVECTOR);
+  }
+  void test7() {
+    using mfront::SupportedTypes;
+    for (const auto* const t :
+         {"Stensor", "StrainStensor", "Tensor", "TVector", "Stensor4",
+          "StiffnessTensor", "tvector<3u, stress>", "tmatrix<3u, 3u, real>",
+          "stensor<N, stress>", "tensor<N, real>", "st2tost2<N, stress>",
+          "t2tot2<N, stress>", "st2tot2<N, stress>", "t2tost2<N, stress>",
+          "tfel::math::tmatrix<3u, 3u, real>", "fsarray<3u, real>",
+          "derivative_type<StressStensor, temperature>",
+          "derivative_type<StressStensor, StrainStensor>"}) {
+      TFEL_TESTS_CHECK_EQUAL(SupportedTypes::isFixedSizeArrayType(t), true);
+    }
+    for (const auto* const t :
+         {"real", "stress", "bool", "int", "std::string", "std::vector<real>",
+          "MyType", "derivative_type<stress, strain>",
+          "derivative_type<MyType, strain>", "unsigned short", "real&",
+          "Stensor&", "struct {real a; Stensor b;}",
+          "tfel::math::View<tfel::math::tvector<N-1,real>>",
+          "tfel::math::View<tfel::math::tvector<N-1,real>,tfel::math::"
+          "FixedSizeVectorIndexingPolicy<unsigned short, N-1, N>>"}) {
+      TFEL_TESTS_CHECK_EQUAL(SupportedTypes::isFixedSizeArrayType(t), false);
+    }
   }
   void test6() {
     using mfront::SupportedTypes;

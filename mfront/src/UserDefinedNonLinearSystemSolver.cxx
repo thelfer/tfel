@@ -126,6 +126,13 @@ namespace mfront {
         ->requires_jacobian_reinitialisation_to_identity_at_each_iterations;
   }  // end of requiresJacobianToBeReinitialisedToIdentityAtEachIterations
 
+  bool UserDefinedNonLinearSystemSolver::allowsUninitializedInternalObjects()
+      const {
+    // the class implementing the algorithm may not have any constructor taking
+    // the `tfel::math::uninitialized` tag
+    return false;
+  }  // end of allowsUninitializedInternalObjects
+
   std::pair<bool, UserDefinedNonLinearSystemSolver::tokens_iterator>
   UserDefinedNonLinearSystemSolver::treatSpecificKeywords(
       BehaviourDescription&,

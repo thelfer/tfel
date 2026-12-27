@@ -447,7 +447,7 @@ compilation_options : {
     compiler: "/usr/local/cuda-12.8/bin/nvcc",
     compilation_flags: {"-std=c++20 -diag-suppress 20012",
        "--expt-relaxed-constexpr", "-Xcompiler -fPIC"},
-    optimisation_flags: "-O2"
+    optimisation_flags: "-O3"
   }
 }
 ~~~~
@@ -629,7 +629,7 @@ compilation_options : {
   cxx : {
     compiler: "g++",
     compilation_flags: "-std=c++20",
-    optimisation_flags: "-O2 -march=native"
+    optimisation_flags: "-O3 -march=native"
   }
 },
 linking_options : {
@@ -658,7 +658,7 @@ compilation_options : {
   cxx : {
     compiler: "nvc++",
     compilation_flags: "-stdpar=gpu -std=c++20",
-    optimisation_flags: "-O2 -march=native"
+    optimisation_flags: "-O3 -march=native"
   }
 },
 linking_options : {

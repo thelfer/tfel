@@ -113,10 +113,65 @@ struct TargetsDescriptionTest final : public tfel::tests::TestCase {
                            std::runtime_error);
     TFEL_TESTS_CHECK_THROW(extract("{ target : { name : \"t\";"),
                            std::runtime_error);
+    this->checkCompatibilityModes();
     return this->result;
   }
 
  private:
+  void checkCompatibilityModes() {
+    using namespace mfront;
+    static constexpr auto v5_2_0 = CompatibilityMode::v5_2_0;
+    static constexpr auto v6_0_0 = CompatibilityMode::v6_0_0;
+    const auto declaration = std::string{
+        "{ library : { name : \"A\"; type : SHARED_LIBRARY; suffix : \"so\";"
+        "  sources : { \"a.cxx\", \"b.cxx\", \"c.cxx\" }; };"};
+    auto t = extract(declaration +
+                     "  compatibility_modes : {"
+                     "    \"a.cxx\" : \"5.2.0\", \"b.cxx\" : \"future\" };"
+                     "};");
+    auto check_modes = [this](const TargetsDescription& td) {
+      TFEL_TESTS_ASSERT(td.compatibility_modes.size() == 2u);
+      TFEL_TESTS_ASSERT(td.compatibility_modes.at("a.cxx") == v5_2_0);
+      TFEL_TESTS_ASSERT(td.compatibility_modes.at("b.cxx") ==
+                        CompatibilityMode::future);
+    };
+    check_modes(t);
+    std::ostringstream ss;
+    ss << t;
+    check_modes(extract(ss.str()));
+    // sources sorted by compatibility mode
+    const auto sources =
+        sortSourcesByCompatibilityMode(t, t.getLibrary("A").sources);
+    TFEL_TESTS_ASSERT(sources.size() == 3u);
+    TFEL_TESTS_ASSERT(sources.at(std::nullopt) ==
+                      std::vector<std::string>{"c.cxx"});
+    TFEL_TESTS_ASSERT(sources.at(v5_2_0) == std::vector<std::string>{"a.cxx"});
+    // the description of a file which has just been treated overrides the
+    // previous one: `a.cxx` is no more associated with a mode
+    const auto t2 = extract(declaration +
+                            "  compatibility_modes : {"
+                            "    \"b.cxx\" : \"6.0.0\" }; };");
+    auto t3 = t;
+    mergeTargetsDescription(t3, t2, true);
+    TFEL_TESTS_ASSERT(t3.compatibility_modes.size() == 1u);
+    TFEL_TESTS_ASSERT(t3.compatibility_modes.at("b.cxx") == v6_0_0);
+    // ... and is not modified by the previous one
+    auto t4 = t2;
+    mergeTargetsDescription(t4, t, false);
+    TFEL_TESTS_ASSERT(t4.compatibility_modes.size() == 1u);
+    TFEL_TESTS_ASSERT(t4.compatibility_modes.at("b.cxx") == v6_0_0);
+    // new sources
+    auto t5 = TargetsDescription{};
+    mergeTargetsDescription(t5, t, false);
+    check_modes(t5);
+    // invalid descriptions
+    TFEL_TESTS_CHECK_THROW(
+        extract("{ compatibility_modes : { \"a.cxx\" : \"5.1.0\" }; };"),
+        std::runtime_error);
+    TFEL_TESTS_CHECK_THROW(extract("{ compatibility_modes : { \"a.cxx\" :"),
+                           std::runtime_error);
+  }  // end of checkCompatibilityModes
+
   static mfront::TargetsDescription extract(const std::string& td) {
     tfel::utilities::CxxTokenizer t;
     t.parseString(td);

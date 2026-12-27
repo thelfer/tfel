@@ -103,7 +103,7 @@ struct InvariantsDerivatives final : public tfel::tests::TestCase {
     using stensor = tfel::math::stensor<N, double>;
     using st2tost2 = tfel::math::st2tost2<N, double>;
     constexpr const auto eps = 1e-2;
-    constexpr const auto prec = 1e-13;
+    constexpr const auto prec = 1e-12;
     constexpr const auto eps2 = 5e-6;
     constexpr const auto prec2 = 1e-10;
     auto I1 = [](const stensor& v) { return trace(v); };

@@ -65,9 +65,11 @@ namespace mfront {
     //
     enum struct SchedulePolicy { LEFT_LOOKING, RIGHT_LOOKING };
     enum struct OutOfTileSearchStrategy { FIRST_ACCEPTABLE, FULL_SCAN };
+    //! \brief values of the code generation options of the `TDLS` library
+    enum struct CodegenPolicy { FORCED, COMPILER_CHOICE, FORBIDDEN };
     //
     std::optional<std::variant<int, std::string>> tile_size;
-    std::optional<bool> unroll_inner;
+    std::optional<CodegenPolicy> unroll_inner;
     std::optional<SchedulePolicy> schedule;
     std::optional<OutOfTileSearchStrategy> out_of_tile_search_strategy;
     std::optional<double> out_of_tile_search_threshold;

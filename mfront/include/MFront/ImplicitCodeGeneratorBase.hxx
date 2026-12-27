@@ -72,6 +72,8 @@ namespace mfront {
     [[nodiscard]] std::string getIntegrationVariablesIncrementsInitializers(
         const Hypothesis) const override;
     void writeBehaviourFriends(std::ostream&, const Hypothesis) const override;
+    [[nodiscard]] std::string getBehaviourConstructorsInitializers(
+        const Hypothesis) const override;
     void writeBehaviourLocalVariablesInitialisation(
         std::ostream&, const Hypothesis) const override;
     void writeBehaviourIntegrator(std::ostream&,

@@ -102,6 +102,13 @@ namespace mfront {
     [[nodiscard]] virtual bool
     requiresJacobianToBeReinitialisedToIdentityAtEachIterations() const = 0;
     /*!
+     * \return true if the objects internal to the solver which are computed
+     * before being used can be left uninitialized, i.e. if the class
+     * implementing the external algorithm can be built from the
+     * `tfel::math::uninitialized` tag.
+     */
+    [[nodiscard]] virtual bool allowsUninitializedInternalObjects() const = 0;
+    /*!
      * \brief write the algorithm specific members
      * \param[in,out] md  : mechanical description
      * \param[in] key     : keyword

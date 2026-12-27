@@ -4,7 +4,7 @@
   tile_size : 3,
   schedule : "right_looking",
   out_of_tile_search_strategy : "first_acceptable",
-  unroll_inner_loop : true,
+  unroll_inner_loop : "forced",
   out_of_tile_search_threshold : 1e-10,
   relative_pivot_threshold : 0.1,
   singular_pivot_threshold : 1e-100

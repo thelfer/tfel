@@ -728,6 +728,16 @@ namespace mfront {
     //! \brief analyse the `setEntryNameMethod` and returns its argument
     virtual std::string treatSetEntryNameMethod();
     /*!
+     * \brief analyse the `setUninitialized` method, which states if the
+     * values of a variable are left uninitialized when the behaviour is built.
+     * This method takes an optional boolean argument, which is `true` by
+     * default.
+     * \param[in] h : modelling hypothesis
+     * \param[in] n : variable name
+     */
+    virtual void treatSetUninitializedMethod(const Hypothesis,
+                                             const std::string&);
+    /*!
      * \return true if the the given variable may have methods
      * \param[in] h : modelling hypothesis
      * \param[in] n : name

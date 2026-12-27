@@ -100,9 +100,53 @@ namespace mfront {
     return *p;
   }  // end of TargetsDescription::operator[]
 
+  void mergeCompatibilityModes(TargetsDescription& d,
+                               const TargetsDescription& s,
+                               const std::set<std::string>& ignored_sources) {
+    for (const auto& l : s.libraries) {
+      for (const auto& src : l.sources) {
+        if (ignored_sources.count(src) != 0) {
+          continue;
+        }
+        const auto p = s.compatibility_modes.find(src);
+        if (p != s.compatibility_modes.end()) {
+          d.compatibility_modes.insert_or_assign(src, p->second);
+        } else {
+          // the source may have been generated previously with another mode
+          d.compatibility_modes.erase(src);
+        }
+      }
+    }
+  }  // end of mergeCompatibilityModes
+
+  std::map<std::optional<CompatibilityMode::Version>, std::vector<std::string>>
+  sortSourcesByCompatibilityMode(const TargetsDescription& t,
+                                 const std::vector<std::string>& sources) {
+    auto r = std::map<std::optional<CompatibilityMode::Version>,
+                      std::vector<std::string>>{};
+    for (const auto& s : sources) {
+      const auto p = t.compatibility_modes.find(s);
+      if (p != t.compatibility_modes.end()) {
+        r[p->second].push_back(s);
+      } else {
+        r[std::nullopt].push_back(s);
+      }
+    }
+    return r;
+  }  // end of sortSourcesByCompatibilityMode
+
   void mergeTargetsDescription(TargetsDescription& d,
                                const TargetsDescription& s,
                                const bool b) {
+    // sources whose compatibility mode is kept. This set must be built before
+    // merging the libraries.
+    auto described_sources = std::set<std::string>{};
+    if (!b) {
+      for (const auto& l : d.libraries) {
+        described_sources.insert(l.sources.begin(), l.sources.end());
+      }
+    }
+    mergeCompatibilityModes(d, s, described_sources);
     for (const auto& ls : s.libraries) {
       auto& ld = d.getLibrary(ls.name, ls.prefix, ls.suffix, ls.type);
       mergeLibraryDescription(ld, ls);
@@ -146,6 +190,15 @@ namespace mfront {
     }
     if (!t.headers.empty()) {
       write(os, t.headers, "headers");
+    }
+    if (!t.compatibility_modes.empty()) {
+      os << "compatibility_modes : {\n";
+      for (auto p = t.compatibility_modes.begin();
+           p != t.compatibility_modes.end();) {
+        os << "\"" << p->first << "\" : \"" << to_string(p->second) << "\"";
+        os << (++p != t.compatibility_modes.end() ? ",\n" : "\n");
+      }
+      os << "};\n";
     }
     for (const auto& target : t.specific_targets) {
       os << "target : {\n";
@@ -201,6 +254,29 @@ namespace mfront {
       } else if (c->value == "headers") {
         ++c;
         get_vector(t.headers, c, pe, "headers");
+      } else if (c->value == "compatibility_modes") {
+        if (!t.compatibility_modes.empty()) {
+          error("compatibility modes multiply defined");
+        }
+        ++c;
+        CxxTokenizer::readSpecifiedToken(f, ":", c, pe);
+        CxxTokenizer::readSpecifiedToken(f, "{", c, pe);
+        CxxTokenizer::checkNotEndOfLine(f, c, pe);
+        while (c->value != "}") {
+          const auto source = CxxTokenizer::readString(c, pe);
+          CxxTokenizer::readSpecifiedToken(f, ":", c, pe);
+          CxxTokenizer::checkNotEndOfLine(f, c, pe);
+          t.compatibility_modes.insert_or_assign(
+              source,
+              CompatibilityMode::fromString(CxxTokenizer::readString(c, pe)));
+          CxxTokenizer::checkNotEndOfLine(f, c, pe);
+          if (c->value != "}") {
+            CxxTokenizer::readSpecifiedToken(f, ",", c, pe);
+            CxxTokenizer::checkNotEndOfLine(f, c, pe);
+          }
+        }
+        CxxTokenizer::readSpecifiedToken(f, "}", c, pe);
+        CxxTokenizer::readSpecifiedToken(f, ";", c, pe);
       } else if (c->value == "target") {
         auto name = std::string{};
         auto deps = std::vector<std::string>{};

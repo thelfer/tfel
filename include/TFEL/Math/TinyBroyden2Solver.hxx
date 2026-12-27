@@ -29,6 +29,14 @@ namespace tfel::math {
   template <unsigned short N, typename NumericType>
   struct StackAllocatedTinyBroyden2SolverWorkspace
       : public StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType> {
+    /*!
+     * \brief inherit the constructor leaving the residual uninitialized
+     *
+     * The other data members are set to zero: they are initialized by the user
+     * or may be read before being computed.
+     */
+    using StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType>::
+        StackAllocatedTinyNonLinearSolverWorkspace;
     //! \brief residual of the previous iterations
     tvector<N, NumericType> fzeros_1;
     //! \brief approximation of the invert of the jacobian matrix
@@ -68,6 +76,15 @@ namespace tfel::math {
                   "invalid numeric type");
     //! \brief default constructor
     TinyBroyden2Solver() = default;
+    /*!
+     * \brief constructor leaving uninitialized the data members of the
+     * workspace which are computed before being used
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE explicit TinyBroyden2Solver(
+        const UninitializedTag t) noexcept
+        : TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>(t) {
+    }
     //! \brief default constructor
     TinyBroyden2Solver(TinyBroyden2Solver&) noexcept = default;
     //! \brief default constructor

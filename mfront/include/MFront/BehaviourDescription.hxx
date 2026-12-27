@@ -73,6 +73,25 @@ namespace mfront {
     static const char* const defaultConstructor;
     //! \brief standard option and attribute
     static const char* const finalClass;
+    /*!
+     * \brief standard option and attribute
+     *
+     * Boolean giving the default value of the options stating if variables are
+     * left uninitialized when the behaviour is built, i.e.
+     * `declareUninitializedLocalVariables` and
+     * `declareUninitializedInternalSolverObjects`.
+     */
+    static const char* const useUninitializedVariables;
+    /*!
+     * \brief standard option and attribute
+     * \see `areLocalVariablesLeftUninitialized`
+     */
+    static const char* const declareUninitializedLocalVariables;
+    /*!
+     * \brief standard option and attribute
+     * \see `areInternalSolverObjectsLeftUninitialized`
+     */
+    static const char* const declareUninitializedInternalSolverObjects;
     //! \brief standard attribute
     static const char* const saveThermalExpansion;
     //! \brief a simple alias
@@ -357,6 +376,33 @@ namespace mfront {
     bool shallDefineDefaultConstructor() const;
     //! \return if the generated class shall be declared final
     bool isFinal() const;
+    /*!
+     * \return if the arrays of local variables and the local variables whose
+     * types are fixed size mathematical objects are left uninitialized when the
+     * behaviour is built. This is not the case by default.
+     * \note the `setUninitialized` method, which is associated with the
+     * `VariableDescription::uninitialized` attribute, has precedence over this
+     * value.
+     * \note the local variables added by the `addInternalLocalVariable` method
+     * are not concerned, see `areInternalSolverObjectsLeftUninitialized`.
+     */
+    bool areLocalVariablesLeftUninitialized() const;
+    /*!
+     * \return if the internal objects of the non linear solver which are
+     * computed before being used (residual, jacobian, etc.) and the local
+     * variables added by the `addInternalLocalVariable` method are left
+     * uninitialized when the behaviour is built. This is the case by default,
+     * except in the `5.2.0` compatibility mode.
+     * \note the `setUninitialized` method has precedence over this value.
+     */
+    bool areInternalSolverObjectsLeftUninitialized() const;
+    /*!
+     * \return if the given local variable is left uninitialized when the
+     * behaviour is built. Scalar variables are not concerned.
+     * \param[in] v: local variable
+     */
+    [[nodiscard]] bool isLocalVariableLeftUninitialized(
+        const VariableDescription&) const;
     /*!
      * \return the internal namespace in which the behaviour class shall be
      * defined.
@@ -840,6 +886,7 @@ namespace mfront {
      * \pre the variable name must be valid and unused yet
      * \pre the type of the variable must be "tfel::math::st2tost2<N,stress>"
      * \pre the array size of the variable must be 1
+     * \note the variable is added by the `addInternalLocalVariable` method
      */
     void addHillTensor(const VariableDescription&,
                        const std::vector<MaterialProperty>&);
@@ -1118,6 +1165,23 @@ namespace mfront {
     void addLocalVariables(
         const Hypothesis,
         const VariableDescriptionContainer&,
+        const BehaviourData::RegistrationStatus = BehaviourData::UNREGISTRED);
+    /*!
+     * \brief add a local variable which is not declared by the user, but by a
+     * `DSL` or a brick, and whose values are never read by the code that they
+     * generate before being assigned. This variable may thus be left
+     * uninitialized when the behaviour is built, see
+     * `areInternalSolverObjectsLeftUninitialized`.
+     * \param[in] h: modelling hypothesis
+     * \param[in] v: local variable added
+     * \param[in] s: registration status
+     *
+     * \note if h is UNDEFINEDHYPOTHESIS, add the local variable to
+     * the default data and to all the specialisations
+     */
+    void addInternalLocalVariable(
+        const Hypothesis,
+        const VariableDescription&,
         const BehaviourData::RegistrationStatus = BehaviourData::UNREGISTRED);
     /*!
      * \brief add a static variable

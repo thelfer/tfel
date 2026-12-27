@@ -12,6 +12,7 @@
  */
 
 #include <map>
+#include <array>
 #include <vector>
 #include <string>
 #include <cstdlib>
@@ -91,6 +92,8 @@ static void listOptions(std::ostream&);
 
 [[noreturn]] static void treatUnknownOption(const std::string&);
 
+static void treatCompatibilityMode(const std::string&);
+
 [[noreturn]] static void treatHelp();
 
 [[noreturn]] static void treatLicences();
@@ -109,6 +112,9 @@ static bool debugflags = false;
 static bool oflags0 = false;
 static bool oflags = false;
 static bool oflags2 = false;
+// if true, the optimisation flags are the ones of the `5.2.0` compatibility
+// mode
+static bool v5_2_0_flags = false;
 static bool warning = false;
 static bool incs = false;
 static bool incspath = false;
@@ -303,6 +309,37 @@ static void listOptions(std::ostream& os) {
   std::exit(EXIT_FAILURE);
 }  // end of treatUnknownOption
 
+static void treatCompatibilityMode(const std::string& m) {
+  if (m == "future") {
+    v5_2_0_flags = false;
+    return;
+  }
+  auto error = [&m](const std::string& msg) {
+    if (!quiet_failure) {
+      std::cerr << "invalid compatibility mode '" << m << "': " << msg
+                << std::endl;
+    }
+    std::exit(EXIT_FAILURE);
+  };
+  // a version is made of three numbers separated by dots
+  auto version = std::array<unsigned int, 3u>{};
+  auto pos = std::string::size_type{};
+  for (std::size_t i = 0; i != version.size(); ++i) {
+    const auto end = (i + 1 == version.size()) ? m.size() : m.find('.', pos);
+    const auto n = (end == std::string::npos) ? "" : m.substr(pos, end - pos);
+    if ((n.empty()) || (n.size() > 4) ||
+        (n.find_first_not_of("0123456789") != std::string::npos)) {
+      error("expected 'future' or a version, such as '5.2.0'");
+    }
+    version[i] = static_cast<unsigned int>(std::stoul(n));
+    pos = end + 1;
+  }
+  if (version < std::array<unsigned int, 3u>{5, 2, 0}) {
+    error("it must be greater than or equal to 5.2.0");
+  }
+  v5_2_0_flags = version < std::array<unsigned int, 3u>{6, 0, 0};
+}  // end of treatCompatibilityMode
+
 [[noreturn]] static void treatLicences() {
   std::cout
       << "Copyright (C) 2006-2018 CEA/DEN, EDF R&D. All rights reserved.\n";
@@ -399,6 +436,11 @@ int main(const int argc, const char* const* const argv) {
         "return some aggressive optimisation flags, "
         "possibly at the expense of numerical precision. "
         "This shall be added to `--oflags` results.");
+    registerCallBack(
+        "--compatibility-mode", [] { treatCompatibilityMode(""); },
+        "select the compatibility mode of the optimisation flags returned by "
+        "`--oflags0`, `--oflags` and `--oflags2`, for instance "
+        "`--compatibility-mode=5.2.0`.");
     registerCallBack(
         "--warning", [] { warning = true; },
         "return tfel recommended warnings.");
@@ -628,7 +670,12 @@ int main(const int argc, const char* const* const argv) {
       }
     }
 
+    const std::string cm = "--compatibility-mode=";
     for (auto p2 = argv + 1; p2 != argv + argc; ++p2) {
+      if (std::string{*p2}.compare(0, cm.size(), cm) == 0) {
+        treatCompatibilityMode(std::string{*p2}.substr(cm.size()));
+        continue;
+      }
       const auto p = callBacksContainer.find(*p2);
       if (p == callBacksContainer.end()) {
         treatUnknownOption(*p2);
@@ -781,7 +828,9 @@ int main(const int argc, const char* const* const argv) {
     }
 
     if (oflags0) {
-      std::cout << OPTIMISATION_FLAGS0 << " ";
+      std::cout << (v5_2_0_flags ? OPTIMISATION_FLAGS0_5_2_0
+                                 : OPTIMISATION_FLAGS0)
+                << " ";
     }
 
     if (oflags) {
@@ -789,7 +838,9 @@ int main(const int argc, const char* const* const argv) {
     }
 
     if (oflags2) {
-      std::cout << OPTIMISATION_FLAGS2 << " ";
+      std::cout << (v5_2_0_flags ? OPTIMISATION_FLAGS2_5_2_0
+                                 : OPTIMISATION_FLAGS2)
+                << " ";
     }
 
     if (warning) {

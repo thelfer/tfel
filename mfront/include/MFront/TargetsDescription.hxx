@@ -15,12 +15,15 @@
 #define LIB_MFRONT_TARGETSDESCRIPTION_HXX
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <iosfwd>
+#include <optional>
 
 #include "MFront/MFrontConfig.hxx"
 #include "MFront/DSLUtilities.hxx"
+#include "MFront/CompatibilityMode.hxx"
 #include "MFront/LibraryDescription.hxx"
 #include "MFront/ExecutableDescription.hxx"
 #include "MFront/SpecificTargetDescription.hxx"
@@ -102,6 +105,14 @@ namespace mfront {
     //! list of libraries to be generated
     std::vector<LibraryDescription> libraries;
     /*!
+     * \brief compatibility modes of the sources of the libraries.
+     *
+     * A source is only present if a compatibility mode is declared for the
+     * `MFront` file from which it is generated. This mode is passed to
+     * `tfel-config` to get the optimisation flags of this source.
+     */
+    std::map<std::string, CompatibilityMode::Version> compatibility_modes;
+    /*!
      * Specific targets and associated dependencies to other targets
      * (for example, mfront generated library) and commands required
      * to build the target.
@@ -129,10 +140,33 @@ namespace mfront {
    * \brief merge two targets description
    * \param[out] d : destination
    * \param[in]  s : source
-   * \param[in]  b : override specific targets
+   * \param[in]  b : override specific targets and the compatibility modes of
+   * the sources already described by the destination
    */
   MFRONT_VISIBILITY_EXPORT void mergeTargetsDescription(
       TargetsDescription&, const TargetsDescription&, const bool);
+  /*!
+   * \brief replace the compatibility modes of the sources of the libraries of
+   * the source description in the destination
+   * \param[out] d : destination
+   * \param[in]  s : source
+   * \param[in]  i : sources whose compatibility mode is not modified
+   */
+  MFRONT_VISIBILITY_EXPORT void mergeCompatibilityModes(
+      TargetsDescription&,
+      const TargetsDescription&,
+      const std::set<std::string>& = {});
+  /*!
+   * \return the given sources, sorted by compatibility mode. The sources
+   * without compatibility mode are associated with an empty optional.
+   * \param[in] t : target description
+   * \param[in] s : sources
+   */
+  [[nodiscard]] MFRONT_VISIBILITY_EXPORT
+      std::map<std::optional<CompatibilityMode::Version>,
+               std::vector<std::string>>
+      sortSourcesByCompatibilityMode(const TargetsDescription&,
+                                     const std::vector<std::string>&);
   /*!
    * \brief write a target description to a stream
    * \param[out] os : output stream

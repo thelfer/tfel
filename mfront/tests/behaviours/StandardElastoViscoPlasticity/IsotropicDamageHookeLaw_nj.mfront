@@ -5,6 +5,7 @@
 
 @ModellingHypotheses {".+"};
 @Algorithm NewtonRaphson_NumericalJacobian;
+@Epsilon 1.e-14;
 @PerturbationValueForNumericalJacobianComputation 1.e-8;
 
 @Brick StandardElastoViscoPlasticity{

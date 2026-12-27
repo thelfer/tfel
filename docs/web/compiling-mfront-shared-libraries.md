@@ -53,6 +53,11 @@ user using the `--obuild` command line option of `mfront`:
 - with `--obuild=level1` (or simply `--obuild`): `tfel-config --oflags`
 - with `--obuild=level2`: `tfel-config --oflags --oflags2`
 
+If a [compatibility mode](mfront-compatibility-modes.html#optimisation-flags)
+is declared for a `MFront` file, it is passed to `tfel-config` for the
+sources generated from this file, for instance `tfel-config --oflags
+--compatibility-mode=5.2.0`.
+
 If the `-g` command line option is passed to `mfront`, those flags are
 completed by the following output of `tfel-config`: `tfel-config
 --debug-flags`.

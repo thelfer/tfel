@@ -58,6 +58,8 @@
 
 namespace mfront {
 
+  using OptionalCompatibilityMode = std::optional<CompatibilityMode::Version>;
+
   static const char* getMakeCommand() {
     const char* emake = ::getenv("MAKE");
     if (emake != nullptr) {
@@ -420,25 +422,51 @@ namespace mfront {
             m << transform_flag(flag) << " ";
           }
         };
-    auto write_default_c_cxx_flags = [&o, &m, &tfel_config] {
-      switch (o.olevel) {
-        case GeneratorOptions::LEVEL2:
-          m << "$(shell " << tfel_config << " --oflags --oflags2) ";
-          break;
-        case GeneratorOptions::LEVEL1:
-          m << "$(shell " << tfel_config << " --oflags) ";
-          break;
-        case GeneratorOptions::LEVEL0:
-          m << "$(shell " << tfel_config << " --oflags0) ";
-          break;
-      }
-      if (o.debugFlags) {
-        m << "$(shell " << tfel_config << " --debug-flags) ";
-      }
-    };
+    auto write_default_c_cxx_flags =
+        [&o, &m, &tfel_config](const OptionalCompatibilityMode& v) {
+          const auto cmode =
+              v.has_value() ? " --compatibility-mode=" + to_string(*v) : "";
+          switch (o.olevel) {
+            case GeneratorOptions::LEVEL2:
+              m << "$(shell " << tfel_config << " --oflags --oflags2" << cmode
+                << ") ";
+              break;
+            case GeneratorOptions::LEVEL1:
+              m << "$(shell " << tfel_config << " --oflags" << cmode << ") ";
+              break;
+            case GeneratorOptions::LEVEL0:
+              m << "$(shell " << tfel_config << " --oflags0" << cmode << ") ";
+              break;
+          }
+          if (o.debugFlags) {
+            m << "$(shell " << tfel_config << " --debug-flags) ";
+          }
+        };
+    // The default optimisation flags depend on the compatibility mode. The
+    // sources generated from a file declaring a mode have their own flags,
+    // given by a target-specific value of the variable `n`.
+    auto write_compatibility_modes_flags =
+        [&m, &t](const std::string& n, const std::set<std::string>& sources,
+                 const auto& write_variable) {
+          for (const auto& [v, vsources] : sortSourcesByCompatibilityMode(
+                   t, {sources.begin(), sources.end()})) {
+            if (!v.has_value()) {
+              continue;
+            }
+            auto vn = n + "_" + to_string(*v);
+            std::replace(vn.begin(), vn.end(), '.', '_');
+            write_variable(vn, v);
+            for (const auto& s : vsources) {
+              const auto basename = s.substr(0, s.find_last_of('.'));
+              m << basename << ".o " << basename << ".d ";
+            }
+            m << ": " << n << " := $(" << vn << ")\n\n";
+          }
+        };
     // CXXFLAGS
-    if (!cppSources.empty()) {
-      m << "CXXFLAGS := ";
+    auto write_cxxflags = [&](const std::string& n,
+                              const OptionalCompatibilityMode& v) {
+      m << n << " := ";
       write_flags(cxx_preprocessor_flags);
       write_flags(cxx_flags);
       if (cxx_optimisation_flags.has_value()) {
@@ -448,7 +476,7 @@ namespace mfront {
 #if !(defined _WIN32 || defined _WIN64 || defined __CYGWIN__)
         m << "-ansi ";
 #endif /* __CYGWIN__ */
-        write_default_c_cxx_flags();
+        write_default_c_cxx_flags(v);
       }
       if ((o.sys == "win32") || (o.sys == "cygwin")) {
         m << "-DWIN32 -DMFRONT_COMPILING $(INCLUDES) \n\n";
@@ -459,10 +487,17 @@ namespace mfront {
       } else {
         m << "-fPIC $(INCLUDES) \n\n";
       }
+    };
+    if (!cppSources.empty()) {
+      write_cxxflags("CXXFLAGS", {});
+      if (!cxx_optimisation_flags.has_value()) {
+        write_compatibility_modes_flags("CXXFLAGS", cppSources, write_cxxflags);
+      }
     }
     // CFLAGS
-    if (!cSources.empty()) {
-      m << "CFLAGS := ";
+    auto write_cflags = [&](const std::string& n,
+                            const OptionalCompatibilityMode& v) {
+      m << n << " := ";
       write_flags(c_preprocessor_flags);
       write_flags(c_flags);
       if (c_optimisation_flags.has_value()) {
@@ -472,12 +507,18 @@ namespace mfront {
 #if !(defined _WIN32 || defined _WIN64 || defined __CYGWIN__)
         m << "-ansi -std=c99 ";
 #endif /* __CYGWIN__ */
-        write_default_c_cxx_flags();
+        write_default_c_cxx_flags(v);
       }
       if ((o.sys == "win32") || (o.sys == "cygwin")) {
         m << "-DWIN32 -DMFRONT_COMPILING $(INCLUDES)\n\n";
       } else {
         m << "-fPIC $(INCLUDES)\n\n";
+      }
+    };
+    if (!cSources.empty()) {
+      write_cflags("CFLAGS", {});
+      if (!c_optimisation_flags.has_value()) {
+        write_compatibility_modes_flags("CFLAGS", cSources, write_cflags);
       }
     }
     if (!cudaSources.empty()) {

@@ -105,6 +105,11 @@ namespace mfront {
   }  // end of
      // LevenbergMarquardtSolverBase::requiresJacobianToBeReinitialisedToIdentityAtEachIterations
 
+  bool LevenbergMarquardtSolverBase::allowsUninitializedInternalObjects()
+      const {
+    return true;
+  }  // end of allowsUninitializedInternalObjects
+
   std::pair<bool, LevenbergMarquardtSolverBase::tokens_iterator>
   LevenbergMarquardtSolverBase::treatSpecificKeywords(BehaviourDescription&,
                                                       const std::string&,

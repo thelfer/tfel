@@ -50,13 +50,13 @@ namespace mfront {
         h, VariableDescription(
                "tfel::math::derivative_type<strainrate, stress>",
                "\u2202f\u2215\u2202\u03C3\u2091", "df_dseq", 1u, 0u));
-    this->mb.addLocalVariable(
+    this->mb.addInternalLocalVariable(
         h, VariableDescription("StressStensor", "se", 1u, 0u));
     this->mb.addLocalVariable(
         h, VariableDescription("stress", "\u03C3\u2091", "seq", 1u, 0u));
     this->mb.addLocalVariable(h,
                               VariableDescription("stress", "seq_e", 1u, 0u));
-    this->mb.addLocalVariable(
+    this->mb.addInternalLocalVariable(
         h, VariableDescription("StrainStensor", "n", 1u, 0u));
     this->mb.setAttribute(h, BehaviourData::hasConsistentTangentOperator, true);
     this->mb.setAttribute(

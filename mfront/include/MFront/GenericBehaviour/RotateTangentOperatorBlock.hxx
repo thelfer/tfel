@@ -53,7 +53,7 @@ namespace mfront::gb {
     // the block is copied, so that the destination may be the source
     auto k = tfel::math::tmatrix<s1, s2, real>{src};
     for (unsigned short i = 0; i != s1; ++i) {
-      auto row = Type2{};
+      auto row = Type2(tfel::math::uninitialized);
       for (unsigned short j = 0; j != s2; ++j) {
         row[j] = k(i, j);
       }
@@ -63,7 +63,7 @@ namespace mfront::gb {
       }
     }
     for (unsigned short j = 0; j != s2; ++j) {
-      auto column = Type1{};
+      auto column = Type1(tfel::math::uninitialized);
       for (unsigned short i = 0; i != s1; ++i) {
         column[i] = k(i, j);
       }

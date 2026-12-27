@@ -13,6 +13,6 @@ compilation_options : {
   cuda : {
     compiler: "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@",
     compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -diag-suppress 20012 -Xcompiler -fPIC --expt-relaxed-constexpr",
-    optimisation_flags: "-O2"
+    optimisation_flags: "-O3"
   }
 }

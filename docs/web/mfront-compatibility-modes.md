@@ -55,7 +55,13 @@ The `6.0.0` mode differs from the `5.2.0` mode by:
 - the [values of the physical constants](physical-constants.html), which
   are the `CODATA` 2022 values with all their published digits,
 - the `PowellDogLeg` algorithms, which implement the
-  [classical trust region method](behaviours.html).
+  [classical trust region method](behaviours.html),
+- the default value of the `declare_uninitialized_internal_solver_objects`
+  option: the internal objects of the non linear solver and the local
+  variables added by `MFront` itself, which are computed before being used,
+  are no longer set to zero,
+- the optimisation flags used by `mfront --obuild` (`-O3` instead of `-O2`,
+  for instance), as described [below](#optimisation-flags).
 
 ## Default compatibility mode
 
@@ -234,11 +240,41 @@ A behaviour using the `PowellDogLeg_Broyden` algorithm inherits from the
 `TinyPowellDogLegBroydenSolver` class of the same namespaces.
 
 The physical constants and the Powell dog leg solvers are, at the time
-of writing, the only entities whose behaviour is subject to a
-compatibility mode. Any other entity, such as a brick or another non
-linear solver, shall be treated in the same way: the code generated for
-an asset which declares a compatibility mode uses the implementation
-designated by this mode.
+of writing, the only entities of the `TFEL` libraries whose behaviour is
+subject to a compatibility mode. Any other entity, such as a brick or
+another non linear solver, shall be treated in the same way: the code
+generated for an asset which declares a compatibility mode uses the
+implementation designated by this mode.
+
+# Optimisation flags {#optimisation-flags}
+
+When a compatibility mode is declared, the sources generated from the file
+are compiled by `mfront --obuild` with the optimisation flags of this mode,
+whatever the generator (`make` or `cmake`). Those flags are given by the
+`--compatibility-mode` option of `tfel-config`:
+
+~~~~{.bash}
+$ tfel-config --oflags --compatibility-mode=5.2.0
+~~~~
+
+The mode of each source is saved in the `src/targets.lst` file, so that the
+libraries can be built by another call to `mfront`.
+
+The following points shall be noted:
+
+- With the `make` generator, the flags given by the `CXXFLAGS` environment
+  variable or by a configuration file replace those flags. This is the case
+  of the configuration files of the `generic-parallel` interface delivered
+  with `TFEL`, which use `-O3` in all the modes.
+- The `octave` interface, which calls the `mkoctfile` command, uses the flags
+  of the current version in all the modes.
+- The projects which do not use `mfront --obuild` must pass the
+  `--compatibility-mode` option to `tfel-config` themselves.
+- If a library gathers files using different modes, a template function of
+  `TFEL` used by several of them may be compiled with the flags of any of
+  those modes, as the linker only keeps one instance of it. The
+  `--default-compatibility-mode` argument ensures that no file of a library
+  is forgotten.
 
 # Knowing the compatibility mode of an asset
 

@@ -30,6 +30,19 @@ namespace tfel::math::v6_0_0 {
   template <unsigned short N, typename NumericType>
   struct StackAllocatedTinyPowellDogLegNewtonRaphsonSolverWorkspace
       : public StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType> {
+    //! \brief default constructor, setting the data members to zero
+    StackAllocatedTinyPowellDogLegNewtonRaphsonSolverWorkspace() = default;
+    /*!
+     * \brief constructor leaving uninitialized the residual, the jacobian
+     * matrix and their saved values, which are all assigned before being used
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE constexpr explicit StackAllocatedTinyPowellDogLegNewtonRaphsonSolverWorkspace(
+        const UninitializedTag t) noexcept
+        : StackAllocatedTinyNonLinearSolverWorkspace<N, NumericType>(t),
+          jacobian(t),
+          powell_dogleg_jacobian_1(t),
+          powell_dogleg_fzeros_1(t) {}
     //! \brief jacobian matrix
     tmatrix<N, N, NumericType> jacobian;
     //! \brief jacobian matrix at the last accepted estimate
@@ -72,6 +85,15 @@ namespace tfel::math::v6_0_0 {
                   "invalid numeric type");
     //! \brief default constructor
     TinyPowellDogLegNewtonRaphsonSolver() = default;
+    /*!
+     * \brief constructor leaving uninitialized the data members of the
+     * workspace which are computed before being used
+     * \see `tfel::math::uninitialized`
+     */
+    TFEL_HOST_DEVICE explicit TinyPowellDogLegNewtonRaphsonSolver(
+        const UninitializedTag t) noexcept
+        : TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>(t) {
+    }
     //! \brief default constructor
     TinyPowellDogLegNewtonRaphsonSolver(
         TinyPowellDogLegNewtonRaphsonSolver&) noexcept = default;

@@ -113,6 +113,15 @@ endif(enable-static)
     
 tfel_library(TFELMathParser ${TFELMathParser_SOURCES})
 add_dependencies(TFELMathParser TFELMath)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
+  # The formulae are evaluated by calling the mathematical functions through
+  # their addresses. `nvc++` then uses its own fast implementations, which are
+  # only accurate when rounding to nearest, even with `-Kieee`.
+  target_compile_options(TFELMathParser PRIVATE "-Mnobuiltin")
+  if(enable-static)
+    target_compile_options(TFELMathParser-static PRIVATE "-Mnobuiltin")
+  endif(enable-static)
+endif(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
 if( CMAKE_SIZEOF_VOID_P EQUAL 8 )
   target_compile_definitions(TFELMathParser PUBLIC "TFEL_ARCH64")
 else( CMAKE_SIZEOF_VOID_P EQUAL 8 )

@@ -1079,14 +1079,20 @@ namespace mfront {
     if (!getDebugMode()) {
       printLinePragma(f, v.lineNumber, this->fd.fileName);
     }
+    // only the variable itself may be left uninitialized, not its increment
+    const auto initializer =
+        ((n == v.name) &&
+         (v.getAttribute<bool>(VariableDescription::uninitialized, false)))
+            ? "{tfel::math::uninitialized}"
+            : "";
     if (v.arraySize == 1u) {
-      f << t << " " << n << ";\n";
+      f << t << " " << n << initializer << ";\n";
     } else {
       if (this->bd.useDynamicallyAllocatedVector(v.arraySize)) {
         f << "tfel::math::runtime_array<" << t << " > " << n << ";\n";
       } else {
         f << "tfel::math::fsarray<" << v.arraySize << ", " << t << " > " << n
-          << ";\n";
+          << initializer << ";\n";
       }
     }
   }  // end of writeVariableDeclaration
@@ -3711,7 +3717,13 @@ namespace mfront {
       std::ostream& os, const Hypothesis h) const {
     this->checkBehaviourFile(os);
     const auto& md = this->bd.getBehaviourData(h);
-    this->writeVariablesDeclarations(os, md.getLocalVariables(), "", "", false);
+    for (auto v : md.getLocalVariables()) {
+      if (!v.hasAttribute(VariableDescription::uninitialized)) {
+        v.setAttribute(VariableDescription::uninitialized,
+                       this->bd.isLocalVariableLeftUninitialized(v), false);
+      }
+      this->writeVariableDeclaration(os, v, "", "", false);
+    }
     os << '\n';
     auto write_wrapper = [this, &os](const BehaviourVariableDescription& b) {
       const auto wrapper = getBehaviourWrapperClassName(b);

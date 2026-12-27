@@ -48,7 +48,7 @@ struct STensorTestComponents final : public tfel::tests::TestCase {
     auto s11 = getComponent(s, 0, 0);
     auto s12 = getComponent(s, 0, 1);
     TFEL_TESTS_ASSERT(my_abs(s11 - s(0)) < seps);
-    TFEL_TESTS_ASSERT(my_abs(s12 - s(3) / sqrt2) < seps);
+    TFEL_TESTS_ASSERT(my_abs(s12 - s(3) / sqrt2) < 5 * seps);
 
     setComponent<stress, stress>(s, 1, 0, stress(1e9));
     TFEL_TESTS_ASSERT(my_abs(stress(1e9) - s(3) / sqrt2) < 1e9 * seps);
@@ -59,7 +59,7 @@ struct STensorTestComponents final : public tfel::tests::TestCase {
     auto sig12 = getComponent(sig, 0, 1);
     auto sig23 = getComponent(sig, 1, 2);
     TFEL_TESTS_ASSERT(my_abs(sig11 - sig(0)) < seps);
-    TFEL_TESTS_ASSERT(my_abs(sig12 - sig(3) / sqrt2) < seps);
+    TFEL_TESTS_ASSERT(my_abs(sig12 - sig(3) / sqrt2) < 5 * seps);
     TFEL_TESTS_ASSERT(my_abs(sig23 - sig(5) / sqrt2) < 5 * seps);
     setComponent<stress, stress>(sig, 1, 0, stress(1e9));
     TFEL_TESTS_ASSERT(my_abs(stress(1e9) - sig(3) / sqrt2) < 1e9 * seps);

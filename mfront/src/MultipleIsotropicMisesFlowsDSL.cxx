@@ -51,13 +51,13 @@ namespace mfront {
     this->reserveName("mfront_internal_3_mu_theta");
     this->reserveName("surf");
     this->reserveName("jacobian_inversion_succeeded");
-    this->mb.addLocalVariable(
+    this->mb.addInternalLocalVariable(
         h, VariableDescription("StressStensor", "se", 1u, 0u));
     this->mb.addLocalVariable(
         h, VariableDescription("stress", "\u03C3\u2091", "seq", 1u, 0u));
     this->mb.addLocalVariable(h,
                               VariableDescription("stress", "seq_e", 1u, 0u));
-    this->mb.addLocalVariable(
+    this->mb.addInternalLocalVariable(
         h, VariableDescription("StrainStensor", "n", 1u, 0u));
     this->mb.addLocalVariable(h, VariableDescription("strain", "p_", 1u, 0u));
     // see the computeConsistentTangentOperator method written by the code
@@ -261,7 +261,7 @@ namespace mfront {
           uh, VariableDescription("stress", oseq_e.str(), 1u, 0u));
       // normal associated with the elastic prediction of this flow, used to
       // compute the consistent tangent operator
-      this->mb.addLocalVariable(
+      this->mb.addInternalLocalVariable(
           uh, VariableDescription(
                   "StrainStensor",
                   "mfront_n" + std::to_string(this->flows.size()), 1u, 0u));
