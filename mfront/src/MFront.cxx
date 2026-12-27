@@ -23,6 +23,7 @@
 #include <cstring>
 #include <string>
 #include <memory>
+#include <utility>
 
 #include "TFEL/Raise.hxx"
 #include "TFEL/Config/GetInstallPath.hxx"
@@ -46,6 +47,8 @@
 #include "MFront/ModelInterfaceFactory.hxx"
 #include "MFront/MFrontLock.hxx"
 #include "MFront/MFrontWarningMode.hxx"
+#include "MFront/CompatibilityMode.hxx"
+#include "MFront/MaterialKnowledgeDescription.hxx"
 #include "MFront/MFrontDebugMode.hxx"
 #include "MFront/MFrontUtilities.hxx"
 #include "MFront/CMakeGenerator.hxx"
@@ -814,6 +817,46 @@ namespace mfront {
   }    // end of void MFront::treatDefFile
 #endif /* (defined _WIN32 || defined _WIN64 ||defined __CYGWIN__) */
 
+  /*!
+   * \brief check that a file is not treated twice by the same interface with
+   * different compatibility modes. This happens when this file does not declare
+   * its compatibility mode and is called by files using different ones. As the
+   * names of the generated files do not depend on the compatibility mode, the
+   * result would depend on the order in which the files are treated.
+   * \param[in] f: file name
+   * \param[in] interfaces: interfaces
+   * \param[in] m: compatibility mode
+   */
+  static void checkCompatibilityModeUniqueness(
+      const std::string& f,
+      const std::set<std::string>& interfaces,
+      const CompatibilityMode::Version& m) {
+    // compatibility modes of the files already treated, by path and interface.
+    // This map is static as each called file is treated by its own instance of
+    // the `MFront` class, see `DSLBase::callMFront`.
+    static auto modes = std::map<std::pair<std::string, std::string>,
+                                 CompatibilityMode::Version>{};
+    const auto path = [&f] {
+      try {
+        return tfel::system::systemCall::getAbsolutePath(f);
+      } catch (std::exception&) {
+        // implementation stored in a `madnex` file
+        return f;
+      }
+    }();
+    for (const auto& i : interfaces) {
+      const auto p = modes.insert({{path, i}, m}).first;
+      tfel::raise_if(
+          p->second != m,
+          "MFront::treatFile: the file '" + f + "' is used with the '" +
+              to_string(p->second) + "' and the '" + to_string(m) +
+              "' compatibility modes, which would generate the same sources. "
+              "Either declare the compatibility mode of this file, which will "
+              "then be used by all the files which call it, or treat the files "
+              "using different compatibility modes in separate directories.");
+    }
+  }  // end of checkCompatibilityModeUniqueness
+
   TargetsDescription MFront::treatFile(
       const std::string& f, const tfel::utilities::DataMap& dsl_options) const {
     if (getVerboseMode() >= VERBOSE_LEVEL2) {
@@ -824,6 +867,9 @@ namespace mfront {
       dsl->setInterfaces(this->interfaces);
     }
     dsl->analyseFile(f, this->ecmds, this->substitutions);
+    checkCompatibilityModeUniqueness(
+        f, this->interfaces,
+        getEffectiveCompatibilityMode(dsl->getMaterialKnowledgeDescription()));
     {
       // The output files associated with an external mfront file (used
       // by the '@Law', '@ComputeThermalExpansion', '@ElasticMaterialProperties'
@@ -921,6 +967,8 @@ namespace mfront {
     MFrontLockGuard lock;
     const auto fn = "src" + dirStringSeparator() + "targets.lst";
     auto t = this->targets;
+    // sources previously generated with another compatibility mode
+    auto modified_sources = std::set<std::string>{};
     // other mfront processes may have updated the file since it was
     // read at the beginning of the session: merge its current contents
     // to avoid losing their modifications (no other process can modify
@@ -937,6 +985,21 @@ namespace mfront {
           // the other sources may have been generated again with another
           // compatibility mode
           mergeCompatibilityModes(t, current_targets, this->generated_sources);
+          const auto get_mode = [](const TargetsDescription& td,
+                                   const std::string& s) {
+            const auto p = td.compatibility_modes.find(s);
+            return p != td.compatibility_modes.end()
+                       ? p->second
+                       : getGreatestCompatibilityMode();
+          };
+          for (const auto& l : current_targets.libraries) {
+            for (const auto& s : l.sources) {
+              if ((this->generated_sources.count(s) != 0) &&
+                  (get_mode(t, s) != get_mode(current_targets, s))) {
+                modified_sources.insert(s);
+              }
+            }
+          }
         } catch (std::exception& e) {
           getLogStream() << "can't read file '" << fn << "': " << e.what()
                          << '\n';
@@ -952,6 +1015,20 @@ namespace mfront {
       return;
     }
     file << t;
+    file.close();
+    if (!modified_sources.empty()) {
+      auto msg = std::string{
+          "the compatibility mode of the following sources has changed since "
+          "their previous generation:"};
+      for (const auto& s : modified_sources) {
+        msg += " '" + s + "'";
+      }
+      msg +=
+          ". If this is not intended, these sources are generated by files "
+          "using different modes, for instance because they call the same "
+          "file, which does not declare its own mode.";
+      reportWarning(msg);
+    }
   }  // end of MFront::writeTargetDescription
 
   void MFront::exe() {
@@ -1005,7 +1082,11 @@ namespace mfront {
         t.second.cmds.swap(tmp);
       }
       // save all
-      this->writeTargetsDescription();
+      try {
+        this->writeTargetsDescription();
+      } catch (std::exception& e) {
+        errors.push_back({"src/targets.lst", e.what()});
+      }
     }
     if (!errors.empty()) {
       auto msg = std::string{};

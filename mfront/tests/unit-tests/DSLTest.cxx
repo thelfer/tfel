@@ -26,8 +26,10 @@
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
+#include "TFEL/Utilities/CxxTokenizer.hxx"
 
 #include "MFront/InitDSLs.hxx"
+#include "MFront/MFrontBase.hxx"
 #include "MFront/DSLFactory.hxx"
 #include "MFront/AbstractBehaviourDSL.hxx"
 #include "MFront/BehaviourDescription.hxx"
@@ -243,6 +245,7 @@ struct DSLTest final : public tfel::tests::TestCase {
     this->checkUninitializedVariables();
     this->checkUninitializedVariablesOptions();
     this->checkInternalLocalVariables();
+    this->checkTransmittedCompatibilityMode();
     // name of the DSL stored in the behaviour description
     for (const std::string n : {"ImplicitII", "IsotropicMisesCreep"}) {
       const auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
@@ -394,6 +397,37 @@ struct DSLTest final : public tfel::tests::TestCase {
       TFEL_TESTS_CHECK_THROW(create("Implicit", {{o, 1}}), std::runtime_error);
     }
   }  // end of checkUninitializedVariablesOptions
+  /*!
+   * \brief checks the compatibility mode of a file called by another one, which
+   * transmits its own compatibility mode
+   */
+  void checkTransmittedCompatibilityMode() {
+    using namespace mfront;
+    const auto get = [](const std::string& f,
+                        const tfel::utilities::DataMap& opts) {
+      auto t = tfel::utilities::CxxTokenizer{};
+      t.parseString(f);
+      const auto dsl = MFrontBase::getDSL(t.begin(), t.end(), opts);
+      return getCompatibilityMode(dsl->getMaterialKnowledgeDescription());
+    };
+    const auto opts =
+        tfel::utilities::DataMap{{"compatibility_mode", std::string{"5.2.0"}}};
+    for (const auto& n : {"Default", "DefaultModel", "MaterialProperty"}) {
+      const auto dsl = "@DSL " + std::string{n};
+      TFEL_TESTS_ASSERT(!get(dsl + ";", {}).has_value());
+      TFEL_TESTS_ASSERT(get(dsl + ";", opts) == CompatibilityMode::v5_2_0);
+      // the mode declared by the file has precedence
+      TFEL_TESTS_ASSERT(get(dsl + "{compatibility_mode : \"6.0.0\"};", opts) ==
+                        CompatibilityMode::v6_0_0);
+    }
+    // no `@DSL` keyword
+    TFEL_TESTS_ASSERT(get("@Behaviour Test;", opts) ==
+                      CompatibilityMode::v5_2_0);
+    // the other options can't be given twice
+    TFEL_TESTS_CHECK_THROW(
+        get("@DSL Default{final : true};", {{"final", false}}),
+        std::runtime_error);
+  }  // end of checkTransmittedCompatibilityMode
   /*!
    * \brief checks that the local variables added by `MFront` are distinguished
    * from the ones declared by the user

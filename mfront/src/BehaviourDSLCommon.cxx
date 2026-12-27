@@ -954,7 +954,8 @@ namespace mfront {
     //
     const auto path = SearchPathsHandler::search(f);
     // a simple test to fix Issue #524
-    const auto adsl = MFrontBase::getDSL(path);
+    const auto dsl_options = this->getExternalMFrontFilesDSLOptions();
+    const auto adsl = MFrontBase::getDSL(path, dsl_options);
     if (adsl->getTargetType() != AbstractDSL::MODELDSL) {
       this->throwRuntimeError("BehaviourDSLCommon::getModelDescription",
                               "error while treating file '" + f +
@@ -965,8 +966,9 @@ namespace mfront {
     const auto& global_options =
         static_cast<const GlobalDomainSpecificLanguageOptionsManager&>(
             ConfigurationManager::get());
-    auto dsl = ModelDSL{tfel::utilities::merge(
-        global_options.getModelDSLOptions(), this->buildDSLOptions(), true)};
+    auto dsl = ModelDSL{
+        tfel::utilities::merge(global_options.getModelDSLOptions(),
+                               this->buildChildDSLOptions(*adsl), true)};
     // getting informations the source files
     try {
       dsl.setInterfaces({"mfront"});
@@ -982,7 +984,7 @@ namespace mfront {
         this->appendToIncludes("#include\"" + h + "\"");
       }
       this->atds.push_back(std::move(t));
-      this->mb.addExternalMFrontFile(path, {"mfront"}, {});
+      this->mb.addExternalMFrontFile(path, {"mfront"}, dsl_options);
     } catch (std::exception& e) {
       this->throwRuntimeError(
           "BehaviourDSLCommon::getModelDescription",
@@ -1008,11 +1010,12 @@ namespace mfront {
     }
     //
     const auto path = SearchPathsHandler::search(f);
-    const auto dsl_options = tfel::utilities::DataMap{
-        {BehaviourDescription::defaultConstructor, true},
-        {BehaviourDescription::finalClass, false},
-        {BehaviourDescription::internalNamespace,
-         std::string{"mfront_internal_behaviours"}}};
+    const auto dsl_options = tfel::utilities::merge(
+        {{BehaviourDescription::defaultConstructor, true},
+         {BehaviourDescription::finalClass, false},
+         {BehaviourDescription::internalNamespace,
+          std::string{"mfront_internal_behaviours"}}},
+        this->getExternalMFrontFilesDSLOptions(), true);
     // a simple test to fix Issue #524
     const auto adsl = MFrontBase::getDSL(path, dsl_options);
     if (adsl->getTargetType() != AbstractDSL::BEHAVIOURDSL) {
