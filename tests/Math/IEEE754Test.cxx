@@ -33,6 +33,11 @@ struct IEEE754Test final : public tfel::tests::TestCase {
     this->test<float>();
     this->test<double>();
     this->test<long double>();
+#ifndef TFEL_MATH_IEEE754_USE_LEGACY_IMPLEMENTATION
+    this->testCompileTimeEvaluation<float>();
+    this->testCompileTimeEvaluation<double>();
+    this->testCompileTimeEvaluation<long double>();
+#endif /* TFEL_MATH_IEEE754_USE_LEGACY_IMPLEMENTATION */
     return this->result;
   }  // end of execute
  private:
@@ -81,6 +86,37 @@ struct IEEE754Test final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(!ieee754::isnan(-dn));
     TFEL_TESTS_ASSERT(ieee754::isfinite(dn));
     TFEL_TESTS_ASSERT(ieee754::isfinite(-dn));
+  }
+  /*!
+   * \brief check that the functions can be used in constant expressions, which
+   * is not the case of the implementation used with the versions of libstdc++
+   * prior to 11
+   */
+  template <typename T>
+  void testCompileTimeEvaluation() {
+    namespace ieee754 = tfel::math::ieee754;
+    using limits = std::numeric_limits<T>;
+    constexpr auto nan = limits::quiet_NaN();
+    constexpr auto inf = limits::infinity();
+    constexpr auto dn = limits::min() / 2;
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(nan) == FP_NAN);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(inf) == FP_INFINITE);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(-inf) == FP_INFINITE);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(T(0)) == FP_ZERO);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(-T(0)) == FP_ZERO);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(dn) == FP_SUBNORMAL);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(-dn) == FP_SUBNORMAL);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(limits::min()) == FP_NORMAL);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(-T(1)) == FP_NORMAL);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::fpclassify(limits::max()) == FP_NORMAL);
+    TFEL_TESTS_STATIC_ASSERT(ieee754::isnan(nan));
+    TFEL_TESTS_STATIC_ASSERT(!ieee754::isnan(inf));
+    TFEL_TESTS_STATIC_ASSERT(!ieee754::isnan(T(1)));
+    TFEL_TESTS_STATIC_ASSERT(!ieee754::isfinite(nan));
+    TFEL_TESTS_STATIC_ASSERT(!ieee754::isfinite(inf));
+    TFEL_TESTS_STATIC_ASSERT(ieee754::isfinite(T(0)));
+    TFEL_TESTS_STATIC_ASSERT(ieee754::isfinite(dn));
+    TFEL_TESTS_STATIC_ASSERT(ieee754::isfinite(limits::max()));
   }
 };
 

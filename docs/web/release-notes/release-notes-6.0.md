@@ -307,6 +307,15 @@ no longer set to zero, as described in the
 variables left uninitialized. The results are unchanged.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1548>
+
+## Issue 1546: [tfel-math] `fpclassify`, `isnan` and `isfinite` are not usable at compile time with `long double`
+
+The `fpclassify`, `isnan` and `isfinite` functions of the
+`tfel::math::ieee754` namespace are now `constexpr` for `long double`, as
+for `float` and `double`.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1546>
+
 ## Issue 1512: [cmake] [tests] `-O2` by default slower than `-O3` with `gcc`, tests failing with `-ffast-math`, a test failing randomly
 
 `TFEL` and the shared libraries built by `mfront --obuild` are now
