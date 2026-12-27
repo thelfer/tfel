@@ -51,8 +51,9 @@ namespace mfront::generic_parallel {
   }  // end of getApply
 
   std::string ParallelSTLBackend::getMemorySpace() const {
-    // the target of the parallel algorithms is selected by the compiler
-    return "mfront::generic_parallel::getParallelSTLMemorySpace()";
+    // the compiler selects the policies whose computations are offloaded
+    return "mfront::generic_parallel::stlpar::getMemorySpace(" +
+           this->execution_policy + ")";
   }  // end of getMemorySpace
 
   std::string ParallelSTLBackend::getExecutionPolicyType() const {

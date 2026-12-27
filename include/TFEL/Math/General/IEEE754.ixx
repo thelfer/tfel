@@ -41,18 +41,13 @@ namespace tfel::math::ieee754 {
   }
 
 #if LDBL_MANT_DIG == 53 && LDBL_MAX_EXP == 1024
-  TFEL_HOST_DEVICE inline int fpclassify(const long double x) noexcept {
-    union {
-      long double f;
-      uint64_t i;
-    } u = {x};
-    int e = u.i >> 52 & 0x7ff;
-    if (!e) return u.i << 1 ? FP_SUBNORMAL : FP_ZERO;
-    if (e == 0x7ff) return u.i << 12 ? FP_NAN : FP_INFINITE;
-    return FP_NORMAL;
+  TFEL_HOST_DEVICE constexpr int fpclassify(const long double x) noexcept {
+    // same format as `double`. The value is converted, since the size of
+    // `long double` may differ (16 bytes on the SYCL devices with `icpx`)
+    return fpclassify(static_cast<double>(x));
   }
 #elif LDBL_MANT_DIG == 64 && LDBL_MAX_EXP == 16384
-  TFEL_HOST_DEVICE inline int fpclassify(const long double x) noexcept {
+  TFEL_HOST_DEVICE constexpr int fpclassify(const long double x) noexcept {
 #ifdef __BYTE_ORDER
 #if __BYTE_ORDER == __LITTLE_ENDIAN
 #else
@@ -84,7 +79,7 @@ namespace tfel::math::ieee754 {
     return FP_NORMAL;
   }
 #elif LDBL_MANT_DIG == 113 && LDBL_MAX_EXP == 16384
-  TFEL_HOST_DEVICE inline int fpclassify(const long double x) noexcept {
+  TFEL_HOST_DEVICE constexpr int fpclassify(const long double x) noexcept {
 #ifdef __BYTE_ORDER
 #if __BYTE_ORDER == __LITTLE_ENDIAN
 #elif __BYTE_ORDER == __BIG_ENDIAN
@@ -146,7 +141,7 @@ namespace tfel::math::ieee754 {
     return fpclassify(x) == FP_NAN;
   }
 
-  TFEL_HOST_DEVICE inline bool isnan(const long double x) noexcept {
+  TFEL_HOST_DEVICE constexpr bool isnan(const long double x) noexcept {
     return fpclassify(x) == FP_NAN;
   }
 
@@ -160,7 +155,7 @@ namespace tfel::math::ieee754 {
     return (c == FP_NORMAL) || (c == FP_ZERO) || (c == FP_SUBNORMAL);
   }
 
-  TFEL_HOST_DEVICE inline bool isfinite(const long double x) noexcept {
+  TFEL_HOST_DEVICE constexpr bool isfinite(const long double x) noexcept {
     const auto c = fpclassify(x);
     return (c == FP_NORMAL) || (c == FP_ZERO) || (c == FP_SUBNORMAL);
   }

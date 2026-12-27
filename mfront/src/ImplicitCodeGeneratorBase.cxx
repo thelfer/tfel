@@ -680,8 +680,6 @@ namespace mfront {
       os << "auto jacobian_invert = "
          << "tfel::math::tmatrix<" << nivs << ", " << nivs
          << ", NumericType>{};\n"
-         << "std::fill(jacobian_invert.begin(), jacobian_invert.end(), "
-            "NumericType(0));\n"
          << "for(typename tfel::math::tmatrix<" << nivs << ", " << nivs
          << ", NumericType>::size_type mfront_idx=0; mfront_idx != " << nivs
          << "; ++mfront_idx){\n"
@@ -835,9 +833,7 @@ namespace mfront {
           return rhs_os.str();
         }();
         const auto m = "dfzeros_dd" + derivatives.first.name;
-        os << rhs_type << m << ";\n"
-           << "std::fill(" << m << ".begin(), " << m
-           << ".end(), NumericType(0));\n";
+        os << "auto " << m << " = " << rhs_type << "{};\n";
         // creating the view for the derivatives
         auto cr = SupportedTypes::TypeSize{};  // current row
         for (const auto& iv : isvs) {
@@ -1067,7 +1063,7 @@ namespace mfront {
          << "using namespace tfel::math;\n";
       if (simultaneous_substitutions) {
         os << "tmatrix<" << n << ", StensorSize, NumericType> "
-           << "mfront_partial_jacobian_invert;\n"
+           << "mfront_partial_jacobian_invert(tfel::math::uninitialized);\n"
            << "auto mfront_jacobian_substitution_success = true;\n";
         this->linear_solver.writeIdentityColumnsSubstitution(
             os, decomposition_results,
@@ -1441,7 +1437,7 @@ namespace mfront {
           os, this->bd, h);
       if (this->bd.hasAttribute(h, BehaviourData::compareToNumericalJacobian)) {
         os << "tfel::math::tmatrix<" << n2 << ", " << n2
-           << ", NumericType> njacobian;\n";
+           << ", NumericType> njacobian(tfel::math::uninitialized);\n";
         NonLinearSystemSolverBase::writeComparisonToNumericalJacobian(
             os, this->bd, h, "njacobian");
       }

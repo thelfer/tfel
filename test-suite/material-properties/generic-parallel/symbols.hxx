@@ -19,6 +19,9 @@
 #include <string_view>
 #include "MFront/GenericParallelMaterialProperty/MaterialProperty.h"
 
+#define MFRONT_GPMP_TO_STRING_(X) #X
+#define MFRONT_GPMP_TO_STRING(X) MFRONT_GPMP_TO_STRING_(X)
+
 extern "C" {
 extern const char* Inconel600_YoungModulus_generic_parallel_backend;
 extern unsigned short Inconel600_YoungModulus_generic_parallel_api_version;
@@ -29,7 +32,9 @@ extern const char* Inconel600_YoungModulus_generic_parallel_execution_policy;
 /*!
  * \return true if the symbols give the expected backend, the version
  * declared by `MFront/GenericParallelMaterialProperty/MaterialProperty.h`
- * and a valid memory space
+ * and a valid memory space, which is the one given by the
+ * `MFRONT_GPMP_EXPECTED_MEMORY_SPACE` macro, if it is defined (`host`,
+ * `device` or `any`, without quotes)
  * \param[in] backend: name of the backend
  */
 inline bool checkGenericParallelSymbols(const std::string_view backend) {
@@ -38,8 +43,13 @@ inline bool checkGenericParallelSymbols(const std::string_view backend) {
   return (Inconel600_YoungModulus_generic_parallel_backend == backend) &&
          (Inconel600_YoungModulus_generic_parallel_api_version ==
           MFRONT_GPMP_API_VERSION) &&
+#ifdef MFRONT_GPMP_EXPECTED_MEMORY_SPACE
+         (memory_space ==
+          MFRONT_GPMP_TO_STRING(MFRONT_GPMP_EXPECTED_MEMORY_SPACE)) &&
+#else
          ((memory_space == "host") || (memory_space == "device") ||
           (memory_space == "any")) &&
+#endif /* MFRONT_GPMP_EXPECTED_MEMORY_SPACE */
          (Inconel600_YoungModulus_generic_parallel_execution_policy != nullptr);
 }  // end of checkGenericParallelSymbols
 

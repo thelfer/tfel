@@ -29,7 +29,11 @@
 // This test is shared by the backends based on the C++ programming model,
 // selected by the `MFRONT_GPMP_TEST_BACKEND` macro (`stlpar` by default).
 // The arrays are allocated by `std::vector` (on the host, or in managed
-// memory with `nvc++ -gpu=mem:managed`).
+// memory with `nvc++ -gpu=mem:managed`). If the computations are offloaded
+// to a device which may not access the memory of the host, the arrays are
+// allocated in the managed or shared memory selected by the
+// `MFRONT_GPMP_COMPARE_USE_HIP` or `MFRONT_GPMP_COMPARE_USE_SYCL` macros
+// (see `runtime.hxx`).
 #ifndef MFRONT_GPMP_TEST_BACKEND
 #define MFRONT_GPMP_TEST_BACKEND stlpar
 #endif /* MFRONT_GPMP_TEST_BACKEND */
@@ -49,8 +53,34 @@
 #include MFRONT_GPMP_TEST_HEADER(UO2_YoungModulus_Martin1989)
 #include MFRONT_GPMP_TEST_HEADER(LinearDataInterpolationTest)
 
+#if defined(MFRONT_GPMP_COMPARE_USE_HIP) || \
+    defined(MFRONT_GPMP_COMPARE_USE_SYCL)
+
+#include "runtime.hxx"
+
+//! \brief allocator of the memory selected by runtime.hxx
+template <typename T>
+struct TestAllocator {
+  using value_type = T;
+  TestAllocator() = default;
+  template <typename T2>
+  TestAllocator(const TestAllocator<T2>&) noexcept {}
+  T* allocate(const std::size_t n) { return ::allocate<T>(n); }
+  void deallocate(T* const p, const std::size_t n) noexcept {
+    ::deallocate(p, n);
+  }
+  template <typename T2>
+  bool operator==(const TestAllocator<T2>&) const noexcept {
+    return true;
+  }
+};
+
+#else
+
 template <typename T>
 using TestAllocator = std::allocator<T>;
+
+#endif
 
 //! \brief array of values given to the material properties
 template <typename T>

@@ -555,8 +555,10 @@ set(_tfel-generic-parallel_supported_configurations
     "stlpar-parunseq-gcc"
     "stlpar-parunseq-clang"
     "stlpar-parunseq-icpx"
+    "stlpar-parunseq-icpx-sycl"
     "stlpar-parunseq-nvhpc-gpu"
-#    "stlpar-parunseq-acpp-generic"
+    "stlpar-parunseq-hipstdpar"
+    "stlpar-parunseq-acpp-generic"
     "sycl-default-icpx"
     "sycl-default-acpp"
     "sycl-gpu-acpp"
@@ -1381,6 +1383,83 @@ if(TFEL_REQUIRES_HIP)
   add_tfel_substitution(TFEL_HIPCC_LINKER_FLAGS "${TFEL_HIPCC_LINKER_FLAGS}")
 endif(TFEL_REQUIRES_HIP)
 
+# Parallel algorithms offloaded to an AMD GPU by the `clang++` compiler of
+# ROCm (`--hipstdpar`). The algorithms are implemented by rocThrust and
+# rocPRIM, which may not be installed in the prefix of HIP (Spack).
+if(_tfel-enable-generic-parallel-stlpar-parunseq-hipstdpar-configuration)
+  if((NOT HIP_PLATFORM) AND (DEFINED ENV{HIP_PLATFORM}))
+    set(HIP_PLATFORM "$ENV{HIP_PLATFORM}")
+  endif()
+  if(NOT HIP_PLATFORM)
+    set(HIP_PLATFORM "amd")
+  elseif(NOT HIP_PLATFORM STREQUAL "amd")
+    message(FATAL_ERROR "the 'stlpar-parunseq-hipstdpar' configuration only "
+            "supports the AMD platform (HIP_PLATFORM is '${HIP_PLATFORM}')")
+  endif()
+  find_package(hip REQUIRED)
+  find_package(rocthrust REQUIRED)
+  set(_hipstdpar_library_directory
+      "${rocthrust_INCLUDE_DIR}/thrust/system/hip/hipstdpar")
+  if(NOT EXISTS "${_hipstdpar_library_directory}/hipstdpar_lib.hpp")
+    message(FATAL_ERROR "the 'stlpar-parunseq-hipstdpar' configuration "
+            "requires a version of rocThrust which implements the parallel "
+            "algorithms ('hipstdpar_lib.hpp' is not found in "
+            "'${_hipstdpar_library_directory}')")
+  endif()
+  # the `clang++` compiler found in `PATH` may not be the one of ROCm, which
+  # is also named `amdclang++`
+  if(NOT TFEL_HIPSTDPAR_COMPILER)
+    find_program(TFEL_HIPSTDPAR_COMPILER NAMES "clang++"
+                 PATHS "${HIP_PACKAGE_PREFIX_DIR}/lib/llvm/bin"
+                       "${HIP_CLANG_ROOT}/bin" NO_DEFAULT_PATH)
+    find_program(TFEL_HIPSTDPAR_COMPILER NAMES "amdclang++" REQUIRED)
+  endif()
+  # GPU architectures: by default, the ones of the GPUs of the machine
+  set(_hipstdpar_architectures "native")
+  if(CMAKE_HIP_ARCHITECTURES)
+    set(_hipstdpar_architectures ${CMAKE_HIP_ARCHITECTURES})
+  endif()
+  # The host and device codes are selected when each source is compiled
+  # (`-fno-offload-lto`): this selection is by default performed by the
+  # linker since ROCm 10.1, which fails with the generated libraries.
+  # `--hipstdpar-interpose-alloc` is not given: the libraries allocate none
+  # of the data, and those built with this option by ROCm 6 crash when the
+  # runtime of ROCm is initialized.
+  set(_hipstdpar_flags "--hipstdpar" "-fno-offload-lto")
+  foreach(_hipstdpar_architecture IN LISTS _hipstdpar_architectures)
+    list(APPEND _hipstdpar_flags "--offload-arch=${_hipstdpar_architecture}")
+  endforeach()
+  # prefix of HIP, as for the `arcane` configuration
+  if(HIP_PACKAGE_PREFIX_DIR)
+    list(APPEND _hipstdpar_flags "--hip-path=${HIP_PACKAGE_PREFIX_DIR}")
+  endif()
+  tfel_get_hip_library_directory(_hip_library_directory)
+  tfel_join_command_line_arguments(TFEL_HIPSTDPAR_LINKER_FLAGS
+    ${_hipstdpar_flags} "-L${_hip_library_directory}"
+    "-Wl,-rpath,${_hip_library_directory}")
+  # the include directory of HIP is given as a system directory, as for the
+  # `hip-hipcc` configuration
+  list(APPEND _hipstdpar_flags
+       "--hipstdpar-path=${_hipstdpar_library_directory}"
+       "--hipstdpar-thrust-path=${rocthrust_INCLUDE_DIR}"
+       "--hipstdpar-prim-path=${rocprim_INCLUDE_DIR}")
+  tfel_get_compiler_variables(_hipstdpar "${TFEL_HIPSTDPAR_COMPILER}" OFF)
+  tfel_append_include_directories_flags(_hipstdpar_flags
+    "${_hipstdpar_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+    "${HIP_INCLUDE_DIR}")
+  tfel_join_command_line_arguments(TFEL_HIPSTDPAR_CXX_FLAGS
+                                   ${_hipstdpar_flags})
+  add_tfel_substitution(TFEL_HIPSTDPAR_COMPILER "${TFEL_HIPSTDPAR_COMPILER}")
+  add_tfel_substitution(TFEL_HIPSTDPAR_CXX_FLAGS
+                        "${TFEL_HIPSTDPAR_CXX_FLAGS}")
+  add_tfel_substitution(TFEL_HIPSTDPAR_LINKER_FLAGS
+                        "${TFEL_HIPSTDPAR_LINKER_FLAGS}")
+  message(STATUS "TFEL_HIPSTDPAR_COMPILER: ${TFEL_HIPSTDPAR_COMPILER}")
+  message(STATUS "TFEL_HIPSTDPAR_CXX_FLAGS: ${TFEL_HIPSTDPAR_CXX_FLAGS}")
+  message(STATUS
+          "TFEL_HIPSTDPAR_LINKER_FLAGS: ${TFEL_HIPSTDPAR_LINKER_FLAGS}")
+endif()
+
 if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
    (_tfel-enable-generic-parallel-hip-clang-configuration) OR
    (_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration))
@@ -1405,8 +1484,27 @@ if(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
 endif(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
 
 if((_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration) OR
+   (_tfel-enable-generic-parallel-stlpar-parunseq-icpx-sycl-configuration) OR
    (_tfel-enable-generic-parallel-sycl-default-icpx-configuration))
   define_tfel_cxx_compiler("icpx")
+endif()
+
+# oneDPL, which offloads the parallel algorithms with `icpx -fsycl`. Its
+# headers are not found by `find_package`: its configuration file disables
+# SYCL if the compiler of TFEL does not support it.
+if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-sycl-configuration)
+  find_path(TFEL_ONEDPL_INCLUDE_DIR NAMES oneapi/dpl/execution
+            PATHS "${oneDPL_ROOT}" "$ENV{oneDPL_ROOT}" "$ENV{DPL_ROOT}"
+            PATH_SUFFIXES include NO_DEFAULT_PATH)
+  find_path(TFEL_ONEDPL_INCLUDE_DIR NAMES oneapi/dpl/execution REQUIRED)
+  tfel_get_compiler_variables(_onedpl "${TFEL_ICPX_COMPILER}" OFF)
+  set(_onedpl_flags)
+  tfel_append_include_directories_flags(_onedpl_flags
+    "${_onedpl_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
+    "${TFEL_ONEDPL_INCLUDE_DIR}")
+  tfel_join_command_line_arguments(TFEL_ONEDPL_CXX_FLAGS ${_onedpl_flags})
+  add_tfel_substitution(TFEL_ONEDPL_CXX_FLAGS "${TFEL_ONEDPL_CXX_FLAGS}")
+  message(STATUS "TFEL_ONEDPL_CXX_FLAGS: ${TFEL_ONEDPL_CXX_FLAGS}")
 endif()
 
 if((_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration) OR
@@ -1886,8 +1984,10 @@ endif()
 
 # TBB, used by the parallel algorithms of `libstdc++`, which silently runs
 # them sequentially if the headers of TBB are not found. The flags are
-# computed for each compiler (`GXX`, `CLANGXX` and `ICPX`), which may not be
-# the one of TFEL, since they depend on its implicit directories
+# computed for each compiler (`GXX`, `CLANGXX`, `ICPX`, `HIPSTDPAR` and
+# `ACPP`), which may not be the one of TFEL, since they depend on its implicit
+# directories. The last two compilers, and `icpx -fsycl`, offload the
+# algorithms, but still include the headers of `libstdc++`.
 set(_tbb_compilers)
 if(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
   list(APPEND _tbb_compilers GXX)
@@ -1895,8 +1995,15 @@ endif()
 if(_tfel-enable-generic-parallel-stlpar-parunseq-clang-configuration)
   list(APPEND _tbb_compilers CLANGXX)
 endif()
-if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
+if((_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration) OR
+   (_tfel-enable-generic-parallel-stlpar-parunseq-icpx-sycl-configuration))
   list(APPEND _tbb_compilers ICPX)
+endif()
+if(_tfel-enable-generic-parallel-stlpar-parunseq-hipstdpar-configuration)
+  list(APPEND _tbb_compilers HIPSTDPAR)
+endif()
+if(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
+  list(APPEND _tbb_compilers ACPP)
 endif()
 if(_tbb_compilers)
   # the find module of another package (HPX) may not define `TBB::tbb`
@@ -1904,9 +2011,9 @@ if(_tbb_compilers)
   # each generated library would hold its own copy of a static TBB
   get_target_property(_tbb_library_type TBB::tbb TYPE)
   if(NOT _tbb_library_type STREQUAL "SHARED_LIBRARY")
-    message(FATAL_ERROR "the 'stlpar-parunseq-gcc', 'stlpar-parunseq-clang' "
-            "and 'stlpar-parunseq-icpx' configurations require the TBB::tbb "
-            "target to be a shared library (TBB found in '${TBB_DIR}', "
+    message(FATAL_ERROR "the 'stlpar' configurations require the TBB::tbb "
+            "target to be a shared library, except "
+            "'stlpar-parunseq-nvhpc-gpu' (TBB found in '${TBB_DIR}', "
             "target of type ${_tbb_library_type})")
   endif()
   tfel_get_usage_requirements(_tbb TBB::tbb)

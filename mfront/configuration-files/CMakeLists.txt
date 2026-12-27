@@ -40,6 +40,18 @@ if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
   install_configuration_file(config-stlpar-parunseq-icpx.json)
 endif(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
 
+if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-sycl-configuration)
+  install_configuration_file(config-stlpar-parunseq-icpx-sycl.json)
+endif(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-sycl-configuration)
+
+if(_tfel-enable-generic-parallel-stlpar-parunseq-hipstdpar-configuration)
+  install_configuration_file(config-stlpar-parunseq-hipstdpar.json)
+endif(_tfel-enable-generic-parallel-stlpar-parunseq-hipstdpar-configuration)
+
+if(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
+  install_configuration_file(config-stlpar-parunseq-acpp-generic.json)
+endif(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
+
 if(_tfel-enable-generic-parallel-sycl-default-icpx-configuration)
   install_configuration_file(config-sycl-default-icpx.json)
 endif(_tfel-enable-generic-parallel-sycl-default-icpx-configuration)
@@ -60,7 +72,3 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
   install_configuration_file(config-kokkos.json)
   install_configuration_file(config-kokkos-host.json)
 endif(_tfel-enable-generic-parallel-kokkos-configuration)
-
-# if(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
-#   install_configuration_file(config-stlpar-parunseq-acpp-generic.json)
-# endif(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)

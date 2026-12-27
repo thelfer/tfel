@@ -66,7 +66,8 @@ namespace mfront::bbrick {
                 m += "(this->D)*prediction_strain;\n";
                 m += "return prediction_stress;\n";
               } else {
-                m += "StressStensor prediction_stress;\n";
+                m += "StressStensor "
+                     "prediction_stress(tfel::math::uninitialized);\n";
                 m += "StrainStensor prediction_strain = "
                      "this->eel+(this->theta)*this->deto;\n";
                 m += "prediction_stress(1) = "
@@ -124,7 +125,8 @@ namespace mfront::bbrick {
               m += "2 * (" + mu + ") * prediction_strain;\n";
               m += "return prediction_stress;\n";
             } else {
-              m += "StressStensor prediction_stress;\n";
+              m += "StressStensor "
+                   "prediction_stress(tfel::math::uninitialized);\n";
               m += "StrainStensor prediction_strain = "
                    "this->eel+(this->theta)*this->deto;\n";
               m += "prediction_stress(0) = 2*(" + mu + ")*((" + lambda + ")/(" +
@@ -168,7 +170,8 @@ namespace mfront::bbrick {
           } else {
             if (bd.hasAttribute(
                     BehaviourDescription::requiresUnAlteredStiffnessTensor)) {
-              m += "StressStensor prediction_stress;\n";
+              m += "StressStensor "
+                   "prediction_stress(tfel::math::uninitialized);\n";
               m += "StrainStensor prediction_strain = "
                    "this->eel+(this->theta)*this->deto;\n";
               m += "prediction_stress(0) = "
@@ -198,7 +201,8 @@ namespace mfront::bbrick {
             const std::string lambda =
                 b ? "this->sebdata.lambda" : "this->lambda";
             const std::string mu = b ? "this->sebdata.mu" : "this->mu";
-            m += "StressStensor prediction_stress;\n";
+            m +=
+                "StressStensor prediction_stress(tfel::math::uninitialized);\n";
             m += "StrainStensor prediction_strain = "
                  "this->eel+(this->theta)*this->deto;\n";
             m += "prediction_stress(0) = 2*(" + mu + ")*((" + lambda + ")/(" +
@@ -381,7 +385,7 @@ namespace mfront::bbrick {
         if (idsl.getSolver().usesJacobian()) {
           to.code +=
               "} else if (smt==CONSISTENTTANGENTOPERATOR){\n"
-              "StiffnessTensor Hooke;\n"
+              "StiffnessTensor Hooke(tfel::math::uninitialized);\n"
               "Stensor4 Je;\n"
               "computeElasticStiffness<N, stress>::exe(Hooke," +
               lambda + "," + mu +

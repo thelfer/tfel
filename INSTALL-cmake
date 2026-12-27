@@ -148,16 +148,20 @@ cmake usefull variables
   `stlpar-parunseq-nvhpc-gpu` configuration, in the format of `cmake`
   (by default, the `CUDAARCHS` environment variable).
 - `CMAKE_HIP_ARCHITECTURES`: GPU architectures of the `hip-hipcc`
-  configuration on the AMD platform (for instance `gfx90a`).
+  configuration on the AMD platform and of the `stlpar-parunseq-hipstdpar`
+  configuration (for instance `gfx90a`).
 - `TFEL_GXX_COMPILER`: path to the `g++` compiler.
 - `TFEL_CLANGXX_COMPILER`: path to the `clang++` compiler.
 - `TFEL_ICPX_COMPILER`: path to INTEL's `icpx` compiler.
 - `TFEL_NVHPC_COMPILER`: path to NVIDIA's `nvhpc` compiler.
 - `TFEL_ACPP_COMPILER`: path to AdaptativeCpp's `acpp` compiler.
+- `TFEL_HIPSTDPAR_COMPILER`: path to the `clang++` compiler of ROCm.
+- `oneDPL_ROOT`: installation directory of oneDPL
+  (`stlpar-parunseq-icpx-sycl` configuration).
 - `Arccore_ROOT`: installation directory of Arccore, the core component
   of the Arcane framework (`arcane` configuration).
-- `TBB_ROOT`: installation directory of TBB (`stlpar-parunseq-gcc`,
-  `stlpar-parunseq-clang` and `stlpar-parunseq-icpx` configurations).
+- `TBB_ROOT`: installation directory of TBB (`stlpar` configurations,
+  except `stlpar-parunseq-nvhpc-gpu`).
 - `tdls_DIR`: directory where to find the `cmake` files installed by the
   Tiny Device-callable Linear Solvers (`TDLS`) library.
 

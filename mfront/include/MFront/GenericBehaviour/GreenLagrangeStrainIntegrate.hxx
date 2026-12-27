@@ -49,7 +49,7 @@ namespace mfront::gb::green_lagrange_strain {
       reportError(d, "invalid choice for the stress measure");
       return -1;
     }
-    tfel::math::tensor<N, real> F0;
+    tfel::math::tensor<N, real> F0(tfel::math::uninitialized);
     tfel::fsalgo::copy<TensorSize>::exe(d.s0.gradients, F0.begin());
     auto e0 = tfel::math::computeGreenLagrangeTensor(F0);
     if constexpr ((hypothesis == ModellingHypothesis::PLANESTRESS) ||
@@ -71,14 +71,14 @@ namespace mfront::gb::green_lagrange_strain {
         return -1;
       }
     }
-    auto S0 = tfel::math::stensor<N, real>{};
+    auto S0 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
     if (sm == StressMeasure::CAUCHY) {
-      auto s0 = tfel::math::stensor<N, real>{};
+      auto s0 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<StensorSize>::exe(d.s0.thermodynamic_forces,
                                            s0.begin());
       S0 = tfel::math::convertCauchyStressToSecondPiolaKirchhoffStress(s0, F0);
     } else if (sm == StressMeasure::PK1) {
-      auto pk0 = tfel::math::tensor<N, real>{};
+      auto pk0 = tfel::math::tensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<TensorSize>::exe(d.s0.thermodynamic_forces,
                                           pk0.begin());
       const auto s0 =
@@ -158,10 +158,10 @@ namespace mfront::gb::green_lagrange_strain {
       reportError(d, "invalid choice for consistent tangent operator");
       return -1;
     }
-    tfel::math::st2tost2<N, real> K;
-    tfel::math::tensor<N, real> F0;
-    tfel::math::tensor<N, real> F1;
-    tfel::math::stensor<N, real> s0;
+    tfel::math::st2tost2<N, real> K(tfel::math::uninitialized);
+    tfel::math::tensor<N, real> F0(tfel::math::uninitialized);
+    tfel::math::tensor<N, real> F1(tfel::math::uninitialized);
+    tfel::math::stensor<N, real> s0(tfel::math::uninitialized);
     tfel::fsalgo::copy<TensorSize>::exe(d.s0.gradients, F0.begin());
     tfel::fsalgo::copy<TensorSize>::exe(d.s1.gradients, F1.begin());
     auto e0 = tfel::math::computeGreenLagrangeTensor(F0);
@@ -185,14 +185,16 @@ namespace mfront::gb::green_lagrange_strain {
         return -1;
       }
     }
-    auto S0 = tfel::math::stensor<N, real>{};
+    auto S0 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
+    // set to zero, since it is exported if `K[0]` lies between -0.5 and -0.25,
+    // although only a prediction operator is computed in this case
     auto S1 = tfel::math::stensor<N, real>{};
     if (sm == StressMeasure::CAUCHY) {
       tfel::fsalgo::copy<StensorSize>::exe(d.s0.thermodynamic_forces,
                                            s0.begin());
       S0 = tfel::math::convertCauchyStressToSecondPiolaKirchhoffStress(s0, F0);
     } else if (sm == StressMeasure::PK1) {
-      auto pk0 = tfel::math::tensor<N, real>{};
+      auto pk0 = tfel::math::tensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<TensorSize>::exe(d.s0.thermodynamic_forces,
                                           pk0.begin());
       s0 = tfel::math::convertFirstPiolaKirchhoffStressToCauchyStress(pk0, F0);
@@ -356,9 +358,8 @@ namespace mfront::gb::green_lagrange_strain {
       reportError(d, "invalid choice for the stress measure");
       return -1;
     }
-    tfel::math::st2tost2<N, real> K;
-    tfel::math::tensor<N, real> F0;
-    tfel::math::tensor<N, real> F1;
+    tfel::math::tensor<N, real> F0(tfel::math::uninitialized);
+    tfel::math::tensor<N, real> F1(tfel::math::uninitialized);
     tfel::fsalgo::copy<TensorSize>::exe(d.s0.gradients, F0.begin());
     tfel::fsalgo::copy<TensorSize>::exe(d.s1.gradients, F1.begin());
     auto e0 = tfel::math::computeGreenLagrangeTensor(F0);
@@ -387,27 +388,27 @@ namespace mfront::gb::green_lagrange_strain {
         return -1;
       }
     }
-    auto S0 = tfel::math::stensor<N, real>{};
-    auto S1 = tfel::math::stensor<N, real>{};
+    auto S0 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
+    auto S1 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
     if (sm == StressMeasure::CAUCHY) {
-      auto s0 = tfel::math::stensor<N, real>{};
+      auto s0 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<StensorSize>::exe(d.s0.thermodynamic_forces,
                                            s0.begin());
       S0 = tfel::math::convertCauchyStressToSecondPiolaKirchhoffStress(s0, F0);
       //
-      auto s1 = tfel::math::stensor<N, real>{};
+      auto s1 = tfel::math::stensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<StensorSize>::exe(d.s1.thermodynamic_forces,
                                            s1.begin());
       S1 = tfel::math::convertCauchyStressToSecondPiolaKirchhoffStress(s1, F1);
     } else if (sm == StressMeasure::PK1) {
-      auto pk0 = tfel::math::tensor<N, real>{};
+      auto pk0 = tfel::math::tensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<TensorSize>::exe(d.s0.thermodynamic_forces,
                                           pk0.begin());
       const auto s0 =
           tfel::math::convertFirstPiolaKirchhoffStressToCauchyStress(pk0, F0);
       S0 = tfel::math::convertCauchyStressToSecondPiolaKirchhoffStress(s0, F0);
       //
-      auto pk1 = tfel::math::tensor<N, real>{};
+      auto pk1 = tfel::math::tensor<N, real>(tfel::math::uninitialized);
       tfel::fsalgo::copy<TensorSize>::exe(d.s1.thermodynamic_forces,
                                           pk1.begin());
       const auto s1 =

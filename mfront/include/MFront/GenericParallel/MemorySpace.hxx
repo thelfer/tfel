@@ -51,15 +51,6 @@ namespace mfront::generic_parallel {
 #endif
   }  // end of getNVHPCOffloadMemorySpace
 
-  //! \return the memory space of the C++ parallel algorithms
-  constexpr const char* getParallelSTLMemorySpace() noexcept {
-#if defined(__NVCOMPILER_STDPAR_GPU)
-    return getNVHPCOffloadMemorySpace();
-#else
-    return host_memory_space;
-#endif
-  }  // end of getParallelSTLMemorySpace
-
 }  // end of namespace mfront::generic_parallel
 
 #endif /* LIB_MFRONT_GENERICPARALLEL_MEMORYSPACE_HXX */
