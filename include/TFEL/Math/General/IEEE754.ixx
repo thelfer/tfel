@@ -41,11 +41,9 @@ namespace tfel::math::ieee754 {
 
 #if LDBL_MANT_DIG == 53 && LDBL_MAX_EXP == 1024
   constexpr int fpclassify(const long double x) noexcept {
-    const auto i = __builtin_bit_cast(uint64_t, x);
-    const int e = i >> 52 & 0x7ff;
-    if (!e) return i << 1 ? FP_SUBNORMAL : FP_ZERO;
-    if (e == 0x7ff) return i << 12 ? FP_NAN : FP_INFINITE;
-    return FP_NORMAL;
+    // same format as `double`. The value is converted, since the size of
+    // `long double` may differ (16 bytes on the SYCL devices with `icpx`)
+    return fpclassify(static_cast<double>(x));
   }
 #elif LDBL_MANT_DIG == 64 && LDBL_MAX_EXP == 16384
   constexpr int fpclassify(const long double x) noexcept {
