@@ -15,9 +15,8 @@ License: GPL-2+ or CECILL-1.1
  .
  On Debian systems, the complete text of the GNU General Public
  License version 2 can be found in
- `/usr/share/common-licenses/GPL-2'. The linking exception used by
- upstream ("with linking exception", see the file LICENCE-GNU-GPL in
- the sources) is a GPL-2 compatible exception.
+ `/usr/share/common-licenses/GPL-2'. The linking exception is given in
+ the source file `docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION'.
  .
  The complete text of the CECILL licence version 1.1 (CECILL-A) is
  available in the source files `LICENCE-CECILL-A-EN' and

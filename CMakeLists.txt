@@ -702,12 +702,18 @@ if(TFEL_APPEND_SUFFIX)
   install (FILES docs/licences/LICENCE-CECILL-A-FR
     DESTINATION "share/doc/tfel-${TFEL_SUFFIX}"
     COMPONENT core)
+  install (FILES docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
+    DESTINATION "share/doc/tfel-${TFEL_SUFFIX}"
+    COMPONENT core)
 else(TFEL_APPEND_SUFFIX)
   install (FILES LICENCE-GNU-GPL DESTINATION "share/doc/tfel"
     COMPONENT core)
   install (FILES LICENCE-CECILL-A-EN DESTINATION "share/doc/tfel"
     COMPONENT core)
   install (FILES docs/licences/LICENCE-CECILL-A-FR DESTINATION "share/doc/tfel"
+    COMPONENT core)
+  install (FILES docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
+    DESTINATION "share/doc/tfel"
     COMPONENT core)
 endif(TFEL_APPEND_SUFFIX)
 

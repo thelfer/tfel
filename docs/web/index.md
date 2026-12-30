@@ -164,7 +164,7 @@ Get help and connect with the TFEL/MFront community.
 
 `TFEL` is released under either the
 [GNU GPL](https://github.com/thelfer/tfel/blob/master/LICENCE-GNU-GPL), with a
-linking exception,
+[linking exception](https://github.com/thelfer/tfel/blob/master/docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION),
 or the CECILL-A licence ([English](https://github.com/thelfer/tfel/blob/master/LICENCE-CECILL-A-EN),
 [French](https://github.com/thelfer/tfel/blob/master/docs/licences/LICENCE-CECILL-A-FR)).
 CEA or EDF may also distribute it under specific licensing conditions.

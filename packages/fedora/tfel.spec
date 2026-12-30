@@ -245,6 +245,7 @@ fi
 # license staging of Fedora's rpm; on non-Fedora rpm builds a buildroot
 # path must be used instead)
 %license LICENCE-GNU-GPL
+%license docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
 %license LICENCE-CECILL-A-EN
 %license docs/licences/LICENCE-CECILL-A-FR
 %{_libdir}/lib*.so.*

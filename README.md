@@ -29,7 +29,7 @@ the test case) than using a full-fledged finite element solver.
 
 `TFEL` is released under either the
 [GNU GPL](LICENCE-GNU-GPL), with a
-linking exception,
+[linking exception](docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION),
 or the CECILL-A licence ([English](LICENCE-CECILL-A-EN),
 [French](docs/licences/LICENCE-CECILL-A-FR)).
 CEA or EDF may also distribute it under specific licensing conditions.
