@@ -113,6 +113,50 @@ struct mfront_gb_BehaviourData {
   mfront_gb_State s1;
 };
 
+/*!
+ * \brief structure passed to the integration of a behaviour using `float` as
+ * numeric type. The members have the same meaning as the ones of
+ * `mfront_gb_BehaviourData`.
+ */
+typedef struct mfront_gb_BehaviourData_float {
+  //! \brief pointer to a buffer used to store error message
+  char* error_message;
+  //! \brief time increment
+  float dt;
+  //! \brief the stiffness matrix
+  float* K;
+  //! \brief proposed time step increment increase factor
+  float* rdt;
+  //! \brief speed of sound (only computed if requested)
+  float* speed_of_sound;
+  //! \brief state at the beginning of the time step
+  mfront_gb_InitialState_float s0;
+  //! \brief state at the end of the time step
+  mfront_gb_State_float s1;
+} mfront_gb_BehaviourData_float;
+
+/*!
+ * \brief structure passed to the integration of a behaviour using `long double`
+ * as numeric type. The members have the same meaning as the ones of
+ * `mfront_gb_BehaviourData`.
+ */
+typedef struct mfront_gb_BehaviourData_long_double {
+  //! \brief pointer to a buffer used to store error message
+  char* error_message;
+  //! \brief time increment
+  long double dt;
+  //! \brief the stiffness matrix
+  long double* K;
+  //! \brief proposed time step increment increase factor
+  long double* rdt;
+  //! \brief speed of sound (only computed if requested)
+  long double* speed_of_sound;
+  //! \brief state at the beginning of the time step
+  mfront_gb_InitialState_long_double s0;
+  //! \brief state at the end of the time step
+  mfront_gb_State_long_double s1;
+} mfront_gb_BehaviourData_long_double;
+
 #ifdef __cplusplus
 
 namespace mfront::gb {

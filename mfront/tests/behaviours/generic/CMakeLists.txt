@@ -314,6 +314,58 @@ if((CMAKE_HOST_WIN32) AND (NOT MSYS))
     APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
 endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 
+# behaviours using the numeric type given by the `@NumericType` keyword. The
+# test also uses the models of the `MFrontNumericTypeModels` library.
+mfront_dependencies(MFrontNumericTypeBehaviours
+  NumericTypeTest_Callee
+  NumericTypeTest_Constant
+  NumericTypeTest_Includes
+  NumericTypeTest_Norton)
+mfront_behaviour_check_library(MFrontNumericTypeBehaviours generic
+  NumericTypeBehaviourTest_Brick
+  NumericTypeBehaviourTest_Dependencies
+  NumericTypeBehaviourTest_Double
+  NumericTypeBehaviourTest_FiniteStrain
+  NumericTypeBehaviourTest_Float
+  NumericTypeBehaviourTest_Formula
+  NumericTypeBehaviourTest_HeatTransfer
+  NumericTypeBehaviourTest_LongDouble
+  NumericTypeBehaviourTest_Plasticity
+  NumericTypeBehaviourTest_RungeKutta)
+
+add_executable(generic-NumericTypeTest EXCLUDE_FROM_ALL
+  NumericTypeTest.cxx)
+target_link_libraries(generic-NumericTypeTest
+  TFELSystem TFELUtilities TFELTests TFELException)
+add_dependencies(generic-NumericTypeTest
+  MFrontNumericTypeBehaviours MFrontNumericTypeModels)
+add_dependencies(build-tests generic-NumericTypeTest)
+add_test(NAME generic-NumericTypeTest
+  COMMAND generic-NumericTypeTest)
+set_property(TEST generic-NumericTypeTest
+  PROPERTY ENVIRONMENT
+  MFrontNumericTypeBehavioursBuildPath=$<TARGET_FILE:MFrontNumericTypeBehaviours>
+  MFrontNumericTypeModelsBuildPath=$<TARGET_FILE:MFrontNumericTypeModels>)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST generic-NumericTypeTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
+
+# instantiation of the generated behaviours with a class which can't be
+# converted to `double`. This file only has to be compiled.
+add_library(generic-NumericTypeInstantiationTest OBJECT EXCLUDE_FROM_ALL
+  NumericTypeInstantiationTest.cxx)
+target_include_directories(generic-NumericTypeInstantiationTest
+  PRIVATE "${PROJECT_SOURCE_DIR}/mfront/include"
+  PRIVATE "${PROJECT_SOURCE_DIR}/tests/Math"
+  PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
+target_link_libraries(generic-NumericTypeInstantiationTest
+  PRIVATE TFELMaterial
+  PRIVATE TFELMath)
+add_dependencies(generic-NumericTypeInstantiationTest
+  MFrontNumericTypeBehaviours)
+add_dependencies(build-tests generic-NumericTypeInstantiationTest)
+
 add_executable(generic-CompatibilityModeTest EXCLUDE_FROM_ALL
   CompatibilityModeTest.cxx)
 target_link_libraries(generic-CompatibilityModeTest
@@ -501,6 +553,66 @@ function(test_generic_fs test_arg)
   endforeach(ss ${MFRONT_GENERIC_INTERFACES_STRESS_MEASURES})
   install_generic_test_file("${file}")
 endfunction(test_generic_fs)
+
+# tests of the numeric types supported by the `@NumericType` keyword
+foreach(type Double Float LongDouble)
+  foreach(rm ${IEEE754_ROUNDING_MODES})
+    set(test_name generic-NumericTypeBehaviourTest_${type}_${rm}_mtest)
+    add_test(NAME ${test_name}
+      COMMAND mtest --rounding-direction-mode=${rm}
+      --verbose=level0 --xml-output=true --result-file-output=false
+      --@library@="$<TARGET_FILE:MFrontNumericTypeBehaviours>"
+      --@behaviour@="NumericTypeBehaviourTest_${type}"
+      --@mplibrary@="$<TARGET_FILE:MFrontNumericTypeMaterialProperties>"
+      --@material_property@="NumericTypeTest_${type}"
+      --xml-output-file=${test_name}.xml
+      ${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeBehaviourTest.mtest)
+    set_generic_test_properties("${test_name}")
+  endforeach(rm ${IEEE754_ROUNDING_MODES})
+endforeach(type Double Float LongDouble)
+install_generic_test_file("${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeBehaviourTest.mtest")
+
+function(test_generic_numeric_type file behaviour)
+  foreach(rm ${IEEE754_ROUNDING_MODES})
+    set(test_name generic-NumericTypeBehaviourTest_${behaviour}_${rm}_mtest)
+    add_test(NAME ${test_name}
+      COMMAND mtest --rounding-direction-mode=${rm}
+      --verbose=level0 --xml-output=true --result-file-output=false
+      --@library@="$<TARGET_FILE:MFrontNumericTypeBehaviours>"
+      --@behaviour@="NumericTypeBehaviourTest_${behaviour}"
+      --xml-output-file=${test_name}.xml
+      ${CMAKE_CURRENT_SOURCE_DIR}/${file}.mtest)
+    set_generic_test_properties("${test_name}")
+  endforeach(rm ${IEEE754_ROUNDING_MODES})
+endfunction(test_generic_numeric_type)
+test_generic_numeric_type(NumericTypeFormulaTest Formula)
+test_generic_numeric_type(NumericTypeHeatTransferTest HeatTransfer)
+test_generic_numeric_type(NumericTypePlasticityTest Brick)
+test_generic_numeric_type(NumericTypePlasticityTest Plasticity)
+test_generic_numeric_type(NumericTypeRungeKuttaTest RungeKutta)
+install_generic_test_file("${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeFormulaTest.mtest")
+install_generic_test_file("${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeHeatTransferTest.mtest")
+install_generic_test_file("${CMAKE_CURRENT_SOURCE_DIR}/NumericTypePlasticityTest.mtest")
+install_generic_test_file("${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeRungeKuttaTest.mtest")
+
+foreach(ss ${MFRONT_GENERIC_INTERFACES_STRESS_MEASURES})
+  foreach(tgo ${MFRONT_GENERIC_INTERFACES_TANGENT_OPERATORS})
+    foreach(rm ${IEEE754_ROUNDING_MODES})
+      set(test_name
+        generic-NumericTypeBehaviourTest_FiniteStrain_${ss}_${tgo}_${rm}_mtest)
+      add_test(NAME ${test_name}
+        COMMAND mtest --rounding-direction-mode=${rm}
+        --verbose=level0 --xml-output=true --result-file-output=false
+        --@library@="$<TARGET_FILE:MFrontNumericTypeBehaviours>"
+        --@behaviour@="NumericTypeBehaviourTest_FiniteStrain"
+        --@stress_measure@="${ss}" --@tangent_operator@="${tgo}"
+        --xml-output-file=${test_name}.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeFiniteStrainTest.mtest)
+      set_generic_test_properties("${test_name}")
+    endforeach(rm ${IEEE754_ROUNDING_MODES})
+  endforeach(tgo ${MFRONT_GENERIC_INTERFACES_TANGENT_OPERATORS})
+endforeach(ss ${MFRONT_GENERIC_INTERFACES_STRESS_MEASURES})
+install_generic_test_file("${CMAKE_CURRENT_SOURCE_DIR}/NumericTypeFiniteStrainTest.mtest")
 
 test_generic(InitializationFailureTest
   NO_XML_OUTPUT WILL_FAIL)

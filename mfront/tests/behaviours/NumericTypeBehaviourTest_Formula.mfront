@@ -1,0 +1,29 @@
+@DSL Implicit;
+@Behaviour NumericTypeBehaviourTest_Formula;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour tests a formula and a material property whose constants "
+  "and whose intermediate results can't be represented by `float`."
+}
+
+@UseQt true;
+@MaterialLaw "NumericTypeTest_Norton.mfront";
+@Theta 1;
+@Epsilon 1e-6;
+
+@Brick StandardElastoViscoPlasticity{
+  stress_potential : "Hooke" {young_modulus : 150e9, poisson_ratio : 0.3},
+  inelastic_flow : "UserDefinedViscoplasticity" {
+    criterion : "Mises",
+    vp : "8e-67 * (f ** 8.2)"
+  }
+};
+
+@AuxiliaryStateVariable real v;
+v.setEntryName("NortonStrainRate");
+
+@UpdateAuxiliaryStateVariables{
+  v = NumericTypeTest_Norton(sigmaeq(sig).getValue());
+}

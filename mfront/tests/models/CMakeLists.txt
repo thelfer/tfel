@@ -115,3 +115,11 @@ else((CMAKE_HOST_WIN32) AND (NOT MSYS))
   set_property(TEST generic-model-parameters-file_mtest
     PROPERTY DEPENDS MFrontGenericModels mtest)
 endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
+
+## Models using the numeric type given by the `@NumericType` keyword
+
+# this library is used by the `generic-NumericTypeTest` test
+mfront_model_check_library(MFrontNumericTypeModels generic
+  NumericTypeModelTest_Double
+  NumericTypeModelTest_Float
+  NumericTypeModelTest_LongDouble)

@@ -1,0 +1,25 @@
+@DSL Default{
+  parameters_as_static_variables: true
+};
+@Behaviour NumericTypeBehaviourTest_Called;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour is called by the behaviours testing the numeric types."
+}
+
+//! this integer can't be represented exactly in single precision
+@StaticVariable stress E = 200.1e9;
+@Parameter real nu = 0.3;
+
+@ProvidesSymmetricTangentOperator;
+@Integrator{
+  const auto lambda = computeLambda(E, nu);
+  const auto mu = computeMu(E, nu);
+  const auto e = eval(eto + deto);
+  sig = lambda * trace(e) * StrainStensor::Id() + 2 * mu * e;
+  if (computeTangentOperator_) {
+    Dt = lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id();
+  }
+}

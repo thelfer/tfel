@@ -1,0 +1,34 @@
+@DSL Default;
+@Behaviour NumericTypeBehaviourTest_Dependencies;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour uses a behaviour, a model and material properties. The "
+  "behaviour and the model also use the `@NumericType` keyword. It only "
+  "checks that the generated code can be compiled."
+}
+
+@MaterialLaw {"NumericTypeTest_Callee.mfront",
+              "NumericTypeTest_Constant.mfront"};
+@Model "NumericTypeModelTest_Called.mfront";
+@BehaviourVariable b {
+  file: "NumericTypeBehaviourTest_Called.mfront",
+  store_gradients: false,
+  store_thermodynamic_forces: false,
+  shared_external_state_variables: {".+"}
+};
+
+@StaticVariable int n = 2;
+
+@Integrator{
+  static_cast<void>(smt);
+  static_cast<void>(computeTangentOperator_);
+  b.eto = eto;
+  b.deto = deto;
+  if (!b.integrate(smflag, smt)) {
+    return false;
+  }
+  sig = b.sig * NumericTypeTest_Callee(T + dT) / n;
+  sig *= 1 + NumericTypeTest_Constant<NumericType>();
+}

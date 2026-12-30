@@ -1,0 +1,44 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This file is included by the behaviours testing the numeric types. The "
+  "constants are exact in single precision, so that the results can be "
+  "compared to the same operations made by the test."
+}
+
+@ModellingHypothesis Tridimensional;
+@OrthotropicBehaviour;
+@ProvidesSymmetricTangentOperator;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+@StateVariable real d;
+d.setGlossaryName("Damage");
+@Parameter real a = 0.5;
+
+@Integrator{
+  static_assert(std::is_same_v<decltype(young), stress>);
+  dd = dt / 3;
+  const stress E = a * young / (1 + d + dd);
+  sig = E * (eto + deto);
+  // the third axis is stiffer than the others
+  sig(2) *= 3;
+  if (computeTangentOperator_) {
+    Dt = E * Stensor4::Id();
+    Dt(2, 2) *= 3;
+  }
+}
+
+@InternalEnergy{
+  Psi_s = (sig | (eto + deto)) / 2;
+}
+
+@InitializeFunctionVariable stress pr;
+@InitializeFunction StressFromPressure{
+  sig = (pr / 3) * Stensor::Id();
+}
+
+@PostProcessingVariable stress p;
+@PostProcessing Pressure{
+  p = trace(sig) / 3;
+}

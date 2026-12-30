@@ -1,0 +1,25 @@
+@DSL DefaultGenericBehaviour;
+@Behaviour NumericTypeBehaviourTest_HeatTransfer;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour tests the generalised behaviours in single precision."
+}
+
+@UseQt true;
+
+@Gradient TemperatureGradient gT;
+gT.setGlossaryName("TemperatureGradient");
+@Flux HeatFlux j;
+j.setGlossaryName("HeatFlux");
+
+@Parameter thermalconductivity k = 2.5;
+
+@Integrator{
+  j = -k * (gT + dgT);
+}
+
+@TangentOperator{
+  dj_ddgT = -k * tmatrix<N, N, real>::Id();
+}

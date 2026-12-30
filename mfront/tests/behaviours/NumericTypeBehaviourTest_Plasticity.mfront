@@ -1,0 +1,23 @@
+@DSL IsotropicPlasticMisesFlow;
+@Behaviour NumericTypeBehaviourTest_Plasticity;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour tests the thresholds of the isotropic behaviours in single "
+  "precision."
+}
+
+@UseQt true;
+@Epsilon 1e-6;
+
+@ElasticMaterialProperties {150e9, 0.3};
+@ComputeThermalExpansion "NumericTypeTest_Constant.mfront";
+@Parameter stress H = 100e9;
+@Parameter stress s0 = 100e6;
+
+@FlowRule{
+  f = seq - H * p - s0;
+  df_dseq = 1;
+  df_dp = -H;
+}

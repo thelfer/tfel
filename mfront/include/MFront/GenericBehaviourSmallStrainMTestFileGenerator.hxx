@@ -34,17 +34,18 @@ namespace mfront {
      * \param[in] e : strain
      */
     virtual void setStrainTensorAtTheBeginningOfTheTimeStep(
-        const double* const);
+        const MTestFileGeneratorValues&);
     /*!
      * set the strain at the end of the time step
      * \param[in] e : strain
      */
-    virtual void setStrainTensorAtTheEndOfTheTimeStep(const double* const);
+    virtual void setStrainTensorAtTheEndOfTheTimeStep(
+        const MTestFileGeneratorValues&);
     /*!
      * set stresses
      * \param[in] s : stresses
      */
-    virtual void setStressTensor(const double* const);
+    virtual void setStressTensor(const MTestFileGeneratorValues&);
     //! \brief destructor
     ~GenericBehaviourSmallStrainMTestFileGenerator() override;
 

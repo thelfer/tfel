@@ -29,12 +29,18 @@ namespace mfront {
     //! \return the interface name
     [[nodiscard]] static std::string getName();
     /*!
-     * \return the current API version
+     * \return the API version of the functions generated for a behaviour
      *
      * This API version changes everytime the API of the generic interface
-     * changes.
+     * changes. It is equal to `1` if the numeric type of the behaviour is
+     * `double`, and to `2` otherwise.
+     *
+     * \param[in] bd: behaviour description
      */
-    [[nodiscard]] static unsigned short getAPIVersion();
+    [[nodiscard]] static unsigned short getAPIVersion(
+        const BehaviourDescription&);
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //
     [[nodiscard]] std::string getInterfaceName() const override;
     [[nodiscard]] std::pair<bool, tokens_iterator> treatKeyword(

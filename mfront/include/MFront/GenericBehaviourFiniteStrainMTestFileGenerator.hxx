@@ -35,18 +35,18 @@ namespace mfront {
      * \param[in] F : deformation gradient
      */
     virtual void setDeformationGradientTensorAtTheBeginningOfTheTimeStep(
-        const double* const);
+        const MTestFileGeneratorValues&);
     /*!
      * set the deformation gradient at the end of the time step
      * \param[in] F : deformation gradient
      */
     virtual void setDeformationGradientTensorAtTheEndOfTheTimeStep(
-        const double* const);
+        const MTestFileGeneratorValues&);
     /*!
      * set stresses
      * \param[in] s : stresses
      */
-    virtual void setStressTensor(const double* const);
+    virtual void setStressTensor(const MTestFileGeneratorValues&);
     /*!
      * destructor
      */

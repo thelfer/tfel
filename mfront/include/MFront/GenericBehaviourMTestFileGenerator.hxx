@@ -15,6 +15,7 @@
 #ifndef LIB_MFRONT_GENERICBEHAVIOURMTESTFILEGENERATOR_HXX
 #define LIB_MFRONT_GENERICBEHAVIOURMTESTFILEGENERATOR_HXX
 
+#include <optional>
 #include "MFront/MFrontConfig.hxx"
 #include "MFront/SupportedTypes.hxx"
 #include "MFront/MTestFileGeneratorBase.hxx"
@@ -50,18 +51,20 @@ namespace mfront {
      * \brief set the gradients at the beginning of the time step
      * \param[in] g : gradient
      */
-    virtual void setGradientsAtTheBeginningOfTheTimeStep(const double* const);
+    virtual void setGradientsAtTheBeginningOfTheTimeStep(
+        const MTestFileGeneratorValues&);
     /*!
      * \brief set the gradients at the end of the time step
      * \param[in] g : gradient
      */
-    virtual void setGradientsAtTheEndOfTheTimeStep(const double* const);
+    virtual void setGradientsAtTheEndOfTheTimeStep(
+        const MTestFileGeneratorValues&);
     /*!
      * \brief set thermodynamic forces
      * \param[in] thfs: thermodynamic forces
      */
     virtual void setThermodynamicForcesAtTheBeginningOfTheTimeStep(
-        const double* const);
+        const MTestFileGeneratorValues&);
     //! \brief destructor
     ~GenericBehaviourMTestFileGenerator() override;
 
@@ -86,11 +89,11 @@ namespace mfront {
     //! \brief behaviour name
     const char* const behaviour;
     //! \brief gradients at the beginning of the time step
-    const double* gradients_bts;
+    std::optional<MTestFileGeneratorValues> gradients_bts;
     //! \brief gradients at the end of the time step
-    const double* gradients_ets;
+    std::optional<MTestFileGeneratorValues> gradients_ets;
     //! \brief thermodynamic forces at the beginning of the time step
-    const double* th_forces_bts;
+    std::optional<MTestFileGeneratorValues> th_forces_bts;
   };  // end of struct GenericBehaviourMTestFileGenerator
 
 }  // end of namespace mfront

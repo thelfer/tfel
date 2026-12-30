@@ -1,0 +1,5 @@
+@DSL Default;
+@Behaviour NumericTypeBehaviourTest_LongDouble;
+@NumericType long double;
+
+@Import "NumericTypeBehaviourTest_body.mfront";

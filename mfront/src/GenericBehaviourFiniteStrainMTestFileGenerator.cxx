@@ -44,7 +44,7 @@ namespace mfront {
 
   void GenericBehaviourFiniteStrainMTestFileGenerator::
       setDeformationGradientTensorAtTheBeginningOfTheTimeStep(
-          const double* const F) {
+          const MTestFileGeneratorValues& F) {
     this->F0[0] = F[0];
     this->F0[1] = F[1];
     this->F0[2] = F[2];
@@ -61,7 +61,8 @@ namespace mfront {
   }  // end of setDeformationGradientTensorAtTheBeginningOfTheTimeStep
 
   void GenericBehaviourFiniteStrainMTestFileGenerator::
-      setDeformationGradientTensorAtTheEndOfTheTimeStep(const double* const F) {
+      setDeformationGradientTensorAtTheEndOfTheTimeStep(
+          const MTestFileGeneratorValues& F) {
     this->F1[0] = F[0];
     this->F1[1] = F[1];
     this->F1[2] = F[2];
@@ -78,8 +79,8 @@ namespace mfront {
   }  // end of setDeformationGradientTensorAtTheEndOfTheTimeStep
 
   void GenericBehaviourFiniteStrainMTestFileGenerator::setStressTensor(
-      const double* const s) {
-    std::copy(s, s + this->getStensorSize(), this->stress);
+      const MTestFileGeneratorValues& s) {
+    s.copy(this->stress, this->getStensorSize());
   }  // end of GenericBehaviourFiniteStrainMTestFileGenerator::setStressTensor
 
   void GenericBehaviourFiniteStrainMTestFileGenerator::writeGradients(

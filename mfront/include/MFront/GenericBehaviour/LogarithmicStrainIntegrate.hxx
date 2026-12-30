@@ -31,12 +31,17 @@ namespace mfront::gb::logarithmic_strain {
    * \param[in] d: behaviour data.
    * \param[in] p: out of bounds policy.
    */
-  template <typename Behaviour, void (Behaviour::*m)(const real* const)>
-  int executeInitializeFunction(mfront_gb_BehaviourData& d,
-                                const real* const initialize_variables,
-                                const tfel::material::OutOfBoundsPolicy p) {
+  template <
+      typename Behaviour,
+      void (Behaviour::*m)(const behaviour_numeric_type<Behaviour>* const),
+      typename BehaviourDataType>
+  int executeInitializeFunction(
+      BehaviourDataType& d,
+      const behaviour_numeric_type<Behaviour>* const initialize_variables,
+      const tfel::material::OutOfBoundsPolicy p) {
+    using real = numeric_type<BehaviourDataType>;
+    using std::exp;
     using namespace tfel::material;
-    using mfront::gb::real;
     using Traits = GenericBehaviourTraits<Behaviour>;
     //
     constexpr auto hypothesis = Traits::hypothesis;
@@ -63,8 +68,8 @@ namespace mfront::gb::logarithmic_strain {
       if constexpr (Traits::has_axial_strain_offset) {
         // the axial deformation gradient computed by the behaviour replaces
         // the one of the caller
-        const auto F0zz = std::exp(
-            d.s0.internal_state_variables[Traits::axial_strain_offset]);
+        const auto F0zz =
+            exp(d.s0.internal_state_variables[Traits::axial_strain_offset]);
         lgh0.updateAxialDeformationGradient(F0zz);
         if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
           F0[2] = F0zz;
@@ -145,11 +150,12 @@ namespace mfront::gb::logarithmic_strain {
    * \param[in,out] d: behaviour data
    * \param[in] p: out of bounds policy
    */
-  template <typename Behaviour>
-  int integrate(mfront_gb_BehaviourData& d,
+  template <typename Behaviour, typename BehaviourDataType>
+  int integrate(BehaviourDataType& d,
                 const tfel::material::OutOfBoundsPolicy p) {
+    using real = numeric_type<BehaviourDataType>;
+    using std::exp;
     using namespace tfel::material;
-    using mfront::gb::real;
     using Traits = GenericBehaviourTraits<Behaviour>;
     //
     constexpr auto hypothesis = Traits::hypothesis;
@@ -190,8 +196,8 @@ namespace mfront::gb::logarithmic_strain {
       if constexpr (Traits::has_axial_strain_offset) {
         // the axial deformation gradient computed by the behaviour replaces
         // the one of the caller
-        const auto F0zz = std::exp(
-            d.s0.internal_state_variables[Traits::axial_strain_offset]);
+        const auto F0zz =
+            exp(d.s0.internal_state_variables[Traits::axial_strain_offset]);
         lgh0.updateAxialDeformationGradient(F0zz);
         if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
           F0[2] = F0zz;
@@ -288,8 +294,8 @@ namespace mfront::gb::logarithmic_strain {
                        ModellingHypothesis::
                            AXISYMMETRICALGENERALISEDPLANESTRESS)) {
           if constexpr (Traits::has_axial_strain_offset) {
-            const auto F1zz = std::exp(
-                d.s1.internal_state_variables[Traits::axial_strain_offset]);
+            const auto F1zz =
+                exp(d.s1.internal_state_variables[Traits::axial_strain_offset]);
             lgh1.updateAxialDeformationGradient(F1zz);
             if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
               F1[2] = F1zz;
@@ -368,14 +374,17 @@ namespace mfront::gb::logarithmic_strain {
    * \param[in] p: out of bounds policy.
    */
   template <typename Behaviour,
-            void (Behaviour::*m)(real* const,
+            void (Behaviour::*m)(behaviour_numeric_type<Behaviour>* const,
                                  const typename Behaviour::BehaviourData&),
-            const bool use_initial_state>
-  int executePostProcessing(real* const post_processing_variables,
-                            mfront_gb_BehaviourData& d,
-                            const tfel::material::OutOfBoundsPolicy p) {
+            const bool use_initial_state,
+            typename BehaviourDataType>
+  int executePostProcessing(
+      behaviour_numeric_type<Behaviour>* const post_processing_variables,
+      BehaviourDataType& d,
+      const tfel::material::OutOfBoundsPolicy p) {
+    using real = numeric_type<BehaviourDataType>;
+    using std::exp;
     using namespace tfel::material;
-    using mfront::gb::real;
     using Traits = GenericBehaviourTraits<Behaviour>;
     //
     constexpr auto hypothesis = Traits::hypothesis;
@@ -414,10 +423,10 @@ namespace mfront::gb::logarithmic_strain {
       if constexpr (Traits::has_axial_strain_offset) {
         // the axial deformation gradients computed by the behaviour replace
         // the ones of the caller
-        const auto F0zz = std::exp(
-            d.s0.internal_state_variables[Traits::axial_strain_offset]);
-        const auto F1zz = std::exp(
-            d.s1.internal_state_variables[Traits::axial_strain_offset]);
+        const auto F0zz =
+            exp(d.s0.internal_state_variables[Traits::axial_strain_offset]);
+        const auto F1zz =
+            exp(d.s1.internal_state_variables[Traits::axial_strain_offset]);
         lgh0.updateAxialDeformationGradient(F0zz);
         lgh1.updateAxialDeformationGradient(F1zz);
         if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {

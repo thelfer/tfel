@@ -27,6 +27,23 @@
 
 namespace mfront {
 
+  //! \return the numeric type used by the prototypes of the functions
+  static std::string getRealType(const BehaviourDescription& bd) {
+    const auto t = bd.getNumericType();
+    return t == "double" ? "mfront_gb_real" : t;
+  }  // end of getRealType
+
+  //! \return the numeric type used by the implementation of the functions
+  static std::string getNumericTypeAlias(const BehaviourDescription& bd) {
+    const auto t = bd.getNumericType();
+    return t == "double" ? "mfront::gb::real" : t;
+  }  // end of getNumericTypeAlias
+
+  //! \return the structure passed to the integration of the behaviour
+  static std::string getBehaviourDataType(const BehaviourDescription& bd) {
+    return "mfront_gb_BehaviourData" + getStructureSuffix(bd);
+  }  // end of getBehaviourDataType
+
   /*!
    * \brief write the declaration of the rotation functions
    * \param[out] os: output stream
@@ -39,6 +56,7 @@ namespace mfront {
       const GenericBehaviourInterface& i,
       const BehaviourDescription& bd,
       const std::string& name) {
+    const auto real_type = getRealType(bd);
     if (bd.getSymmetryType() != mfront::ORTHOTROPIC) {
       return;
     }
@@ -59,10 +77,10 @@ namespace mfront {
             " * \\param[in] src: gradients in the global frame\n"
             " * \\param[in] rv: rotation matrix\n"
             " */\n"
-         << "MFRONT_SHAREDOBJ void " << f << "_rotateGradients("
-         << "mfront_gb_real* const, "
-         << "const mfront_gb_real* const, "
-         << "const mfront_gb_real* const);\n\n"
+         << "MFRONT_SHAREDOBJ void " << f << "_rotateGradients(" << real_type
+         << "* const, "
+         << "const " << real_type << "* const, "
+         << "const " << real_type << "* const);\n\n"
          << "/*!\n"
             " * \\brief rotate an array of gradients from the global frame to"
             " the material frame\n"
@@ -74,9 +92,9 @@ namespace mfront {
             " * \\param[in] s: number of entry of the array to be treated\n"
             " */\n"
          << "MFRONT_SHAREDOBJ void " << f << "_rotateArrayOfGradients("
-         << "mfront_gb_real* const, "
-         << "const mfront_gb_real* const, "
-         << "const mfront_gb_real* const, "
+         << real_type << "* const, "
+         << "const " << real_type << "* const, "
+         << "const " << real_type << "* const, "
          << "const mfront_gb_size_type);\n\n";
       if (is_finite_strain) {
         os << "/*!\n"
@@ -87,10 +105,12 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateThermodynamicForces_CauchyStress("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-              "const mfront_gb_real* const);\n\n"
+           << "_rotateThermodynamicForces_CauchyStress(" << real_type
+           << "* const, "
+           << "const " << real_type
+           << "* const, "
+              "const "
+           << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of Cauchy stresses from the material"
               " frame to the global frame\n"
@@ -102,10 +122,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfThermodynamicForces_CauchyStress("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfThermodynamicForces_CauchyStress(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n"
            << "/*!\n"
               " * \\brief rotate the second Piola-Kirchhoff stress from the"
@@ -117,10 +137,10 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateThermodynamicForces_PK2Stress("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << "_rotateThermodynamicForces_PK2Stress(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of second Piola-Kirchhoff stresses"
               " from the material frame to the global frame\n"
@@ -132,10 +152,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfThermodynamicForces_PK2Stress("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfThermodynamicForces_PK2Stress(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n"
            << "/*!\n"
               " * \\brief rotate the first Piola-Kirchhoff stress from the"
@@ -147,10 +167,10 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateThermodynamicForces_PK1Stress("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << "_rotateThermodynamicForces_PK1Stress(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of the first Piola-Kirchhoff"
               " stresses from the material frame to the global frame\n"
@@ -162,10 +182,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfThermodynamicForces_PK1Stress("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfThermodynamicForces_PK1Stress(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n"
            << "/*!\n"
               " * \\brief rotate the derivative of the Cauchy stress with"
@@ -178,10 +198,10 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateTangentOperatorBlocks_dsig_dF("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << "_rotateTangentOperatorBlocks_dsig_dF(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of derivatives of the Cauchy stress"
               " with respect to the deformation gradient from the material"
@@ -196,10 +216,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfTangentOperatorBlocks_dsig_dF("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfTangentOperatorBlocks_dsig_dF(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n"
            << "/*!\n"
               " * \\brief rotate the derivative of the first Piola-Kirchhoff"
@@ -214,10 +234,10 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateTangentOperatorBlocks_dPK1_dF("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << "_rotateTangentOperatorBlocks_dPK1_dF(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of derivatives of the first"
               " Piola-Kirchhoff stress with respect to the deformation"
@@ -232,10 +252,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfTangentOperatorBlocks_dPK1_dF("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfTangentOperatorBlocks_dPK1_dF(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n"
            << "/*!\n"
               " * \\brief rotate the derivative of the second Piola-Kirchhoff"
@@ -250,10 +270,10 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateTangentOperatorBlocks_dPK2_dEGL("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << "_rotateTangentOperatorBlocks_dPK2_dEGL(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of the derivatives of the second"
               " Piola-Kirchhoff stress with respect to the Green-Lagrange"
@@ -268,10 +288,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfTangentOperatorBlocks_dPK2_dEGL("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfTangentOperatorBlocks_dPK2_dEGL(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n"
            << "/*!\n"
               " * \\brief rotate the derivative of the Kirchhoff stress with"
@@ -287,10 +307,10 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateTangentOperatorBlocks_dtau_ddF("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << "_rotateTangentOperatorBlocks_dtau_ddF(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of derivatives of the Kirchhoff "
               "stress"
@@ -310,10 +330,10 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfTangentOperatorBlocks_dtau_ddF("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfTangentOperatorBlocks_dtau_ddF(" << real_type
+           << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n";
       } else {
         os << "/*!\n"
@@ -324,9 +344,9 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f << "_rotateThermodynamicForces("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << real_type << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate the thermodynamic forces from the material "
               " * frame to the global frame\n"
@@ -338,10 +358,11 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfThermodynamicForces("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-              "const mfront_gb_real* const, "
+           << "_rotateArrayOfThermodynamicForces(" << real_type << "* const, "
+           << "const " << real_type
+           << "* const, "
+              "const "
+           << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n";
         os << "/*!\n"
               " * \\brief rotate the tangent operator blocks from the "
@@ -353,9 +374,9 @@ namespace mfront {
               " * \\param[in] rv: rotation matrix\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f << "_rotateTangentOperatorBlocks("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const);\n\n"
+           << real_type << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const);\n\n"
            << "/*!\n"
               " * \\brief rotate an array of tangent operators blocks from the "
               " * material frame to the global frame\n"
@@ -367,19 +388,21 @@ namespace mfront {
               " * \\param[in] s: number of entry of the array to be treated\n"
               " */\n"
            << "MFRONT_SHAREDOBJ void " << f
-           << "_rotateArrayOfTangentOperatorBlocks("
-           << "mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
-           << "const mfront_gb_real* const, "
+           << "_rotateArrayOfTangentOperatorBlocks(" << real_type << "* const, "
+           << "const " << real_type << "* const, "
+           << "const " << real_type << "* const, "
            << "const mfront_gb_size_type);\n\n";
       }
     }  // end of for (const auto h : mhs)
   }    // end of writeRotationFunctionsDeclarations
 
-  static void writeRotationMatrixDefinition(std::ostream& os, const bool b) {
-    os << "const auto r = [&rv]() -> tfel::math::tmatrix<3,3,mfront::gb::real> "
+  static void writeRotationMatrixDefinition(std::ostream& os,
+                                            const std::string& numeric_type,
+                                            const bool b) {
+    os << "const auto r = [&rv]() -> tfel::math::tmatrix<3,3," << numeric_type
+       << "> "
           "{\n";
-    os << "auto m = tfel::math::tmatrix<3,3,mfront::gb::real>("
+    os << "auto m = tfel::math::tmatrix<3,3," << numeric_type << ">("
        << "tfel::math::uninitialized);\n"
        << "tfel::fsalgo::copy<9u>::exe(rv,m.begin());\n";
     if (b) {
@@ -397,6 +420,8 @@ namespace mfront {
   struct WriteRotationFunctionArgument {
     //! \brief output stream
     std::ostream& os;
+    //! \brief numeric type
+    const std::string numeric_type;
     //! \brief considered modelling hypothesis
     const tfel::material::ModellingHypothesis::Hypothesis hypothesis;
     //! \brief name of the variable
@@ -434,39 +459,41 @@ namespace mfront {
     const auto d = tfel::material::getSpaceDimension(args.hypothesis);
     if ((args.variable_offset == 0) && (args.array_offset.empty())) {
       args.os << "const auto " << args.variable_name
-              << " = tfel::math::" << type << "<" << d
-              << ",mfront::gb::real>{src};\n"
+              << " = tfel::math::" << type << "<" << d << ","
+              << args.numeric_type << ">{src};\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest);\n"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest);\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ", r);\n";
     } else if (args.variable_offset == 0) {
       args.os << "const auto " << args.variable_name
-              << " = tfel::math::" << type << "<" << d
-              << ",mfront::gb::real>{src + " << args.array_offset << "};\n"
+              << " = tfel::math::" << type << "<" << d << ","
+              << args.numeric_type << ">{src + " << args.array_offset << "};\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest + " << args.array_offset << ");\n"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest + " << args.array_offset << ");\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ", r);\n";
     } else if (args.array_offset.empty()) {
       args.os << "const auto " << args.variable_name
-              << " = tfel::math::" << type << "<" << d
-              << ",mfront::gb::real>{src + " << args.variable_offset << "};\n"
+              << " = tfel::math::" << type << "<" << d << ","
+              << args.numeric_type << ">{src + " << args.variable_offset
+              << "};\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest + " << args.variable_offset << ");\n"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest + " << args.variable_offset
+              << ");\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ", r);\n";
     } else {
       args.os << "const auto " << args.variable_name
-              << " = tfel::math::" << type << "<" << d
-              << ",mfront::gb::real>{src + " << args.array_offset << " + "
+              << " = tfel::math::" << type << "<" << d << ","
+              << args.numeric_type << ">{src + " << args.array_offset << " + "
               << args.variable_offset << "};\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest + " << args.array_offset << " + "
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest + " << args.array_offset << " + "
               << args.variable_offset << ");\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ", r);\n";
@@ -494,46 +521,52 @@ namespace mfront {
     const auto d = tfel::material::getSpaceDimension(args.hypothesis);
     if ((args.variable_offset == 0) && (args.array_offset.empty())) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
+              << "<" << d << "," << args.numeric_type
+              << ">(tfel::math::uninitialized);\n"
               << "std::copy(src, src + " << args.variable_name << ".size(), "
               << args.variable_name << ".begin());\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest);\n"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest);\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ",r);\n";
     } else if (args.variable_offset == 0) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
+              << "<" << d << "," << args.numeric_type
+              << ">(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.array_offset << ", src + "
               << args.array_offset << " + " << args.variable_name << ".size(), "
               << args.variable_name << ".begin());\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest  + " << args.array_offset << ");\n"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest  + " << args.array_offset
+              << ");\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ",r);\n";
     } else if (args.array_offset.empty()) {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
+              << "<" << d << "," << args.numeric_type
+              << ">(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.variable_offset << ", src + "
               << args.variable_offset << " + " << args.variable_name
               << ".size(), " << args.variable_name << ".begin());\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest + " << args.variable_offset << ");\n"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest + " << args.variable_offset
+              << ");\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ",r);\n";
     } else {
       args.os << "auto " << args.variable_name << " = tfel::math::" << type
-              << "<" << d << ",mfront::gb::real>(tfel::math::uninitialized);\n"
+              << "<" << d << "," << args.numeric_type
+              << ">(tfel::math::uninitialized);\n"
               << "std::copy(src + " << args.array_offset << "+"
               << args.variable_offset << ", src + " << args.array_offset
               << " + " << args.variable_offset << " + " << args.variable_name
               << ".size(), " << args.variable_name << ".begin());\n"
               << "auto " << args.variable_name
-              << "_view = tfel::math::" << view_type << "<" << d
-              << ",mfront::gb::real>(dest + " << args.array_offset << "+"
+              << "_view = tfel::math::" << view_type << "<" << d << ","
+              << args.numeric_type << ">(dest + " << args.array_offset << "+"
               << args.variable_offset << ");\n"
               << args.variable_name << "_view = tfel::math::change_basis("
               << args.variable_name << ",r);\n";
@@ -575,6 +608,7 @@ namespace mfront {
 
   static void writeVariableRotation(
       std::ostream& os,
+      const std::string& numeric_type,
       const tfel::material::ModellingHypothesis::Hypothesis h,
       const VariableDescription& v,
       const SupportedTypes::TypeSize& o,
@@ -587,8 +621,8 @@ namespace mfront {
     }
     auto variable_offset =
         static_cast<size_type>(o.getValueForModellingHypothesis(h));
-    auto args =
-        WriteRotationFunctionArgument{os, h, v.name, variable_offset, ao};
+    auto args = WriteRotationFunctionArgument{os,     numeric_type,    h,
+                                              v.name, variable_offset, ao};
     writeObjectRotation(args, SupportedTypes::getTypeFlag(v.type));
   }  // end of writeVariableRotation
 
@@ -598,6 +632,8 @@ namespace mfront {
       const BehaviourDescription& bd,
       const std::string& name,
       const tfel::material::ModellingHypothesis::Hypothesis h) {
+    const auto real_type = getRealType(bd);
+    const auto numeric_type = getNumericTypeAlias(bd);
     if (bd.getSymmetryType() != mfront::ORTHOTROPIC) {
       return;
     }
@@ -609,36 +645,38 @@ namespace mfront {
         (bd.isStrainMeasureDefined()) &&
         (bd.getStrainMeasure() != BehaviourDescription::LINEARISED);
     const auto f = i.getFunctionNameForHypothesis(name, h);
-    os << "void " << f << "_rotateGradients("
-       << "mfront_gb_real* const dest, "
-       << "const mfront_gb_real* const src, "
-          "const mfront_gb_real* const rv){\n";
-    writeRotationMatrixDefinition(os, false);
+    os << "void " << f << "_rotateGradients(" << real_type << "* const dest, "
+       << "const " << real_type
+       << "* const src, "
+          "const "
+       << real_type << "* const rv){\n";
+    writeRotationMatrixDefinition(os, numeric_type, false);
     if (is_finite_strain_through_strain_measure) {
-      auto args_F = WriteRotationFunctionArgument{os, h, "F", 0, ""};
+      auto args_F =
+          WriteRotationFunctionArgument{os, numeric_type, h, "F", 0, ""};
       writeTensorRotation(args_F);
     } else {
       // offset of gradient variable
       auto og = SupportedTypes::TypeSize{};
       for (const auto& mv : bd.getMainVariables()) {
         const auto& g = mv.first;
-        writeVariableRotation(os, h, g, og);
+        writeVariableRotation(os, numeric_type, h, g, og);
         og += SupportedTypes::getTypeSize(g.type, g.arraySize);
       }
     }
     os << "}\n\n";
-    os << "void " << f << "_rotateArrayOfGradients("
-       << "mfront_gb_real* const dest, "
-       << "const mfront_gb_real* const src, "
-       << "const mfront_gb_real* const rv, "
+    os << "void " << f << "_rotateArrayOfGradients(" << real_type
+       << "* const dest, "
+       << "const " << real_type << "* const src, "
+       << "const " << real_type << "* const rv, "
        << "const mfront_gb_size_type s){\n";
-    writeRotationMatrixDefinition(os, false);
+    writeRotationMatrixDefinition(os, numeric_type, false);
     os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
     if (is_finite_strain_through_strain_measure) {
       const auto tensor_offset =
           "idx * " + std::to_string(tfel::material::getTensorSize(h));
-      auto args_F_2 =
-          WriteRotationFunctionArgument{os, h, "F", 0, tensor_offset};
+      auto args_F_2 = WriteRotationFunctionArgument{os, numeric_type, h, "F",
+                                                    0,  tensor_offset};
       writeTensorRotation(args_F_2);
     } else {
       auto gsize = SupportedTypes::TypeSize{};
@@ -651,7 +689,7 @@ namespace mfront {
       auto og = SupportedTypes::TypeSize{};
       for (const auto& mv : bd.getMainVariables()) {
         const auto& g = mv.first;
-        writeVariableRotation(os, h, g, og, goffset);
+        writeVariableRotation(os, numeric_type, h, g, og, goffset);
         og += SupportedTypes::getTypeSize(g.type, g.arraySize);
       }
     }
@@ -665,6 +703,8 @@ namespace mfront {
       const BehaviourDescription& bd,
       const std::string& name,
       const tfel::material::ModellingHypothesis::Hypothesis h) {
+    const auto real_type = getRealType(bd);
+    const auto numeric_type = getNumericTypeAlias(bd);
     if (bd.getSymmetryType() != mfront::ORTHOTROPIC) {
       return;
     }
@@ -683,84 +723,87 @@ namespace mfront {
       const auto tensor_offset =
           "idx * " + std::to_string(tfel::material::getTensorSize(h));
       os << "void " << f << "_rotateThermodynamicForces_CauchyStress("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
-      auto args_cauchy = WriteRotationFunctionArgument{os, h, "sig", 0, ""};
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
+      auto args_cauchy =
+          WriteRotationFunctionArgument{os, numeric_type, h, "sig", 0, ""};
       writeStensorRotation(args_cauchy);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfThermodynamicForces_CauchyStress("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
-      auto args_cauchy_2 =
-          WriteRotationFunctionArgument{os, h, "sig", 0, stensor_offset};
+      auto args_cauchy_2 = WriteRotationFunctionArgument{
+          os, numeric_type, h, "sig", 0, stensor_offset};
       writeStensorRotation(args_cauchy_2);
       os << "}\n";
       os << "}\n\n";
-      os << "void " << f << "_rotateThermodynamicForces_PK2Stress("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
-      auto args_pk2 = WriteRotationFunctionArgument{os, h, "pk2", 0, ""};
+      os << "void " << f << "_rotateThermodynamicForces_PK2Stress(" << real_type
+         << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
+      auto args_pk2 =
+          WriteRotationFunctionArgument{os, numeric_type, h, "pk2", 0, ""};
       writeStensorRotation(args_pk2);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfThermodynamicForces_PK2Stress("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
-      auto args_pk2_2 =
-          WriteRotationFunctionArgument{os, h, "pk2", 0, stensor_offset};
+      auto args_pk2_2 = WriteRotationFunctionArgument{
+          os, numeric_type, h, "pk2", 0, stensor_offset};
       writeStensorRotation(args_pk2_2);
       os << "}\n";
       os << "}\n\n";
-      os << "void " << f << "_rotateThermodynamicForces_PK1Stress("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
-      auto args_pk1 = WriteRotationFunctionArgument{os, h, "pk1", 0, ""};
+      os << "void " << f << "_rotateThermodynamicForces_PK1Stress(" << real_type
+         << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
+      auto args_pk1 =
+          WriteRotationFunctionArgument{os, numeric_type, h, "pk1", 0, ""};
       writeTensorRotation(args_pk1);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfThermodynamicForces_PK1Stress("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
-      auto args_pk1_2 =
-          WriteRotationFunctionArgument{os, h, "pk1", 0, tensor_offset};
+      auto args_pk1_2 = WriteRotationFunctionArgument{
+          os, numeric_type, h, "pk1", 0, tensor_offset};
       writeTensorRotation(args_pk1_2);
       os << "}\n";
       os << "}\n\n";
     } else {
-      os << "void " << f << "_rotateThermodynamicForces("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
+      os << "void " << f << "_rotateThermodynamicForces(" << real_type
+         << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto otf = SupportedTypes::TypeSize{};
       for (const auto& mv : bd.getMainVariables()) {
         const auto& tf = mv.second;
-        writeVariableRotation(os, h, tf, otf, "");
+        writeVariableRotation(os, numeric_type, h, tf, otf, "");
         otf += SupportedTypes::getTypeSize(tf.type, tf.arraySize);
       }
       os << "}\n\n";
-      os << "void " << f << "_rotateArrayOfThermodynamicForces("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+      os << "void " << f << "_rotateArrayOfThermodynamicForces(" << real_type
+         << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
       auto thsize = SupportedTypes::TypeSize{};
       for (const auto& mv : bd.getMainVariables()) {
@@ -772,7 +815,7 @@ namespace mfront {
       otf = SupportedTypes::TypeSize{};
       for (const auto& mv : bd.getMainVariables()) {
         const auto& tf = mv.second;
-        writeVariableRotation(os, h, tf, otf, thoffset);
+        writeVariableRotation(os, numeric_type, h, tf, otf, thoffset);
         otf += SupportedTypes::getTypeSize(tf.type, tf.arraySize);
       }
       os << "}\n";
@@ -781,7 +824,8 @@ namespace mfront {
   }  // end of writeThermodynamicForcesRotationFunctionsImplementation
 
   //! \return the type of TFEL associated with a vector or a tensorial object
-  static std::string getRotatedObjectType(const SupportedTypes::TypeFlag f,
+  static std::string getRotatedObjectType(const std::string& numeric_type,
+                                          const SupportedTypes::TypeFlag f,
                                           const unsigned short d) {
     const auto type = [f]() -> std::string {
       if (f == SupportedTypes::TVECTOR) {
@@ -793,8 +837,8 @@ namespace mfront {
       }
       tfel::raise("getRotatedObjectType: unsupported type");
     }();
-    return "tfel::math::" + type + "<" + std::to_string(d) +
-           ",mfront::gb::real>";
+    return "tfel::math::" + type + "<" + std::to_string(d) + "," +
+           numeric_type + ">";
   }  // end of getRotatedObjectType
 
   /*!
@@ -826,9 +870,9 @@ namespace mfront {
       const auto d = tfel::material::getSpaceDimension(args.hypothesis);
       const auto o = getOffset(args);
       args.os << "mfront::gb::rotateTangentOperatorBlock<"
-              << getRotatedObjectType(f1, d) << ", "
-              << getRotatedObjectType(f2, d) << ">(dest + " << o << ", src + "
-              << o << ", r);\n";
+              << getRotatedObjectType(args.numeric_type, f1, d) << ", "
+              << getRotatedObjectType(args.numeric_type, f2, d) << ">(dest + "
+              << o << ", src + " << o << ", r);\n";
     }
   }  // end of writeTangentOperatorBlockRotation
 
@@ -837,6 +881,7 @@ namespace mfront {
       const BehaviourDescription& bd,
       const tfel::material::ModellingHypothesis::Hypothesis h,
       const std::string& array_offset = "") {
+    const auto numeric_type = getNumericTypeAlias(bd);
     using size_type = size_t;
     auto o = size_type{};
     for (const auto& b : bd.getTangentOperatorBlocks()) {
@@ -861,8 +906,8 @@ namespace mfront {
           if (v2.arraySize != 1u) {
             to_name += "_" + std::to_string(idx2);
           }
-          auto args =
-              WriteRotationFunctionArgument{os, h, to_name, o, array_offset};
+          auto args = WriteRotationFunctionArgument{
+              os, numeric_type, h, to_name, o, array_offset};
           writeTangentOperatorBlockRotation(args, f1, f2);
           o += s1 * s2;
         }
@@ -876,6 +921,8 @@ namespace mfront {
       const BehaviourDescription& bd,
       const std::string& name,
       const tfel::material::ModellingHypothesis::Hypothesis h) {
+    const auto real_type = getRealType(bd);
+    const auto numeric_type = getNumericTypeAlias(bd);
     using size_type = size_t;
     if (bd.getSymmetryType() != mfront::ORTHOTROPIC) {
       return;
@@ -891,98 +938,106 @@ namespace mfront {
     if (is_finite_strain) {
       const auto stsize = tfel::material::getStensorSize(h);
       const auto tsize = tfel::material::getTensorSize(h);
-      os << "void " << f << "_rotateTangentOperatorBlocks_dsig_dF("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
+      os << "void " << f << "_rotateTangentOperatorBlocks_dsig_dF(" << real_type
+         << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto args_dsig_dF =
-          WriteRotationFunctionArgument{os, h, "dsig_dF", 0, ""};
+          WriteRotationFunctionArgument{os, numeric_type, h, "dsig_dF", 0, ""};
       writeT2toST2Rotation(args_dsig_dF);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfTangentOperatorBlocks_dsig_dF("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "const mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto args_dsig_dF_2 = WriteRotationFunctionArgument{
-          os, h, "dsig_dF", 0, "idx * " + std::to_string(stsize * tsize)};
+          os, numeric_type,
+          h,  "dsig_dF",
+          0,  "idx * " + std::to_string(stsize * tsize)};
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
       writeT2toST2Rotation(args_dsig_dF_2);
       os << "}\n";
       os << "}\n\n";
       //
-      os << "void " << f << "_rotateTangentOperatorBlocks_dPK1_dF("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
+      os << "void " << f << "_rotateTangentOperatorBlocks_dPK1_dF(" << real_type
+         << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto args_dPK1_dF =
-          WriteRotationFunctionArgument{os, h, "dpk1_dF", 0, ""};
+          WriteRotationFunctionArgument{os, numeric_type, h, "dpk1_dF", 0, ""};
       writeT2toT2Rotation(args_dPK1_dF);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfTangentOperatorBlocks_dPK1_dF("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "const mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
       auto args_dPK1_dF_2 = WriteRotationFunctionArgument{
-          os, h, "dpk1_dF", 0, "idx * " + std::to_string(tsize * tsize)};
+          os, numeric_type,
+          h,  "dpk1_dF",
+          0,  "idx * " + std::to_string(tsize * tsize)};
       writeT2toT2Rotation(args_dPK1_dF_2);
       os << "}\n";
       os << "}\n\n";
       //
       os << "void " << f << "_rotateTangentOperatorBlocks_dPK2_dEGL("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
-      auto args_dpk2_degl =
-          WriteRotationFunctionArgument{os, h, "dpk2_degl", 0, ""};
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
+      auto args_dpk2_degl = WriteRotationFunctionArgument{
+          os, numeric_type, h, "dpk2_degl", 0, ""};
       writeST2toST2Rotation(args_dpk2_degl);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfTangentOperatorBlocks_dPK2_dEGL("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real * const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << " * const rv, "
          << "const mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto args_dpk2_degl_2 = WriteRotationFunctionArgument{
-          os, h, "dpk2_degl", 0, "idx * " + std::to_string(stsize * stsize)};
+          os, numeric_type,
+          h,  "dpk2_degl",
+          0,  "idx * " + std::to_string(stsize * stsize)};
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
       writeST2toST2Rotation(args_dpk2_degl_2);
       os << "}\n";
       os << "}\n\n";
       os << "void " << f << "_rotateTangentOperatorBlocks_dtau_ddF("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto args_dtau_ddF =
-          WriteRotationFunctionArgument{os, h, "dtau_ddF", 0, ""};
+          WriteRotationFunctionArgument{os, numeric_type, h, "dtau_ddF", 0, ""};
       writeT2toST2Rotation(args_dtau_ddF);
       os << "}\n\n";
       os << "void " << f << "_rotateArrayOfTangentOperatorBlocks_dtau_ddF("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-         << "const mfront_gb_real* const rv, "
+         << real_type << "* const dest, "
+         << "const " << real_type << "* const src, "
+         << "const " << real_type << "* const rv, "
          << "const mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       auto args_dtau_ddF_2 = WriteRotationFunctionArgument{
-          os, h, "dtau_ddF", 0, "idx * " + std::to_string(stsize * tsize)};
+          os, numeric_type,
+          h,  "dtau_ddF",
+          0,  "idx * " + std::to_string(stsize * tsize)};
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
       writeT2toST2Rotation(args_dsig_dF_2);
       os << "}\n";
       os << "}\n\n";
     } else {
-      os << "void " << f << "_rotateTangentOperatorBlocks("
-         << "mfront_gb_real* const dest,"
-         << "const mfront_gb_real* const src,"
-         << "const mfront_gb_real* const rv){\n";
-      writeRotationMatrixDefinition(os, true);
+      os << "void " << f << "_rotateTangentOperatorBlocks(" << real_type
+         << "* const dest,"
+         << "const " << real_type << "* const src,"
+         << "const " << real_type << "* const rv){\n";
+      writeRotationMatrixDefinition(os, numeric_type, true);
       writeTangentOperatorRotationFunctionsImplementationBody(os, bd, h);
       os << "}\n\n";
       auto tob_size = size_type{};
@@ -996,12 +1051,14 @@ namespace mfront {
                                    v2size.getValueForModellingHypothesis(h));
       }
       const auto tob_offset = "idx * " + std::to_string(tob_size);
-      os << "void " << f << "_rotateArrayOfTangentOperatorBlocks("
-         << "mfront_gb_real* const dest, "
-         << "const mfront_gb_real* const src, "
-            "const mfront_gb_real* const rv, "
+      os << "void " << f << "_rotateArrayOfTangentOperatorBlocks(" << real_type
+         << "* const dest, "
+         << "const " << real_type
+         << "* const src, "
+            "const "
+         << real_type << "* const rv, "
          << "const mfront_gb_size_type s){\n";
-      writeRotationMatrixDefinition(os, true);
+      writeRotationMatrixDefinition(os, numeric_type, true);
       os << "for(mfront_gb_size_type idx=0; idx != s; ++idx){\n";
       writeTangentOperatorRotationFunctionsImplementationBody(os, bd, h,
                                                               tob_offset);
@@ -1028,9 +1085,17 @@ namespace mfront {
     return "generic";
   }  // end of getName
 
-  unsigned short GenericBehaviourInterface::getAPIVersion() {
-    return 1;
+  unsigned short GenericBehaviourInterface::getAPIVersion(
+      const BehaviourDescription& bd) {
+    // the calling codes which only know the first version of the interface use
+    // `double`: they shall refuse the behaviours using another numeric type
+    return bd.getNumericType() == "double" ? 1 : 2;
   }  // end of getAPIVersion
+
+  std::vector<std::string> GenericBehaviourInterface::getSupportedNumericTypes()
+      const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
 
   std::string GenericBehaviourInterface::getInterfaceName() const {
     return "Generic";
@@ -1178,6 +1243,9 @@ namespace mfront {
 
   void GenericBehaviourInterface::endTreatment(
       const BehaviourDescription& bd, const FileDescription& fd) const {
+    const auto real_type = getRealType(bd);
+    const auto numeric_type = getNumericTypeAlias(bd);
+    const auto data_type = getBehaviourDataType(bd);
     auto raise = [](const std::string& m) {
       tfel::raise("GenericBehaviourInterface::endTreatment: " + m);
     };
@@ -1228,14 +1296,14 @@ namespace mfront {
             << " * \\param[in] values: inputs of the initialize function\n"
             << " */\n"
             << "MFRONT_SHAREDOBJ int " << f << "_InitializeFunction_" << p.first
-            << "(mfront_gb_BehaviourData* const,\n"
-            << " const mfront_gb_real* const);\n\n";
+            << "(" << data_type << "* const,\n"
+            << " const " << real_type << "* const);\n\n";
       }
       out << "/*!\n"
           << " * \\param[in,out] d: material data\n"
           << " */\n"
-          << "MFRONT_SHAREDOBJ int " << f
-          << "(mfront_gb_BehaviourData* const);\n\n";
+          << "MFRONT_SHAREDOBJ int " << f << "(" << data_type
+          << "* const);\n\n";
       // postprocessings
       for (const auto& p : d.getPostProcessings()) {
         out << "/*!\n"
@@ -1243,7 +1311,7 @@ namespace mfront {
             << " * \\param[in] d: material data\n"
             << " */\n"
             << "MFRONT_SHAREDOBJ int " << f << "_PostProcessing_" << p.first
-            << "(mfront_gb_real* const, mfront_gb_BehaviourData* const);\n\n";
+            << "(" << real_type << "* const, " << data_type << "* const);\n\n";
       }
     }
 
@@ -1346,11 +1414,11 @@ namespace mfront {
                               ModellingHypothesis::toUpperCaseString(h);
       const auto behaviour = [&hypothesis, &bd] {
         if (bd.useQt()) {
-          return bd.getClassName() + "<" + hypothesis + ", real, true>";
+          return bd.getClassName() + "<" + hypothesis + ", NumericType, true>";
         }
-        return bd.getClassName() + "<" + hypothesis + ", real, false>";
+        return bd.getClassName() + "<" + hypothesis + ", NumericType, false>";
       }();
-      out << "template<>\n"
+      out << "template <typename NumericType>\n"
           << "struct GenericBehaviourTraits<"
           << "tfel::material::" << behaviour << ">{\n"
           << "static constexpr auto hypothesis = " << hypothesis << ";\n"
@@ -1424,10 +1492,10 @@ namespace mfront {
       // initialize functions
       for (const auto& p : d.getInitializeFunctions()) {
         out << "MFRONT_SHAREDOBJ int " << f << "_InitializeFunction_" << p.first
-            << "(mfront_gb_BehaviourData* const d,\n"
-            << "const mfront_gb_real* const values){\n"
+            << "(" << data_type << "* const d,\n"
+            << "const " << real_type << "* const values){\n"
             << "using namespace tfel::material;\n"
-            << "using real = mfront::gb::real;\n"
+            << "using real = " << numeric_type << ";\n"
             << "constexpr auto h = ModellingHypothesis::"
             << ModellingHypothesis::toUpperCaseString(h) << ";\n";
         if (bd.useQt()) {
@@ -1472,10 +1540,9 @@ namespace mfront {
             << "}\n\n";
       }
       // behaviour integration
-      out << "MFRONT_SHAREDOBJ int " << f
-          << "(mfront_gb_BehaviourData* const d){\n"
+      out << "MFRONT_SHAREDOBJ int " << f << "(" << data_type << "* const d){\n"
           << "using namespace tfel::material;\n";
-      out << "using real = mfront::gb::real;\n"
+      out << "using real = " << numeric_type << ";\n"
           << "constexpr auto h = ModellingHypothesis::"
           << ModellingHypothesis::toUpperCaseString(h) << ";\n";
       if (bd.useQt()) {
@@ -1545,10 +1612,10 @@ namespace mfront {
       // postprocessings
       for (const auto& p : d.getPostProcessings()) {
         out << "MFRONT_SHAREDOBJ int " << f << "_PostProcessing_" << p.first
-            << "(mfront_gb_real* const values,\n"
-            << "mfront_gb_BehaviourData* const d){\n"
+            << "(" << real_type << "* const values,\n"
+            << data_type << "* const d){\n"
             << "using namespace tfel::material;\n"
-            << "using real = mfront::gb::real;\n"
+            << "using real = " << numeric_type << ";\n"
             << "constexpr auto h = ModellingHypothesis::"
             << ModellingHypothesis::toUpperCaseString(h) << ";\n";
         if (bd.useQt()) {
@@ -1717,7 +1784,7 @@ namespace mfront {
        << "const auto TVectorSize = mg.getTVectorSize();\n"
        << "const auto StensorSize = mg.getStensorSize();\n"
        << "const auto TensorSize  = mg.getTensorSize();\n"
-       << "const auto dt = std::max(d->dt,1.e-50);\n"
+       << "const auto dt = std::max(static_cast<double>(d->dt),1.e-50);\n"
        << "mg.setHandleThermalExpansion(false);\n"
        << "mg.addTime(0.);\n"
        << "mg.addTime(dt);\n";
@@ -1933,7 +2000,9 @@ namespace mfront {
        << " interface\n"
        << " * \\param[in] mgb_d: behaviour data\n"
        << " */\n"
-       << bd.getClassName() << "(const mfront::gb::BehaviourData& mgb_d)\n";
+       << "template <mfront::gb::BehaviourDataConcept<NumericType> "
+       << "BehaviourDataType>\n"
+       << bd.getClassName() << "(const BehaviourDataType& mgb_d)\n";
     if (bd.useQt()) {
       os << ": " << bd.getClassName()
          << "BehaviourData<hypothesis, NumericType, use_qt>(mgb_d),\n"
@@ -2250,8 +2319,9 @@ namespace mfront {
        << " interface\n"
        << " * \\param[in] mgb_d: behaviour data\n"
        << " */\n"
-       << bd.getClassName()
-       << "BehaviourData(const mfront::gb::BehaviourData& mgb_d)";
+       << "template <mfront::gb::BehaviourDataConcept<NumericType> "
+       << "BehaviourDataType>\n"
+       << bd.getClassName() << "BehaviourData(const BehaviourDataType& mgb_d)";
     auto first = true;
     const auto mprops = this->buildMaterialPropertiesList(bd, h);
     auto ioffset = mprops.second;
@@ -2433,8 +2503,10 @@ namespace mfront {
        << " interface\n"
        << " * \\param[in] mgb_d: behaviour data\n"
        << " */\n"
+       << "template <mfront::gb::BehaviourDataConcept<NumericType> "
+       << "BehaviourDataType>\n"
        << bd.getClassName()
-       << "IntegrationData(const mfront::gb::BehaviourData& mgb_d)\n"
+       << "IntegrationData(const BehaviourDataType& mgb_d)\n"
        << ": ";
     for (const auto& mv : bd.getMainVariables()) {
       const auto& g = mv.first;
@@ -2548,8 +2620,8 @@ namespace mfront {
       }
     };
     const auto& d = bd.getBehaviourData(h);
-    os << "TFEL_HOST_DEVICE void exportStateData(mfront::gb::State& mbg_s1) "
-          "const\n";
+    os << "template <mfront::gb::StateConcept<NumericType> StateType>\n"
+       << "TFEL_HOST_DEVICE void exportStateData(StateType& mbg_s1) const\n";
     os << "{\n";
     os << "using namespace tfel::math;\n";
     auto o = SupportedTypes::TypeSize{};

@@ -1,0 +1,24 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This file tests a Norton behaviour which uses `float` and whose "
+  "viscoplastic strain rate is given by a formula. The strain is chosen so "
+  "that the stress is constant. The strain rate is also computed by a "
+  "material property. The thresholds are chosen for `float`."
+};
+
+@Behaviour<generic> @library@ @behaviour@;
+@ExternalStateVariable 'Temperature' 293.15;
+
+@StrainEpsilon 1e-7;
+@StressEpsilon 1e3;
+
+@Real 'E' 150e9;
+@Real 's0' 50e6;
+@Evolution<function> 'vp' '8e-67 * (s0 ** 8.2)';
+@ImposedStrain<function> 'EXX' 'min(t, 1) * s0 / E + vp * t';
+@Times{0, 1, 10 in 9};
+
+@Test<function> 'SXX' 'min(t, 1) * s0' 2e5;
+@Test<function> 'EquivalentViscoplasticStrain' 'vp * t' 1e-6;
+@Test<function> 'NortonStrainRate' 'min(t, 1) * vp' 4e-5;
