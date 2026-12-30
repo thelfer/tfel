@@ -3,7 +3,7 @@
  * \brief
  * \author Helfer Thomas
  * \date   27 août 2007
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
@@ -400,7 +400,7 @@ TFEL_NORETURN static void treatUnknownOption(const std::string& o) {
 
 TFEL_NORETURN static void treatLicences() {
   using namespace std;
-  cout << "Copyright (C) 2006-2018 CEA/DEN, EDF R&D. All rights reserved."
+  cout << "Copyright (C) 2006-present CEA, EDF R&D. All rights reserved."
        << endl;
   cout << "This project is publicly released under either the GNU GPL Licence "
           "with linking exception "
