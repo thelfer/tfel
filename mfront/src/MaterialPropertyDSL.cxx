@@ -256,6 +256,8 @@ namespace mfront {
   }  // end of endsInputFileProcessing
 
   void MaterialPropertyDSL::makeConsistencyChecks() const {
+    this->checkNumericTypesOfCalledFiles();
+    this->checkDoublePrecisionConstants();
     if (getPedanticMode()) {
       this->doPedanticChecks();
     }
@@ -682,6 +684,7 @@ namespace mfront {
     // a simple check to see if this function is not empty
     this->checkNotEndOfFile("MaterialPropertyDSL::treatFunction");
     throw_if(this->current->value == "}", "function is empty.");
+    const auto beginning = this->current;
     --(this->current);
     ++openedBrackets;
     newInstruction = true;
@@ -779,6 +782,7 @@ namespace mfront {
              "unexpected end of file while reading body of function");
     throw_if(openedBrackets != 0,
              "parenthesis still opened at the end of function");
+    this->registerDoublePrecisionConstants(beginning, std::prev(this->current));
     throw_if(this->md.f.body.empty(), "empty function");
     throw_if(!this->md.f.modified, "function does not modify output.");
     // the interfaces may write a preprocessor directive after the body

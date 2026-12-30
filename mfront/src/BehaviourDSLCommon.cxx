@@ -551,6 +551,9 @@ namespace mfront {
       }
       this->mb.setCode(h, n, c, o.m, o.p);
     }
+    if ((o.safe) && (!ignoreSafeOptionForWarnings())) {
+      this->unregisterDoublePrecisionConstants(beg, this->current);
+    }
   }  // end of treatCodeBlock
 
   void BehaviourDSLCommon::treatCodeBlock(
@@ -568,6 +571,9 @@ namespace mfront {
         c.attributes[CodeBlock::safe] = true;
       }
       this->mb.setCode(h, n, c, o.m, o.p);
+    }
+    if ((o.safe) && (!ignoreSafeOptionForWarnings())) {
+      this->unregisterDoublePrecisionConstants(beg, this->current);
     }
   }  // end of treatCodeBlock
 
@@ -665,6 +671,9 @@ namespace mfront {
       this->readNextBlock(c1, c2, o1, o2);
       this->mb.setCode(h, n1, c1, o.m, o.p);
       this->mb.setCode(h, n2, c2, o.m, o.p);
+    }
+    if ((o.safe) && (!ignoreSafeOptionForWarnings())) {
+      this->unregisterDoublePrecisionConstants(beg, this->current);
     }
   }  // end of treatCodeBlock
 
@@ -978,6 +987,7 @@ namespace mfront {
     try {
       dsl.setInterfaces({"mfront"});
       dsl.analyseFile(path, {}, {});
+      this->registerCalledFile(dsl.getModelDescription(), f);
       const auto t = dsl.getTargetsDescription();
       if (!t.specific_targets.empty()) {
         this->throwRuntimeError("BehaviourDSLCommon::getModelDescription",
@@ -1040,6 +1050,7 @@ namespace mfront {
     // getting informations the source files
     try {
       dsl->analyseFile(path, {}, {});
+      this->registerCalledFile(dsl->getBehaviourDescription(), f);
       const auto t = dsl->getTargetsDescription();
       if (!t.specific_targets.empty()) {
         this->throwRuntimeError("BehaviourDSLCommon::getBehaviourDescription",
@@ -1489,6 +1500,8 @@ namespace mfront {
   }  // end of endsInputFileProcessing
 
   void BehaviourDSLCommon::makeConsistencyChecks() const {
+    this->checkNumericTypesOfCalledFiles();
+    this->checkDoublePrecisionConstants();
     if (getPedanticMode()) {
       this->doPedanticChecks();
     }

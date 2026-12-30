@@ -22,6 +22,39 @@ The default values of the parameters and the functions which modify them
 always use `double`, except the functions of the `c++` interface, which use
 the numeric type.
 
+## Files using different numeric types
+
+A warning is reported if a file calls another one (material property, model or
+behaviour) which does not use the same numeric type. The called file is
+evaluated using the numeric type of the calling one, but was written for another
+one: its constants may still use `double`, or have a range or a precision which
+`float` does not have. A file which does not use the `@NumericType` keyword uses
+`double`. The warning is removed by giving the same numeric type in both files.
+
+The `--@NumericType=float` command line argument only applies to the files given
+to `MFront`, not to the ones they call. The files which are called and don't use
+the `@NumericType` keyword are thus reported, which is an error with the
+`-Werror` option.
+
+## Constants using `double` in a file using `float`
+
+With `float`, a warning gives the constants of the code blocks which make an
+operation, or the call to a function, use `double`, and their lines:
+
+~~~~{.cpp}
+y = 1.5 * x;           // reported: the product uses `double`
+y = pow(x, 2.5);       // reported
+y = real(1.5) * x;     // the product uses `float`
+const stress s = 1.5e9;  // not reported: this constant is only converted
+~~~~
+
+Such an operation is slower, in particular on graphics cards, and the comparison
+of a variable with such a constant may be surprising, as described below. The
+explicit conversion, as in `real(1.5)`, removes the warning in every code block.
+The code blocks of the behaviours which accept the `safe` option, as in
+`@Integrator<safe>`, can also use it to disable this warning. The code given by
+the `@Includes` and `@Sources` keywords is not checked.
+
 ## Notes
 
 - A constant such as `1.5` always uses `double` in `C++`. With scalars, and
@@ -53,6 +86,8 @@ the numeric type.
   `pow(seq / K, E)`. For the same reason, the second derivative of the
   Mohr-Coulomb criterion is not accurate for stresses greater than `1e8` Pa,
   which may slow down the convergence.
+- With `long double`, a constant such as `0.1` only has the precision of
+  `double`, even if it is converted: `real(1) / 10` shall be used.
 - The values of the static variables, the bounds and the default values of the
   parameters are written with 14 digits in the generated code. They don't
   have the precision of `long double`.

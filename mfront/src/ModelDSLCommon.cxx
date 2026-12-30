@@ -138,6 +138,8 @@ namespace mfront {
   }  // end of endsInputFileProcessing
 
   void ModelDSLCommon::makeConsistencyChecks() const {
+    this->checkNumericTypesOfCalledFiles();
+    this->checkDoublePrecisionConstants();
     if (getPedanticMode()) {
       this->doPedanticChecks();
     }
@@ -496,6 +498,7 @@ namespace mfront {
     ++openedBrackets;
     this->checkNotEndOfFile("ModelDSLCommon::treatFunction",
                             "expected body of function '" + f.name + "'.");
+    const auto beginning = this->current;
     auto currentLine = this->current->line;
     auto newInstruction = true;
     auto newLine = true;
@@ -661,6 +664,7 @@ namespace mfront {
     throw_if(
         openedBrackets != 0,
         "parenthesis still opened at the end of function '" + f.name + "'");
+    this->registerDoublePrecisionConstants(beginning, std::prev(this->current));
     throw_if(f.modifiedVariables.empty(),
              "function " + f.name + " does not change any variable.");
     for (const auto& df : this->md.functions) {

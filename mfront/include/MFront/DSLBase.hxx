@@ -182,6 +182,8 @@ namespace mfront {
       bool allowSemiColon = true;
       //! \brief if true, line number will be registred
       bool registerLine = true;
+      //! \brief if true, the constants using `double` will be registred
+      bool registerDoublePrecisionConstants = true;
     };  // end of CodeBlockParserOptions
     //! \return a list of names that shall be reserved
     static std::vector<std::string> getDefaultReservedNames();
@@ -555,6 +557,42 @@ namespace mfront {
     virtual void treatUnitSystem();
     //! \brief treat the `@NumericType` keyword
     virtual void treatNumericType();
+    /*!
+     * \brief register a file called by the file treated
+     * \param[in] c: material knowledge described by the called file
+     * \param[in] f: called file
+     */
+    void registerCalledFile(const MaterialKnowledgeDescription&,
+                            const std::string&);
+    /*!
+     * \brief report a warning for each called file which does not use the same
+     * numeric type as the file treated.
+     *
+     * This method shall be called once the whole file has been read: the
+     * `@NumericType` keyword may follow the keywords calling the other files.
+     */
+    void checkNumericTypesOfCalledFiles() const;
+    /*!
+     * \brief register the constants of a code block using `double`
+     * \param[in] p: beginning of the code block
+     * \param[in] pe: end of the code block
+     */
+    void registerDoublePrecisionConstants(
+        const TokensContainer::const_iterator,
+        const TokensContainer::const_iterator);
+    /*!
+     * \brief unregister the constants of a code block using the `safe` option
+     * \param[in] p: beginning of the code block
+     * \param[in] pe: end of the code block
+     */
+    void unregisterDoublePrecisionConstants(
+        const TokensContainer::const_iterator,
+        const TokensContainer::const_iterator);
+    /*!
+     * \brief report a warning if the code blocks contain constants using
+     * `double` whereas the numeric type is `float`.
+     */
+    void checkDoublePrecisionConstants() const;
     //! \brief handle the `@MFront` keyword
     virtual void treatMFront();
     //! \brief handle the `@Import` keyword
@@ -642,6 +680,14 @@ namespace mfront {
     std::vector<std::string> link_directories;
     //! \brief auxiliary target descriptions
     std::vector<TargetsDescription> atds;
+    //! \brief numeric types of the files called by the file treated
+    std::map<std::string, std::string> numeric_types_of_called_files;
+    /*!
+     * \brief constants of the code blocks using `double`, sorted by file, line
+     * and offset
+     */
+    std::map<std::tuple<std::string, std::size_t, std::size_t>, std::string>
+        double_precision_constants;
     //! \brief current position in the input stream
     TokensContainer::const_iterator current;
     /*!
