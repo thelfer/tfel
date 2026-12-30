@@ -94,4 +94,5 @@ EXTRA_DIST = bootstrap.sh    \
 licencesdir = $(pkgdatadir)
 dist_licences_DATA = LICENCE-GNU-GPL \
                      LICENCE-CECILL-A-EN \
-                     LICENCE-CECILL-A-FR
+                     docs/licences/LICENCE-CECILL-A-FR \
+                     docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
