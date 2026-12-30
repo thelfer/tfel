@@ -1,3 +1,12 @@
+# TFEL/MFront
+
+[![ci](https://img.shields.io/github/actions/workflow/status/thelfer/tfel/cmake.yml?branch=master&label=ci)](https://github.com/thelfer/tfel/actions)
+[![docs](https://img.shields.io/badge/docs-website-blue)](https://thelfer.github.io/tfel/web/index.html)
+[![doxygen](https://img.shields.io/github/actions/workflow/status/thelfer/tfel/doxygen.yml?branch=master&label=doxygen)](https://thelfer.github.io/tfel/doxygen/index.html)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue)](https://en.cppreference.com/cpp/20)
+[![spack](https://img.shields.io/spack/v/tfel)](https://packages.spack.io/package.html?name=tfel)
+[![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.camwa.2015.06.027-blue)](https://doi.org/10.1016/j.camwa.2015.06.027)
+
 # Description
 
 `TFEL` is a collaborative development of CEA and EDF.
