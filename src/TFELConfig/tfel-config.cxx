@@ -3,12 +3,12 @@
  * \brief  
  * \author Helfer Thomas
  * \date   27 août 2007
- * \copyright Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights 
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights 
  * reserved. 
- * This project is publicly released under either the GNU GPL Licence 
- * or the CECILL-A licence. A copy of thoses licences are delivered 
- * with the sources of TFEL. CEA or EDF may also distribute this 
- * project under specific licensing conditions. 
+ * This project is publicly released under either the GNU GPL Licence with
+ * linking exception or the CECILL-A licence. A copy of thoses licences are
+ * delivered with the sources of TFEL. CEA or EDF may also distribute this
+ * project under specific licensing conditions.
  */
 
 #include<map>
@@ -490,11 +490,11 @@ static void
 treatLicences(void)
 {
   using namespace std;
-  cout << "Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights reserved." << endl;
-  cout << "This project is publicly released under either the GNU GPL Licence or the" << endl;
-  cout << "CECILL-A licence. A copy of thoses licences are delivered with the sources of" << endl;
-  cout << "TFEL. CEA or EDF may also distribute this project under specific licensing" << endl;
-  cout << "conditions." << endl;
+  cout << "Copyright (C) 2006-present CEA, EDF R&D. All rights reserved." << endl;
+  cout << "This project is publicly released under either the GNU GPL Licence with" << endl;
+  cout << "linking exception or the CECILL-A licence. A copy of thoses licences are" << endl;
+  cout << "delivered with the sources of TFEL. CEA or EDF may also distribute this" << endl;
+  cout << "project under specific licensing conditions." << endl;
   cout << endl;
   cout << "For further information, please read the licences files or visit the following" << endl;
   cout << "websites:" << endl;
