@@ -4,7 +4,7 @@
  * \date 24/10/2024
  * \brief  This file declares some homogenization schemes based on solution of
  * Eshelby problem.
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All
  * rights reserved. This project is publicly released under either the GNU GPL
  * Licence or the CECILL-A licence. A copy of thoses licences are delivered with
  * the sources of TFEL. CEA or EDF may also distribute this project under

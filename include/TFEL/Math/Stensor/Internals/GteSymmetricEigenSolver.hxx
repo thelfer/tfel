@@ -3,7 +3,7 @@
  * \brief
  * \author David Eberly, Geometric Tools, Redmond WA 98052
  * \date 20/09/2016
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  *
  * This project is publicly released under either the GNU GPL Licence with

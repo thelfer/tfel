@@ -45,18 +45,12 @@
  *
  * # TFEL/MFront licence 
  *
- * `TFEL` version prior to 0.1 were released under both the LGPL and
- * the CECILL-B licences. A copy of those licences are included in the
- * distributions of `TFEL`.
- * 
- * `TFEL` versions 1.x were developped by CEA within the PLEIADES
- * project. Since svn revision 584, TFEL was part of the `PLEIADES`
- * projet.
- * 
- * Starting from versions 2.x, `TFEL` has been publicly released under
- * either the GPL or the CECILL-A licence. A copy of thoses licences
- * are delivered with the sources of `TFEL`. CEA or EDF may also
- * distribute this project under specific licensing conditions.
+ * `TFEL` is released under either the GNU GPL, with a linking exception,
+ * or the CECILL-A licence. CEA or EDF may also distribute it under
+ * specific licensing conditions.
+ *
+ * Versions prior to 0.1 were released under the GPL, the LGPL and the
+ * CECILL-B licences.
  *
  * # Acknowledgement
  * 

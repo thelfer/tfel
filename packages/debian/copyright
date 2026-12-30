@@ -7,21 +7,20 @@ Files-Excluded:
  packages
 
 Files: *
-Copyright: 2006-2026 CEA/DEN, EDF R&D
-License: GPL-2+ or CECILL-1.1
+Copyright: 2006-present CEA, EDF R&D
+License: GPL-3+ or CECILL-2.1
  TFEL is publicly released under either the GNU GPL Licence with
  linking exception or the CECILL-A licence. CEA or EDF may also
  distribute this project under specific licensing conditions.
  .
  On Debian systems, the complete text of the GNU General Public
- License version 2 can be found in
- `/usr/share/common-licenses/GPL-2'. The linking exception used by
- upstream ("with linking exception", see the file LICENCE-GNU-GPL in
- the sources) is a GPL-2 compatible exception.
+ License version 3 can be found in
+ `/usr/share/common-licenses/GPL-3'. The linking exception is given in
+ the source file `docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION'.
  .
- The complete text of the CECILL licence version 1.1 (CECILL-A) is
+ The complete text of the CECILL licence version 2.1 (CECILL-A) is
  available in the source files `LICENCE-CECILL-A-EN' and
- `LICENCE-CECILL-A-FR'.
+ `docs/licences/LICENCE-CECILL-A-FR'.
 
 Files: include/FSES/*
 Copyright: 2006 Joachim Kopp
@@ -40,5 +39,5 @@ License: LGPL-2.1+
 # TFEL versions prior to 0.1 were released under the LGPL and the
 # CECILL-B licences, and version 1.x under the GPL/CECILL-A licences
 # as part of the PLEIADES environment. The current dual licensing
-# (GPL-2+ with linking exception / CECILL-1.1) covers all files
+# (GPL-3+ with linking exception / CECILL-2.1) covers all files
 # shipped in the current release.
