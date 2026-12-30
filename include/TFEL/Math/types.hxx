@@ -2,6 +2,12 @@
  * \file   TFEL/Math/types.hxx
  * \brief  This file implements useful features for handling types, in
  * particular when quantity are involved. \author Thomas Helfer \date 11/11/2024
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
+ * reserved.
+ * This project is publicly released under either the GNU GPL Licence with
+ * linking exception or the CECILL-A licence. A copy of thoses licences are
+ * delivered with the sources of TFEL. CEA or EDF may also distribute this
+ * project under specific licensing conditions.
  */
 
 #ifndef LIB_TFEL_MATH_TYPES_HXX
