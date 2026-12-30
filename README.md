@@ -42,7 +42,7 @@ under specific licensing conditions. Since 2023, the linking exception
 clause was added to the GPL licence.
 
 Copyright (C) 2006-2013 CEA/DEN. All rights reserved. 
-Copyright (C) 2014-2025 CEA/DEN, EDF R&D. All rights reserved. 
+Copyright (C) 2014-present CEA, EDF R&D. All rights reserved. 
 
 # How to cite `TFEL/MFront`
 
