@@ -3,7 +3,7 @@
  * \brief  compute the properties of a triple node
  * \author Laurent Dupuy
  * \date   9/06/2017
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
