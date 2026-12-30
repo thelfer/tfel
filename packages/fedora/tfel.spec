@@ -33,9 +33,9 @@ License:        GPL-3.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
 # The sources are dual licensed: the GNU GPL (version 3 or later) *with*
 # a "linking exception" allowing code built with TFEL to remain
 # proprietary, or the CECILL-A (v2.1) licence, which is explicitly
-# compatible with the GNU GPL. The linking exception is functionally
-# close to the GNU Classpath exception; the exact license expression is
-# to be confirmed with Fedora Legal during the review (see #1468).
+# compatible with the GNU GPL. The linking exception has the text of the
+# GNU Classpath exception, see
+# docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION.
 URL:            https://thelfer.github.io/tfel/web/index.html
 Source0:        https://github.com/thelfer/tfel/archive/refs/tags/TFEL-%{version}.tar.gz
 # Note: the `sources` file next to this spec (md5 + archive name, the
