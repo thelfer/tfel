@@ -3,7 +3,7 @@
  * \brief
  * \author Thomas Helfer
  * \date 18/08/2017
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
@@ -427,7 +427,7 @@ static void write_header_comment(std::ostream& os,
   }
   os << " * \\author Thomas Helfer\n"
      << " * \\date 18/08/2017\n"
-     << " * \\copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights\n"
+     << " * \\copyright Copyright (C) 2006-present CEA, EDF R&D. All rights\n"
      << " * reserved.\n"
      << " * This project is publicly released under either the GNU GPL "
         "Licence with\n"
@@ -792,7 +792,7 @@ static void write_fortran77_file(const std::vector<Constant>& cs,
   os << "\n"
      << "C> \\author Thomas Helfer\n"
      << "C> \\date 18/08/2017\n"
-     << "C> \\copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights \n"
+     << "C> \\copyright Copyright (C) 2006-present CEA, EDF R&D. All rights \n"
      << "C> reserved. \n"
      << "C> This project is publicly released under either the GNU GPL Licence "
         "with linking exception "
@@ -873,7 +873,7 @@ static void write_fortran90_file_header(std::ostream& os,
      << "!          http://physics.nist.gov/cuu/Constants/index.html\n"
      << "!> \\author Thomas Helfer\n"
      << "!> \\date 18/08/2017\n"
-     << "!> \\copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights \n"
+     << "!> \\copyright Copyright (C) 2006-present CEA, EDF R&D. All rights \n"
      << "!  reserved. \n"
      << "!  This project is publicly released under either the GNU GPL Licence "
         "with linking exception "

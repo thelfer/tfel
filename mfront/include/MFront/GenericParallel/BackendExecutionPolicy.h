@@ -7,7 +7,7 @@
  * structure in `C`, which can only be given as a null pointer (default
  * policy of the backend).
  * \date   22/10/2026
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
