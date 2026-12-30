@@ -57,6 +57,15 @@ mode by:
   the behaviour is built, since they are computed before being used. The
   results are only affected if a code block reads one of those objects
   before it is computed,
+- the default value of the perturbation used to compute a numerical
+  approximation of the jacobian, which is \(10^{-8}\) rather than one tenth
+  of the convergence criterion, and the default value of the criterion used
+  by the `@CompareToNumericalJacobian` keyword, which is \(10^{-6}\)
+  rather than the convergence criterion (see Issue #1560),
+- the default values of the `@Theta` and `@Epsilon` keywords in implicit
+  schemes, including the isotropic domain specific languages, which are
+  \(1\) rather than \(0.5\) and \(10^{-12}\) rather than \(10^{-8}\)
+  [respectively](#sec:tfel:6.0:mfront:theta_epsilon) (see Issue #1560),
 - the optimisation flags used by `mfront --obuild`, such as `-O3` instead of
   `-O2` (see Issue #1512).
 
@@ -87,6 +96,153 @@ A `C++` class which inherits from the unversioned
 `TinyPowellDogLegNewtonRaphsonSolver` class with its own workspace must
 now provide the `powell_dogleg_jacobian_1` and `powell_dogleg_fzeros_1`
 members in this workspace.
+
+## Implicit schemes: default values of `@Theta` and `@Epsilon` {#sec:tfel:6.0:mfront:theta_epsilon}
+
+**The results of a behaviour which does not use the `@Theta` keyword are
+modified**, since the default value of this keyword is now \(1\) rather
+than \(0.5\). With this value, the oscillations of the stress are much less
+frequent when the time step is large and a plastic yield criterion is
+satisfied at the end of the time step. The previous value is generally more
+accurate if the time steps are small. To keep it, it must be given
+explicitly:
+
+~~~~{.cpp}
+@Theta 0.5;
+~~~~
+
+The default value of `@Theta` was already \(1\) for the
+`IsotropicPlasticMisesFlow` domain specific language.
+
+If the `@Epsilon` keyword is not used, the convergence criterion is now
+\(10^{-12}\) rather than \(10^{-8}\). The previous value could lead to
+inaccurate stresses and tangent operators, and generated a warning. A
+behaviour may not reach the new value because of rounding errors, in
+particular if an integration variable is much greater than a strain. A
+[normalisation factor](Implicit-keywords.html#normalisation-factors) must
+then be given to this variable, or a higher value to `@Epsilon`.
+
+Those default values are not modified in the `5.2.0` compatibility mode.
+
+## Implicit schemes: normalisation factors and invalid declarations {#sec:tfel:6.0:mfront:implicit_schemes}
+
+The defects described in Issue #1560 are fixed whatever the compatibility
+mode. The behaviours which were correctly integrated are not affected,
+except in the following cases.
+
+### Normalisation factors compensated by hand
+
+If a normalisation factor is given to an integration variable `X`, the
+increment of this variable is now the physical one in all the cases listed
+below. It was previously the normalised one, i.e. the physical increment
+divided by the factor.
+
+| Code block                                  | Symbols concerned                                                          |
+|:--------------------------------------------|:---------------------------------------------------------------------------|
+| `@ComputeStress`                            | `dX`, `this->dX` and `zeros(i)`                                            |
+| `@ComputeStress`                            | `X`, if the factor is declared after this block or for a given hypothesis  |
+| `@Integrator`                               | `this->dX` and `zeros(i)`                                                  |
+| `@Integrator`                               | `dX`, if the factor is declared after this block or for a given hypothesis |
+| `@Predictor`                                | `zeros(i)`, and `dX` if it is only modified by a method of `@Private`      |
+| methods of the `@Private` code block        | `dX` and `this->dX`, if called by one of the previous code blocks          |
+
+Similarly, the residual and the jacobian are now normalised by `MFront` in
+the following cases:
+
+- `@Integrator` modifies `jacobian(i,j)` directly, without using the name of
+  the block, i.e. `dfX_ddY`.
+- `@Integrator` returns before its end (`return true;`).
+
+A behaviour which compensated one of those defects by applying the factor
+by hand must be updated by removing this operation. The only behaviours
+concerned are the ones which call the `setNormalisationFactor` method.
+
+The increments and the corrections are still normalised in the
+`@AdditionalConvergenceChecks`, `@ProcessNewCorrection`,
+`@ProcessNewEstimate` and `@RejectCurrentCorrection` code blocks, as
+documented.
+
+### Limit defined by `@MaximumIncrementValuePerIteration`
+
+If a normalisation factor is given to an integration variable, the limit
+defined by the `@MaximumIncrementValuePerIteration` keyword is now applied
+to the physical value of the corrections of this variable, as the one
+defined by the `setMaximumIncrementValuePerIteration` method. It was
+previously applied to the normalised value: the limit on the physical value
+was multiplied by the factor.
+
+This limit may become far too small for a variable which is not a strain. In
+this case, a specific limit must be given to this variable:
+
+~~~~{.cpp}
+@MaximumIncrementValuePerIteration 1.e-2;
+@StateVariable stress R;
+R.setNormalisationFactor(150.e9);
+R.setMaximumIncrementValuePerIteration(1.5e9);
+~~~~
+
+With the `UserDefined` algorithm, the limits are only applied if the
+algorithm calls the `computeNewCorrection` method of the derived class.
+
+### Default perturbation used to compute a jacobian numerically
+
+If a state variable is lower than the new default value, \(10^{-8}\), its
+perturbed value may be negative, which some behaviours do not support. A
+lower value must then be given to such a behaviour. The previous default
+value was one tenth of the convergence criterion:
+
+~~~~{.cpp}
+@Epsilon 1.e-10;
+@PerturbationValueForNumericalJacobianComputation 1.e-11;
+~~~~
+
+### Tangent operators neglecting the derivatives of the elastic properties
+
+The tangent operators computed by the bricks, and most of the ones written
+in the `@TangentOperator` code block, neglect the derivatives of the elastic
+material properties with respect to the state variables. If the jacobian is
+computed numerically, their accuracy may be lower for such behaviours, since
+this jacobian now takes those derivatives into account. If the convergence
+of the equilibrium iterations is affected, the missing term can be added in
+the `@TangentOperator` code block, using `getPartialJacobianInvert`, or an
+analytical jacobian can be used.
+
+### Code blocks called more often
+
+- `@ProcessNewEstimate` is also called for the perturbed estimates used to
+  compute a numerical approximation of the jacobian. The
+  `perturbatedSystemEvaluation` boolean variable is then `true`. If this
+  code block changes the status of a mechanism, **it must be updated** so
+  that this change is only made if `perturbatedSystemEvaluation` is `false`.
+  Otherwise, a perturbed estimate could deactivate this mechanism. The
+  same holds for a call to `computeNumericalJacobian`, which is rejected if
+  this variable is not tested.
+- `@ProcessNewCorrection` is also called when a correction is divided by
+  two. The implicit system is evaluated once more in this case, for the
+  behaviours which use this code block only.
+
+### Declarations now rejected
+
+The following declarations had no effect or did not work properly:
+
+- `fX.setMaximumIncrementValuePerIteration`, where `fX` is an implicit
+  equation. The limit must be set for the integration variable `X`.
+- A null value given to
+  `@PerturbationValueForNumericalJacobianComputation`.
+- `@CompareToNumericalJacobian` placed after a code block.
+- A bound on a component which does not exist for any modelling hypothesis.
+
+The following calls are rejected if a normalisation factor is defined,
+since those methods use the physical increments:
+
+- `computeNumericalJacobian` in the `@Integrator` code block. The
+  `NewtonRaphson_NumericalJacobian` algorithm shall be used.
+- `computeThermodynamicForces` or `computeFdF` in the code blocks which use
+  the normalised increments (`@InitializeJacobian`,
+  `@InitializeJacobianInvert`, `@AdditionalConvergenceChecks`,
+  `@ProcessNewCorrection`, `@ProcessNewEstimate` and
+  `@RejectCurrentCorrection`). The `computeResidual` method shall be called
+  instead.
 
 ## Values of the `unroll_inner_loop` option of the `TDLS` linear solver
 
@@ -213,8 +369,9 @@ By default, the local variables declared by the user, and the integration
 variables which are not state variables, are set to zero when the
 behaviour is built, i.e. at each integration point and at each time step,
 if they are arrays or if their types are fixed size mathematical objects.
-Those values are never read when the variable is assigned before being
-used, which is generally the case.
+The scalar integration variables are also set to zero. Those values are
+never read when the variable is assigned before being used, which is
+generally the case.
 
 ### The `setUninitialized` method
 
@@ -325,6 +482,52 @@ of its inputs is now reported. An error or a warning, depending on the out
 of bounds policy, was previously reported when those bounds were satisfied.
 
 For more details, see <https://github.com/thelfer/tfel/issues/1561>
+
+## Issue 1560: [mfront] Defects of the `NewtonRaphson` and `NewtonRaphson_NumericalJacobian` algorithms
+
+The following defects of the implicit schemes are fixed:
+
+- The normalisation factors are taken into account in all cases:
+  declaration after a code block or for a given modelling hypothesis, use
+  of `this->dX`, methods of the `@Private` code block, early
+  `return true;`, direct accesses to the jacobian, integer values. A factor
+  can also be a parameter, a variable with a unicode name, or `young`,
+  `nu`, `lambda` and `mu`.
+- The numerical approximation of the jacobian takes into account the
+  elastic material properties, the stiffness tensor, the Hill tensors and
+  the local variables which depend on the current estimate. A perturbed
+  residual which is not finite is rejected.
+- The default linear solver reports a failure if the matrix or the solution
+  contains values which are not finite. This also applies to the direct calls
+  to `TinyMatrixSolve` if its `use_exceptions` template parameter is `false`.
+  Its version throwing exceptions and the functions `invert` and `det` are
+  not modified.
+- `@ProcessNewCorrection` and `@RejectCurrentCorrection` are called
+  consistently when a correction is divided by two.
+- A failure following a change of the system made by
+  `@AdditionalConvergenceChecks` is properly handled.
+- The limits given by `@MaximumIncrementValuePerIteration` and
+  `@PhysicalBounds` are correctly applied.
+- If a variable is out of the bounds declared by a material property
+  depending on the state variables, the correction is divided by two. This
+  previously led to the failure of the integration. The name of the material
+  property is now only displayed if the `--debug` option of `mfront` is
+  used.
+- An evaluation which fails for a null estimate is attempted again until the
+  maximum number of iterations is reached, as before: the system may have
+  been changed by the previous attempt. This is now documented.
+- The variables computed by the code blocks are consistent with the
+  solution when the algorithm computes the jacobian numerically. They could
+  previously be associated with a perturbed estimate.
+- The scalar variables declared by `@IntegrationVariable` are set to zero.
+- `@NumericallyComputedJacobianBlocks` accepts several modelling hypotheses,
+  names containing underscores and unicode names.
+
+The [consequences](#sec:tfel:6.0:mfront:implicit_schemes) on existing
+behaviours are described above. The documentation of the related keywords
+is completed.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1560>
 
 ## Issue 1550: [mfront] the compatibility mode of a file is not transmitted to the files it calls
 
