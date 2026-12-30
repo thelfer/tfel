@@ -367,5 +367,8 @@ install (FILES LICENCE-GNU-GPL DESTINATION "share/doc/tfel"
   COMPONENT core)
 install (FILES LICENCE-CECILL-A-EN DESTINATION "share/doc/tfel"
   COMPONENT core)
-install (FILES LICENCE-CECILL-A-FR DESTINATION "share/doc/tfel"
+install (FILES docs/licences/LICENCE-CECILL-A-FR DESTINATION "share/doc/tfel"
+  COMPONENT core)
+install (FILES docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
+  DESTINATION "share/doc/tfel"
   COMPONENT core)
