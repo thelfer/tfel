@@ -5,7 +5,7 @@
  * material properties: transfer of the fields of the batches. The primitive
  * of the backend is declared in `MFront/GenericParallel/SYCL.hxx`.
  * \date   09/11/2026
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are

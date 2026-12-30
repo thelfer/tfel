@@ -3,7 +3,7 @@
  * \brief direct conversions of DTAU_DF and DTAU_DDF to DPK1_DF, compared to
  * the conversions through the derivative of the Cauchy stress
  * \date 21/11/2026
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are

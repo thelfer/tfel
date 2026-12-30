@@ -7,7 +7,7 @@ Files-Excluded:
  packages
 
 Files: *
-Copyright: 2006-2026 CEA/DEN, EDF R&D
+Copyright: 2006-present CEA/DEN, EDF R&D
 License: GPL-2+ or CECILL-1.1
  TFEL is publicly released under either the GNU GPL Licence with
  linking exception or the CECILL-A licence. CEA or EDF may also

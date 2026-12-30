@@ -3,7 +3,7 @@ C> \brief  physical constants of the `6.0.0` compatibility mode,
 C>         which is the one of the next major version of TFEL
 C> \author Thomas Helfer
 C> \date 18/08/2017
-C> \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights 
+C> \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights 
 C> reserved. 
 C> This project is publicly released under either the GNU GPL Licence with linking exception 
 C> or the CECILL-A licence. A copy of thoses licences are delivered 

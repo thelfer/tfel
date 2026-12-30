@@ -176,7 +176,7 @@ $ dch -v x.y.z-1 "New upstream release TFEL x.y.z."
 ~~~~~~~~~~~~~~~~~~~~~~
 
 1. check the packaging metadata for the new release:
-   - `debian/copyright`: copyright years, new third party code,
+   - `debian/copyright`: new third party code,
    - `debian/control`: new build dependencies if the release requires
      a new optional dependency (remember that `TFEL` depends on
      `pybind11` and `NumPy` for the `python` bindings, which are

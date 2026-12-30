@@ -4,7 +4,7 @@
  * \brief
  * \author Thomas Helfer
  * \brief 14 mai 2009
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
@@ -374,46 +374,46 @@ void generateCxxOutput(const GlossaryTokenizer& tokenizer) {
     names.insert(names.end(), n.begin(), n.end());
   }
   // writting headers
-  header
-      << "/*!\n"
-      << " * \\file   Glossary.hxx\n"
-      << " * \\author Thomas Helfer\n"
-      << " * \\date 09/06/2014\n"
-      << " * \\copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights\n"
-      << " * reserved.\n"
-      << " * This project is publicly released under either the GNU GPL "
-         "Licence with\n"
-      << " * linking exception or the CECILL-A licence. A copy of thoses "
-         "licences are\n"
-      << " * delivered with the sources of TFEL. CEA or EDF may also "
-         "distribute this\n"
-      << " * project under specific licensing conditions.\n"
-      << " */\n"
-      << '\n'
-      << "#ifndef LIB_TFEL_GLOSSARY_GLOSSARY_HXX\n"
-      << "#define LIB_TFEL_GLOSSARY_GLOSSARY_HXX\n"
-      << '\n'
-      << "#include\"TFEL/Config/TFELConfig.hxx\"\n"
-      << "#include<set>" << '\n'
-      << "#include<vector>\n"
-      << "#include<string>\n"
-      << '\n'
-      << "#include\"TFEL/Glossary/Forward/Glossary.hxx\"\n"
-      << '\n'
-      << "namespace tfel::glossary {\n"
-      << '\n'
-      << "/*!\n"
-      << " * \\brief Structure in charge of handling the TFEL Glossary\n"
-      << " */\n"
-      << "struct TFELGLOSSARY_VISIBILITY_EXPORT Glossary\n"
-      << "{\n"
-      << '\n'
-      << "/*!\n"
-      << " * \\return the uniq instance of this class (singleton pattern)\n"
-      << " */\n"
-      << "static Glossary&\n"
-      << "getGlossary();\n"
-      << '\n';
+  header << "/*!\n"
+         << " * \\file   Glossary.hxx\n"
+         << " * \\author Thomas Helfer\n"
+         << " * \\date 09/06/2014\n"
+         << " * \\copyright Copyright (C) 2006-present CEA/DEN, EDF R&D."
+         << " All rights\n"
+         << " * reserved.\n"
+         << " * This project is publicly released under either the GNU GPL "
+            "Licence with\n"
+         << " * linking exception or the CECILL-A licence. A copy of thoses "
+            "licences are\n"
+         << " * delivered with the sources of TFEL. CEA or EDF may also "
+            "distribute this\n"
+         << " * project under specific licensing conditions.\n"
+         << " */\n"
+         << '\n'
+         << "#ifndef LIB_TFEL_GLOSSARY_GLOSSARY_HXX\n"
+         << "#define LIB_TFEL_GLOSSARY_GLOSSARY_HXX\n"
+         << '\n'
+         << "#include\"TFEL/Config/TFELConfig.hxx\"\n"
+         << "#include<set>" << '\n'
+         << "#include<vector>\n"
+         << "#include<string>\n"
+         << '\n'
+         << "#include\"TFEL/Glossary/Forward/Glossary.hxx\"\n"
+         << '\n'
+         << "namespace tfel::glossary {\n"
+         << '\n'
+         << "/*!\n"
+         << " * \\brief Structure in charge of handling the TFEL Glossary\n"
+         << " */\n"
+         << "struct TFELGLOSSARY_VISIBILITY_EXPORT Glossary\n"
+         << "{\n"
+         << '\n'
+         << "/*!\n"
+         << " * \\return the uniq instance of this class (singleton pattern)\n"
+         << " */\n"
+         << "static Glossary&\n"
+         << "getGlossary();\n"
+         << '\n';
   for (auto p = tokenizer.begin(); p != tokenizer.end(); ++p) {
     header << "static const GlossaryEntry " << p->key << ";\n";
   }
@@ -479,7 +479,8 @@ void generateCxxOutput(const GlossaryTokenizer& tokenizer) {
       << " * \\file   Glossary.cxx\n"
       << " * \\author Thomas Helfer\n"
       << " * \\date 09/06/2014\n"
-      << " * \\copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights\n"
+      << " * \\copyright Copyright (C) 2006-present CEA/DEN, EDF R&D."
+      << " All rights\n"
       << " * reserved.\n"
       << " * This project is publicly released under either the GNU GPL "
          "Licence\n"
@@ -787,7 +788,8 @@ void generateBoostPythonBindings(const GlossaryTokenizer& tokenizer) {
       << " * \\file   bindings/python/tfel/Glossary.cxx\n"
       << " * \\author Thomas Helfer\n"
       << " * \\date 18/12/2024\n"
-      << " * \\copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights\n"
+      << " * \\copyright Copyright (C) 2006-present CEA/DEN, EDF R&D."
+      << " All rights\n"
       << " * reserved.\n"
       << " * This project is publicly released under either the GNU GPL "
          "Licence\n"

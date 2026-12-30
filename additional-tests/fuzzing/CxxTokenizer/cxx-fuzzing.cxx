@@ -5,7 +5,7 @@
  * tokenized with the default options of the tokenizer, that is as a `C++` file.
  * \author Thomas Helfer
  * \date   11/11/2026
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
