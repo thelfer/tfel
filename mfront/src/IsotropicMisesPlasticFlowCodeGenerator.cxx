@@ -58,7 +58,7 @@ namespace mfront {
     os << this->bd.getCode(h, BehaviourData::FlowRule) << "return true;\n}\n\n";
     os << "bool NewtonIntegration(){\n"
        << "constexpr auto newton_epsilon = "
-          "100*std::numeric_limits<strain>::epsilon();\n"
+       << "strain(" << getStrainThreshold() << ");\n"
        << "const auto mfront_internal_3_mu_theta = 3*("
        << this->bd.getClassName() << "::theta)*(this->mu);\n"
        << "bool converge=false;\n"
@@ -180,8 +180,7 @@ namespace mfront {
     }
     this->writeBehaviourIntegratorPreprocessingStep(os);
     os << "this->seq_e = sigmaeq(this->se);\n"
-       << "if(this->seq_e > 100 * (this->young) * "
-       << "std::numeric_limits<NumericType>::epsilon()){\n"
+       << "if(this->seq_e > (this->young) * " << getStrainThreshold() << "){\n"
        << "this->n = 3 * (this->se)/(2 * (this->seq_e));\n"
        << "} else {\n"
        << "this->n = StrainStensor(strain(0));\n"

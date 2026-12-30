@@ -24,6 +24,11 @@ namespace mfront {
       : BehaviourCodeGeneratorBase(f, d, bim) {
   }  // end of IsotropicBehaviourCodeGeneratorBase
 
+  std::string IsotropicBehaviourCodeGeneratorBase::getStrainThreshold() {
+    return "std::min(100 * std::numeric_limits<NumericType>::epsilon(), "
+           "NumericType(1) / 100000000)";
+  }  // end of getStrainThreshold
+
   void IsotropicBehaviourCodeGeneratorBase::
       writeBehaviourLocalVariablesInitialisation(std::ostream& os,
                                                  const Hypothesis h) const {

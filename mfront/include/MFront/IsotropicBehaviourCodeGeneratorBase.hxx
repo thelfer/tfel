@@ -15,6 +15,7 @@
 #ifndef LIB_MFRONT_ISOTROPICBEHAVIOURCODEGENERATORBASE_HXX
 #define LIB_MFRONT_ISOTROPICBEHAVIOURCODEGENERATORBASE_HXX
 
+#include <string>
 #include "MFront/BehaviourCodeGeneratorBase.hxx"
 
 namespace mfront {
@@ -33,6 +34,13 @@ namespace mfront {
     ~IsotropicBehaviourCodeGeneratorBase() override;
 
    protected:
+    /*!
+     * \return the expression of the threshold under which a strain is
+     * considered as null in the generated code. This threshold is related to
+     * the precision of the numeric type, but is bounded to remain negligible
+     * using `float`.
+     */
+    [[nodiscard]] static std::string getStrainThreshold();
     void writeBehaviourParserSpecificIncludes(std::ostream&) const override;
     void writeBehaviourParserSpecificTypedefs(std::ostream&) const override;
     void writeBehaviourLocalVariablesInitialisation(
