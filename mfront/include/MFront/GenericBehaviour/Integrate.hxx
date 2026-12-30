@@ -23,6 +23,7 @@
 #include "TFEL/Math/t2tost2.hxx"
 #include "TFEL/Math/st2tost2.hxx"
 #include "TFEL/Material/OutOfBoundsPolicy.hxx"
+#include "TFEL/Material/ModellingHypothesis.hxx"
 #include "TFEL/Material/MechanicalBehaviourTraits.hxx"
 #include "TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx"
 #include "MFront/GenericBehaviour/Types.hxx"
@@ -293,6 +294,54 @@ namespace mfront::gb {
       reportError(d, "unknown exception");
     }
   }  // end of reportFailureByException
+
+  /*!
+   * \brief check that the determinant of the deformation gradient at the end of
+   * the time step is strictly positive.
+   *
+   * The strain measures are functions of \f$F^{T}\,\cdot\,F\f$ and thus do not
+   * depend on the sign of this determinant: without this check, a stress is
+   * computed even if the material point has been turned inside out.
+   *
+   * \tparam hypothesis: modelling hypothesis
+   * \param[in,out] d: behaviour data
+   * \return true if the determinant is strictly positive or if only a
+   * prediction operator is requested, since the deformation gradient at the end
+   * of the time step is not used in this case.
+   * \note in plane stress and in axisymmetrical generalised plane stress, the
+   * axial component is computed by the behaviour. The one given by the caller
+   * is meaningless and is not taken into account.
+   */
+  template <tfel::material::ModellingHypothesis::Hypothesis hypothesis>
+  bool checkDeformationGradient(mfront_gb_BehaviourData& d) {
+    using tfel::material::ModellingHypothesis;
+    constexpr auto N =
+        tfel::material::ModellingHypothesisToSpaceDimension<hypothesis>::value;
+    constexpr auto TensorSize =
+        tfel::material::ModellingHypothesisToTensorSize<hypothesis>::value;
+    // the offset used to request the speed of sound is removed
+    const auto Ke = d.K[0] > 50 ? d.K[0] - 100 : d.K[0];
+    if (Ke < -0.25) {
+      return true;
+    }
+    auto F1 = tfel::math::tensor<N, real>{};
+    tfel::fsalgo::copy<TensorSize>::exe(d.s1.gradients, F1.begin());
+    if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
+      F1[2] = 1;
+    } else if constexpr (hypothesis ==
+                         ModellingHypothesis::
+                             AXISYMMETRICALGENERALISEDPLANESTRESS) {
+      F1[1] = 1;
+    }
+    // this test is also false if the determinant is not a number
+    if (tfel::math::det(F1) > 0) {
+      return true;
+    }
+    reportError(d,
+                "the determinant of the deformation gradient at the end of the "
+                "time step is not strictly positive");
+    return false;
+  }  // end of checkDeformationGradient
 
   /*!
    * \brief integrate the behaviour over a time step
