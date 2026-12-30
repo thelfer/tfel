@@ -1,0 +1,23 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme6;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests that the numerical jacobian can't be computed by the "
+  "@ProcessNewEstimate code block for a perturbed estimate, since this "
+  "computation calls this code block. See Issue 1560."
+}
+
+@Algorithm Broyden;
+@StateVariable strain p;
+
+@ProcessNewEstimate {
+  computeNumericalJacobian(this->jacobian);
+}
+
+@ComputeStress {
+  sig = 150.e9 * eel;
+}
+
+@Integrator {
+  feel -= deto;
+}

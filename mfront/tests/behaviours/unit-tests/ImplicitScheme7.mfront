@@ -1,0 +1,16 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme7;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests that a bound can't be set on a component which does not "
+  "exist for any modelling hypothesis. See Issue 1560."
+}
+
+@Algorithm NewtonRaphson;
+@StateVariable StrainStensor a;
+@PhysicalBounds a(6) in [0:1];
+
+@Integrator {
+  feel -= deto;
+  fa -= deto;
+}

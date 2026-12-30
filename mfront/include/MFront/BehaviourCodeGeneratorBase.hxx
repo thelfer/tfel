@@ -336,11 +336,14 @@ namespace mfront {
      * The function f can be used to specify how evaluate a variable value.
      * For example, if we want to evaluate the variable name 'V' at
      * the end of the time step, we could make f return V+dV
+     * \param[in]  nothrow: if true, the generated code returns `false` rather
+     * than throwing an exception when a variable is out of its bounds.
      */
     virtual void writeMaterialPropertyCheckBoundsEvaluation(
         std::ostream&,
         const BehaviourDescription::MaterialProperty&,
-        std::function<std::string(const MaterialPropertyInput&)>&) const;
+        std::function<std::string(const MaterialPropertyInput&)>&,
+        const bool = false) const;
     void writeMaterialPropertyEvaluation(
         std::ostream&,
         const BehaviourDescription::MaterialProperty&,
@@ -384,11 +387,13 @@ namespace mfront {
      * \param[in]  D:   name of the stiffness tensor variable
      * \param[in]  f:   function used to handle the variables of the material
      * properties.
+     * \param[in]  nothrow: see `writeMaterialPropertyCheckBoundsEvaluation`
      */
     virtual void writeStiffnessTensorComputation(
         std::ostream&,
         const std::string&,
-        std::function<std::string(const MaterialPropertyInput&)>&) const;
+        std::function<std::string(const MaterialPropertyInput&)>&,
+        const bool = false) const;
     /*!
      * \brief write the Hill tensor computation evaluation
      * from the elastic material properties.
@@ -397,12 +402,14 @@ namespace mfront {
      * \param[in]  h:   Hill tensor definition
      * \param[in]  f:   function used to handle the variables of the material
      * properties.
+     * \param[in]  nothrow: see `writeMaterialPropertyCheckBoundsEvaluation`
      */
     virtual void writeHillTensorComputation(
         std::ostream&,
         const std::string&,
         const BehaviourDescription::HillTensor&,
-        std::function<std::string(const MaterialPropertyInput&)>&) const;
+        std::function<std::string(const MaterialPropertyInput&)>&,
+        const bool = false) const;
     /*!
      * \brief write the initalize methods.
      *

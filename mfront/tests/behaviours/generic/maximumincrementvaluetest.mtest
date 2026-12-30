@@ -1,0 +1,20 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+
+// The maximum number of iterations is only sufficient if the initial estimate
+// is divided by two without any limit. See Issue 1560.
+
+@XMLOutputFile @xml_output@;
+@MaximumNumberOfSubSteps 1;
+@Behaviour<generic> @library@ 'MaximumIncrementValueTest';
+@ExternalStateVariable 'Temperature' 293.15;
+
+@ImposedStrain 'EXX' {0 : 0, 1 : 1e-3};
+@ImposedStrain 'EYY' 0;
+@ImposedStrain 'EZZ' 0;
+@ImposedStrain 'EXY' 0;
+@ImposedStrain 'EXZ' 0;
+@ImposedStrain 'EYZ' 0;
+@Times {0., 1};
+
+@Test<function> 'SXX' '150.e9*EXX' 1.;

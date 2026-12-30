@@ -1,0 +1,70 @@
+@DSL Implicit;
+@Behaviour ImplicitNorton_NormalisationFactors;
+@Author Tristan Chenaille;
+@Date 30 / 12 / 2026;
+@Description {
+  "This behaviour is equivalent to the ImplicitNorton behaviour. It tests "
+  "various uses of the normalisation factors. The variable q, which can't "
+  "decrease, remains null. See Issue 1560."
+}
+
+@ModellingHypothesis Tridimensional;
+@Epsilon 1.e-14;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+@MaterialProperty real nu;
+nu.setGlossaryName("PoissonRatio");
+
+@StateVariable strain p;
+@PhysicalBounds p in [0:*[;
+@StateVariable strain q;
+
+@LocalVariable stress lambda, mu;
+@LocalVariable real nf;
+@LocalVariable strain dp_ts;
+
+@InitLocalVariables {
+  lambda = computeLambda(young, nu);
+  mu = computeMu(young, nu);
+  nf = 1.e-2;
+}
+
+@ComputeStress {
+  sig = lambda * trace(eel) * Stensor::Id() + 2 * mu * eel;
+  dp_ts = this->dp;
+}
+
+@Integrator {
+  constexpr auto A = real(8.e-67);
+  constexpr auto E = real(8.2);
+  const auto seq = sigmaeq(sig);
+  feel -= deto;
+  if (seq < 1.e-12 * young) {
+    return true;
+  }
+  const auto vp = A * pow(seq, E);
+  const auto dvp_dseq = E * vp / seq;
+  const auto n = eval(3 * deviator(sig) / (2 * seq));
+  feel += dp_ts * n;
+  fp = this->dp - vp * dt;
+  fq = dq + dp;
+  if (dq < 0) {
+    dq = 0;
+    fq = 0;
+  }
+  // jacobian
+  dfeel_ddeel += 2 * mu * theta * dp / seq * (Stensor4::M() - (n ^ n));
+  dfeel_ddp = n;
+  dfp_ddeel = -2 * mu * theta * dvp_dseq * dt * n;
+}
+
+// the factors are declared after the code blocks which use the increments
+p.setNormalisationFactor(nf);
+fp.setNormalisationFactor(1e-2);
+
+@TangentOperator {
+  Stensor4 iJe;
+  getPartialJacobianInvert(iJe);
+  Dt = (lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id()) * iJe;
+}

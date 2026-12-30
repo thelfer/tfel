@@ -2596,7 +2596,8 @@ namespace mfront {
       std::ostream& out,
       const std::string& H,
       const BehaviourDescription::HillTensor& h,
-      std::function<std::string(const MaterialPropertyInput&)>& f) const {
+      std::function<std::string(const MaterialPropertyInput&)>& f,
+      const bool nothrow) const {
     auto throw_if = [this](const bool b, const std::string& m) {
       if (b) {
         this->throwRuntimeError(
@@ -2606,7 +2607,7 @@ namespace mfront {
     throw_if(this->bd.getSymmetryType() == mfront::ISOTROPIC,
              "material is not orthotropic");
     for (decltype(h.c.size()) i = 0; i != h.c.size(); ++i) {
-      this->writeMaterialPropertyCheckBoundsEvaluation(out, h.c[i], f);
+      this->writeMaterialPropertyCheckBoundsEvaluation(out, h.c[i], f, nothrow);
     }
     if (this->bd.getOrthotropicAxesConvention() ==
         OrthotropicAxesConvention::PIPE) {
@@ -2632,7 +2633,8 @@ namespace mfront {
   void BehaviourCodeGeneratorBase::writeStiffnessTensorComputation(
       std::ostream& out,
       const std::string& D,
-      std::function<std::string(const MaterialPropertyInput&)>& f) const {
+      std::function<std::string(const MaterialPropertyInput&)>& f,
+      const bool nothrow) const {
     const auto& emps = this->bd.getElasticMaterialProperties();
     if ((this->bd.getSymmetryType() == mfront::ISOTROPIC) &&
         (this->bd.getElasticSymmetryType() != mfront::ISOTROPIC)) {
@@ -2666,8 +2668,10 @@ namespace mfront {
             "BehaviourCodeGeneratorBase::writeStiffnessTensorComputation",
             "invalid number of material properties");
       }
-      this->writeMaterialPropertyCheckBoundsEvaluation(out, emps[0], f);
-      this->writeMaterialPropertyCheckBoundsEvaluation(out, emps[1], f);
+      this->writeMaterialPropertyCheckBoundsEvaluation(out, emps[0], f,
+                                                       nothrow);
+      this->writeMaterialPropertyCheckBoundsEvaluation(out, emps[1], f,
+                                                       nothrow);
       if (ua) {
         out << "tfel::material::computeIsotropicStiffnessTensor<hypothesis,"
                "StiffnessTensorAlterationCharacteristic::"
@@ -2691,7 +2695,8 @@ namespace mfront {
             "invalid number of material properties");
       }
       for (decltype(emps.size()) i = 0; i != emps.size(); ++i) {
-        this->writeMaterialPropertyCheckBoundsEvaluation(out, emps[i], f);
+        this->writeMaterialPropertyCheckBoundsEvaluation(out, emps[i], f,
+                                                         nothrow);
       }
       if (ua) {
         if (this->bd.getOrthotropicAxesConvention() ==
@@ -2783,7 +2788,8 @@ namespace mfront {
   void BehaviourCodeGeneratorBase::writeMaterialPropertyCheckBoundsEvaluation(
       std::ostream& out,
       const BehaviourDescription::MaterialProperty& m,
-      std::function<std::string(const MaterialPropertyInput&)>& f) const {
+      std::function<std::string(const MaterialPropertyInput&)>& f,
+      const bool nothrow) const {
     if (m.is<BehaviourDescription::ExternalMFrontMaterialProperty>()) {
       const auto& cmp =
           m.get<BehaviourDescription::ExternalMFrontMaterialProperty>();
@@ -2792,24 +2798,32 @@ namespace mfront {
         return;
       }
       const auto& n = MFrontMaterialPropertyInterface().getFunctionName(mpd);
+      auto write_failure = [this, &out, &n, nothrow](const std::string& e) {
+        const auto msg = "\"" + this->bd.getClassName() + ": " + e +
+                         " \"\n\"when calling the material property '" + n +
+                         "'";
+        if (!nothrow) {
+          out << "tfel::raise<OutOfBoundsException>(" << msg << "\");\n";
+          return;
+        }
+        if (getDebugMode()) {
+          out << "std::cout << " << msg << "\\n\";\n";
+        }
+        out << "return false;\n";
+      };
       out << "{\n // check bounds for material property '" << n << "'\n"
           << "const auto " << n << "_bounds_check_status = " << n
           << "_checkBounds";
       this->writeExternalMFrontMaterialPropertyArguments(out, cmp, f);
       out << ";\n"
           << "if(" << n << "_bounds_check_status<0){\n"
-          << "// physical bounds\n"
-          << "tfel::raise<OutOfBoundsException>(\"" << this->bd.getClassName()
-          << ": a variable is out of its physical bounds \"\n"
-          << "\"when calling the material property '" << n << "'\");\n"
-          << "} else if(" << n << "_bounds_check_status>0){\n"
+          << "// physical bounds\n";
+      write_failure("a variable is out of its physical bounds");
+      out << "} else if(" << n << "_bounds_check_status>0){\n"
           << "// standard bounds\n"
-          << "if(this->policy==Strict){\n"
-          << "tfel::raise<OutOfBoundsException>(\"" << this->bd.getClassName()
-          << ": "
-          << "a variable is out of its bounds \"\n"
-          << "\"when calling the material property '" << n << "'\");\n"
-          << "} else if(this->policy==Warning){\n"
+          << "if(this->policy==Strict){\n";
+      write_failure("a variable is out of its bounds");
+      out << "} else if(this->policy==Warning){\n"
           << "std::cerr << \"" << this->bd.getClassName() << ": "
           << "a variable is out of its bounds \"\n"
           << "\"when calling the material property '" << n << "'\\n\";\n"
@@ -3785,7 +3799,16 @@ namespace mfront {
     const auto& md = this->bd.getBehaviourData(h);
     for (const auto& v : md.getIntegrationVariables()) {
       if (!md.isStateVariableName(v.name)) {
-        if (md.isMemberUsedInCodeBlocks(v.name)) {
+        if (!md.isMemberUsedInCodeBlocks(v.name)) {
+          continue;
+        }
+        if ((v.arraySize == 1u) && (v.isScalar())) {
+          // unlike the other types, scalars are not set to zero by default
+          if (!getDebugMode()) {
+            printLinePragma(os, v.lineNumber, this->fd.fileName);
+          }
+          os << v.type << " " << v.name << "{};\n";
+        } else {
           this->writeVariableDeclaration(os, v, "", "", false);
         }
       }

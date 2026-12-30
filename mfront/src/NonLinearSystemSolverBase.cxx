@@ -12,8 +12,8 @@
  */
 
 #include <cmath>
-#include <limits>
 #include <sstream>
+#include <functional>
 #include "TFEL/Raise.hxx"
 #include "MFront/BehaviourDescription.hxx"
 #include "MFront/NonLinearSystemSolverBase.hxx"
@@ -75,53 +75,54 @@ namespace mfront {
     return d.str();
   }  // end of NonLinearSystemSolverBase::getJacobianPart
 
+  std::pair<std::string, std::string>
+  NonLinearSystemSolverBase::getJacobianBlockVariables(const BehaviourData& d,
+                                                       const std::string& b) {
+    auto symbol = [](const VariableDescription& v) {
+      return v.symbolic_form.empty() ? v.name : v.symbolic_form;
+    };
+    // the names of the integration variables may contain underscores, so the
+    // name of the block can't be split without knowing them
+    for (const auto& v1 : d.getIntegrationVariables()) {
+      for (const auto& v2 : d.getIntegrationVariables()) {
+        if ((b == "df" + v1.name + "_dd" + v2.name) ||
+            (b == "\u2202f" + symbol(v1) + "\u2215\u2202\u0394" + symbol(v2))) {
+          return {v1.name, v2.name};
+        }
+      }
+    }
+    tfel::raise(
+        "NonLinearSystemSolverBase::getJacobianBlockVariables: "
+        "invalid jacobian block '" +
+        b +
+        "'. The derivative of an implicit equation with respect to the "
+        "increment of an integration variable was expected ('dfX_ddY')");
+  }  // end of getJacobianBlockVariables
+
+  void NonLinearSystemSolverBase::writeRestoreVariablesOfTheCurrentEstimate(
+      std::ostream& out, const BehaviourDescription& mb, const Hypothesis h) {
+    // the `@ProcessNewCorrection` code block may use the variables computed by
+    // the `@Integrator` code block
+    const auto m = mb.hasCode(h, BehaviourData::ProcessNewCorrection)
+                       ? "evaluateImplicitSystem"
+                       : "updateVariablesDependantOnCurrentEstimate";
+    out << "// restore the variables modified by the perturbed estimates\n"
+        << "static_cast<void>(this->" << m << "(true));\n";
+  }  // end of writeRestoreVariablesOfTheCurrentEstimate
+
   void NonLinearSystemSolverBase::writeEvaluateNumericallyComputedBlocks(
       std::ostream& out, const BehaviourDescription& mb, const Hypothesis h) {
-    auto throw_if = [](const bool c, const std::string& m) {
-      tfel::raise_if(c,
-                     "NonLinearSystemSolverBase::"
-                     "writeEvaluateNumericallyComputedBlocks: " +
-                         m);
-    };
     const auto& d = mb.getBehaviourData(h);
     if (!d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) {
       return;
     }
     // First sort blocks by column
-    const auto blocs = [&d, throw_if] {
+    const auto blocs = [&d] {
       auto r = std::map<std::string, std::vector<std::string>>{};
-      const auto& jbs = d.getAttribute<std::vector<std::string>>(
-          BehaviourData::numericallyComputedJacobianBlocks);
-      for (const auto& jb : jbs) {
-        const auto nd = [throw_if,
-                         &jb]() -> std::pair<std::string, std::string> {
-          throw_if(jb.empty(), "empty jacobian block");
-          throw_if(jb.size() < 6, "invalid jacobian block '" + jb + "'");
-          throw_if(jb[0] != 'd', "invalid jacobian block '" + jb + "'");
-          throw_if(jb[1] != 'f', "invalid jacobian block '" + jb + "'");
-          const auto p = jb.find('_');
-          throw_if(p == std::string::npos,
-                   "invalid jacobian block '" + jb + "'");
-          throw_if(p + 2 >= jb.size(), "invalid jacobian block '" + jb + "'");
-          throw_if(jb[p + 1] != 'd', "invalid jacobian block '" + jb + "'");
-          throw_if(jb[p + 2] != 'd', "invalid jacobian block '" + jb + "'");
-          const auto nn = jb.substr(2, p - 2);
-          const auto dn = jb.substr(p + 3);
-          throw_if(nn.empty(), "invalid jacobian block '" + jb + "'");
-          throw_if(dn.empty(), "invalid jacobian block '" + jb + "'");
-          return {nn, dn};
-        }();
-        throw_if(!d.isIntegrationVariableName(nd.first),
-                 "invalid jacobian block '" + jb +
-                     "', "
-                     "'" +
-                     nd.first + "' is not an integration variable");
-        throw_if(!d.isIntegrationVariableName(nd.second),
-                 "invalid jacobian block '" + jb +
-                     "', "
-                     "'" +
-                     nd.second + "' is not an integration variable");
-        r[nd.second].push_back(nd.first);
+      for (const auto& jb : d.getAttribute<std::vector<std::string>>(
+               BehaviourData::numericallyComputedJacobianBlocks)) {
+        const auto [v1, v2] = getJacobianBlockVariables(d, jb);
+        r[v2].push_back(v1);
       }
       return r;
     }();
@@ -133,7 +134,7 @@ namespace mfront {
         << "tfel::math::tvector<" << n << ",real> zeros_safe(this->zeros);\n"
         << "auto mfront_success = true;\n";
     bool first = true;
-    for (const auto& b : blocs) {
+    for (const auto& bloc : blocs) {
       auto getPositionAndSize = [&ivs](const std::string& v)
           -> std::pair<SupportedTypes::TypeSize, SupportedTypes::TypeSize> {
         auto ns = SupportedTypes::TypeSize{};
@@ -146,11 +147,11 @@ namespace mfront {
         }
         tfel::raise("no integration variable named '" + v + "'");
       };
-      const auto pd = getPositionAndSize(b.first);
-      auto update_jacobian = [&out, &b,
+      const auto pd = getPositionAndSize(bloc.first);
+      auto update_jacobian = [&out, &bloc,
                               getPositionAndSize](const std::string& j) {
         // fzeros contain the new jacobian value
-        for (const auto& v : b.second) {
+        for (const auto& v : bloc.second) {
           const auto pn = getPositionAndSize(v);
           if (pn.second.isOne()) {
             out << "tjacobian(" << pn.first << "," << j << ") = "
@@ -173,25 +174,19 @@ namespace mfront {
       // if the evaluation of the residual fails for one of the two
       // perturbed estimates, a one-sided difference based on the other one
       // and on the residual at the current estimate is used
-      auto compute_perturbation = [&out, &update_jacobian, &d,
+      auto compute_perturbation = [&out, &update_jacobian,
                                    &n](const std::string& j) {
         out << "if(mfront_success){\n"
             << "this->zeros(" << j
             << ") -= this->numerical_jacobian_epsilon;\n";
-        if (d.hasCode(BehaviourData::ComputeThermodynamicForces)) {
-          out << "this->computeThermodynamicForces();\n";
-        }
         out << "const auto mfront_backward_evaluation = "
-               "this->computeFdF(true);\n"
+               "this->evaluateImplicitSystem(true);\n"
             << "this->zeros = zeros_safe;\n"
             << "tfel::math::tvector<" << n << ",real> tfzeros2(this->fzeros);\n"
             << "this->zeros(" << j
             << ") += this->numerical_jacobian_epsilon;\n";
-        if (d.hasCode(BehaviourData::ComputeThermodynamicForces)) {
-          out << "this->computeThermodynamicForces();\n";
-        }
         out << "const auto mfront_forward_evaluation = "
-               "this->computeFdF(true);\n"
+               "this->evaluateImplicitSystem(true);\n"
             << "this->zeros  = zeros_safe;\n"
             << "if((mfront_backward_evaluation) && "
                "(mfront_forward_evaluation)){\n"
@@ -233,6 +228,8 @@ namespace mfront {
       }
       first = false;
     }
+    // the restoration may evaluate the residual, and thus modify the jacobian
+    writeRestoreVariablesOfTheCurrentEstimate(out, mb, h);
     out << "// update jacobian\n"
         << "this->jacobian = tjacobian;\n"
         << "// restore residual values\n"
@@ -280,9 +277,10 @@ namespace mfront {
             << "(this->jacobianComparisonCriterion)"
             << ";\n";
         if ((v1.arraySize == 1u) && (v2.arraySize == 1u)) {
-          out << "if(tfel::math::abs("
+          out << "if(!(tfel::math::base_type_cast(tfel::math::abs("
               << "df" << v1.name << "_dd" << v2.name << "-"
-              << "ndf" << v1.name << "_dd" << v2.name << ") > jacobian_error)\n"
+              << "ndf" << v1.name << "_dd" << v2.name
+              << ")) <= jacobian_error))\n"
               << "{\n"
               << "std::cout << tfel::math::abs("
               << "df" << v1.name << "_dd" << v2.name << "-"
@@ -304,10 +302,10 @@ namespace mfront {
                    ((v2.arraySize != 1u) && (v1.arraySize == 1u))) {
           const auto asize = (v1.arraySize != 1u) ? v1.arraySize : v2.arraySize;
           out << "for(unsigned short idx=0;idx!=" << asize << ";++idx){\n"
-              << "if(tfel::math::abs("
+              << "if(!(tfel::math::base_type_cast(tfel::math::abs("
               << "df" << v1.name << "_dd" << v2.name << "(idx)-"
               << "df" << v1.name << "_dd" << v2.name << "(" << nj
-              << ",idx)) > jacobian_error)\n"
+              << ",idx))) <= jacobian_error))\n"
               << "{\n"
               << "std::cout << tfel::math::abs("
               << "df" << v1.name << "_dd" << v2.name << "(idx)-"
@@ -333,10 +331,10 @@ namespace mfront {
               << ";++idx){\n"
               << "for(unsigned short idx2=0;idx2!=" << v2.arraySize
               << ";++idx2){\n"
-              << "if(tfel::math::abs("
+              << "if(!(tfel::math::base_type_cast(tfel::math::abs("
               << "df" << v1.name << "_dd" << v2.name << "(idx,idx2)-"
               << "df" << v1.name << "_dd" << v2.name << "(" << nj
-              << ",idx,idx2)) > jacobian_error)\n"
+              << ",idx,idx2))) <= jacobian_error))\n"
               << "{\n"
               << "std::cout << tfel::math::abs("
               << "df" << v1.name << "_dd" << v2.name << "(idx,idx2)-"
@@ -362,7 +360,10 @@ namespace mfront {
         }
       }
     }
-    out << "}\n";
+    out << "} else {\n"
+        << "std::cout << \"the jacobian can't be compared to its numerical \"\n"
+        << "\"approximation, whose computation failed\\n\";\n"
+        << "}\n";
   }  // end of writeComparisonToNumericalJacobian
 
   void NonLinearSystemSolverBase::writeLimitsOnIncrementValues(
@@ -374,639 +375,171 @@ namespace mfront {
     SupportedTypes::TypeSize n;
     for (const auto& iv : d.getIntegrationVariables()) {
       const auto nv = mb.getTypeSize(iv.type, iv.arraySize);
-      if (mb.hasParameter(h,
-                          iv.name + "_maximum_increment_value_per_iteration")) {
-        out << "for(unsigned short idx = 0; idx!=" << nv << ";++idx){\n";
+      const auto global_limit =
+          std::string{"maximum_increment_value_per_iteration"};
+      const auto specific_limit = iv.name + "_" + global_limit;
+      if ((mb.hasParameter(h, specific_limit)) ||
+          (mb.hasParameter(h, global_limit))) {
+        auto limit =
+            "this->" + (mb.hasParameter(h, specific_limit) ? specific_limit
+                                                           : global_limit);
         if (mb.hasAttribute(h, iv.name + "_normalisation_factor")) {
-          const auto& nf = mb.getAttribute<std::string>(
-              h, iv.name + "_normalisation_factor");
-          out << "if(std::abs(" << v << "[" << n << "+idx])>(this->" << iv.name
-              << "_maximum_increment_value_per_iteration)/(" << nf << ")){\n";
-        } else {
-          out << "if(std::abs(" << v << "[" << n << "+idx])>this->" << iv.name
-              << "_maximum_increment_value_per_iteration){\n";
+          limit = "(" + limit + ")/(" +
+                  mb.getAttribute<std::string>(
+                      h, iv.name + "_normalisation_factor") +
+                  ")";
         }
-        out << "if(" << v << "[" << n << "+idx]<0){\n";
-        if (mb.hasAttribute(h, iv.name + "_normalisation_factor")) {
-          const auto& nf = mb.getAttribute<std::string>(
-              h, iv.name + "_normalisation_factor");
-          out << "" << v << "[" << n << "+idx] = -(this->" << iv.name
-              << "_maximum_increment_value_per_iteration)/(" << nf << ");\n";
-        } else {
-          out << "" << v << "[" << n << "+idx] = -this->" << iv.name
-              << "_maximum_increment_value_per_iteration;\n";
-        }
-        out << "} else {\n";
-        if (mb.hasAttribute(h, iv.name + "_normalisation_factor")) {
-          const auto& nf = mb.getAttribute<std::string>(
-              h, iv.name + "_normalisation_factor");
-          out << "" << v << "[" << n << "+idx] = (this->" << iv.name
-              << "_maximum_increment_value_per_iteration)/(" << nf << ");\n";
-        } else {
-          out << "" << v << "[" << n << "+idx] =  this->" << iv.name
-              << "_maximum_increment_value_per_iteration;\n";
-        }
-        out << "}\n";
-        out << "}\n";
-        out << "}\n";
-      } else if (mb.hasParameter(h, "maximum_increment_value_per_iteration")) {
-        out << "for(unsigned short idx = 0; idx!=" << nv << ";++idx){\n";
-        out << "if(std::abs(" << v << "[" << n
-            << "+idx])>this->maximum_increment_value_per_iteration){\n";
-        out << "if(" << v << "[" << n << "+idx]<0){\n";
-        out << "" << v << "[" << n
-            << "+idx] = "
-               "-this->maximum_increment_value_"
-               "per_iteration;\n";
-        out << "} else {\n";
-        out << "" << v << "[" << n
-            << "+idx] =  "
-               "this->maximum_increment_value_"
-               "per_iteration;\n";
-        out << "}\n";
-        out << "}\n";
-        out << "}\n";
+        const auto vi = v + "[" + to_string(n) + "+idx]";
+        out << "for(unsigned short idx = 0; idx!=" << nv << ";++idx){\n"
+            << "if(std::abs(" << vi << ")>" << limit << "){\n"
+            << "if(" << vi << "<0){\n"
+            << vi << " = -" << limit << ";\n"
+            << "} else {\n"
+            << vi << " = " << limit << ";\n"
+            << "}\n"
+            << "}\n"
+            << "}\n";
       }
       n += nv;
     }
   }  // end of NonLinearSystemSolverBase::writeLimitsOnIncrementValues
 
-  void NonLinearSystemSolverBase::
-      writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds(
-          std::ostream& out,
-          const BehaviourDescription& mb,
-          const Hypothesis h) {
+  //! \brief physical bound on a component of a state variable
+  struct PhysicalBound {
+    const VariableDescription& variable;
+    //! \brief value of the component, without unit
+    std::string value;
+    //! \brief increment of the component, without unit
+    std::string increment;
+    //! \brief index of the associated unknown
+    std::string index;
+    long double bound;
+    //! \brief '<' for a lower bound, '>' for an upper bound
+    char op;
+  };
+
+  // call `f`, which writes the treatment of a physical bound of a state
+  // variable, inside the loops on the arrays and on the components
+  static void writePhysicalBoundsTreatment(
+      std::ostream& out,
+      const BehaviourDescription& mb,
+      const NonLinearSystemSolverBase::Hypothesis h,
+      const std::function<void(const PhysicalBound&)>& f) {
     const auto& d = mb.getBehaviourData(h);
-    // write the code bounding the scalar value `value + zero` (or
-    // `value + nf * zero` if a normalisation factor `nf` is defined) by
-    // modifying `zero`, `op` being '<' for a lower bound and '>' for an upper
-    // bound
-    auto write_bound = [&out, &mb, h](const VariableDescription& v,
-                                      const std::string& value,
-                                      const std::string& zero,
-                                      const long double bound, const char op) {
-      const auto nf = [&mb, &v, h]() -> std::string {
-        if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-          return mb.getAttribute<std::string>(h,
-                                              v.name + "_normalisation_factor");
+    // treat a state variable or one element of an array of state variables,
+    // whose index is given by `i`
+    auto write_bounds = [&out, &mb, &f](const VariableDescription& v,
+                                        const VariableBoundsDescription& b,
+                                        const SupportedTypes::TypeSize& n,
+                                        const std::string& i) {
+      const auto vs = mb.getTypeSize(v.type, 1u);
+      const auto element = v.name + (i.empty() ? "" : "[" + i + "]");
+      const auto pos =
+          to_string(n) + (i.empty() ? "" : "+" + to_string(vs) + "*" + i);
+      auto write = [&b, &v, &f](const std::string& c, const std::string& zi) {
+        const auto vi = "tfel::math::base_type_cast(this->" + c + ")";
+        const auto dvi = "tfel::math::base_type_cast(this->d" + c + ")";
+        if ((b.boundsType == VariableBoundsDescription::LOWER) ||
+            (b.boundsType == VariableBoundsDescription::LOWERANDUPPER)) {
+          f({v, vi, dvi, zi, b.lowerBound, '<'});
         }
-        return "";
-      }();
-      if (nf.empty()) {
-        out << "if(" << value << "+" << zero << op << bound << "){\n";
+        if ((b.boundsType == VariableBoundsDescription::UPPER) ||
+            (b.boundsType == VariableBoundsDescription::LOWERANDUPPER)) {
+          f({v, vi, dvi, zi, b.upperBound, '>'});
+        }
+      };
+      if (mb.getTypeFlag(v.type) == SupportedTypes::SCALAR) {
+        write(element, pos);
+      } else if (b.component == -1) {
+        out << "for(unsigned short idx2=0;idx2!=" << vs << ";++idx2){\n";
+        write(element + "[idx2]", pos + "+idx2");
+        out << "}\n";
       } else {
-        out << "if(" << value << "+(" << nf << ")*(" << zero << ")" << op
-            << bound << "){\n";
+        // this component may not exist for all the modelling hypotheses
+        const auto c = std::to_string(b.component);
+        out << "if constexpr(" << c << "<" << vs << "){\n";
+        write(element + "[" + c + "]", pos + "+" + c);
+        out << "}\n";
       }
-      if (std::abs(bound) > std::numeric_limits<long double>::min()) {
-        if (nf.empty()) {
-          out << zero << " = " << bound << "- (" << value << ");\n";
-        } else {
-          out << zero << " = (" << bound << "- (" << value << "))/(" << nf
-              << ");\n";
-        }
-      } else {
-        out << zero << " = - (" << value << ")";
-        if (!nf.empty()) {
-          out << "/(" << nf << ")";
-        }
-        out << ";\n";
-      }
-      out << "}\n";
     };
     auto n = SupportedTypes::TypeSize{};
     for (const auto& v : d.getIntegrationVariables()) {
-      if ((d.isStateVariableName(v.name)) && (v.arraySize != 1u) &&
-          (!v.hasPhysicalBounds())) {
-        // physical bounds set on some elements of an array
-        const auto n2 = mb.getTypeSize(v.type, 1u);
-        for (unsigned short i = 0; i != v.arraySize; ++i) {
-          if (!v.hasPhysicalBounds(i)) {
-            continue;
-          }
-          const auto& b = v.getPhysicalBounds(i);
-          const auto value = "this->" + v.name + "[" + std::to_string(i) + "]";
-          auto ni = n;
-          ni += n2 * i;
-          const auto zero = "this->zeros[" + to_string(ni);
-          auto write_bounds = [&b, &v, &write_bound](const std::string& vi,
-                                                     const std::string& zi) {
-            if ((b.boundsType == VariableBoundsDescription::LOWER) ||
-                (b.boundsType == VariableBoundsDescription::LOWERANDUPPER)) {
-              write_bound(v, vi, zi, b.lowerBound, '<');
-            }
-            if ((b.boundsType == VariableBoundsDescription::UPPER) ||
-                (b.boundsType == VariableBoundsDescription::LOWERANDUPPER)) {
-              write_bound(v, vi, zi, b.upperBound, '>');
-            }
-          };
-          if (mb.getTypeFlag(v.type) == SupportedTypes::SCALAR) {
-            write_bounds(value, zero + "]");
-          } else if (b.component == -1) {
-            out << "for(unsigned short idx=0;idx!=" << n2 << ";++idx){\n";
-            write_bounds(value + "[idx]", zero + "+idx]");
-            out << "}\n";
+      if (d.isStateVariableName(v.name)) {
+        if (v.hasPhysicalBounds()) {
+          const auto& b = v.getPhysicalBounds();
+          if (v.arraySize == 1u) {
+            write_bounds(v, b, n, "");
           } else {
-            const auto c = std::to_string(b.component);
-            write_bounds(value + "[" + c + "]", zero + "+" + c + "]");
-          }
-        }
-      }
-      if ((!d.isStateVariableName(v.name)) || (!v.hasPhysicalBounds())) {
-        n += mb.getTypeSize(v.type, v.arraySize);
-        continue;
-      }
-      const auto& b = v.getPhysicalBounds();
-      // treating lower bounds
-      if ((b.boundsType == VariableBoundsDescription::LOWER) ||
-          (b.boundsType == VariableBoundsDescription::LOWERANDUPPER)) {
-        if ((mb.getTypeFlag(v.type) == SupportedTypes::SCALAR) &&
-            (v.arraySize == 1u)) {
-          if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-            const auto& nf = mb.getAttribute<std::string>(
-                h, v.name + "_normalisation_factor");
-            out << "if(this->" << v.name << "+ " << nf << "*(this->zeros[" << n
-                << "]) <" << b.lowerBound << "){\n";
-          } else {
-            out << "if(this->" << v.name << "+this->zeros[" << n << "]<"
-                << b.lowerBound << "){\n";
-          }
-          if (std::abs(b.lowerBound) >
-              std::numeric_limits<long double>::min()) {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "] = (" << b.lowerBound
-                  << "- (this->" << v.name << "))/(" << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "] = " << b.lowerBound
-                  << "- (this->" << v.name << ");\n";
-            }
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "] = - (this->" << v.name << ")/("
-                  << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "] = - (this->" << v.name << ");\n";
-            }
-          }
-          out << "}\n";
-        }
-        if ((mb.getTypeFlag(v.type) == SupportedTypes::SCALAR) &&
-            (v.arraySize != 1u)) {
-          out << "for(unsigned short idx=0;idx!=" << v.arraySize
-              << ";++idx){\n";
-          if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-            const auto& nf = mb.getAttribute<std::string>(
-                h, v.name + "_normalisation_factor");
-            out << "if(this->" << v.name << "[idx]+(" << nf << ")*(this->zeros["
-                << n << "+idx])<" << b.lowerBound << "){\n";
-          } else {
-            out << "if(this->" << v.name << "[idx]+this->zeros[" << n
-                << "+idx]<" << b.lowerBound << "){\n";
-          }
-          if (std::abs(b.lowerBound) >
-              std::numeric_limits<long double>::min()) {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "+idx] = (" << b.lowerBound
-                  << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "+idx] = " << b.lowerBound
-                  << "- (this->" << v.name << "[idx]);\n";
-            }
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                  << "[idx])/(" << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                  << "[idx]);\n";
-            }
-          }
-          out << "}\n"
-              << "}\n";
-        }
-        if ((mb.getTypeFlag(v.type) != SupportedTypes::SCALAR) &&
-            (v.arraySize == 1u)) {
-          if (b.component == -1) {
-            const auto n2 = mb.getTypeSize(v.type, 1u);
-            out << "for(unsigned short idx=0;idx!=" << n2 << ";++idx){\n";
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[idx]+(" << nf
-                  << ")*(this->zeros[" << n << "+idx])<" << b.lowerBound
-                  << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[idx]+this->zeros[" << n
-                  << "+idx]<" << b.lowerBound << "){\n";
-            }
-            if (std::abs(b.lowerBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+idx] = (" << b.lowerBound
-                    << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+idx] = " << b.lowerBound
-                    << "- (this->" << v.name << "[idx]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                    << "[idx])/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                    << "[idx]);\n";
-              }
-            }
-            out << "}\n"
-                << "}\n";
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[" << b.component << "]+(" << nf
-                  << ")*(this->zeros[" << n << "+" << b.component << "])<"
-                  << b.lowerBound << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[" << b.component
-                  << "]+this->zeros[" << n << "+" << b.component << "]<"
-                  << b.lowerBound << "){\n";
-            }
-            if (std::abs(b.lowerBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << b.component << "] = ("
-                    << b.lowerBound << "- (this->" << v.name << "["
-                    << b.component << "]))/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << b.component
-                    << "] = " << b.lowerBound << "- (this->" << v.name << "["
-                    << b.component << "]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << b.component
-                    << "] = - (this->" << v.name << "[" << b.component << "])/("
-                    << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << b.component
-                    << "] = - (this->" << v.name << "[" << b.component
-                    << "]);\n";
-              }
-            }
+            out << "for(unsigned short idx=0;idx!=" << v.arraySize
+                << ";++idx){\n";
+            write_bounds(v, b, n, "idx");
             out << "}\n";
           }
-        }
-        if ((mb.getTypeFlag(v.type) != SupportedTypes::SCALAR) &&
-            (v.arraySize != 1u)) {
-          const auto n2 = mb.getTypeSize(v.type, 1u);
-          out << "for(unsigned short idx=0;idx!=" << v.arraySize
-              << ";++idx){\n";
-          if (b.component == -1) {
-            out << "for(unsigned short idx2=0;idx2!=" << n2 << ";++idx2){\n";
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[idx][idx2]+(" << nf
-                  << ")*(this->zeros[" << n << "+" << n2 << "*idx+idx2])<"
-                  << b.lowerBound << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[idx][idx2]+this->zeros[" << n
-                  << "+" << n2 << "*idx+idx2]<" << b.lowerBound << "){\n";
-            }
-            if (std::abs(b.lowerBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+idx2] = ("
-                    << b.lowerBound << "- (this->" << v.name
-                    << "[idx][idx2]))/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = " << b.lowerBound << "- (this->" << v.name
-                    << "[idx][idx2]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = - (this->" << v.name << "[idx][idx2])/("
-                    << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = - (this->" << v.name << "[idx][idx2]);\n";
-              }
-            }
-            out << "}\n"
-                << "}\n";
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[idx][" << b.component << "]+("
-                  << nf << ")*(this->zeros[" << n << "+" << n2 << "*idx+"
-                  << b.component << "])<" << b.lowerBound << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[idx][" << b.component
-                  << "]+this->zeros[" << n << "+" << n2 << "*idx+"
-                  << b.component << "]<" << b.lowerBound << "){\n";
-            }
-            if (std::abs(b.lowerBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = (" << b.lowerBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]))/(" << nf
-                    << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = " << b.lowerBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = - (this->" << v.name << "[idx]["
-                    << b.component << "])/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = - (this->" << v.name << "[idx]["
-                    << b.component << "]);\n";
-              }
-            }
-            out << "}\n";
-          }
-          out << "}\n";
-        }
-      }
-      // treating upper bounds
-      if ((b.boundsType == VariableBoundsDescription::UPPER) ||
-          (b.boundsType == VariableBoundsDescription::LOWERANDUPPER)) {
-        if ((mb.getTypeFlag(v.type) == SupportedTypes::SCALAR) &&
-            (v.arraySize == 1u)) {
-          if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-            const auto& nf = mb.getAttribute<std::string>(
-                h, v.name + "_normalisation_factor");
-            out << "if(this->" << v.name << "+ " << nf << "*(this->zeros[" << n
-                << "]) >" << b.upperBound << "){\n";
-          } else {
-            out << "if(this->" << v.name << "+this->zeros[" << n << "]>"
-                << b.upperBound << "){\n";
-          }
-          if (std::abs(b.upperBound) >
-              std::numeric_limits<long double>::min()) {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "] = (" << b.upperBound
-                  << "- (this->" << v.name << "))/(" << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "] = " << b.upperBound
-                  << "- (this->" << v.name << ");\n";
-            }
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "] = - (this->" << v.name << ")/("
-                  << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "] = - (this->" << v.name << ");\n";
+        } else if (v.arraySize != 1u) {
+          // physical bounds set on some elements of an array
+          for (unsigned short i = 0; i != v.arraySize; ++i) {
+            if (v.hasPhysicalBounds(i)) {
+              write_bounds(v, v.getPhysicalBounds(i), n, std::to_string(i));
             }
           }
-          out << "}\n";
-        }
-        if ((mb.getTypeFlag(v.type) == SupportedTypes::SCALAR) &&
-            (v.arraySize != 1u)) {
-          out << "for(unsigned short idx=0;idx!=" << v.arraySize
-              << ";++idx){\n";
-          if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-            const auto& nf = mb.getAttribute<std::string>(
-                h, v.name + "_normalisation_factor");
-            out << "if(this->" << v.name << "[idx]+(" << nf << ")*(this->zeros["
-                << n << "+idx])>" << b.upperBound << "){\n";
-          } else {
-            out << "if(this->" << v.name << "[idx]+this->zeros[" << n
-                << "+idx]>" << b.upperBound << "){\n";
-          }
-          if (std::abs(b.upperBound) >
-              std::numeric_limits<long double>::min()) {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "+idx] = (" << b.upperBound
-                  << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "+idx] = " << b.upperBound
-                  << "- (this->" << v.name << "[idx]);\n";
-            }
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                  << "[idx])/(" << nf << ");\n";
-            } else {
-              out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                  << "[idx]);\n";
-            }
-          }
-          out << "}\n";
-          out << "}\n";
-        }
-        if ((mb.getTypeFlag(v.type) != SupportedTypes::SCALAR) &&
-            (v.arraySize == 1u)) {
-          if (b.component == -1) {
-            const auto n2 = mb.getTypeSize(v.type, 1u);
-            out << "for(unsigned short idx=0;idx!=" << n2 << ";++idx){\n";
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[idx]+(" << nf
-                  << ")*(this->zeros[" << n << "+idx])>" << b.upperBound
-                  << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[idx]+this->zeros[" << n
-                  << "+idx]>" << b.upperBound << "){\n";
-            }
-            if (std::abs(b.upperBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+idx] = (" << b.upperBound
-                    << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+idx] = " << b.upperBound
-                    << "- (this->" << v.name << "[idx]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                    << "[idx])/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+idx] = - (this->" << v.name
-                    << "[idx]);\n";
-              }
-            }
-            out << "}\n"
-                << "}\n";
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[" << b.component << "]+(" << nf
-                  << ")*(this->zeros[" << n << "+" << b.component << "])>"
-                  << b.upperBound << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[" << b.component
-                  << "]+this->zeros[" << n << "+" << b.component << "]>"
-                  << b.upperBound << "){\n";
-            }
-            if (std::abs(b.upperBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << b.component << "] = ("
-                    << b.upperBound << "- (this->" << v.name << "["
-                    << b.component << "]))/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << b.component
-                    << "] = " << b.upperBound << "- (this->" << v.name << "["
-                    << b.component << "]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << b.component
-                    << "] = - (this->" << v.name << "[" << b.component << "])/("
-                    << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << b.component
-                    << "] = - (this->" << v.name << "[" << b.component
-                    << "]);\n";
-              }
-            }
-            out << "}\n";
-          }
-        }
-        if ((mb.getTypeFlag(v.type) != SupportedTypes::SCALAR) &&
-            (v.arraySize != 1u)) {
-          const auto n2 = mb.getTypeSize(v.type, 1u);
-          out << "for(unsigned short idx=0;idx!=" << v.arraySize
-              << ";++idx){\n";
-          if (b.component == -1) {
-            out << "for(unsigned short idx2=0;idx2!=" << n2 << ";++idx2){\n";
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[idx][idx2]+(" << nf
-                  << ")*(this->zeros[" << n << "+" << n2 << "*idx+idx2])>"
-                  << b.upperBound << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[idx][idx2]+this->zeros[" << n
-                  << "+" << n2 << "*idx+idx2]>" << b.upperBound << "){\n";
-            }
-            if (std::abs(b.upperBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+idx2] = ("
-                    << b.upperBound << "- (this->" << v.name
-                    << "[idx][idx2]))/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = " << b.upperBound << "- (this->" << v.name
-                    << "[idx][idx2]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = - (this->" << v.name << "[idx][idx2])/("
-                    << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = - (this->" << v.name << "[idx][idx2]);\n";
-              }
-            }
-            out << "}\n"
-                << "}\n";
-          } else {
-            if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-              const auto& nf = mb.getAttribute<std::string>(
-                  h, v.name + "_normalisation_factor");
-              out << "if(this->" << v.name << "[idx][" << b.component << "]+("
-                  << nf << ")*(this->zeros[" << n << "+" << n2 << "*idx+"
-                  << b.component << "])>" << b.upperBound << "){\n";
-            } else {
-              out << "if(this->" << v.name << "[idx][" << b.component
-                  << "]+this->zeros[" << n << "+" << n2 << "*idx+"
-                  << b.component << "]>" << b.upperBound << "){\n";
-            }
-            if (std::abs(b.upperBound) >
-                std::numeric_limits<long double>::min()) {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = (" << b.upperBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]))/(" << nf
-                    << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = " << b.upperBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]);\n";
-              }
-            } else {
-              if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
-                const auto& nf = mb.getAttribute<std::string>(
-                    h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = - (this->" << v.name << "[idx]["
-                    << b.component << "])/(" << nf << ");\n";
-              } else {
-                out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = - (this->" << v.name << "[idx]["
-                    << b.component << "]);\n";
-              }
-            }
-            out << "}\n";
-          }
-          out << "}\n";
         }
       }
       n += mb.getTypeSize(v.type, v.arraySize);
     }
+  }  // end of writePhysicalBoundsTreatment
+
+  void NonLinearSystemSolverBase::
+      writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds(
+          std::ostream& out,
+          const BehaviourDescription& mb,
+          const Hypothesis h,
+          const bool bc) {
+    writePhysicalBoundsTreatment(out, mb, h, [&out, &mb, h, bc](const auto& b) {
+      const auto a = b.variable.name + "_normalisation_factor";
+      const auto nf = mb.hasAttribute(h, a)
+                          ? "(" + mb.getAttribute<std::string>(h, a) + ")"
+                          : std::string{};
+      auto increment = [&nf](const std::string& z) {
+        return nf.empty() ? z : nf + "*(" + z + ")";
+      };
+      const auto unknown = "this->zeros[" + b.index + "]";
+      const auto modified = bc ? "this->delta_zeros[" + b.index + "]" : unknown;
+      const auto previous = bc ? b.value + "+" + increment(unknown) : b.value;
+      const auto test = "if(" + previous + "+" + increment(modified) + b.op;
+      const auto divide = nf.empty() ? "" : "/" + nf;
+      out << test << b.bound << "){\n"
+          << modified << " = (" << b.bound << "-(" << previous << "))" << divide
+          << ";\n"
+          << "// the bound may still be exceeded because of rounding errors\n"
+          << test << b.bound << "){\n"
+          << modified << (b.op == '>' ? " -= " : " += ")
+          << "std::numeric_limits<NumericType>::epsilon() * "
+          << "(tfel::math::abs(NumericType(" << b.bound << "))+"
+          << "tfel::math::abs(" << b.value << "))" << divide << ";\n"
+          << "}\n"
+          << "}\n";
+    });
   }  // end of
      // NonLinearSystemSolverBase::writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds
+
+  void NonLinearSystemSolverBase::writeStateVariablesPhysicalBoundsCorrection(
+      std::ostream& out, const BehaviourDescription& mb, const Hypothesis h) {
+    writePhysicalBoundsTreatment(out, mb, h, [&out](const auto& b) {
+      out << "{\n"
+          << "auto& mfront_value = " << b.value << ";\n"
+          << "constexpr auto mfront_bound = NumericType(" << b.bound << ");\n"
+          << "const auto mfront_rounding_error = "
+          << "10 * std::numeric_limits<NumericType>::epsilon() * "
+          << "(tfel::math::abs(mfront_bound) + "
+          << "tfel::math::abs(" << b.increment << "));\n"
+          << "if(tfel::math::abs(mfront_value - mfront_bound) < "
+          << "mfront_rounding_error){\n"
+          << "mfront_value = mfront_bound;\n"
+          << "}\n"
+          << "}\n";
+    });
+  }  // end of
+     // NonLinearSystemSolverBase::writeStateVariablesPhysicalBoundsCorrection
 
   void NonLinearSystemSolverBase::
       writeLimitsOnIncrementValuesBasedOnIntegrationVariablesIncrementsPhysicalBounds(

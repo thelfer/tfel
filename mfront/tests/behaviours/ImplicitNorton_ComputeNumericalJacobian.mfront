@@ -1,0 +1,55 @@
+@DSL Implicit;
+@Behaviour ImplicitNorton_ComputeNumericalJacobian;
+@Author Tristan Chenaille;
+@Date 30 / 12 / 2026;
+@Description {
+  "This file tests that calling the `computeNumericalJacobian` method in the "
+  "@Integrator code block does not modify the residual when the "
+  "@ProcessNewCorrection code block is used. See Issue 1560."
+}
+
+@ModellingHypothesis Tridimensional;
+@Epsilon 1.e-14;
+@PerturbationValueForNumericalJacobianComputation 1.e-8;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+@MaterialProperty real nu;
+nu.setGlossaryName("PoissonRatio");
+
+@StateVariable strain p;
+
+@LocalVariable stress lambda, mu;
+
+@InitLocalVariables {
+  lambda = computeLambda(young, nu);
+  mu = computeMu(young, nu);
+}
+
+@ComputeStress {
+  sig = lambda * trace(eel) * Stensor::Id() + 2 * mu * eel;
+}
+
+@Integrator {
+  if (!perturbatedSystemEvaluation) {
+    auto J = jacobian;
+    if (!computeNumericalJacobian(J)) {
+      return false;
+    }
+    jacobian = J;
+  }
+  const auto seq = sigmaeq(sig);
+  const auto iseq = 1 / max(seq, 1.e-12 * young);
+  feel += dp * 3 * iseq * deviator(sig) / 2 - deto;
+  fp -= 8.e-67 * pow(seq, 8.2) * dt;
+}
+
+@ProcessNewCorrection {
+  static_cast<void>(delta_dp);
+}
+
+@TangentOperator {
+  Stensor4 iJe;
+  getPartialJacobianInvert(iJe);
+  Dt = (lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id()) * iJe;
+}

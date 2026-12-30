@@ -1,0 +1,25 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme5;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests that the thermodynamic forces can't be computed by the "
+  "@ProcessNewEstimate code block if a normalisation factor is defined. See "
+  "Issue 1560."
+}
+
+@Algorithm NewtonRaphson;
+@StateVariable strain p;
+
+p.setNormalisationFactor(1.e-2);
+
+@ComputeStress {
+  sig = 150.e9 * eel;
+}
+
+@ProcessNewEstimate {
+  computeThermodynamicForces();
+}
+
+@Integrator {
+  feel -= deto;
+}

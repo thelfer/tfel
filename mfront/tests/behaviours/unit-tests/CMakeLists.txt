@@ -72,6 +72,31 @@ set_tests_properties(mfront-unit-tests-BehaviourVariable15 PROPERTIES
 set_tests_properties(mfront-unit-tests-BehaviourVariable16 PROPERTIES
   PASS_REGULAR_EXPRESSION
   "\nthe code block 'InitializeLocalVariables' shall not use gradient increment 'deto'")
+mfront_unit_test(ImplicitScheme1)
+mfront_unit_test(ImplicitScheme2)
+mfront_unit_test(ImplicitScheme3)
+mfront_unit_test(ImplicitScheme4)
+mfront_unit_test(ImplicitScheme5)
+mfront_unit_test(ImplicitScheme6)
+mfront_unit_test(ImplicitScheme7)
+set_tests_properties(mfront-unit-tests-ImplicitScheme2 PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "can't be set for the implicit equation 'fp'")
+set_tests_properties(mfront-unit-tests-ImplicitScheme3 PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "'@CompareToNumericalJacobian' must be called before the first code block")
+set_tests_properties(mfront-unit-tests-ImplicitScheme4 PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "the `computeNumericalJacobian` method can't be called")
+set_tests_properties(mfront-unit-tests-ImplicitScheme5 PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "the `computeThermodynamicForces` method can't be called")
+set_tests_properties(mfront-unit-tests-ImplicitScheme6 PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "the `computeNumericalJacobian` method calls the `@ProcessNewEstimate` code block")
+set_tests_properties(mfront-unit-tests-ImplicitScheme7 PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "invalid component value for variable 'a'")
 mfront_unit_test(AuxiliaryModel1 WILL_FAIL)
 mfront_unit_test(WarningTest1             WARNING_ERROR WILL_FAIL)
 mfront_unit_test(WarningTest2             WARNING_ERROR WILL_FAIL)

@@ -1,0 +1,29 @@
+@DSL ImplicitII;
+@Behaviour PhysicalBoundsReachedTest;
+@Author Tristan Chenaille;
+@Date 30 / 12 / 2026;
+@Description {
+  "This behaviour tests that state variables can reach their physical bounds. "
+  "See Issue 1560."
+}
+
+@ModellingHypothesis Tridimensional;
+@Epsilon 1.e-14;
+
+@StateVariable real d[20];
+@PhysicalBounds d in [0:0.9];
+
+@Integrator {
+  for (ushort i = 0; i != 20; ++i) {
+    fd[i] = dd[i] - min((i + 7) * deto(0), 0.9 - d[i]);
+  }
+}
+d.setNormalisationFactor(1.e-2);
+
+@ComputeFinalStress {
+  sig = 150.e9 * (eto + deto);
+}
+
+@TangentOperator {
+  Dt = 150.e9 * Stensor4::Id();
+}

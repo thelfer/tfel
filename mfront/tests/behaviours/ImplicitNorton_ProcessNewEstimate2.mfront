@@ -1,0 +1,56 @@
+@DSL Implicit;
+@Behaviour ImplicitNorton_ProcessNewEstimate2;
+@Author Tristan Chenaille;
+@Date 30 / 12 / 2026;
+@Description {
+  "This behaviour is equivalent to the ImplicitNorton behaviour. It tests "
+  "that the blocks of the jacobian computed numerically are not modified if "
+  "the residual is evaluated in the @ProcessNewEstimate code block. "
+  "See Issue 1560."
+}
+
+@ModellingHypothesis Tridimensional;
+@Algorithm NewtonRaphson;
+@NumericallyComputedJacobianBlocks {dfp_ddeel};
+@Epsilon 1.e-14;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+@MaterialProperty real nu;
+nu.setGlossaryName("PoissonRatio");
+
+@StateVariable strain p;
+@AuxiliaryStateVariable real error;
+
+@LocalVariable stress lambda, mu;
+
+@InitLocalVariables {
+  lambda = computeLambda(young, nu);
+  mu = computeMu(young, nu);
+}
+
+@ProcessNewEstimate {
+  error = computeResidual() ? norm(fzeros) : real(1);
+}
+
+@ComputeStress {
+  sig = lambda * trace(eel) * Stensor::Id() + 2 * mu * eel;
+}
+
+@Integrator {
+  constexpr auto A = real(8.e-67);
+  constexpr auto E = real(8.2);
+  const auto seq = sigmaeq(sig);
+  const auto iseq = 1 / max(seq, 1.e-12 * young);
+  const auto n = eval(3 * iseq * deviator(sig) / 2);
+  feel += dp * n - deto;
+  fp -= A * pow(seq, E) * dt;
+  dfeel_ddeel += 2 * mu * theta * dp * iseq * (Stensor4::M() - (n ^ n));
+  dfeel_ddp = n;
+}
+
+@TangentOperator {
+  Stensor4 iJe;
+  getPartialJacobianInvert(iJe);
+  Dt = (lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id()) * iJe;
+}

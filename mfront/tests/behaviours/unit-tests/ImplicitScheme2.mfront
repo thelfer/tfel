@@ -1,0 +1,16 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme2;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests that the increment of an implicit equation can't be "
+  "limited. See Issue 1560."
+}
+
+@Algorithm NewtonRaphson;
+@StateVariable strain p;
+
+fp.setMaximumIncrementValuePerIteration(1.e-3);
+
+@Integrator {
+  feel -= deto;
+}

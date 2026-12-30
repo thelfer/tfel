@@ -16,11 +16,15 @@
 
 #include <iosfwd>
 #include <string>
+#include <utility>
 #include "TFEL/Material/ModellingHypothesis.hxx"
 #include "MFront/SupportedTypes.hxx"
 #include "MFront/AbstractNonLinearSystemSolver.hxx"
 
 namespace mfront {
+
+  // forward declaration
+  struct BehaviourData;
 
   // forward declaraction
   struct BehaviourDescription;
@@ -57,7 +61,16 @@ namespace mfront {
         const std::string& = "this->jacobian",
         const std::string& = "");
     /*!
-     * \return write the code comparing the jacobian to a numerical one
+     * \brief write the code restoring the variables associated with the current
+     * estimate after the evaluation of the residual for perturbed estimates.
+     * \param[in] out : output file
+     * \param[in] mb  : mechanical behaviour description
+     * \param[in] h   : modelling hypothesis
+     */
+    static void writeRestoreVariablesOfTheCurrentEstimate(
+        std::ostream&, const BehaviourDescription&, const Hypothesis);
+    /*!
+     * \brief write the code computing some blocks of the jacobian numerically
      * \param[in] out : output file
      * \param[in] mb  : mechanical behaviour description
      * \param[in] h   : modelling hypothesis
@@ -75,6 +88,15 @@ namespace mfront {
                                                    const BehaviourDescription&,
                                                    const Hypothesis,
                                                    const std::string&);
+    /*!
+     * \return the names of the integration variables associated with the
+     * implicit equation and the increment defining the given jacobian block.
+     * An exception is thrown if the block is invalid.
+     * \param[in] d: behaviour data
+     * \param[in] b: name of the block (`dfX_ddY`, or `∂fX∕∂ΔY`)
+     */
+    [[nodiscard]] static std::pair<std::string, std::string>
+    getJacobianBlockVariables(const BehaviourData&, const std::string&);
     /*!
      * \return write the code limiting the value of the increment of
      * an integration variable based on information given by the user
@@ -94,8 +116,23 @@ namespace mfront {
      * \param[in] out : output file
      * \param[in] mb  : mechanical behaviour description
      * \param[in] h   : modelling hypothesis
+     * \param[in] bc  : if true, the current correction (`delta_zeros`) is
+     * limited so that the next estimate satisfies the bounds. If false, the
+     * current estimate (`zeros`) is modified.
      */
     static void writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds(
+        std::ostream&,
+        const BehaviourDescription&,
+        const Hypothesis,
+        const bool);
+    /*!
+     * \brief write the code which removes the rounding errors by which the
+     * final values of the state variables may exceed their physical bounds.
+     * \param[in] out : output file
+     * \param[in] mb  : mechanical behaviour description
+     * \param[in] h   : modelling hypothesis
+     */
+    static void writeStateVariablesPhysicalBoundsCorrection(
         std::ostream&, const BehaviourDescription&, const Hypothesis);
     /*!
      * \return write the code limiting the value of the increment of

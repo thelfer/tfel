@@ -81,6 +81,9 @@ namespace mfront {
     this->mb.registerMemberName(uh, "computePartialJacobianInvert");
     this->mb.registerMemberName(uh, "computeNumericalJacobian");
     this->mb.registerMemberName(uh, "additionalConvergenceChecks");
+    this->mb.registerMemberName(uh, "executeProcessNewEstimateCodeBlock");
+    this->mb.registerMemberName(uh,
+                                "updateVariablesDependantOnCurrentEstimate");
     // CallBacks
     this->registerNewCallBack(
         "@UsableInPurelyImplicitResolution",
@@ -158,8 +161,7 @@ namespace mfront {
     }
     return std::make_unique<ImplicitCodeGeneratorBase>(
         this->fd, this->mb, this->interfaces, *(this->linear_solver),
-        this->getSolver(), this->jacobianPartsUsedInIntegrator,
-        this->integrationVariablesIncrementsUsedInPredictor);
+        this->getSolver());
   }  // end of getCodeGenerator
 
   const AbstractNonLinearSystemSolver& ImplicitDSLBase::getSolver() const {
@@ -395,38 +397,58 @@ namespace mfront {
                          m, true, true);
   }  // end of treatInitJacobianInvert
 
+  std::string ImplicitDSLBase::getNormalisationFactor(const Hypothesis h,
+                                                      const std::string& f) {
+    auto throw_if = [this, &f](const bool c, const std::string& m) {
+      if (c) {
+        this->throwRuntimeError(
+            "ImplicitDSLBase::getNormalisationFactor",
+            "invalid normalisation factor '" + f + "'. " + m);
+      }
+    };
+    const auto n = tfel::unicode::getMangledString(f);
+    const auto& d = this->mb.getBehaviourData(h);
+    // the unknowns and the residual have no unit
+    const auto variable = "tfel::math::base_type_cast(this->" + n + ")";
+    if ((d.isMaterialPropertyName(n)) || (d.isLocalVariableName(n)) ||
+        (d.isParameterName(n))) {
+      return variable;
+    }
+    // the variables associated with the elastic material properties are only
+    // declared once the whole file has been treated
+    if ((n == "young") || (n == "nu") || (n == "lambda") || (n == "mu")) {
+      throw_if((!this->mb.areElasticMaterialPropertiesDefined()) ||
+                   (this->mb.getElasticSymmetryType() != ISOTROPIC) ||
+                   (this->mb.getAttribute(
+                       BehaviourDescription::computesStiffnessTensor, false)),
+               "No isotropic elastic material properties defined by the "
+               "`@ElasticMaterialProperties` keyword before this line");
+      this->has_elastic_normalisation_factor = true;
+      return variable;
+    }
+    auto value = double{};
+    std::istringstream flux(f);
+    flux >> value;
+    throw_if(flux.fail(),
+             "A number, a material property, a parameter or a local variable "
+             "declared before this line was expected");
+    throw_if(value <= 0., "A strictly positive number was expected");
+    // the type is given to avoid divisions between integers
+    return "NumericType(" + f + ")";
+  }  // end of getNormalisationFactor
+
   void ImplicitDSLBase::treatUnknownVariableMethod(const Hypothesis h,
                                                    const std::string& n) {
     if ((this->mb.isIntegrationVariableName(h, n)) ||
         ((n[0] == 'f') &&
          (this->mb.isIntegrationVariableName(h, n.substr(1))))) {
       if (this->current->value == "setNormalisationFactor") {
-        auto var = std::string{};
         ++(this->current);
         this->checkNotEndOfFile("ImplicitDSLBase::treatUnknowVariableMethod");
         this->readSpecifiedToken("ImplicitDSLBase::treatUnknowVariableMethod",
                                  "(");
         this->checkNotEndOfFile("ImplicitDSLBase::treatUnknowVariableMethod");
-        var = this->current->value;
-        if ((this->mb.isMaterialPropertyName(h, var)) ||
-            (this->mb.isLocalVariableName(h, var))) {
-          var = "this->" + var;
-        } else {
-          // var shall be a number
-          double value;
-          std::istringstream flux(var);
-          flux >> value;
-          if (flux.fail()) {
-            this->throwRuntimeError(
-                "ImplicitDSLBase::treatUnknowVariableMethod",
-                "Failed to read normalisation factor.");
-          }
-          if (value <= 0.) {
-            this->throwRuntimeError(
-                "ImplicitDSLBase::treatUnknowVariableMethod",
-                "invalid normalisation factor.");
-          }
-        }
+        const auto var = this->getNormalisationFactor(h, this->current->value);
         ++(this->current);
         this->readSpecifiedToken("ImplicitDSLBase::treatUnknowVariableMethod",
                                  ")");
@@ -434,6 +456,14 @@ namespace mfront {
         return;
       } else if (this->current->value ==
                  "setMaximumIncrementValuePerIteration") {
+        if (!this->mb.isIntegrationVariableName(h, n)) {
+          this->throwRuntimeError(
+              "ImplicitDSLBase::treatUnknowVariableMethod",
+              "the maximum increment value per iteration can't be set for the "
+              "implicit equation '" +
+                  n + "'. It must be set for the integration variable '" +
+                  n.substr(1) + "'");
+        }
         ++(this->current);
         this->checkNotEndOfFile("ImplicitDSLBase::treatUnknowVariableMethod");
         this->readSpecifiedToken("ImplicitDSLBase::treatUnknowVariableMethod",
@@ -489,6 +519,13 @@ namespace mfront {
         "ImplicitDSLBase::treatCompareToNumericalJacobian : ",
         "Expected 'true' or 'false'.");
     if (this->current->value == "true") {
+      if (!this->mb.getAttribute(
+              h, BehaviourData::allowsNewUserDefinedVariables, true)) {
+        this->throwRuntimeError(
+            "ImplicitDSLBase::treatCompareToNumericalJacobian",
+            "'@CompareToNumericalJacobian' must be called before the first "
+            "code block");
+      }
       this->mb.setAttribute(h, BehaviourData::compareToNumericalJacobian, true);
     } else if (this->current->value == "false") {
       this->mb.setAttribute(h, BehaviourData::compareToNumericalJacobian,
@@ -720,11 +757,11 @@ namespace mfront {
         "treatPerturbationValueForNumericalJacobianComputation",
         "Cannot read epsilon value.");
     const auto epsilon = this->readDouble();
-    if (epsilon < 0) {
+    if (epsilon <= 0) {
       this->throwRuntimeError(
           "ImplicitDSLBase::"
           "treatPerturbationValueForNumericalJacobianComputation",
-          "Epsilon value must be positive.");
+          "The perturbation value must be strictly positive.");
     }
     if ((!safe) && (epsilon < 1e-10)) {
       auto converter = std::ostringstream{};
@@ -747,7 +784,7 @@ namespace mfront {
           "centered finite difference scheme is generally too "
           "high (" +
           converter.str() +
-          "). You may want to consider an higher value (1e-8 is a good "
+          "). You may want to consider a lower value (1e-8 is a good "
           "choice).");
     }
     this->readSpecifiedToken(
@@ -787,36 +824,6 @@ namespace mfront {
     }
   }  // end of tangentOperatorVariableModifier
 
-  std::string ImplicitDSLBase::integratorVariableModifier(
-      const Hypothesis h, const std::string& var, const bool addThisPtr) {
-    const auto& d = this->mb.getBehaviourData(h);
-    if (d.isIntegrationVariableIncrementName(var)) {
-      if (this->mb.hasAttribute(h, var.substr(1) + "_normalisation_factor")) {
-        const auto& s = d.getIntegrationVariableDescription(var.substr(1));
-        const auto& nf = this->mb.getAttribute<std::string>(
-            h, var.substr(1) + "_normalisation_factor");
-        if (s.arraySize == 1u) {
-          if (addThisPtr) {
-            return "((" + nf + ")*(this->" + var + "))";
-          } else {
-            return "((" + nf + ")*" + var + ")";
-          }
-        } else {
-          if (addThisPtr) {
-            return "(" + nf + ")*(this->" + var + ")";
-          } else {
-            return "(" + nf + ")*" + var;
-          }
-        }
-      }
-    }
-    if (addThisPtr) {
-      return "(this->" + var + ")";
-    } else {
-      return var;
-    }
-  }  // end of integratorVariableModifier
-
   std::string ImplicitDSLBase::computeThermodynamicForcesVariableModifier1(
       const Hypothesis h, const std::string& var, const bool addThisPtr) {
     const auto& d = this->mb.getBehaviourData(h);
@@ -838,21 +845,10 @@ namespace mfront {
       }
     }
     if (d.isIntegrationVariableName(var)) {
-      if (this->mb.hasAttribute(h, var + "_normalisation_factor")) {
-        const auto& nf = this->mb.getAttribute<std::string>(
-            h, var + "_normalisation_factor");
-        if (addThisPtr) {
-          return "(this->" + var + "+(this->theta)*((" + nf + ")*(this->d" +
-                 var + ")))";
-        } else {
-          return "(" + var + "+(" + nf + ")*(this->theta)*d" + var + ")";
-        }
+      if (addThisPtr) {
+        return "(this->" + var + "+(this->theta)*(this->d" + var + "))";
       } else {
-        if (addThisPtr) {
-          return "(this->" + var + "+(this->theta)*(this->d" + var + "))";
-        } else {
-          return "(" + var + "+(this->theta)*d" + var + ")";
-        }
+        return "(" + var + "+(this->theta)*d" + var + ")";
       }
     }
     if ((d.isExternalStateVariableIncrementName(var)) || (var == "dT")) {
@@ -898,64 +894,12 @@ namespace mfront {
     return var;
   }  // end of computeThermodynamicForcesVariableModifier2
 
-  void ImplicitDSLBase::integratorAnalyser(const Hypothesis h,
-                                           const std::string& w) {
-    const auto is_jacobian_part = [this, h, &w] {
-      const auto& d = this->mb.getBehaviourData(h);
-      for (const auto& v1 : d.getIntegrationVariables()) {
-        for (const auto& v2 : d.getIntegrationVariables()) {
-          // symbolic names are not treated here, because they were already
-          // treated previously
-          if (w == "df" + v1.name + "_dd" + v2.name) {
-            auto previous = this->current;
-            if (previous == this->begin()) {
-              return true;
-            }
-            --previous;
-            if (previous->value == ".") {
-              return false;
-            } else if (previous->value == "->") {
-              if (previous == this->begin()) {
-                return false;
-              }
-              --previous;
-              return previous->value == "this";
-            } else if (previous->value == "::") {
-              if (previous == this->begin()) {
-                return false;
-              }
-              --previous;
-              return previous->value == this->mb.getClassName();
-            }
-            return true;
-          }
-        }
-      }
-      return false;
-    }();
-    if (is_jacobian_part) {
-      this->jacobianPartsUsedInIntegrator.insert(w);
-    }
-  }  // end of integratorAnalyser
-
-  void ImplicitDSLBase::predictorAnalyser(const Hypothesis h,
-                                          const std::string& w) {
-    const auto& d = this->mb.getBehaviourData(h);
-    if (d.isIntegrationVariableIncrementName(w)) {
-      this->integrationVariablesIncrementsUsedInPredictor.insert(w);
-    }
-  }  // end of predictorAnalyser
-
   void ImplicitDSLBase::treatIntegrator() {
     std::function<std::string(const Hypothesis, const std::string&, const bool)>
-        m = [this](const Hypothesis h, const std::string& sv, const bool b) {
-          return this->integratorVariableModifier(h, sv, b);
+        m = [](const Hypothesis, const std::string& sv, const bool b) {
+          return b ? "(this->" + sv + ")" : sv;
         };
-    std::function<void(CodeBlock&, const Hypothesis, const std::string&)> a =
-        [this](CodeBlock&, const Hypothesis h, const std::string& sv) {
-          this->integratorAnalyser(h, sv);
-        };
-    this->treatCodeBlock(BehaviourData::Integrator, m, a, true, true);
+    this->treatCodeBlock(BehaviourData::Integrator, m, true, true);
   }  // end of treatIntegrator
 
   void ImplicitDSLBase::treatPredictor() {
@@ -963,11 +907,7 @@ namespace mfront {
         m = [this](const Hypothesis h, const std::string& sv, const bool b) {
           return this->standardModifier(h, sv, b);
         };
-    std::function<void(CodeBlock&, const Hypothesis, const std::string&)> a =
-        [this](CodeBlock&, const Hypothesis h, const std::string& sv) {
-          this->predictorAnalyser(h, sv);
-        };
-    this->treatCodeBlock(BehaviourData::ComputePredictor, m, a, true, true);
+    this->treatCodeBlock(BehaviourData::ComputePredictor, m, true, true);
   }  // end of treatPredictor
 
   void ImplicitDSLBase::treatComputeThermodynamicForces() {
@@ -1230,49 +1170,51 @@ namespace mfront {
         this->throwRuntimeError(m, msg);
       }
     };
-    for (const auto& h : this->readHypothesesList()) {
-      const auto as = this->readList(m, "{", "}", false);
-      this->readSpecifiedToken(m, ";");
-      throw_if(as.empty(), "no block defined");
-      const auto jbs = [&as] {
-        auto r = std::vector<std::string>(as.size());
-        std::transform(as.begin(), as.end(), r.begin(),
-                       [](const tfel::utilities::Token& t) { return t.value; });
-        return r;
-      }();
-      std::for_each(jbs.begin(), jbs.end(), [throw_if](const std::string& jb) {
-        throw_if(jb.empty(), "empty jacobian block");
-        throw_if(jb.size() < 6, "invalid jacobian block '" + jb + "'");
-        throw_if(jb[0] != 'd', "invalid jacobian block '" + jb + "'");
-        throw_if(jb[1] != 'f', "invalid jacobian block '" + jb + "'");
-        const auto p = jb.find('_');
-        throw_if(p == std::string::npos, "invalid jacobian block '" + jb + "'");
-        throw_if(p + 2 >= jb.size(), "invalid jacobian block '" + jb + "'");
-        throw_if(jb[p + 1] != 'd', "invalid jacobian block '" + jb + "'");
-        throw_if(jb[p + 2] != 'd', "invalid jacobian block '" + jb + "'");
-        const auto n = jb.substr(2, p - 2);
-        const auto d = jb.substr(p + 3);
-        throw_if(n.empty(), "invalid jacobian block '" + jb + "'");
-        throw_if(d.empty(), "invalid jacobian block '" + jb + "'");
-      });
-      for (const auto& jb : jbs) {
-        throw_if(std::count(jbs.begin(), jbs.end(), jb) > 1,
-                 "jacobian block '" + jb + "' multiply delcared");
+    constexpr auto uh = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    const auto* const an = BehaviourData::numericallyComputedJacobianBlocks;
+    const auto hypotheses = this->readHypothesesList();
+    const auto as = this->readList(m, "{", "}", false);
+    this->readSpecifiedToken(m, ";");
+    throw_if(as.empty(), "no block defined");
+    // return the blocks already declared for an hypothesis and the new ones.
+    // The names of the blocks are checked by `endsInputFileProcessing`, once
+    // all the integration variables are known
+    auto append = [this, &as, an, throw_if](const Hypothesis h,
+                                            const bool allowDuplicates) {
+      auto blocks = std::vector<std::string>{};
+      if (this->mb.hasAttribute(h, an)) {
+        blocks = this->mb.getAttribute<std::vector<std::string>>(h, an);
       }
-      if (this->mb.hasAttribute(
-              h, BehaviourData::numericallyComputedJacobianBlocks)) {
-        auto cjbs = this->mb.getAttribute<std::vector<std::string>>(
-            h, BehaviourData::numericallyComputedJacobianBlocks);
-        for (const auto& jb : jbs) {
-          throw_if(std::find(cjbs.begin(), cjbs.end(), jb) != cjbs.end(),
-                   "jacobian block '" + jb + "' multiply delcared");
-          cjbs.push_back(jb);
+      for (const auto& b : as) {
+        if (std::find(blocks.begin(), blocks.end(), b.value) == blocks.end()) {
+          blocks.push_back(b.value);
+        } else {
+          throw_if(!allowDuplicates,
+                   "jacobian block '" + b.value + "' multiply declared");
         }
-        this->mb.updateAttribute(
-            h, BehaviourData::numericallyComputedJacobianBlocks, cjbs);
-      } else {
-        this->mb.setAttribute(
-            h, BehaviourData::numericallyComputedJacobianBlocks, jbs);
+      }
+      return blocks;
+    };
+    auto set = [this, an](const Hypothesis h,
+                          const std::vector<std::string>& blocks) {
+      this->mb.setAttribute(h, an, blocks, true);
+      this->mb.updateAttribute(h, an, blocks);
+    };
+    for (const auto& h : hypotheses) {
+      // blocks declared for all the hypotheses are added to the ones already
+      // declared for specific hypotheses
+      auto specialised_blocks =
+          std::map<Hypothesis, std::vector<std::string>>{};
+      if ((h == uh) && (this->mb.areModellingHypothesesDefined())) {
+        for (const auto sh : this->mb.getModellingHypotheses()) {
+          if (this->mb.hasSpecialisedMechanicalData(sh)) {
+            specialised_blocks.insert({sh, append(sh, true)});
+          }
+        }
+      }
+      set(h, append(h, false));
+      for (const auto& [sh, blocks] : specialised_blocks) {
+        set(sh, blocks);
       }
     }
   }  // end of treatNumericallyComputedJacobianBlocks
@@ -1604,6 +1546,19 @@ namespace mfront {
     }
     // create the compute final stress code is necessary
     this->setComputeFinalThermodynamicForcesFromComputeFinalThermodynamicForcesCandidateIfNecessary();
+    for (const auto& h : mh) {
+      const auto& d = this->mb.getBehaviourData(h);
+      if (d.hasCode(BehaviourData::ProcessNewEstimate)) {
+        const auto& cb = d.getCodeBlock(BehaviourData::ProcessNewEstimate);
+        throw_if((cb.members.contains("computeNumericalJacobian")) &&
+                     (cb.code.find("perturbatedSystemEvaluation") ==
+                      std::string::npos),
+                 "the `computeNumericalJacobian` method calls the "
+                 "`@ProcessNewEstimate` code block. This code block can only "
+                 "call this method if `perturbatedSystemEvaluation` is "
+                 "`false`");
+      }
+    }
     // numerically computed jacobian blocks
     for (const auto& h : mh) {
       if (this->mb.hasAttribute(
@@ -1613,45 +1568,71 @@ namespace mfront {
                  "numerically computed jacobian blocks can only be "
                  "used with solver using an analytical jacobian "
                  "(or an approximation of it");
-        auto decompose =
-            [throw_if](
-                const std::string& jb) -> std::pair<std::string, std::string> {
-          throw_if(jb.empty(), "empty jacobian block");
-          throw_if(jb.size() < 6, "invalid jacobian block '" + jb + "'");
-          throw_if(jb[0] != 'd', "invalid jacobian block '" + jb + "'");
-          throw_if(jb[1] != 'f', "invalid jacobian block '" + jb + "'");
-          const auto p = jb.find('_');
-          throw_if(p == std::string::npos,
-                   "invalid jacobian block '" + jb + "'");
-          throw_if(p + 2 >= jb.size(), "invalid jacobian block '" + jb + "'");
-          throw_if(jb[p + 1] != 'd', "invalid jacobian block '" + jb + "'");
-          throw_if(jb[p + 2] != 'd', "invalid jacobian block '" + jb + "'");
-          const auto n = jb.substr(2, p - 2);
-          const auto d = jb.substr(p + 3);
-          throw_if(n.empty(), "invalid jacobian block '" + jb + "'");
-          throw_if(d.empty(), "invalid jacobian block '" + jb + "'");
-          return {n, d};
-        };
-        const auto& jbs = this->mb.getAttribute<std::vector<std::string>>(
-            h, BehaviourData::numericallyComputedJacobianBlocks);
-        for (const auto& jb : jbs) {
-          const auto nd = decompose(jb);
-          throw_if(!this->mb.isIntegrationVariableName(h, nd.first),
-                   "invalid jacobian block '" + jb +
-                       "', "
-                       "'" +
-                       nd.first + "' is not an integration variable");
-          throw_if(!this->mb.isIntegrationVariableName(h, nd.second),
-                   "invalid jacobian block '" + jb +
-                       "', "
-                       "'" +
-                       nd.second + "' is not an integration variable");
+        const auto& d = this->mb.getBehaviourData(h);
+        for (const auto& jb : d.getAttribute<std::vector<std::string>>(
+                 BehaviourData::numericallyComputedJacobianBlocks)) {
+          // check that the block is valid
+          static_cast<void>(
+              NonLinearSystemSolverBase::getJacobianBlockVariables(d, jb));
         }
       }
     }
+    this->checkNormalisationFactors();
     // minimal tangent operator
     this->setMinimalTangentOperator();
   }  // end of endsInputFileProcessing
+
+  void ImplicitDSLBase::checkNormalisationFactors() const {
+    if ((this->has_elastic_normalisation_factor) &&
+        (this->mb.areElasticMaterialPropertiesDependantOnStateVariables())) {
+      this->throwRuntimeError(
+          "ImplicitDSLBase::checkNormalisationFactors",
+          "the elastic material properties can't be used as normalisation "
+          "factors since they depend on the state variables: a normalisation "
+          "factor shall be constant during the resolution");
+    }
+    // the increments are the physical ones in the `@Integrator` code block and
+    // are normalised in the code blocks called by the resolution algorithm
+    for (const auto& h : this->mb.getDistinctModellingHypotheses()) {
+      const auto& d = this->mb.getBehaviourData(h);
+      auto has_factor = [this, h, &d](const std::string& prefix) {
+        const auto& ivs = d.getIntegrationVariables();
+        return std::any_of(ivs.begin(), ivs.end(), [&](const auto& v) {
+          return this->mb.hasAttribute(
+              h, prefix + v.name + "_normalisation_factor");
+        });
+      };
+      auto check = [this, &d](const std::string& b, const std::string& m,
+                              const std::string& advice) {
+        if ((d.hasCode(b)) && (d.getCodeBlock(b).members.contains(m))) {
+          this->throwRuntimeError(
+              "ImplicitDSLBase::checkNormalisationFactors",
+              "the `" + m + "` method can't be called in the `@" + b +
+                  "` code block if a normalisation factor is defined. " +
+                  advice);
+        }
+      };
+      const auto unknowns = has_factor("");
+      if ((!unknowns) && (!has_factor("f"))) {
+        continue;
+      }
+      check(BehaviourData::Integrator, "computeNumericalJacobian",
+            "The `NewtonRaphson_NumericalJacobian` algorithm shall be used");
+      for (const auto& b : {BehaviourData::InitializeJacobian,
+                            BehaviourData::InitializeJacobianInvert,
+                            BehaviourData::AdditionalConvergenceChecks,
+                            BehaviourData::ProcessNewCorrection,
+                            BehaviourData::ProcessNewEstimate,
+                            BehaviourData::RejectCurrentCorrection}) {
+        const auto advice =
+            "The `computeResidual` method shall be called instead";
+        check(b, "computeFdF", advice);
+        if (unknowns) {
+          check(b, "computeThermodynamicForces", advice);
+        }
+      }
+    }
+  }  // end of checkNormalisationFactors
 
   void ImplicitDSLBase::makeConsistencyChecks() const {
     constexpr auto uh = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
@@ -1707,10 +1688,20 @@ namespace mfront {
         }
         return false;
       }();
+      const auto areNumericallyComputedJacobianBlocksUsed = [this] {
+        for (const auto h : this->mb.getDistinctModellingHypotheses()) {
+          if (this->mb.hasAttribute(
+                  h, BehaviourData::numericallyComputedJacobianBlocks)) {
+            return true;
+          }
+        }
+        return false;
+      }();
       if ((isComputeNumericalJacobianUsed) ||
           (this->solver->requiresNumericalJacobian()) ||
-          (this->mb.hasAttribute(uh,
-                                 BehaviourData::compareToNumericalJacobian))) {
+          (areNumericallyComputedJacobianBlocksUsed) ||
+          (this->mb.getAttribute(uh, BehaviourData::compareToNumericalJacobian,
+                                 false))) {
         const auto eps = this->mb.getFloattingPointParameterDefaultValue(
             uh, "numerical_jacobian_epsilon");
         if (eps < 1.e-10) {
@@ -1767,7 +1758,8 @@ namespace mfront {
         }
       }
     }
-    if (n == BehaviourData::ProcessNewCorrection) {
+    if ((n == BehaviourData::ProcessNewCorrection) ||
+        (n == BehaviourData::RejectCurrentCorrection)) {
       for (const auto& v : d.getIntegrationVariables()) {
         const auto& s = !v.symbolic_form.empty() ? v.symbolic_form : v.name;
         addSymbol(symbols, "\u03B4\u0394" + s, "delta_d" + v.name);

@@ -61,14 +61,6 @@ namespace mfront {
     ~ImplicitDSLBase() override;
 
    protected:
-    virtual void predictorAnalyser(const Hypothesis, const std::string&);
-
-    virtual void integratorAnalyser(const Hypothesis, const std::string&);
-
-    virtual std::string integratorVariableModifier(const Hypothesis,
-                                                   const std::string&,
-                                                   const bool);
-
     virtual std::string computeThermodynamicForcesVariableModifier1(
         const Hypothesis, const std::string&, const bool);
 
@@ -89,6 +81,20 @@ namespace mfront {
 
     void treatUnknownVariableMethod(const Hypothesis,
                                     const std::string&) override;
+    /*!
+     * \return the expression of a normalisation factor in the generated code
+     * \param[in] h: modelling hypothesis
+     * \param[in] f: factor given by the user, either a number or the name of a
+     * material property, of a parameter or of a local variable.
+     */
+    [[nodiscard]] std::string getNormalisationFactor(const Hypothesis,
+                                                     const std::string&);
+    /*!
+     * \brief if a normalisation factor is defined, check that it is constant
+     * during the resolution and that no code block calls a method which does
+     * not use the same increments, normalised or not
+     */
+    void checkNormalisationFactors() const;
     //! \brief treat the `@StateVariable` keyword
     void treatStateVariable() override;
     //! \brief treat the `@ProcessNewCorrection` keyword
@@ -188,13 +194,15 @@ namespace mfront {
     // let the BehaviourDSLBase access specific keywords
     friend struct BehaviourDSLBase<ImplicitDSLBase>;
 
-    std::set<std::string> jacobianPartsUsedInIntegrator;
-
-    std::set<std::string> integrationVariablesIncrementsUsedInPredictor;
     //! \brief linear solver
     std::shared_ptr<AbstractLinearSystemSolver> linear_solver;
     //! \brief non linear solver
     std::shared_ptr<AbstractNonLinearSystemSolver> solver;
+    /*!
+     * \brief boolean stating if an elastic material property is used as a
+     * normalisation factor
+     */
+    bool has_elastic_normalisation_factor = false;
   };  // end of struct ImplicitDSLBase
 
 }  // end of namespace mfront
