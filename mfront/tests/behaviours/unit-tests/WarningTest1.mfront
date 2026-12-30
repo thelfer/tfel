@@ -1,3 +1,5 @@
-@DSL Implicit;
+@DSL Implicit{
+  compatibility_mode : "5.2.0"
+};
 @Behaviour WarningTest1;
 @Brick StandardElasticity;

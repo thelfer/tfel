@@ -52,3 +52,15 @@ foreach(parameter "numerical_jacobian_epsilon" "jacobianComparisonCriterion")
     "unit-tests/WarningTest21.mfront"
     "mfront-query-${parameter}-5.2.ref")
 endforeach()
+foreach(parameter "theta" "epsilon")
+  foreach(file "WarningTest89" "WarningTest90")
+    mfront_query_test(
+      "--parameter-default-value=${parameter}"
+      "unit-tests/${file}.mfront"
+      "mfront-query-${parameter}.ref")
+    mfront_query_test(
+      "--default-compatibility-mode=5.2.0\\\\;--parameter-default-value=${parameter}"
+      "unit-tests/${file}.mfront"
+      "mfront-query-${parameter}-5.2.ref")
+  endforeach()
+endforeach()

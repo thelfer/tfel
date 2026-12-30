@@ -3,6 +3,8 @@
 @Author    Helfer Thomas;
 @Date      23/11/06;
 
+@Theta 0.5;
+
 @ElasticMaterialProperties {150e9,0.3};
 
 @MaterialProperty real A;

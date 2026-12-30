@@ -3,6 +3,8 @@
 @Author    Thomas Helfer;
 @Date  9/12/2013;
 
+@Theta 0.5;
+
 // elastic properties
 @MaterialProperty stress young;
 young.setGlossaryName("YoungModulus");

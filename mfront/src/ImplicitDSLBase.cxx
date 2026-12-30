@@ -717,7 +717,7 @@ namespace mfront {
           "the choosen default value for the convergence threshold could be "
           "too stringent (" +
           converter.str() +
-          "). You may want to consider a less stringent value (1e-14 "
+          "). You may want to consider a less stringent value (1e-12 "
           "is generally a good choice).");
     }
     if ((!safe) && (epsilon > 1e-12)) {
@@ -727,7 +727,7 @@ namespace mfront {
           "the choosen default value for the convergence threshold could be "
           "too loose (" +
           converter.str() +
-          "). You may want to consider a more stringent value (1e-14 "
+          "). You may want to consider a more stringent value (1e-12 "
           "is generally a good choice).");
     }
     this->readSpecifiedToken("ImplicitDSLBase::treatEpsilon", ";");
@@ -1404,19 +1404,27 @@ namespace mfront {
           "value used to stop the iteration of the implicit algorithm";
       this->mb.addParameter(uh, e, BehaviourData::ALREADYREGISTRED);
       this->mb.setEntryName(uh, "epsilon", "epsilon");
-      this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
-      reportWarning(
-          "using the default value for the convergence threshold (1e-8). "
-          "This value is generally considered too loose. You may "
-          "want to consider a more stringent value (1e-14 is a good choice). "
-          "See the `@Epsilon` keyword for details");
+      if (getEffectiveCompatibilityMode(this->mb) > CompatibilityMode::v5_2_0) {
+        this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-12);
+      } else {
+        this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
+        reportWarning(
+            "using the default value for the convergence threshold (1e-8). "
+            "This value is generally considered too loose. You may "
+            "want to consider a more stringent value (1e-12 is a good choice). "
+            "See the `@Epsilon` keyword for details");
+      }
     }
     if (!this->mb.hasParameter(uh, "theta")) {
       VariableDescription tv("NumericType", "\u03B8", "theta", 1u, 0u);
       tv.description = "theta value used by the implicit scheme";
       this->mb.addParameter(uh, tv, BehaviourData::ALREADYREGISTRED);
       this->mb.setEntryName(uh, "theta", "theta");
-      this->mb.setParameterDefaultValue(uh, "theta", 0.5);
+      this->mb.setParameterDefaultValue(
+          uh, "theta",
+          getEffectiveCompatibilityMode(this->mb) > CompatibilityMode::v5_2_0
+              ? 1
+              : 0.5);
     }
     this->solver->completeVariableDeclaration(this->mb);
     if ((this->mb.getAttribute(uh, BehaviourData::compareToNumericalJacobian,

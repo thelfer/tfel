@@ -9,6 +9,7 @@
 }
 
 @Epsilon 1.e-11;
+@Theta 0.5;
 @MaximalTimeStepScalingFactor 1.2;
 @LocalVariable stress sigeq0;
 

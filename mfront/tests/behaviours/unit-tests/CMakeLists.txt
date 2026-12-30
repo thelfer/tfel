@@ -190,6 +190,8 @@ else(enable-tdls)
 endif(enable-tdls)
 mfront_unit_test(WarningTest87            WARNING_ERROR)
 mfront_unit_test(WarningTest88            WARNING_ERROR WILL_FAIL)
+mfront_unit_test(WarningTest89            WARNING_ERROR)
+mfront_unit_test(WarningTest90            WARNING_ERROR)
 
 mfront_unit_test(Plasticity1)
 mfront_unit_test(Plasticity2 WILL_FAIL)
