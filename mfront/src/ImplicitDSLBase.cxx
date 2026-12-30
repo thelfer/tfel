@@ -38,6 +38,7 @@
 #include "MFront/AbstractBehaviourBrick.hxx"
 #include "MFront/ImplicitCodeGeneratorBase.hxx"
 #include "MFront/ImplicitDSLBase.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 
 namespace mfront {
 
@@ -395,6 +396,16 @@ namespace mfront {
                          m, true, true);
   }  // end of treatInitJacobianInvert
 
+  void ImplicitDSLBase::treatNumericType() {
+    BehaviourDSLCommon::treatNumericType();
+    for (const auto& [h, n] : this->double_precision_normalisation_factors) {
+      this->mb.updateAttribute(
+          h, n,
+          "NumericType(" + this->mb.getAttribute<std::string>(h, n) + ")");
+    }
+    this->double_precision_normalisation_factors.clear();
+  }  // end of treatNumericType
+
   void ImplicitDSLBase::treatUnknownVariableMethod(const Hypothesis h,
                                                    const std::string& n) {
     if ((this->mb.isIntegrationVariableName(h, n)) ||
@@ -426,7 +437,22 @@ namespace mfront {
                 "ImplicitDSLBase::treatUnknowVariableMethod",
                 "invalid normalisation factor.");
           }
-          var = "NumericType(" + var + ")";
+          const auto& v =
+              this->mb.getBehaviourData(h)
+                  .getIntegrationVariables()
+                  .getVariable(this->mb.isIntegrationVariableName(h, n)
+                                   ? n
+                                   : n.substr(1));
+          if ((usesDoubleConstants(this->mb)) && (v.arraySize == 1) &&
+              (SupportedTypes::getTypeFlag(v.type) == SupportedTypes::SCALAR)) {
+            this->double_precision_normalisation_factors.emplace_back(
+                h, n + "_normalisation_factor");
+          } else {
+            // this conversion is always required by the tensors and the arrays,
+            // which can't be multiplied by a constant using another numeric
+            // type
+            var = "NumericType(" + var + ")";
+          }
         }
         ++(this->current);
         this->readSpecifiedToken("ImplicitDSLBase::treatUnknowVariableMethod",

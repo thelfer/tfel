@@ -15,8 +15,11 @@
 #ifndef LIB_MFRONTIMPLICITPARSERBASE_HXX
 #define LIB_MFRONTIMPLICITPARSERBASE_HXX
 
+#include <set>
 #include <string>
+#include <vector>
 #include <memory>
+#include <utility>
 #include "MFront/MFrontConfig.hxx"
 #include "MFront/BehaviourDSLBase.hxx"
 
@@ -89,6 +92,13 @@ namespace mfront {
 
     void treatUnknownVariableMethod(const Hypothesis,
                                     const std::string&) override;
+    /*!
+     * \brief treat the `@NumericType` keyword
+     *
+     * This method is overriden to convert the normalisation factors which were
+     * read before the keyword.
+     */
+    void treatNumericType() override;
     //! \brief treat the `@StateVariable` keyword
     void treatStateVariable() override;
     //! \brief treat the `@ProcessNewCorrection` keyword
@@ -191,6 +201,12 @@ namespace mfront {
     std::set<std::string> jacobianPartsUsedInIntegrator;
 
     std::set<std::string> integrationVariablesIncrementsUsedInPredictor;
+    /*!
+     * \brief hypotheses and names of the attributes containing normalisation
+     * factors using `double`, see the `usesDoubleConstants` function
+     */
+    std::vector<std::pair<Hypothesis, std::string>>
+        double_precision_normalisation_factors;
     //! \brief linear solver
     std::shared_ptr<AbstractLinearSystemSolver> linear_solver;
     //! \brief non linear solver

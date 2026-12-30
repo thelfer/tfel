@@ -19,6 +19,7 @@
 #include <tuple>
 #include <vector>
 #include <string>
+#include <utility>
 #include <string_view>
 
 #include "MFront/MFrontConfig.hxx"
@@ -492,17 +493,45 @@ namespace mfront {
       const MaterialKnowledgeDescription&, const std::string&);
 
   /*!
+   * \return `true` if the constants added by `MFront` in the generated code use
+   * `double` whatever the numeric type, as in Version 5.2.
+   *
+   * This is the case if the `5.2.0` compatibility mode is used, except if the
+   * numeric type is given by the `@NumericType` keyword, which was introduced
+   * in Version 6.0. This only affects the results obtained using `float`, for
+   * instance with the `abaqusexplicit` interface.
+   *
+   * \param[in] d: material knowledge description
+   */
+  [[nodiscard]] MFRONT_VISIBILITY_EXPORT bool usesDoubleConstants(
+      const MaterialKnowledgeDescription&);
+  /*!
+   * \return the strings to be written before and after a constant, or an
+   * expression using constants, to convert it to the given type. Those strings
+   * are empty if the `usesDoubleConstants` function returns `true`.
+   *
+   * \param[in] d: material knowledge description
+   * \param[in] t: type
+   */
+  [[nodiscard]] MFRONT_VISIBILITY_EXPORT std::pair<std::string, std::string>
+  getNumericTypeConversion(const MaterialKnowledgeDescription&,
+                           const std::string_view = "NumericType");
+  /*!
    * \return the `C++` translation of a formula used in a behaviour.
    *
    * The constants of the formula use `double`. The arguments of `min` and
    * `max` are converted to the type of an operation between such a constant and
-   * the numeric type.
+   * the numeric type, except if the `usesDoubleConstants` function returns
+   * `true`.
    *
+   * \param[in] bd: behaviour description
    * \param[in] e: formula
    * \param[in] m: names of the variables in the generated code
    */
   MFRONT_VISIBILITY_EXPORT std::string getCxxFormula(
-      const tfel::math::Evaluator&, const std::map<std::string, std::string>&);
+      const BehaviourDescription&,
+      const tfel::math::Evaluator&,
+      const std::map<std::string, std::string>&);
   /*!
    * \return the value of a variable of a formula used in a behaviour: a formula
    * only uses numbers without unit.

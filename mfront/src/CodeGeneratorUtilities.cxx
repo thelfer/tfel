@@ -857,8 +857,25 @@ namespace mfront {
     return f;
   }  // end of selectPhysicalConstants
 
-  std::string getCxxFormula(const tfel::math::Evaluator& e,
+  bool usesDoubleConstants(const MaterialKnowledgeDescription& d) {
+    return (!d.hasNumericType()) &&
+           (getEffectiveCompatibilityMode(d) == CompatibilityMode::v5_2_0);
+  }  // end of usesDoubleConstants
+
+  std::pair<std::string, std::string> getNumericTypeConversion(
+      const MaterialKnowledgeDescription& d, const std::string_view t) {
+    if (usesDoubleConstants(d)) {
+      return {};
+    }
+    return {std::string{t} + "(", ")"};
+  }  // end of getNumericTypeConversion
+
+  std::string getCxxFormula(const BehaviourDescription& bd,
+                            const tfel::math::Evaluator& e,
                             const std::map<std::string, std::string>& m) {
+    if (usesDoubleConstants(bd)) {
+      return e.getCxxFormula(m);
+    }
     return e.getCxxFormula(m, "std::common_type_t<NumericType, double>");
   }  // end of getCxxFormula
 

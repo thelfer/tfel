@@ -28,6 +28,7 @@
 #include "MFront/BehaviourBrick/KinematicHardeningRule.hxx"
 #include "MFront/BehaviourBrick/KinematicHardeningRuleFactory.hxx"
 #include "MFront/BehaviourBrick/InelasticFlowBase.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 
 namespace mfront::bbrick {
 
@@ -643,10 +644,11 @@ namespace mfront::bbrick {
       }
       ib.code += "(this->iter > " + imin + ")&&";
       ib.code += "(this->iter < " + imax + ")){\n";
+      const auto [b, e] = getNumericTypeConversion(bd, "real");
       ib.code += "if (tfel::math::abs(n" + id + " | this->np" + id + ") < ";
       ib.code += "sqrt((n" + id + ") | (n" + id + ")) * ";
-      ib.code += "sqrt((this->np" + id + ") | (this->np" + id + ")) * real(" +
-                 std::to_string(this->cosine_threshold) + ")) {\n";
+      ib.code += "sqrt((this->np" + id + ") | (this->np" + id + ")) * " + b +
+                 std::to_string(this->cosine_threshold) + e + ") {\n";
       ib.code += "return false;\n";
       ib.code += "}\n";
       ib.code += "}\n";

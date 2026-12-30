@@ -15,6 +15,7 @@
 #include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "MFront/MFrontDebugMode.hxx"
 #include "MFront/ImplicitDSLBase.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/BehaviourBrick/BrickUtilities.hxx"
 #include "MFront/BehaviourBrick/StressCriterion.hxx"
 #include "MFront/BehaviourBrick/StressPotential.hxx"
@@ -121,8 +122,9 @@ namespace mfront::bbrick {
     const auto damping = [this, &bd, &seq, &R]() {
       auto c = std::string{};
       if (this->maximum_equivalent_stress_factor >= 1) {
+        const auto [cb, ce] = getNumericTypeConversion(bd, "real");
         const auto rmax =
-            std::to_string(this->maximum_equivalent_stress_factor);
+            cb + std::to_string(this->maximum_equivalent_stress_factor) + ce;
         const auto imax = std::to_string(
             this->equivalent_stress_check_maximum_iteration_factor);
         c += "if((" + seq + " > " + rmax + " * " + R + ") && ";

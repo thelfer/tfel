@@ -520,6 +520,8 @@ namespace mfront {
 
   void RungeKuttaCodeGeneratorBase::writeBehaviourRK54Integrator(
       std::ostream& os, const Hypothesis h) const {
+    // constants used to compute the new time step
+    const auto use_double = usesDoubleConstants(this->bd);
     auto get_enf = [](const VariableDescription& v) {
       return v.getAttribute<std::string>(
           VariableDescription::errorNormalisationFactor);
@@ -1074,7 +1076,9 @@ namespace mfront {
        << "if(error < 100*std::numeric_limits<real>::min()){\n"
        << "corrector=real(10);\n"
        << "} else {\n"
-       << "corrector = (real(4)/5)*pow(this->epsilon/error,real(1)/5);\n"
+       << "corrector = " << (use_double ? "0.8" : "(real(4)/5)")
+       << "*pow(this->epsilon/error," << (use_double ? "0.2" : "real(1)/5")
+       << ");\n"
        << "}\n"
        << "if(corrector<real(0.1f)){\n";
     if (getDebugMode()) {
@@ -1725,6 +1729,8 @@ namespace mfront {
 
   void RungeKuttaCodeGeneratorBase::writeBehaviourRK42Integrator(
       std::ostream& os, const Hypothesis h) const {
+    // constants used to compute the new time step
+    const auto use_double = usesDoubleConstants(this->bd);
     auto get_enf = [](const VariableDescription& v) {
       return v.getAttribute<std::string>(
           VariableDescription::errorNormalisationFactor);
@@ -2103,7 +2109,9 @@ namespace mfront {
        << "if(error<100*std::numeric_limits<real>::min()){\n"
        << "corrector=real(10.);\n"
        << "} else {\n"
-       << "corrector = (real(4)/5)*pow((this->epsilon)/error,real(1)/3);\n"
+       << "corrector = " << (use_double ? "0.8" : "(real(4)/5)")
+       << "*pow((this->epsilon)/error," << (use_double ? "1./3." : "real(1)/3")
+       << ");\n"
        << "}\n"
        << "if(corrector<=real(0.1f)){\n"
        << "dt_ *= real(0.1f);\n";

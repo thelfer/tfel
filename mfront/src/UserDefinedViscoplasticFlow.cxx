@@ -225,7 +225,7 @@ namespace mfront::bbrick {
     }
     c += "const auto vp" + id + " = [this, mfront_udvf_f" + id + "] {\n";
     c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
-    c += "   return strainrate(" + getCxxFormula(this->vp, m) + ");\n";
+    c += "   return strainrate(" + getCxxFormula(bd, this->vp, m) + ");\n";
     c += "  }\n";
     c += "  return strainrate{0};\n";
     c += "}();\n";
@@ -269,7 +269,7 @@ namespace mfront::bbrick {
     }
     c += "const auto vp" + id + " = [this, mfront_udvf_f" + id + "] {\n";
     c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
-    c += "   return strainrate(" + getCxxFormula(this->vp, m) + ");\n";
+    c += "   return strainrate(" + getCxxFormula(bd, this->vp, m) + ");\n";
     c += "  }\n";
     c += "  return strainrate{0};\n";
     c += "}();\n";
@@ -290,13 +290,13 @@ namespace mfront::bbrick {
     c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
     c += "return derivative_type<strainrate, stress>(";
     if (this->dvp_df.has_value()) {
-      c += getCxxFormula(*(this->dvp_df),
+      c += getCxxFormula(bd, *(this->dvp_df),
                          buildDerivativesVariablesMap(*(this->dvp_df))) +
            ");\n";
     } else {
       const auto dvp = std::dynamic_pointer_cast<tfel::math::Evaluator>(
           this->vp.differentiate("f"));
-      c += getCxxFormula(*dvp, m) + ");\n";
+      c += getCxxFormula(bd, *dvp, m) + ");\n";
     }
     c += "  }\n";
     c += "  return derivative_type<strainrate, stress>{0};\n";
@@ -307,13 +307,13 @@ namespace mfront::bbrick {
       c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
       c += "return derivative_type<strainrate, strain>(";
       if (this->dvp_dp.has_value()) {
-        c += getCxxFormula(*(this->dvp_dp),
+        c += getCxxFormula(bd, *(this->dvp_dp),
                            buildDerivativesVariablesMap(*(this->dvp_dp))) +
              ");\n";
       } else {
         const auto dvp = std::dynamic_pointer_cast<tfel::math::Evaluator>(
             this->vp.differentiate("p"));
-        c += getCxxFormula(*dvp, m) + ");\n";
+        c += getCxxFormula(bd, *dvp, m) + ");\n";
       }
       c += "  }\n";
       c += "  return derivative_type<strainrate, strain>{0};\n";

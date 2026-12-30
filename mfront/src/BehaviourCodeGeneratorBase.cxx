@@ -2681,9 +2681,10 @@ namespace mfront {
       }
       out << "stress(";
       this->writeMaterialPropertyEvaluation(out, emps[0], f);
-      out << "), \nreal(";
+      const auto [rb, re] = getNumericTypeConversion(this->bd, "real");
+      out << "), \n" << rb;
       this->writeMaterialPropertyEvaluation(out, emps[1], f);
-      out << "));\n";
+      out << re << ");\n";
     } else if (this->bd.getElasticSymmetryType() == mfront::ORTHOTROPIC) {
       if (emps.size() != 9u) {
         this->throwRuntimeError(
@@ -2734,9 +2735,13 @@ namespace mfront {
       }
       for (decltype(emps.size()) i = 0; i != emps.size();) {
         const auto is_poisson_ratio = (i == 3) || (i == 4) || (i == 5);
-        out << (is_poisson_ratio ? "real(" : "stress(");
+        const auto [b, e] =
+            is_poisson_ratio
+                ? getNumericTypeConversion(this->bd, "real")
+                : std::pair<std::string, std::string>{"stress(", ")"};
+        out << b;
         this->writeMaterialPropertyEvaluation(out, emps[i], f);
-        out << ")";
+        out << e;
         if (++i != emps.size()) {
           out << ",\n";
         }
@@ -2856,7 +2861,7 @@ namespace mfront {
           mi[i.name] = f(i);
         }
       }
-      out << getCxxFormula(e, mi);
+      out << getCxxFormula(this->bd, e, mi);
     } else if (m.empty()) {
       this->throwRuntimeError(
           "BehaviourCodeGeneratorBase::writeMaterialPropertyEvaluation",
@@ -2902,7 +2907,9 @@ namespace mfront {
         out << "thermalexpansion(";
       }
       out << MFrontMaterialPropertyInterface().getFunctionName(mpd)
-          << (inputs.empty() ? "<NumericType>(" : "(");
+          << ((inputs.empty()) && (!usesDoubleConstants(this->bd))
+                  ? "<NumericType>("
+                  : "(");
       for (auto pi = inputs.begin(); pi != inputs.end();) {
         const auto c = pi->category;
         if (c == BehaviourDescription::MaterialPropertyInput::TEMPERATURE) {
@@ -2957,7 +2964,7 @@ namespace mfront {
       if (this->bd.useQt()) {
         out << "thermalexpansion(";
       }
-      out << getCxxFormula(ev, m);
+      out << getCxxFormula(this->bd, ev, m);
       if (this->bd.useQt()) {
         out << ")";
       }
