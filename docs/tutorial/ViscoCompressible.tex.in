@@ -960,7 +960,8 @@ sa convergence locale~:
 \end{flushleft}
 
 Cet exemple montre que l'algorithme de \nom{Newton} local converge en
-\(2\) itérations (la précision par défaut est de \(10^{-8}\)).
+\(2\) itérations (la précision utilisée ici est de \(10^{-8}\), valeur
+par défaut jusqu'à la version 5.2).
 
 \paragraph{Choix des paramètres numériques} Nous allons maintenant
 nous intéresser à deux paramètres numériques~:
@@ -976,16 +977,18 @@ J\paren{i,j}=\deriv{f_{i}}{\Delta\,x_{j}}\approx\Frac{f_{i}\paren{x_{j}+\varepsi
 \]
 
 Par défaut, la valeur du critère de convergence \(\varepsilon\) est de
-\(10^{-8}\). Il est intéressant de remarquer qu'elle est plus lâche
-que la précision utilisée pour l'équilibre global.
+\(10^{-12}\). Elle était de \(10^{-8}\) jusqu'à la version 5.2, valeur
+utilisée dans cet exemple. Il est intéressant de remarquer que cette
+dernière est plus lâche que la précision utilisée pour l'équilibre global.
 
 Dans la suite, nous verrons qu'il est nécessaire de baisser ce seuil
 pour obtenir une matrice tangente cohérente de bonne qualité,
 typiquement vers \(10^{-11}\).
 
-La valeur par défaut du second seuil, \(\varepsilon_{p}\), est dix
-fois inférieure à celle du critère de convergence. Dans notre exemple,
-nous avons donc une valeur de \(10^{-9}\), ce qui est une valeur
+La valeur par défaut du second seuil, \(\varepsilon_{p}\), est de
+\(10^{-8}\). Jusqu'à la version 5.2, elle était dix fois inférieure à
+celle du critère de convergence. Dans notre exemple, nous avons donc une
+valeur de \(10^{-9}\), ce qui est une valeur
 acceptable dans la plupart des cas. Précisons que cette valeur est
 fixée à la compilation et n'est pas affectée par une modification de
 la valeur de \(\varepsilon\) à l'exécution.

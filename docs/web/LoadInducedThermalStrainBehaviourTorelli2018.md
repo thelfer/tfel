@@ -303,11 +303,11 @@ modelling hypotheses:
 
 The implicit scheme requires three numerical parameters:
 
-- the \(\theta\) parameter (default value is \(1/2\)).
+- the \(\theta\) parameter (default value is \(1\)).
 - the maximum number of iterations (default value is \(100\)).
-- the stopping criteria (default value is \(10^{-8}\)). This may be
-  sufficient in most cases, but not for the computation of the
-  consistent tangent operator by the `StandardElasticity` brick.
+- the stopping criteria (default value is \(10^{-12}\)). A lower value
+  is used to ensure the quality of the consistent tangent operator
+  computed by the `StandardElasticity` brick.
 
 ~~~~{.cxx}
 @Theta 0.5;

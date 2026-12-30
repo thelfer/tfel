@@ -4,12 +4,11 @@ The `@Integrator` keyword allows the user to compute:
 - the value of the stress at the end of the time step,
 - the consistent tangent operator, if any of the
   @ProvidesSymmetricTangentOperator or @ProvidesTangentOperator was
-  used.￼
+  used.
 
-￼## Specific conventions 
-￼
+## Specific conventions
 
-￼The following conventions apply: 
+The following conventions apply:
 
 - for any thermodynamic force thf (declared using the
   @ThermodynamicForce keyword), thf represents the value of the

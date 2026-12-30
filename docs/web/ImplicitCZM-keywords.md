@@ -30,14 +30,18 @@ The keyword `@APrioriTimeStepScalingFactor` is not documented yet
 # The `@AdditionalConvergenceChecks` keyword
 
 The `@AdditionalConvergenceChecks` keyword is meant to introduce a
-code block returning stating if convergence has been reached. More
+code block stating if convergence has been reached. More
 precisely, this code block is meant to modify a boolean variable
 called `converged`. This boolean is `true` if the standard convergence
 criterion has been reached, `false` otherwise.
 
 One possible usage of this code block is multi-surfaces plasticity
 treated by activating or deactivating statuses, as described by Simo
-and Hughes.
+and Hughes. If the standard convergence criterion has been reached and
+this code block sets `converged` to `false`, the resolution continues. If
+the next evaluation of the implicit system fails, the increments of the
+integration variables are divided by two, since the last correction is
+negligible.
 
 If a normalisation factor `nf` was given to the integration variable
 `v` (see the `setNormalisationFactor` method), `dv` is, in this code
@@ -70,6 +74,20 @@ booleans called `statuses`.
     }
   }
 } // end of @Integrator
+
+@AdditionalConvergenceChecks{
+  if(converged){
+    // check that the statuses are consistent with the current estimate
+    for(unsigned short i=0;i!=2;++i){
+      if((statuses[i]) && (dp[i] < 0)){
+        // the i-th mechanism shall not be active
+        statuses[i] = false;
+        converged = false;
+      }
+      ...
+    }
+  }
+} // end of @AdditionalConvergenceChecks
 ~~~~
 
 # The `@Algorithm` keyword
@@ -687,7 +705,7 @@ The `@Coef` keyword is a deprecated synonymous of
 The `@CompareToNumericalJacobian` keyword enables or disables the
 comparison of the user defined jacobian to a numerically computed
 jacobian. This keyword is followed by a boolean value (`true` or
-`false`).
+`false`). It must be placed before the first code block.
 
 Jacobians are compared by blocks. Blocks for which the comparison
 failed are reported on the standard output.
@@ -1252,6 +1270,17 @@ hypotheses.
 The `@Epsilon` keyword let the user define the convergence criterion
 value. It is followed by a positive floating-point number.
 
+For an implicit scheme, the algorithm has converged when the norm of the
+residual, divided by the number of unknowns, is lower than this value. The
+default value of the implicit schemes, \(10^{-12}\), is generally a good
+choice in double precision. A lower value, such as \(10^{-14}\), helps to
+detect an inexact jacobian when a behaviour is developed, but some
+behaviours can't reach it because of rounding errors. In single precision,
+a higher value, such as \(10^{-6}\), must be used.
+
+Up to Version 5.2, this default value was \(10^{-8}\). It can be restored
+by the [`compatibility_mode`](mfront-compatibility-modes.html) option.
+
 ## The epsilon parameter
 
 The `@Epsilon` keyword defines the default value for the `epsilon`
@@ -1262,7 +1291,6 @@ parameter. This parameter can be changed at runtime.
 ~~~~{.cpp}
 @Epsilon 1.e-12;
 ~~~~
-
 
 # The `@ExternalStateVar` keyword
 
@@ -1545,6 +1573,67 @@ except the first:
 One may declare an array of integration variables by specifying the array
 size after the integration variable name.
 
+## Normalisation factors
+
+The implicit schemes work better, and the convergence criterion is only
+meaningful, if all the unknowns, on the one hand, and all the implicit
+equations, on the other hand, have the same magnitude. For an integration
+variable `v` (which may be a state variable), the
+`setNormalisationFactor` method defines:
+
+- the normalisation factor of the increment of the variable:
+  `v.setNormalisationFactor(nf)` states that the unknown used by the
+  solver is `dv / nf`.
+- the normalisation factor of the associated implicit equation:
+  `fv.setNormalisationFactor(nf)` states that the residual used by the
+  solver is `fv / nf`.
+
+~~~~{.cpp}
+@StateVariable stress R;
+R.setNormalisationFactor(1.e9);
+fR.setNormalisationFactor(1.e9);
+~~~~
+
+The normalisation factor is either a strictly positive number, a material
+property, a parameter or a local variable, which must be initialized in
+the `@InitializeLocalVariables` code block and declared before calling
+this method. If the elastic material properties are defined by the
+`@ElasticMaterialProperties` keyword before calling this method and don't
+depend on the state variables, the `young`, `nu`, `lambda` and `mu`
+variables can also be used for isotropic behaviours.
+
+`MFront` handles those factors automatically: `dv` is the physical
+increment in the `@Predictor`, `@ComputeStress`, `@Integrator` and
+`@TangentOperator` code blocks, and the residual and the jacobian are
+normalised after the call to the `@Integrator` code block.
+
+The normalised increments are used in the `@InitializeJacobian`,
+`@InitializeJacobianInvert`, `@AdditionalConvergenceChecks`,
+`@ProcessNewCorrection`, `@ProcessNewEstimate` and
+`@RejectCurrentCorrection` code blocks:
+
+- The jacobian given by `@InitializeJacobian`, or its inverse given by
+  `@InitializeJacobianInvert`, must be the normalised one.
+- The implicit system can be evaluated by calling the `computeResidual`
+  method. The `computeThermodynamicForces` and `computeFdF` methods, which
+  use the physical increments, can't be called directly.
+
+## Maximum increment value per iteration
+
+For an integration variable `v` (which may be a state variable), the
+`setMaximumIncrementValuePerIteration` method limits the absolute value of
+the correction applied to each component of the increment of this variable
+at each iteration of the non linear solver:
+
+~~~~{.cpp}
+@StateVariable strain p;
+p.setMaximumIncrementValuePerIteration(1.e-3);
+~~~~
+
+This value is the default value of the
+`v_maximum_increment_value_per_iteration` parameter. It is not normalised.
+See also the `@MaximumIncrementValuePerIteration` keyword.
+
 ## Uninitialized integration variables
 
 The `setUninitialized` method states that the values of an integration
@@ -1570,7 +1659,52 @@ evp.setUninitialized();
 
 # The `@Integrator` keyword
 
-The keyword `@Integrator` is not documented yet
+The `@Integrator` code block allows the user to construct a residual,
+and, depending on the algorithm used (selected by the @Algorithm
+keyword), its derivative, called the jacobian in the following which
+aims at determining the increments of the integration variables
+(integration variables are introduced either by the @IntegrationVariable
+or the @StateVariable keyword).
+
+## Specific conventions
+
+
+The following conventions apply:
+
+- t is the current estimate of the cohesive force at the middle of the
+  time step (at t + theta * dt), as computed by the
+  @ComputeCohesiveForce code block. t is automatically decomposed in its
+  normal part t_n (scalar) and its tangential part t_t (vectorial).
+- u represents the opening displacement the beginning of the time step and
+  du represents its increment (constant over the time step). u is
+  automatically decomposed in its normal part u_n (scalar) and its
+  tangential part u_t (vectorial).
+- for any integration variable (introduced either by the
+  @IntegrationVariable keyword or by the @StateVariable keyword) Y, dY
+  represents the current estimate of the increment of this variable over
+  the time step.
+- for any auxiliary internal variable Y (declared by the
+  @AuxiliaryStateVariable keyword), Y represents its value at the
+  beginning of the time step.
+- for any external variable V (declared by the @ExternalStateVariable
+  keyword), V represents its value at the beginning of the time step and
+  dV represents its increment over the time step (constant over the time
+  step).
+
+fY is the part of the residual associated  to the integration variable Y.
+
+In the jacobian matrix is needed, dfY1_ddY2 is the block of the jacobian
+matrix corresponding to the derivative of fY1 (part of the residual
+associated with Y1) with respect to dY2 (increment of the Y2 integration
+variable).
+
+## Notes
+
+- For an integration variable Y declared by the @IntegrationVariable
+  keyword (and not introduced by the @StateVariable keyword), the
+  variable Y is defined and set to zero.
+- The residual can be accessed through the fzeros variable.
+- The jacobian matrix can be accessed through the jacobian variable.
 
 # The `@InteractionMatrix` keyword
 
@@ -1748,6 +1882,13 @@ used for the comparison of the user-defined jacobian to a numerically
 computed one. This keyword must be followed by a positive
 floating-point number.
 
+By default, the criterion is equal to \(10^{-6}\). If the `5.2.0`
+[compatibility mode](https://thelfer.github.io/tfel/web/mfront-compatibility-modes.html)
+is used, the default value is the convergence criterion (see the
+`@Epsilon` keyword), which is generally too low.
+
+In single precision, a higher value, such as \(10^{-3}\), must be used.
+
 ## The jacobianComparisonCriterion parameter
 
 The `@JacobianComparisonCriterion` keyword defines the default value
@@ -1759,8 +1900,6 @@ changed at runtime.
 ~~~~{.cpp}
 @JacobianComparisonCriterion 1.e-6;
 ~~~~
-
-
 
 # The `@JacobianComparisonCriterium` keyword
 
@@ -2159,7 +2298,34 @@ will be very large so that the value returned by the
 
 # The `@MaximumIncrementValuePerIteration` keyword
 
-The keyword `@MaximumIncrementValuePerIteration` is not documented yet
+The `@MaximumIncrementValuePerIteration` keyword defines the maximum
+absolute value of the correction applied to the increments of the
+integration variables at each iteration of the non linear solver. This
+keyword is followed by a strictly positive floating-point number.
+
+This limit is applied to each component of the increments of all the
+integration variables. If a normalisation factor was given to an
+integration variable (see the `@IntegrationVariable` keyword), the limit
+is applied to the physical value of the correction. The same value is thus
+used for all the integration variables, whatever their units: a specific
+limit shall be associated with a variable which is not a strain, such as a
+stress.
+
+The `setMaximumIncrementValuePerIteration` method defines the limit
+associated with a specific variable, which is then used in place of the
+one defined by this keyword.
+
+## The maximum_increment_value_per_iteration parameter
+
+The `@MaximumIncrementValuePerIteration` keyword defines the default value
+of the `maximum_increment_value_per_iteration` parameter. This parameter
+can be changed at runtime.
+
+## Example
+
+~~~~{.cpp}
+@MaximumIncrementValuePerIteration 1.e-3;
+~~~~
 
 # The `@MaximumNumberOfIterations` keyword
 
@@ -2251,7 +2417,10 @@ The `@NumericallyComputedJacobianBlocks` keyword is used to give a
 list of jacobian blocks that have to be computed numerically.
 
 This keyword can optionally be followed by a list of modelling
-hypotheses. The list of jacobian blocks is given as an array.
+hypotheses, which must have been declared before (see the
+`@ModellingHypotheses` keyword). The list of jacobian blocks is given as
+an array. The unicode names of the blocks (`∂fp∕∂Δεᵉˡ` for instance) can
+also be used.
 
 ## Notes
 
@@ -2338,18 +2507,47 @@ defining the implicit system, the \(j^{\text{th}}\) column of the
 numerical jacobian \(J^{n}\) is defined by the centered finite difference
 formulae:
 \[
-J^{n}(i,j)=\frac{F(Y_{i}^{+\epsilon})-F(Y_{i}^{-\epsilon})}{2\,\epsilon}
+J^{n}(i,j)=\frac{F_{i}(Y_{j}^{+\epsilon})-F_{i}(Y_{j}^{-\epsilon})}{2\,\epsilon}
 \]
 where:
 \[
-Y_{i}^{+\epsilon}(j)=
+Y_{j}^{\pm\epsilon}(k)=
 \left\{
   \begin{aligned}
-    Y(j)          & \text{ si } &j \neq i \\
-    Y(i)+\epsilon & \text{ si } &j =    i
+    Y(k)              & \text{ if } &k \neq j \\
+    Y(j)\pm\epsilon & \text{ if } &k =    j
   \end{aligned}
 \right.
 \]
+
+By default, the perturbation value is \(10^{-8}\). If the `5.2.0`
+[compatibility mode](https://thelfer.github.io/tfel/web/mfront-compatibility-modes.html)
+is used, the default value is one tenth of the convergence criterion (see
+the `@Epsilon` keyword), which is generally too low.
+
+## Choice of the perturbation value
+
+The perturbation is absolute: the same value is used for all the unknowns,
+whatever their magnitudes. The value \(10^{-8}\) is a good choice for
+unknowns homogeneous to a strain. It is too small for large unknowns, such
+as a stress expressed in Pascal, for which the perturbation is lower than
+the rounding errors. The `setNormalisationFactor` method shall then be
+used so that all the unknowns have the same magnitude (see the
+`@IntegrationVariable` keyword): the perturbation is applied to the
+normalised unknowns.
+
+Conversely, a lower value must be given if an unknown, or the state
+variable associated with it, is lower than the perturbation, as a
+normalised dislocation density may be. The perturbed value of this state
+variable could otherwise be negative.
+
+In single precision, a higher value, such as \(10^{-5}\), must be used.
+
+## The numerical_jacobian_epsilon parameter
+
+The `@PerturbationValueForNumericalJacobianComputation` keyword defines
+the default value of the `numerical_jacobian_epsilon` parameter. This
+parameter can be changed at runtime.
 
 ## Example
 
@@ -2470,7 +2668,36 @@ The keyword `@PredictionOperator` is not documented yet
 
 # The `@Predictor` keyword
 
-The keyword `@Predictor` is not documented yet
+The `@Predictor` keyword introduces a code block which defines the initial
+estimate of the increments of the integration variables. By default, this
+estimate is null.
+
+This code block is called once, before the first iteration of the non
+linear solver. The increment of an integration variable `v` is `dv`. If a
+normalisation factor was given to this variable (see the
+`@IntegrationVariable` keyword), `dv` is the physical increment in this
+code block: the normalisation is made by `MFront`. The `computeResidual`
+and `computeNumericalJacobian` methods, which use the normalised
+increments, must then not be called.
+
+If the evaluation of the implicit system fails for this initial estimate,
+it is divided by two.
+
+This code block may also be used to initialize the local variables used
+by the `@Integrator` code block, such as the status of a plastic
+mechanism.
+
+## Example
+
+~~~~{.cpp}
+@StateVariable strain p;
+@AuxiliaryStateVariable strainrate vp;
+
+@Predictor{
+  // the strain rate of the previous time step is used
+  dp = vp * dt;
+}
+~~~~
 
 # The `@Private` keyword
 
@@ -2514,6 +2741,23 @@ an alias for `delta_dv`.
 The increments of the integration variables are not updated at this
 stage of the resolution algorithm.
 
+This code block is called for each correction applied to the increments:
+
+- If the evaluation of the implicit system fails after the update of the
+  increments, the last correction is rejected, divided by two, and
+  treated by this code block again. The `@RejectCurrentCorrection` code
+  block is called before, so that each call to this code block is followed
+  by at most one call to the latter. The implicit system is also evaluated
+  again for the previous increments, since this code block may use the
+  variables computed by the `@Integrator` code block.
+- If no correction has been computed yet, or if the
+  `@AdditionalConvergenceChecks` code block has just changed the implicit
+  system, the whole increments are divided by two instead. This code block
+  is not called in this case.
+- The limits set by the `setMaximumIncrementValuePerIteration` method and
+  the physical bounds of the state variables are taken into account before
+  calling this code block.
+
 If a normalisation factor `nf` was given to the integration variable
 `v` (see the `setNormalisationFactor` method), `dv` and `delta_dv` are,
 in this code block, the normalised increment and correction used by
@@ -2531,10 +2775,11 @@ increment of the elastic strain:
  constexpr const real δΔεᵉˡ_m = 1.e-4;
  const auto e = abs(δΔεᵉˡ);
  if(e > δΔεᵉˡ_m){
-   δΔεᵉˡ *= e / δΔεᵉˡ_m;
+   δΔεᵉˡ *= δΔεᵉˡ_m / e;
  }
 }
 ~~~~
+
 # The `@ProcessNewEstimate` keyword
 
 The `@ProcessNewEstimate` keyword introduces a code block called after
@@ -2549,9 +2794,32 @@ block, the normalised increment used by the solver: the updated value
 of `v` is `v + nf * dv`, whereas `dv` is the physical increment in the
 `@Integrator` code block.
 
-For example, `MFront` may define or update this code block to evaluate
-material properties dependent on the value of the state variable (for
-example, a Young modulus depending on the porosity), if any.
+The elastic material properties, the stiffness tensor and the Hill
+tensors dependent on the value of the state variables (for example, a
+Young modulus depending on the porosity), if any, are updated by `MFront`
+before calling this code block.
+
+The stress and the variables computed by the `@ComputeStress` and
+`@Integrator` code blocks shall not be used by this code block: their
+values are those of the previous evaluation of the implicit system.
+
+This code block is also called for the perturbed values of the
+increments used to compute a numerical approximation of the jacobian. The
+`perturbatedSystemEvaluation` boolean variable is `true` in this case and
+the modifications of the increments made by this code block are ignored.
+The modifications of the other variables are kept: a code block which
+changes the status of a mechanism, or calls `computeNumericalJacobian`,
+must do nothing in this case.
+
+~~~~{.cpp}
+@ProcessNewEstimate {
+  // a perturbed estimate shall not deactivate the plastic mechanism
+  if ((!perturbatedSystemEvaluation) && (active) && (dp < 0)) {
+    active = false;
+    dp = 0;
+  }
+}
+~~~~
 
 # The `@Profiling` keyword
 
@@ -2570,7 +2838,16 @@ calling process exits.
 # The `@RejectCurrentCorrection` keyword
 
 The `@RejectCurrentCorrection` keyword introduces a code block called
-when the current correction is rejected.
+when the current correction is rejected, i.e. when the implicit system
+can't be evaluated or solved after the update of the increments by this
+correction. The correction is then divided by two and treated as a new
+correction (see the `@ProcessNewCorrection` keyword). The
+Levenberg-Marquardt and Powell dog leg algorithms may also reject a
+correction to compute another one.
+
+This code block is not called if no correction has been computed yet, nor
+if the `@AdditionalConvergenceChecks` code block has just changed the
+implicit system: the whole increments are then divided by two.
 
 This method can be used to reject the decondensation step when some
 integration variables were eliminated by static condensation.
@@ -2579,6 +2856,11 @@ This increment is stored in an array called `delta_zeros`. The
 `delta_zeros` variable is not meant to be used directly by the users and
 views to the corrections of the increments of the integration variables
 are automatically declared in this code block.
+
+Let `v` be an integration variable, then the variable `delta_dv` is a
+view to the correction of the increment of this variable. If Unicode
+notations are used, let `υ` be the symbolic name of `v`, then `δΔv` is
+an alias for `delta_dv`.
 
 If a normalisation factor `nf` was given to the integration variable
 `v` (see the `setNormalisationFactor` method), `dv` and `delta_dv` are,
@@ -3118,10 +3400,18 @@ the possible values for `smt` are the following:
 
 # The `@Theta` keyword
 
-The `Theta` keyword is used to define the default value of \(\theta\)
-parameter used by implicit schemes. If the `Theta` keyword is not
-used, implicit domain specific languages provide their own specific
-default value (either \(0.5\) or \(1\)).
+The `@Theta` keyword is used to define the default value of the
+\(\theta\) parameter used by implicit schemes. If this keyword is not
+used, the default value is \(1\).
+
+With \(\theta=1\), the oscillations of the stress are much less frequent
+when the time step is large and a plastic yield criterion is satisfied at
+the end of the time step. A value of \(0.5\) is generally more accurate if
+the time steps are small.
+
+Up to Version 5.2, the default value was \(0.5\), except for the
+`IsotropicPlasticMisesFlow` domain specific language. It can be restored
+by the [`compatibility_mode`](mfront-compatibility-modes.html) option.
 
 The value given to \(\theta\) must be in the range \(]0:1]).
 

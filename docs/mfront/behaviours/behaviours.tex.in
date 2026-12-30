@@ -2124,14 +2124,13 @@ déformation totale.
 
 \subsubsection{Paramètres numériques automatiquement définis}
 
-Le paramètre \(\theta\) de la \(\theta\)-méthode vaut par défaut \(1\)
-pour l'analyseur \texttt{Isotropic\-Plastic\-Mises\-Flow} et
-\(\pfrac{1}{2}\) pour les autres. Cette valeur par défaut peut être
+Le paramètre \(\theta\) de la \(\theta\)-méthode vaut par défaut
+\(1\). Cette valeur par défaut peut être
 modifiée par la directive \mkey{Theta}. Cette valeur est également un
 paramètre de la loi, nommé \varcpp{theta}, qui peut être modifié à
 l'exécution.
 
-La valeur du critère d'arrêt est par défaut de \(10^{-8}\). Cette
+La valeur du critère d'arrêt est par défaut de \(10^{-12}\). Cette
 valeur par défaut peut être modifiée par la directive \mkey{Epsilon}.
 Cette valeur est également un paramètre de la loi, nommé
 \varcpp{epsilon}, qui peut être modifié à l'exécution.
@@ -3013,11 +3012,11 @@ introduit par la méthode implicite sont disponibles~:
 \begin{itemize}
   \item \varcpp{NewtonRaphson}, l'algorithme classique de
   \nom{Newton-Raphson}~;
-  \item \varcpp{NewtonRaphson\textunderscore{}NumericalJocabian},
+  \item \varcpp{NewtonRaphson\textunderscore{}NumericalJacobian},
   l'algorithme classique de \nom{Newton-Raphson} avec une approximation
   numérique du jacobien~;
   \item \varcpp{Broyden}, premier algorithme de \nom{Broyden}~;
-  \item \varcpp{BroydenII}, second algorithme de \nom{Broyden}.
+  \item \varcpp{Broyden2}, second algorithme de \nom{Broyden}.
 \end{itemize}
 L'utilisateur choisi l'algorithme par la directive
 \mkey{Algorithm}.
@@ -3280,27 +3279,22 @@ d'utiliser l'estimation explicite de la solution~:
 
 \subsubsection{Critère d'arrêt}
 
-Les algorithmes présentés s'arrêtent quand la différence entre deux
-estimations des incréments des déformations viscoplastiques cumulées
-est inférieure à un certain critère \(\varepsilon\)~:
+Les algorithmes présentés s'arrêtent quand la norme du résidu, divisée
+par le nombre d'inconnues, est inférieure à un certain critère
+\(\varepsilon\)~:
 \[
-\Frac{1}{\displaystyle\sum_{i=1}^{N}N_{i}}\displaystyle\sum_{i=1}^{N}\left|\Delta_{n}\Delta\,
-y_{i}\right|<\varepsilon
+\Frac{1}{\displaystyle\sum_{i=1}^{N}N_{i}}\sqrt{\displaystyle\sum_{i=1}^{N}\left\|f_{y_{i}}\right\|^{2}}<\varepsilon
 \]
-où \(\Delta_{n}\Delta\,y_{i}\) désigne la différence entre
-l'estimation de l'incrément de la i\ieme{} variable à l'étape \(n+1\) et
-de son estimation à l'étape \(n\) et \(N_{i}\) est le nombre de
-composantes de la variable interne \(y_{i}\)\footnote{Pour les tenseurs,
-  \(\left|s\right|\) représente la somme des valeurs absolues des termes
-  du tenseur (les composantes extra-diagonales ne sont comptées qu'une
-  fois).}.
+où \(f_{y_{i}}\) est l'équation implicite associée à la i\ieme{}
+variable, \(\left\|.\right\|\) désigne la norme euclidienne et \(N_{i}\)
+est le nombre de composantes de la variable interne \(y_{i}\).
 
 \paragraph{Notes} Cette écriture du critère d'arrêt
-montre qu'il n'est valide que si les différentes variables internes sont
+montre qu'il n'est valide que si les différentes équations implicites sont
 du même ordre de grandeur. Ceci est également nécessaire pour le bon
 comportement numérique de la méthode de \nom{Newton}. Dans le cas
-contraire, il est possible de normaliser les variables par la méthode
-{\tt setNormalisationFactor}.
+contraire, il est possible de normaliser les variables et les équations
+implicites par la méthode {\tt setNormalisationFactor}.
 
 \subsubsection{Avantages et inconvénients des méthodes implicites} Les
 méthodes implicites sont généralement opposées aux méthodes
@@ -3505,8 +3499,9 @@ perturbations. Cette vérification se fait par étapes~:
     \[
     \Frac{f\paren{x+\epsilon}-f\paren{x-\epsilon}}{2\,\epsilon}
     \]
-    La perturbation est choisie égale à la valeur du critère
-    d'arrêt de l'algorithme implicite. }~;
+    La perturbation \(\epsilon\), qui vaut \(10^{-8}\) par défaut, peut
+    être modifiée par la directive
+    \mkeyb{PerturbationValueForNumericalJacobianComputation}{Perturbation\-Value\-For\-Numerical\-Jacobian\-Computation}.}~;
   \item la seconde étape est de comparer les termes du jacobien.
   La comparaison se fait bloc par bloc~: la différence entre la dérivée
   \(\deriv{f_{y_{i}}}{\Delta\,y_{j}}\) calculée par l'utilisateur et son
@@ -3518,11 +3513,11 @@ perturbations. Cette vérification se fait par étapes~:
   où \(N_{y_{i}}\) est le nombre de composantes de la variables
   \(y_{i}\) et où \(\norm{a}\) est la somme des valeurs absolues des
   composantes de \(a\). Cette différence est comparée à un certain
-  critère. Ce critère est par défaut égal au critère de convergence de
-  l'algorithme implicite, mais l'utilisateur peut en préciser en autre
-  en utilisant le mot clé {\tt @Jacobian\-Comparison\-Criterium}.
+  critère. Ce critère vaut par défaut \(10^{-6}\), mais l'utilisateur peut
+  en préciser un autre en utilisant le mot clé
+  {\tt @Jacobian\-Comparison\-Criterion}.
   L'utilisateur peut également utiliser le paramètre
-  \varcpp{jacobian\-Comparison\-Criterium} pour modifier ce critère à
+  \varcpp{jacobian\-Comparison\-Criterion} pour modifier ce critère à
   l'exécution. Si la différence est supérieure au critère, un message
   donnant la valeur de la différence, le bloc considéré et son
   approximation numérique est affiché sur la sortie standard.
@@ -3659,80 +3654,23 @@ Dans ce cas, il n'est pas possible de fournir des blocs du jacobien.
 
 \subsection{Amélioration de la robustesse des algorithmes implicites}
 
-Différentes méthodes permettant d'améliorer la robustesse des
-algorithmes ont été testées. Nous les décrivons maintenant bien que leur
-utilisation conduise à des résultats mitigés.
+Si l'évaluation du système implicite échoue, soit parce que le bloc
+\mkey{Integrator} retourne la valeur \varcpp{false}, soit parce que la
+norme du résidu n'est pas finie, la dernière correction apportée aux
+inconnues est divisée par deux. Cette opération est répétée jusqu'à ce que
+l'évaluation réussisse. L'utilisateur peut ainsi rejeter les estimations
+qui n'ont pas de sens physique.
 
-Pour des raisons d'efficacité du code généré, il a été décidé que le
-support d'une méthode d'accélération était une décision prise au
-moment de la génération du code. Les méthodes présentées présentent
-des paramètres permettant de fixer un nombre minimal d'itérations
-avant que la méthode s'active. En donnant une valeur suffisamment
-grande à ce paramètre, la méthode ne s'activera jamais, ce qui ne veut
-pas dire qu'elle n'aura aucun coût : par exemple, les méthodes
-présentées utilisent des valeurs des itérées précédentes qui sont
-toujours stockées.
+La directive
+\mkeyb{MaximumIncrementValuePerIteration}{Maximum\-Increment\-Value\-Per\-Iteration}
+permet de limiter la valeur absolue de la correction apportée aux
+incréments des variables à chaque itération. La méthode
+{\tt set\-Maximum\-Increment\-Value\-Per\-Iteration} permet de préciser
+cette limite pour une variable particulière.
 
-Enfin, les paramètres associés à ces méthode ne seront disponibles que
-si elles sont activées.
-
-\subsubsection{Méthode d'accélération utilisé par
-  les algorithmes de résolution globaux de \castem{}}
-
-L'idée de cette méthode d'accélération est de trouver une nouvelle
-estimation de la solution à partir des itérations précédentes. Soient
-\(F_{n-2}\), \(F_{n-1}\) et \(F_{n}\) les résidus associés aux trois
-dernières estimations \(\Delta\, Y_{n-2}\), \(\Delta\, Y_{n-1}\) et
-\(\Delta\, Y_{n}\) de la solution.
-
-Il est possible de construire à partir de ces trois résidus un
-hyperplan. L'idée est d'exprimer la projection du vecteur nul (qui
-correspond à la solution recherchée) sur cet hyperplan comme une
-combinaison linéaire de ces trois résidus et de déduire une nouvelle
-estimation de la solution en appliquant la même combinaison linéaire aux
-estimations \(\Delta\, Y_{n-2}\), \(\Delta\, Y_{n-1}\) et \(\Delta\,
-Y_{n}\).
-
-Dans certains cas difficiles, cette méthode peut stabiliser les
-calculs, mais elle empêche la convergence quadratique de la méthode de
-\nom{Newton}. Son intérêt apparaît aujourd'hui très limité.
-
-La directive \mkey{UseAcceleration} est utilisée pour activer cette
-méthode d'accélération. Elle est suivie soit du mot clé \varcpp{true}
-soit du mot clé \varcpp{false} et d'un point-virgule. 
-
-La directive \mkey{AccelerationTrigger} permet de préciser à partir de
-quelle itération la méthode d'accélération est utilisée. La valeur
-fournie doit être supérieure à \(3\) pour que la méthode ait un sens. La
-valeur fournie peut être modifiée par le paramètre
-\varcpp{acceleration\-Trigger}.
-
-La directive \mkey{AccelerationPeriod} permet de préciser le nombre
-d'itérations séparant deux emplois successifs de cette méthode. La
-valeur fournie peut être modifiée par le paramètre
-\varcpp{acceleration\-Period}.
-
-\subsubsection{Méthode de relaxation}
-
-Une méthode de relaxation a été introduite pour améliorer la
-convergence de certains cas difficiles où des oscillations lors de la
-recherche de solution peuvent apparaître. Soient \(\Delta\, Y_{n-1}\) et
-\(\Delta\, Y_{n}\) les deux dernières estimations de la solution. La
-relaxation consiste à prendre comme nouvelle estimation~:
-\[
-\paren{1-w}\,\Delta\, Y_{n-1}+w\,\Delta\, Y_{n}
-\]
-où \(w\) est un coefficient de relaxation.
-
-La directive \mkey{RelaxationTrigger} permet de préciser à partir de
-quelle itération la méthode d'accélération est utilisée. La valeur
-fournie doit être supérieure à \(3\) pour que la méthode ait un sens. La
-valeur fournie peut être modifiée par le paramètre
-\varcpp{relaxation\-Trigger}.
-
-La directive \mkey{RelaxationCoefficient} permet de préciser le
-coefficient \(w\). La valeur fournie peut être modifiée à l'exécution
-par le paramètre \varcpp{relaxation\-Coefficient}.
+Enfin, les bornes physiques des variables internes, définies par la
+directive \mkey{PhysicalBounds}, sont imposées à chaque nouvelle
+estimation des inconnues.
 
 % \subsubsection{Autres pistes}
 
@@ -3746,7 +3684,7 @@ L'utilisateur peut calculer la matrice tangente cohérente
 dans un bloc introduit par la directive \mkey{TangentOperator}.
 
 Cette directive est appelée si l'intégration de la loi a été un
-succès, avant la mise à jour des variables internes et la mise à jour de
+succès, après la mise à jour des variables internes et la mise à jour des
 contraintes.
 
 \paragraph{Symétrie de la matrice tangente} Par défaut, la matrice
@@ -4069,33 +4007,14 @@ paramètres~:
 \begin{itemize}
   \item \varcpp{epsilon}, la valeur du critère d'arrêt de
   l'algorithme implicite. La valeur par défaut de ce paramètre est de
-  \(10^{-8}\) et peut être modifiée par la directive \mkey{Epsilon}. Ce
+  \(10^{-12}\) et peut être modifiée par la directive \mkey{Epsilon}. Ce
   paramètre doit avoir une valeur strictement positive~;
   \item \varcpp{theta}, la valeur de \(\theta\) utilisé par
   l'algorithme implicite. La valeur par défaut de ce paramètre est de
-  \(0.5\) et peut être modifiée par la directive \mkey{Theta}. Les
+  \(1\) et peut être modifiée par la directive \mkey{Theta}. Les
   valeurs admissibles sont comprises entre \(0\) et \(1\)~;
   \item \varcpp{iterMax}, le nombre maximum d'itérations autorisées.
 \end{itemize}
-
-Si la méthode d'accélération de \castem{} est utilisée, les paramètres
-suivants sont déclarés~:
-\begin{itemize}
-  \item \varcpp{accelerationTrigger}, le nombre d'itérations
-  minimum pour utiliser la méthode d'accélération~;
-  \item \varcpp{accelerationPeriod}, le nombre d'itérations
-  entre deux utilisations de la méthode d'accélération~;
-\end{itemize}
-
-Si la méthode de relaxation de \castem{} est utilisée, les paramètres
-suivants sont déclarés~:
-\begin{itemize}
-  \item \varcpp{relaxationTrigger}, le nombre d'itérations minimum
-  pour utiliser la méthode de relaxation~;
-  \item \varcpp{relaxationCoefficient}, le coefficient de
-  relaxation.
-\end{itemize}
-
 
 \subsection{Intégration d'une loi d'écoulement viscoplastique
   orthotrope par un algorithme implicite}

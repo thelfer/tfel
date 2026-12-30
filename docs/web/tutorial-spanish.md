@@ -850,8 +850,7 @@ máximo de iteraciones.
 
 `@Theta` se usa para definir el valor predeterminado del parámetro
 $\theta$ usado por los esquemas implícitos. Si no se usa esta
-instrucción, los lenguajes de dominio implícito le asignan su propio
-valor predeterminado (0.5 o 1).
+instrucción, el valor predeterminado es 1.
 
 El valor de $\theta$ debe estar entre el rango ( \]0:1\] ).
 

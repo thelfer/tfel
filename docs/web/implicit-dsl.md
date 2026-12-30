@@ -208,7 +208,8 @@ The residual at the current estimate is the one stored in `fzeros`,
 which the non-linear solvers compute before the jacobian. A code block
 calling `computeNumericalJacobian` itself, for instance in
 `@InitJacobian`, must thus make sure that `fzeros` holds the residual at
-`zeros`.
+`zeros`. This method can't be called in the `@Integrator` code block if a
+normalisation factor is defined.
 
 
 <!--

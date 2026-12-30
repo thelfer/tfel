@@ -130,11 +130,7 @@ l'utilisateur~:
   \item \varcpp{theta}
   \item \varcpp{epsilon}
   \item \varcpp{iterMax}
-  \item \varcpp{jacobianComparisonCriterium}
-  \item \varcpp{relaxationTrigger}
-  \item \varcpp{accelerationTrigger}
-  \item \varcpp{accelerationPeriod}
-  \item \varcpp{relaxationCoefficient}
+  \item \varcpp{jacobianComparisonCriterion}
   \item \varcpp{eel}
   \item \varcpp{deel}
   \item \varcpp{previous\textunderscore{}zeros}
@@ -158,17 +154,6 @@ l'utilisateur~:
   \item \varcpp{idx2}
   \item \varcpp{schmidt}
   \item \varcpp{computeNumericalJacobian}
-  \item \varcpp{accelerate}
-  \item \varcpp{accelerate\textunderscore{}k0}
-  \item \varcpp{accelerate\textunderscore{}k1}
-  \item \varcpp{accelerate\textunderscore{}k2}
-  \item \varcpp{accelerate\textunderscore{}c0}
-  \item \varcpp{accelerate\textunderscore{}c1}
-  \item \varcpp{accelerate\textunderscore{}re0}
-  \item \varcpp{accelerate\textunderscore{}re1}
-  \item \varcpp{accelerate\textunderscore{}r0}
-  \item \varcpp{accelerate\textunderscore{}r1}
-  \item \varcpp{accelerate\textunderscore{}r2}
   \item \varcpp{iter}
   \item \varcpp{converge}
   \item \varcpp{broyden\textunderscore{}inv}

@@ -474,7 +474,7 @@ criterion used by the Newton-Raphson method:
 This can be changed at runtime by modifying the `epsilon` parameter.
 
 The default value of the \(\theta\) parameter is left unchanged (its
-default value is one half). This can be changed at runtime by modifying
+default value is one). This can be changed at runtime by modifying
 the `theta` parameter.
 
 ## Usage of the `StandardElasticity` brick
