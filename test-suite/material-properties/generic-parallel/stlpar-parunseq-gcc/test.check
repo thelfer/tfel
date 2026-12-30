@@ -17,6 +17,9 @@
 @Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-gcc.json";
 @Command "@TFEL_GXX_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 @Command "sh ../compare-all.sh ./compare stlpar";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-stlpar-parunseq-gcc.json ./compare stlpar float";
+@Command "sh ../compare-numeric-type.sh @mfront@ config-stlpar-parunseq-gcc.json ./compare stlpar long-double";
 
 // compilation with the runtime checks disabled
 @Command "@mfront@ --interface=generic-parallel --dsl-option=disable_runtime_checks:true --configuration-file=config-stlpar-parunseq-gcc.json ../Inconel600_YoungModulus.mfront";
@@ -25,4 +28,4 @@
 @Command "./test-no-runtime-checks test-no-runtime-checks-stlpar-parunseq-gcc";
 
 @CleanFiles {"test-stlpar", "test-invalid-parameters", "compare", "UO2_YoungModulus_Martin1989-parameters.txt", "test-no-runtime-checks"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float", "long-double"};

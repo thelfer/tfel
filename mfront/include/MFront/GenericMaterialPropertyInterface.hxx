@@ -14,6 +14,7 @@
 #ifndef LIB_MFRONT_GENERICMATERIALPROPERTYINTERFACE_HXX
 #define LIB_MFRONT_GENERICMATERIALPROPERTYINTERFACE_HXX
 
+#include <vector>
 #include "MFront/GenericMaterialPropertyInterfaceBase.hxx"
 
 namespace mfront {
@@ -23,13 +24,17 @@ namespace mfront {
       : public GenericMaterialPropertyInterfaceBase {
     //! \return the interface name
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //! \brief default constructor
     GenericMaterialPropertyInterface();
     //! \brief destructor
     ~GenericMaterialPropertyInterface() override;
 
    protected:
-    [[nodiscard]] TypesDescription getTypesDescription() const override;
+    [[nodiscard]] TypesDescription getTypesDescription(
+        const MaterialPropertyDescription&) const override;
     [[nodiscard]] std::vector<std::string> getInterfaceHeaderFiles()
         const override;
     [[nodiscard]] std::string getInterfaceName() const override;

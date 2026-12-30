@@ -22,6 +22,8 @@
 @Command "sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
 @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=thread sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
 @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-arcane.json ./compare arcane float --tolerance=5e-5";
 
 // compilation with the runtime checks disabled
 @Command "sh ../build-no-runtime-checks.sh @mfront@ config-arcane.json";
@@ -31,4 +33,4 @@
 @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential ./test-no-runtime-checks test-no-runtime-checks-arcane-sequential";
 
 @CleanFiles {"test-arcane", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

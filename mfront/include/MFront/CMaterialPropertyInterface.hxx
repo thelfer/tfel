@@ -14,12 +14,16 @@
 #ifndef LIB_CMATERIALPROPERTYINTERFACE_HXX
 #define LIB_CMATERIALPROPERTYINTERFACE_HXX
 
+#include <vector>
 #include "MFront/CMaterialPropertyInterfaceBase.hxx"
 
 namespace mfront {
 
   struct CMaterialPropertyInterface : public CMaterialPropertyInterfaceBase {
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
 
     CMaterialPropertyInterface();
     /*!

@@ -17,7 +17,9 @@
 // comparison with the `generic` interface (see compare.cxx): the compared
 // libraries and the comparison program are compiled, but not run
 @Command "sh ../build-libraries.sh @mfront@ config-cuda-clang.json";
+// same compilation with another numeric type
+@Command "sh ../build-numeric-type.sh @mfront@ config-cuda-clang.json float";
 @Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
 
 @CleanFiles {"compare"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

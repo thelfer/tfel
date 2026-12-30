@@ -1,0 +1,5 @@
+@DSL MaterialLaw;
+@Law NumericTypeTest_LongDouble;
+@NumericType long double;
+
+@Import "NumericTypeTest_body.mfront";

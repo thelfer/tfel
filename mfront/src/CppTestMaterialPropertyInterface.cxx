@@ -42,6 +42,11 @@ namespace mfront {
 
   std::string CppTestMaterialPropertyInterface::getName() { return "cpptest"; }
 
+  std::vector<std::string>
+  CppTestMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   CppTestMaterialPropertyInterface::CppTestMaterialPropertyInterface() =
       default;
 
@@ -118,6 +123,7 @@ namespace mfront {
 
   void CppTestMaterialPropertyInterface::writeOutputFiles(
       const MaterialPropertyDescription& mpd, const FileDescription& fd) const {
+    const auto numeric_type = mpd.getNumericType();
     const auto& file = fd.fileName;
     const auto& className = mpd.className;
     const auto& material = mpd.material;
@@ -174,10 +180,12 @@ namespace mfront {
       tfel::raise_if(b.boundsType == VariableBoundsDescription::UPPER,
                      "CppTestMaterialPropertyInterface::writeOutputFiles:\n"
                      "No lower bound defined to draw graph !");
-      srcFile << "  const double " << n << "_min = " << b.lowerBound << " ;\n"
-              << "  const double " << n << "_max = " << b.upperBound << " ;\n"
-              << "  const double " << n << "_moy = (" << n << "_max + " << n
-              << "_min)/2. ;\n";
+      srcFile << "  const " << numeric_type << " " << n
+              << "_min = " << b.lowerBound << " ;\n"
+              << "  const " << numeric_type << " " << n
+              << "_max = " << b.upperBound << " ;\n"
+              << "  const " << numeric_type << " " << n << "_moy = (" << n
+              << "_max + " << n << "_min)/2 ;\n";
     }
     // fichier csv
     auto csvFileName = name;
@@ -192,8 +200,8 @@ namespace mfront {
     // on boucle sur toutes les variables pour generer le fichier csv
     if (!inputs.empty()) {
       for (auto p3 = inputs.begin(); p3 != inputs.end(); ++p3) {
-        srcFile << "  double " << p3->name << "_interval = (" << p3->name
-                << "_max - " << p3->name << "_min)/nb;\n";
+        srcFile << "  " << numeric_type << " " << p3->name << "_interval = ("
+                << p3->name << "_max - " << p3->name << "_min)/nb;\n";
       }
       srcFile << "  for(int i=0; i<nb; i++) {\n";
       for (auto p3 = inputs.begin(); p3 != inputs.end(); ++p3) {

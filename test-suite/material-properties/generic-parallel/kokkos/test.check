@@ -16,6 +16,8 @@
 @Command "sh ../build-libraries.sh @mfront@ config-kokkos.json";
 @Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
 @Command "sh ../compare-all.sh ./compare kokkos --tolerance=1e-13";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-kokkos.json ./compare kokkos float --tolerance=5e-5";
 
 // compilation with the runtime checks disabled
 @Command "sh ../build-no-runtime-checks.sh @mfront@ config-kokkos.json";
@@ -23,4 +25,4 @@
 @Command "./test-no-runtime-checks test-no-runtime-checks-kokkos";
 
 @CleanFiles {"test-kokkos", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

@@ -15,6 +15,7 @@
 #define LIB_MFRONTEXCELLAWINTERFACE_HXX
 
 #include <string>
+#include <vector>
 
 #include "TFEL/Utilities/CxxTokenizer.hxx"
 
@@ -27,6 +28,9 @@ namespace mfront {
   struct ExcelMaterialPropertyInterface
       : public AbstractMaterialPropertyInterface {
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //
     void setOptions(const DataMap &) override;
     [[nodiscard]] std::pair<bool, tokens_iterator> treatKeyword(

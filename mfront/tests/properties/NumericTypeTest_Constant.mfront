@@ -1,0 +1,14 @@
+@DSL MaterialLaw;
+@Law NumericTypeTest_Constant;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This material property without argument is called by the behaviours testing "
+  "the numeric types."
+}
+
+@Output thermalexpansion alpha;
+
+@Function{
+  alpha = 1 / real(65536);
+}

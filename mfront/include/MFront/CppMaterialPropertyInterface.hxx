@@ -15,6 +15,7 @@
 #define LIB_MFRONTCPPLAWINTERFACE_HXX
 
 #include <string>
+#include <vector>
 
 #include "TFEL/Utilities/CxxTokenizer.hxx"
 
@@ -30,6 +31,9 @@ namespace mfront {
   struct CppMaterialPropertyInterface
       : public AbstractMaterialPropertyInterface {
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //! \brief default constructor
     CppMaterialPropertyInterface();
     //

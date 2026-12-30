@@ -15,6 +15,8 @@
 @Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-icpx.json";
 @Command "@TFEL_ICPX_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 @Command "sh ../compare-all.sh ./compare stlpar --tolerance=1e-13";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-stlpar-parunseq-icpx.json ./compare stlpar float --tolerance=5e-5";
 
 @CleanFiles {"test-stlpar", "compare"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

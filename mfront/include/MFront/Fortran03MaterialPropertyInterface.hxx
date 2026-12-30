@@ -14,6 +14,7 @@
 #ifndef LIB_MFRONTFORTRAN03LAWINTERFACE_HXX
 #define LIB_MFRONTFORTRAN03LAWINTERFACE_HXX
 
+#include <vector>
 #include "MFront/CMaterialPropertyInterfaceBase.hxx"
 
 namespace mfront {
@@ -21,6 +22,9 @@ namespace mfront {
   struct Fortran03MaterialPropertyInterface
       : public CMaterialPropertyInterfaceBase {
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
 
     Fortran03MaterialPropertyInterface();
     //

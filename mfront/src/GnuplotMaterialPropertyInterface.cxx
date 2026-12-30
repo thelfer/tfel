@@ -68,6 +68,11 @@ namespace mfront {
 
   std::string GnuplotMaterialPropertyInterface::getName() { return "gnuplot"; }
 
+  std::vector<std::string>
+  GnuplotMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   GnuplotMaterialPropertyInterface::GnuplotMaterialPropertyInterface() =
       default;
 

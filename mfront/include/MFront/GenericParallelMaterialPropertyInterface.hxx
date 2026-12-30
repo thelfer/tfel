@@ -64,6 +64,8 @@ namespace mfront {
         const MaterialPropertyDescription&) const override;
     //
     void setOptions(const DataMap&) override;
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     void getTargetsDescription(
         TargetsDescription&, const MaterialPropertyDescription&) const override;
     [[nodiscard]] std::pair<bool, tokens_iterator> treatKeyword(
@@ -74,7 +76,8 @@ namespace mfront {
     void writeOutputFiles(const MaterialPropertyDescription&,
                           const FileDescription&) const override;
     //
-    [[nodiscard]] TypesDescription getTypesDescription() const override;
+    [[nodiscard]] TypesDescription getTypesDescription(
+        const MaterialPropertyDescription&) const override;
     [[nodiscard]] std::vector<std::string> getInterfaceHeaderFiles()
         const override;
     [[nodiscard]] virtual std::string getInterfaceInternalNamespace() const;

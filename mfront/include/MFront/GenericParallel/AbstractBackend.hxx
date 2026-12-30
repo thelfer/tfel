@@ -17,6 +17,7 @@
 
 #include <iosfwd>
 #include <string>
+#include <vector>
 #include <string_view>
 #include "MFront/MFrontConfig.hxx"
 
@@ -41,6 +42,12 @@ namespace mfront::generic_parallel {
     //! \return the extension of the generated source file
     [[nodiscard]] virtual std::string getSourceFileExtension() const = 0;
     /*!
+     * \return the numeric types supported by the backend: `float` and `double`
+     * by default, as most devices do not support `long double`
+     */
+    [[nodiscard]] virtual std::vector<std::string> getSupportedNumericTypes()
+        const;
+    /*!
      * \brief write the headers required by the backend: the header of its
      * primitive (`MFront/GenericParallel/<name>.hxx`) and, if the backend has
      * functions specific to the runtime of the interface, their header
@@ -54,11 +61,13 @@ namespace mfront::generic_parallel {
      * identifier of the execution policy
      * (`<f>_generic_parallel_execution_policy`), and version of the data
      * structures exchanged with the generated functions
-     * (`<f>_generic_parallel_api_version`, see `MFRONT_GPMP_API_VERSION`)
+     * (`<f>_generic_parallel_api_version`, see `MFRONT_GPMP_API_VERSION` and
+     * `MFRONT_GPMP_NUMERIC_TYPE_API_VERSION`)
      * \param[out] os: output stream
      * \param[in] f: basis of the names of the symbols
+     * \param[in] t: numeric type of the generated functions
      */
-    void writeSymbols(std::ostream&, std::string_view) const;
+    void writeSymbols(std::ostream&, std::string_view, std::string_view) const;
     /*!
      * \return an expression building the primitive of the backend (see the
      * `makeApply` functions of the `MFront/GenericParallel` headers)

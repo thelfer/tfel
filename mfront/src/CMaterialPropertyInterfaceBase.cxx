@@ -66,9 +66,15 @@ namespace mfront {
   }  // end of setOptions
 
   std::vector<std::string>
-  CMaterialPropertyInterfaceBase::getSupportedFloatingPointTypes() const {
-    return {"double"};
-  }  // end of getSupportedFloatingPointTypes
+  CMaterialPropertyInterfaceBase::getGeneratedNumericTypes(
+      const MaterialPropertyDescription& mpd) const {
+    return {mpd.getNumericType()};
+  }  // end of getGeneratedNumericTypes
+
+  std::string CMaterialPropertyInterfaceBase::getStaticVariablesType(
+      const std::string_view t) const {
+    return std::string{t};
+  }  // end of getStaticVariablesType
 
   bool
   CMaterialPropertyInterfaceBase::shallGenerateOverloadedFunctionForQuantities()
@@ -141,7 +147,7 @@ namespace mfront {
     this->writeHeaderPreprocessorDirectives(os, mpd);
     this->writeBeginHeaderNamespace(os);
     if (mpd.inputs.empty()) {
-      const auto fptypes = this->getSupportedFloatingPointTypes();
+      const auto fptypes = this->getGeneratedNumericTypes(mpd);
       if (fptypes.size() == 1) {
         os << "MFRONT_SHAREDOBJ " << fptypes[0] << " "
            << this->getCallingConvention() << '\n'
@@ -192,7 +198,7 @@ namespace mfront {
       }
     } else {
       for (const auto& floating_point_type :
-           this->getSupportedFloatingPointTypes()) {
+           this->getGeneratedNumericTypes(mpd)) {
         os << "MFRONT_SHAREDOBJ " << floating_point_type << " "
            << this->getCallingConvention() << '\n'
            << this->getFunctionName(mpd);
@@ -303,23 +309,18 @@ namespace mfront {
       const auto& b = i.getPhysicalBounds();
       const auto nbr =
           CMaterialPropertyInterfaceBase::getVariableNumber(mpd, i.name);
-      const auto cast_start = useQuantities(mpd) ? i.type + "(" : "";
-      const auto cast_end = useQuantities(mpd) ? ")" : "";
+      const auto cast_start = i.type + "(";
       if (b.boundsType == VariableBoundsDescription::LOWER) {
-        out << "if(" << i.name << " < " << cast_start << b.lowerBound
-            << cast_end << "){\n"
+        out << "if(" << i.name << " < " << cast_start << b.lowerBound << ")){\n"
             << "return -" << nbr << ";\n"
             << "}\n";
       } else if (b.boundsType == VariableBoundsDescription::UPPER) {
-        out << "if(" << i.name << " > " << cast_start << b.upperBound
-            << cast_end << "){\n"
+        out << "if(" << i.name << " > " << cast_start << b.upperBound << ")){\n"
             << "return -" << nbr << ";\n"
             << "}\n";
       } else {
-        out << "if((" << i.name << " < " << cast_start << b.lowerBound
-            << cast_end << ")||"
-            << "(" << i.name << " > " << cast_start << b.upperBound << cast_end
-            << ")){\n"
+        out << "if((" << i.name << " < " << cast_start << b.lowerBound << "))||"
+            << "(" << i.name << " > " << cast_start << b.upperBound << "))){\n"
             << "return -" << nbr << ";\n"
             << "}\n";
       }
@@ -335,23 +336,18 @@ namespace mfront {
       const auto& b = i.getBounds();
       const auto nbr =
           CMaterialPropertyInterfaceBase::getVariableNumber(mpd, i.name);
-      const auto cast_start = useQuantities(mpd) ? i.type + "(" : "";
-      const auto cast_end = useQuantities(mpd) ? ")" : "";
+      const auto cast_start = i.type + "(";
       if (b.boundsType == VariableBoundsDescription::LOWER) {
-        out << "if(" << i.name << " < " << cast_start << b.lowerBound
-            << cast_end << "){\n"
+        out << "if(" << i.name << " < " << cast_start << b.lowerBound << ")){\n"
             << "return " << nbr << ";\n"
             << "}\n";
       } else if (b.boundsType == VariableBoundsDescription::UPPER) {
-        out << "if(" << i.name << " > " << cast_start << b.upperBound
-            << cast_end << "){\n"
+        out << "if(" << i.name << " > " << cast_start << b.upperBound << ")){\n"
             << "return " << nbr << ";\n"
             << "}\n";
       } else {
-        out << "if((" << i.name << " < " << cast_start << b.lowerBound
-            << cast_end << ")||"
-            << "(" << i.name << " > " << cast_start << b.upperBound << cast_end
-            << ")){\n"
+        out << "if((" << i.name << " < " << cast_start << b.lowerBound << "))||"
+            << "(" << i.name << " > " << cast_start << b.upperBound << "))){\n"
             << "return " << nbr << ";\n"
             << "}\n";
       }
@@ -401,6 +397,11 @@ namespace mfront {
       std::ostream& os, const MaterialPropertyDescription& mpd) const {
     mfront::writeUnitSystemSymbol(os, this->getSymbolName(mpd), mpd);
   }  // end of writeUnitSystemSymbol
+
+  void CMaterialPropertyInterfaceBase::writeNumericTypeSymbol(
+      std::ostream& os, const MaterialPropertyDescription& mpd) const {
+    mfront::writeNumericTypeSymbol(os, this->getSymbolName(mpd), mpd);
+  }  // end of writeNumericTypeSymbol
 
   void CMaterialPropertyInterfaceBase::writeLawSymbol(
       std::ostream& os, const MaterialPropertyDescription& mpd) const {
@@ -485,6 +486,7 @@ namespace mfront {
     this->writeEntryPointSymbol(os, mpd);
     this->writeTFELVersionSymbol(os, mpd);
     this->writeUnitSystemSymbol(os, mpd);
+    this->writeNumericTypeSymbol(os, mpd);
     this->writeInterfaceSymbol(os, mpd);
     this->writeLawSymbol(os, mpd);
     this->writeMaterialSymbol(os, mpd);
@@ -492,14 +494,14 @@ namespace mfront {
     //
     this->writeBeginSrcNamespace(os);
     if (mpd.inputs.empty()) {
-      const auto fptypes = this->getSupportedFloatingPointTypes();
+      const auto fptypes = this->getGeneratedNumericTypes(mpd);
       if (fptypes.size() == 1) {
         os << fptypes[0] << " " << this->getCallingConvention() << '\n'
            << this->getFunctionName(mpd) << "(){\n";
         this->writeMaterialPropertyBody(os, mpd, fd, fptypes[0], false);
         os << "} /* end of " << mpd.className << " */\n\n";
       } else {
-        for (const auto& fptype : this->getSupportedFloatingPointTypes()) {
+        for (const auto& fptype : this->getGeneratedNumericTypes(mpd)) {
           os << "template<>\n"
              << fptype << " " << this->getCallingConvention() << '\n'
              << this->getFunctionName(mpd) << "<" << fptype << ">(){\n";
@@ -518,7 +520,7 @@ namespace mfront {
       }
     } else {
       for (const auto& floating_point_type :
-           this->getSupportedFloatingPointTypes()) {
+           this->getGeneratedNumericTypes(mpd)) {
         os << floating_point_type << " " << this->getFunctionName(mpd) << "(";
         this->writeArgumentsList(os, mpd, floating_point_type, false);
         os << ")\n{\n";
@@ -540,12 +542,13 @@ namespace mfront {
     if (mpd.inputs.empty()) {
       if (this->requiresCheckBoundsFunction()) {
         os << "int " << this->getCheckBoundsFunctionName(mpd) << "(){";
-        this->writeMaterialPropertyCheckBoundsBody(os, mpd, "double");
+        this->writeMaterialPropertyCheckBoundsBody(os, mpd,
+                                                   mpd.getNumericType());
         os << "} /* end of " << mpd.className << "_checkBounds */\n\n";
       }
     } else {
       for (const auto& floating_point_type :
-           this->getSupportedFloatingPointTypes()) {
+           this->getGeneratedNumericTypes(mpd)) {
         if (((hasBounds(mpd.inputs)) || (hasPhysicalBounds(mpd.inputs))) ||
             (this->requiresCheckBoundsFunction())) {
           os << "int " << this->getCheckBoundsFunctionName(mpd);
@@ -568,8 +571,9 @@ namespace mfront {
       const FileDescription& fd,
       const std::string_view floating_point_type,
       const bool use_qt) const {
-    writeBeginningOfMaterialPropertyBody(os, mpd, fd, floating_point_type,
-                                         true);
+    writeBeginningOfMaterialPropertyBody(
+        os, mpd, fd, floating_point_type, true, "",
+        this->getStaticVariablesType(floating_point_type));
     // parameters
     if (!mpd.parameters.empty()) {
       for (const auto& p : mpd.parameters) {
@@ -596,13 +600,12 @@ namespace mfront {
     if (!areRuntimeChecksDisabled(mpd)) {
       // checking the bounds and physical bounds of the output
       if ((mpd.output.hasBounds()) || (mpd.output.hasPhysicalBounds())) {
-        const auto cast_start = useQuantities(mpd) ? mpd.output.type + "(" : "";
-        const auto cast_end = useQuantities(mpd) ? ")" : "";
+        const auto cast_start = mpd.output.type + "(";
         if (mpd.output.hasPhysicalBounds()) {
           const auto b = mpd.output.getPhysicalBounds();
           if (b.boundsType == VariableBoundsDescription::LOWER) {
             os << "if(" << mpd.output.name << " < " << cast_start
-               << b.lowerBound << cast_end << "){\n";
+               << b.lowerBound << ")){\n";
             if (use_qt) {
               os << "return " << mpd.output.type << "{std::nan(\"\")};\n";
             } else {
@@ -611,7 +614,7 @@ namespace mfront {
             os << "}\n";
           } else if (b.boundsType == VariableBoundsDescription::UPPER) {
             os << "if(" << mpd.output.name << " > " << cast_start
-               << b.upperBound << cast_end << "){\n";
+               << b.upperBound << ")){\n";
             if (use_qt) {
               os << "return " << mpd.output.type << "{std::nan(\"\")};\n";
             } else {
@@ -620,9 +623,9 @@ namespace mfront {
             os << "}\n";
           } else {
             os << "if((" << mpd.output.name << " < " << cast_start
-               << b.lowerBound << cast_end << ")||"
+               << b.lowerBound << "))||"
                << "(" << mpd.output.name << " > " << cast_start << b.upperBound
-               << cast_end << ")){\n";
+               << "))){\n";
             if (use_qt) {
               os << "return " << mpd.output.type << "{std::nan(\"\")};\n";
             } else {

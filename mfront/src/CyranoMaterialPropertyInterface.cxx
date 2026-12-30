@@ -20,7 +20,8 @@ namespace mfront {
   CyranoMaterialPropertyInterface::CyranoMaterialPropertyInterface() = default;
 
   CyranoMaterialPropertyInterface::TypesDescription
-  CyranoMaterialPropertyInterface::getTypesDescription() const {
+  CyranoMaterialPropertyInterface::getTypesDescription(
+      const MaterialPropertyDescription&) const {
     auto types = TypesDescription{};
     types.real_type = "CyranoRealType";
     types.integer_type = "CyranoIntegerType";

@@ -31,6 +31,16 @@
  */
 #define MFRONT_GPMP_API_VERSION 1
 
+/*!
+ * \brief version exported by the libraries generated for a material property
+ * whose numeric type is not `double`. The type is given by the
+ * `<name>_numeric_type` symbol, and the data of a batch by the
+ * `mfront_gpmp_BatchData_float` or `mfront_gpmp_BatchData_long_double`
+ * structures. This version prevents a calling code which only knows
+ * `mfront_gpmp_BatchData` from using those functions.
+ */
+#define MFRONT_GPMP_NUMERIC_TYPE_API_VERSION 2
+
 // NOLINTBEGIN(modernize-use-using)
 #ifdef __cplusplus
 extern "C" {
@@ -183,6 +193,98 @@ typedef struct mfront_gpmp_BatchData {
 } mfront_gpmp_BatchData;
 
 /*!
+ * \brief values of an argument of a material property using `float` as numeric
+ * type (see `mfront_gpmp_ConstField`)
+ */
+typedef struct mfront_gpmp_ConstField_float {
+  //! \brief pointer to the first value
+  const float* values;
+  //! \brief stride between two points: a null stride denotes a uniform value
+  mfront_gmp_size_type point_stride;
+} mfront_gpmp_ConstField_float;
+
+/*!
+ * \brief values of the output of a material property using `float` as numeric
+ * type (see `mfront_gpmp_Field`)
+ */
+typedef struct mfront_gpmp_Field_float {
+  //! \brief pointer to the first value
+  float* values;
+  //! \brief stride between two points
+  mfront_gmp_size_type point_stride;
+} mfront_gpmp_Field_float;
+
+/*!
+ * \brief data of the evaluation on a batch of points of a material property
+ * using `float` as numeric type. The members have the same meaning as the ones
+ * of `mfront_gpmp_BatchData`.
+ */
+typedef struct mfront_gpmp_BatchData_float {
+  //! \brief number of points
+  mfront_gmp_size_type number_of_points;
+  //! \brief output values
+  mfront_gpmp_Field_float output;
+  //! \brief array of the arguments, read on the host
+  const mfront_gpmp_ConstField_float* arguments;
+  //! \brief number of arguments
+  mfront_gmp_size_type number_of_arguments;
+  //! \brief out of bounds policy, as for the `generic` interface
+  mfront_gmp_OutOfBoundsPolicy out_of_bounds_policy;
+  //! \brief status of each point, or null
+  int* statuses;
+  //! \brief statistics of the evaluation, or null
+  mfront_gpmp_Statistics* statistics;
+  //! \brief execution policy, or null for the default policy of the backend
+  const mfront_gp_AbstractBackendExecutionPolicy* execution_policy;
+} mfront_gpmp_BatchData_float;
+
+/*!
+ * \brief values of an argument of a material property using `long double` as
+ * numeric type (see `mfront_gpmp_ConstField`)
+ */
+typedef struct mfront_gpmp_ConstField_long_double {
+  //! \brief pointer to the first value
+  const long double* values;
+  //! \brief stride between two points: a null stride denotes a uniform value
+  mfront_gmp_size_type point_stride;
+} mfront_gpmp_ConstField_long_double;
+
+/*!
+ * \brief values of the output of a material property using `long double` as
+ * numeric type (see `mfront_gpmp_Field`)
+ */
+typedef struct mfront_gpmp_Field_long_double {
+  //! \brief pointer to the first value
+  long double* values;
+  //! \brief stride between two points
+  mfront_gmp_size_type point_stride;
+} mfront_gpmp_Field_long_double;
+
+/*!
+ * \brief data of the evaluation on a batch of points of a material property
+ * using `long double` as numeric type. The members have the same meaning as the
+ * ones of `mfront_gpmp_BatchData`.
+ */
+typedef struct mfront_gpmp_BatchData_long_double {
+  //! \brief number of points
+  mfront_gmp_size_type number_of_points;
+  //! \brief output values
+  mfront_gpmp_Field_long_double output;
+  //! \brief array of the arguments, read on the host
+  const mfront_gpmp_ConstField_long_double* arguments;
+  //! \brief number of arguments
+  mfront_gmp_size_type number_of_arguments;
+  //! \brief out of bounds policy, as for the `generic` interface
+  mfront_gmp_OutOfBoundsPolicy out_of_bounds_policy;
+  //! \brief status of each point, or null
+  int* statuses;
+  //! \brief statistics of the evaluation, or null
+  mfront_gpmp_Statistics* statistics;
+  //! \brief execution policy, or null for the default policy of the backend
+  const mfront_gp_AbstractBackendExecutionPolicy* execution_policy;
+} mfront_gpmp_BatchData_long_double;
+
+/*!
  * \brief summary of the evaluation of a material property on a batch of
  * points. The `status` member is also the value returned by the generated
  * functions:
@@ -249,6 +351,23 @@ typedef struct mfront_gpmp_OutputStatus {
 typedef int(
     GENERIC_MATERIALPROPERTY_ADDCALL_PTR mfront_gpmp_BatchMaterialPropertyPtr)(
     mfront_gpmp_OutputStatus* const, const mfront_gpmp_BatchData* const);
+
+/*!
+ * \brief type of the functions generated for a material property using
+ * `float` as numeric type
+ */
+typedef int(GENERIC_MATERIALPROPERTY_ADDCALL_PTR
+                mfront_gpmp_BatchMaterialPropertyPtr_float)(
+    mfront_gpmp_OutputStatus* const, const mfront_gpmp_BatchData_float* const);
+
+/*!
+ * \brief type of the functions generated for a material property using
+ * `long double` as numeric type
+ */
+typedef int(GENERIC_MATERIALPROPERTY_ADDCALL_PTR
+                mfront_gpmp_BatchMaterialPropertyPtr_long_double)(
+    mfront_gpmp_OutputStatus* const,
+    const mfront_gpmp_BatchData_long_double* const);
 
 /*!
  * \brief type of the functions analysing the statistics of a material

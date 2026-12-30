@@ -61,8 +61,8 @@ namespace mfront {
              default_policy + "\";\n";
     }();
     if (b.boundsType == VariableBoundsDescription::LOWER) {
-      src << "if(" << v.name << " < " << v.type << '{' << b.lowerBound
-          << "}){\n"
+      src << "if(" << v.name << " < " << v.type << '(' << b.lowerBound
+          << ")){\n"
           << get_policy  //
           << "if(::strcmp(mfront_policy,\"STRICT\")==0){\n"
           << "std::ostringstream msg;\n"
@@ -78,8 +78,8 @@ namespace mfront {
           << "}\n"
           << "}\n";
     } else if (b.boundsType == VariableBoundsDescription::UPPER) {
-      src << "if(" << v.name << " > " << v.type << '{' << b.upperBound
-          << "}){\n"
+      src << "if(" << v.name << " > " << v.type << '(' << b.upperBound
+          << ")){\n"
           << get_policy  //
           << "if(::strcmp(mfront_policy,\"STRICT\")==0){\n"
           << "std::ostringstream msg;\n"
@@ -95,8 +95,8 @@ namespace mfront {
           << "}\n"
           << "}\n";
     } else {
-      src << "if(" << v.name << " < " << v.type << '{' << b.lowerBound
-          << "}){\n"
+      src << "if(" << v.name << " < " << v.type << '(' << b.lowerBound
+          << ")){\n"
           << get_policy  //
           << "if(::strcmp(mfront_policy,\"STRICT\")==0){\n"
           << "std::ostringstream msg;\n"
@@ -111,8 +111,8 @@ namespace mfront {
           << ")\\n\";\n"
           << "}\n"
           << "}\n"
-          << "if(" << v.name << " > " << v.type << '{' << b.upperBound
-          << "}){\n"
+          << "if(" << v.name << " > " << v.type << '(' << b.upperBound
+          << ")){\n"
           << get_policy  //
           << "if(::strcmp(mfront_policy,\"STRICT\")==0){\n"
           << "std::ostringstream msg;\n"
@@ -138,8 +138,8 @@ namespace mfront {
     }
     const auto& b = v.getPhysicalBounds();
     if (b.boundsType == VariableBoundsDescription::LOWER) {
-      src << "if(" << v.name << " < " << v.type << '{' << b.lowerBound
-          << "}){\n"
+      src << "if(" << v.name << " < " << v.type << '(' << b.lowerBound
+          << ")){\n"
           << "std::ostringstream msg;\n"
           << "msg << \"" << name << " : " << v.name
           << " is below its physical lower bound \";\n"
@@ -148,8 +148,8 @@ namespace mfront {
           << "tfel::raise<std::range_error>(msg.str());\n"
           << "}\n";
     } else if (b.boundsType == VariableBoundsDescription::UPPER) {
-      src << "if(" << v.name << " > " << v.type << '{' << b.upperBound
-          << "}){\n"
+      src << "if(" << v.name << " > " << v.type << '(' << b.upperBound
+          << ")){\n"
           << "std::ostringstream msg;\n"
           << "msg << \"" << name << " : " << v.name
           << " is beyond its physical upper bound \";\n"
@@ -158,8 +158,8 @@ namespace mfront {
           << "tfel::raise<std::range_error>(msg.str());\n"
           << "}\n";
     } else {
-      src << "if(" << v.name << " < " << v.type << '{' << b.lowerBound
-          << "}){\n"
+      src << "if(" << v.name << " < " << v.type << '(' << b.lowerBound
+          << ")){\n"
           << "std::ostringstream msg;\n"
           << "msg << \"" << name << " : " << v.name
           << " is below its physical lower bound \";\n"
@@ -167,8 +167,8 @@ namespace mfront {
           << ")\";\n"
           << "tfel::raise<std::range_error>(msg.str());\n"
           << "}\n"
-          << "if(" << v.name << " > " << v.type << '{' << b.upperBound
-          << "}){\n"
+          << "if(" << v.name << " > " << v.type << '(' << b.upperBound
+          << ")){\n"
           << "std::ostringstream msg;\n"
           << "msg << \"" << name << " : " << v.name
           << " is beyond its physical upper bound \";\n"
@@ -180,6 +180,11 @@ namespace mfront {
   }
 
   std::string CppMaterialPropertyInterface::getName() { return "c++"; }
+
+  std::vector<std::string>
+  CppMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
 
   CppMaterialPropertyInterface::CppMaterialPropertyInterface() = default;
 
@@ -237,6 +242,7 @@ namespace mfront {
 
   void CppMaterialPropertyInterface::writeHeaderFile(
       const MaterialPropertyDescription& mpd, const FileDescription& fd) const {
+    const auto t = mpd.getNumericType();
     const auto name = mpd.material.empty() ? mpd.className
                                            : mpd.material + "_" + mpd.className;
     const auto fn = "include/" + getHeaderFileName(name);
@@ -291,12 +297,12 @@ namespace mfront {
     if (mpd.inputs.empty()) {
       header << "//! nested typedef to make " << name
              << " model an adaptable generator (STL compliance)\n\n";
-      header << "using result_type =  double;\n\n";
+      header << "using result_type =  " << t << ";\n\n";
     }
     const auto use_qt = useQuantities(mpd) ? "true" : "false";
     header << "[[maybe_unused]] static constexpr auto use_qt = "  //
            << use_qt << ";\n";
-    writeScalarStandardTypedefs(header, mpd, "double", true);
+    writeScalarStandardTypedefs(header, mpd, t, true);
     header << "//! \\brief default constructor\n"
            << name << "() noexcept;\n\n"
            << "//! \\brief move constructor\n"
@@ -308,9 +314,9 @@ namespace mfront {
            << "//! \\brief assignement operator\n"
            << name << "& operator=(const " << name
            << "&) noexcept = default;\n\n"
-           << "double\noperator()(";
+           << t << "\noperator()(";
     for (auto p4 = mpd.inputs.begin(); p4 != mpd.inputs.end();) {
-      header << "const double";
+      header << "const " << t;
       if ((++p4) != mpd.inputs.end()) {
         header << ",";
       }
@@ -319,7 +325,7 @@ namespace mfront {
     if ((hasBounds(mpd.inputs)) || (hasPhysicalBounds(mpd.inputs))) {
       header << "static void\ncheckBounds(";
       for (auto p4 = mpd.inputs.begin(); p4 != mpd.inputs.end();) {
-        header << "const double";
+        header << "const " << t;
         if ((++p4) != mpd.inputs.end()) {
           header << ",";
         }
@@ -327,16 +333,16 @@ namespace mfront {
       header << ");\n\n";
     }
     for (const auto& p : mpd.parameters) {
-      const auto t = useQuantities(mpd) ? p.type : "double";
-      header << "auto get" << p.name << "() const -> const " << t << "&;\n";
-      header << "auto get" << p.name << "() -> " << t << "&;\n";
-      header << "void set" << p.name << "(const double);\n";
+      const auto pt = useQuantities(mpd) ? p.type : t;
+      header << "auto get" << p.name << "() const -> const " << pt << "&;\n";
+      header << "auto get" << p.name << "() -> " << pt << "&;\n";
+      header << "void set" << p.name << "(const " << t << ");\n";
     }
     if (!mpd.parameters.empty()) {
       header << "private:\n";
       for (const auto& p : mpd.parameters) {
-        const auto t = useQuantities(mpd) ? p.type : "double";
-        header << t << " " << p.name << ";\n";
+        const auto pt = useQuantities(mpd) ? p.type : t;
+        header << pt << " " << p.name << ";\n";
       }
     }
     header << "}; // end of class " << name << "\n\n"
@@ -349,6 +355,7 @@ namespace mfront {
 
   void CppMaterialPropertyInterface::writeSrcFile(
       const MaterialPropertyDescription& mpd, const FileDescription& fd) const {
+    const auto t = mpd.getNumericType();
     auto throw_if = [](const bool b, const std::string& m) {
       tfel::raise_if(b, "CppMaterialPropertyInterface::writeSrcFile: " + m);
     };
@@ -404,6 +411,7 @@ namespace mfront {
     writeLawSymbol(src, name, mpd.law);
     writeTFELVersionSymbol(src, name);
     writeUnitSystemSymbol(src, name, mpd);
+    writeNumericTypeSymbol(src, name, mpd);
     writeInterfaceSymbol(src, name, "C++");
     writeMaterialSymbol(src, name, mpd.material);
     writeMaterialKnowledgeTypeSymbol(src, name,
@@ -429,16 +437,16 @@ namespace mfront {
     }
     src << "{} // end of " << name << "::" << name << "\n\n";
     for (const auto& p : mpd.parameters) {
-      const auto t = useQuantities(mpd) ? p.type : "double";
+      const auto pt = useQuantities(mpd) ? p.type : t;
       src << "auto " << name << "::get" << p.name << "() const "  //
-          << "-> const " << t << "& {\n"
+          << "-> const " << pt << "& {\n"
           << "return this->" << p.name << ";\n"
           << "} // end of " << name << "::get" << p.name << "\n\n";
-      src << "auto " << name << "::get" << p.name << "() -> " << t << "& {\n"
+      src << "auto " << name << "::get" << p.name << "() -> " << pt << "& {\n"
           << "return " << p.name << ";\n"
           << "} // end of " << name << "::get\n\n";
       src << "void " << name << "::set" << p.name  //
-          << "(const double mfront_" << name << "){\n";
+          << "(const " << t << " mfront_" << name << "){\n";
       if (useQuantities(mpd)) {
         src << "this->" << p.name << " = "  //
             << p.type << "(mfront_" << name << ");\n";
@@ -447,12 +455,12 @@ namespace mfront {
       }
       src << "} // end of " << name << "::set" << p.name << "\n\n";
     }
-    src << "double " << name << "::operator()(";
+    src << t << " " << name << "::operator()(";
     for (auto pi = mpd.inputs.begin(); pi != mpd.inputs.end();) {
       if (useQuantities(mpd)) {
-        src << "const double mfront_" << pi->name;
+        src << "const " << t << " mfront_" << pi->name;
       } else {
-        src << "const double " << pi->name;
+        src << "const " << t << " " << pi->name;
       }
       if (++pi != mpd.inputs.end()) {
         src << ",";
@@ -463,13 +471,13 @@ namespace mfront {
         << "using tfel::math::invert_type;\n"
         << "using tfel::math::result_type;\n"
         << "using tfel::math::derivative_type;\n";
-    writePhysicalConstantsAlias(src, mpd, "double", useQuantities(mpd));
+    writePhysicalConstantsAlias(src, mpd, t, useQuantities(mpd));
     src << "[[maybe_unused]] auto min = [](const auto a, const auto b) "
         << "{ return a < b ? a : b; };\n"
         << "[[maybe_unused]] auto max = [](const auto a, const auto b) "
         << "{ return a > b ? a : b; };\n";
     writeMaterialLaws(src, mpd.materialLaws);
-    writeStaticVariables(src, mpd.staticVars, fd.fileName);
+    writeStaticVariables(src, mpd.staticVars, fd.fileName, t);
     for (const auto& i : mpd.inputs) {
       if (useQuantities(mpd)) {
         src << "const auto " << i.name << " = "  //
@@ -538,9 +546,9 @@ namespace mfront {
       if (!mpd.inputs.empty()) {
         for (auto pi = mpd.inputs.begin(); pi != mpd.inputs.end();) {
           if (useQuantities(mpd)) {
-            src << "[[maybe_unused]] const double mfront_" << pi->name;
+            src << "[[maybe_unused]] const " << t << " mfront_" << pi->name;
           } else {
-            src << "const double " << pi->name;
+            src << "const " << t << " " << pi->name;
           }
           if ((++pi) != mpd.inputs.end()) {
             src << ",";

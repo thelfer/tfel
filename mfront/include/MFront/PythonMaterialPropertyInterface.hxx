@@ -15,6 +15,7 @@
 #define LIB_MFRONT_PYTHONMATERIALPROPERTYINTERFACE_HXX
 
 #include <string>
+#include <vector>
 #include <fstream>
 
 #include "TFEL/Utilities/CxxTokenizer.hxx"
@@ -25,6 +26,9 @@ namespace mfront {
   struct PythonMaterialPropertyInterface
       : public AbstractMaterialPropertyInterface {
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
 
     PythonMaterialPropertyInterface();
     //

@@ -16,6 +16,7 @@
 #include <stdexcept>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <set>
 
 #include "TFEL/Raise.hxx"
@@ -50,11 +51,28 @@ namespace mfront {
   static constexpr std::size_t invalid_result_check =
       GenericBase::invalid_result_check;
 
+  /*!
+   * \brief macro defined if the kernels may be compiled for a device (see the
+   * `MFront/GenericParallel/DeviceCompilation.hxx` header). The compiled
+   * functions of the material laws are then not available, and their
+   * implementations are called.
+   */
+  static constexpr auto device_compilation_macro =
+      std::string_view{"MFRONT_GENERICPARALLEL_DEVICE_COMPILATION"};
+
   //! \return the name of the function object evaluating a material property
   //! at one point
   static std::string getEvaluationName(const std::string& name) {
     return name + "_Evaluation";
   }  // end of getEvaluationName
+
+  /*!
+   * \return the name of the `C` structure describing a batch
+   * \param[in] mpd: material property description
+   */
+  static std::string getBatchDataType(const MaterialPropertyDescription& mpd) {
+    return "mfront_gpmp_BatchData" + getStructureSuffix(mpd);
+  }  // end of getBatchDataType
 
   /*!
    * \brief write the declarations of the function of batches and of the
@@ -68,8 +86,8 @@ namespace mfront {
                                 const std::string& name) {
     os << "/*!\n"
        << " * \\brief compute the value of '" << mpd.className
-       << "' material property on a batch of points (see "
-       << "`mfront_gpmp_BatchData`)\n"
+       << "' material property on a batch of points (see `"
+       << getBatchDataType(mpd) << "`)\n"
        << " *\n"
        << " * \\param[out] mfront_output_status: output status\n"
        << " * \\param[in] mfront_batch: data of the batch\n"
@@ -77,7 +95,7 @@ namespace mfront {
        << " */\n"
        << "MFRONT_SHAREDOBJ int " << name << "_generic_parallel(\n"
        << "mfront_gpmp_OutputStatus* const,\n"
-       << "const mfront_gpmp_BatchData* const);\n\n"
+       << "const " << getBatchDataType(mpd) << "* const);\n\n"
        << "/*!\n"
        << " * \\brief analyse the statistics of an evaluation of '"
        << mpd.className << "' material property, once the computations are "
@@ -241,7 +259,8 @@ namespace mfront {
    * point (see `mfront::gpmp::PointEvaluator`). It takes the values of the
    * arguments and the out of bounds policy, and returns the value and the
    * status of the point. The parameters, if they are not treated as static
-   * variables, are members of this function object.
+   * variables, are members of this function object. This function object is a
+   * template on the numeric type.
    * \param[out] os: output stream
    * \param[in] i: interface
    * \param[in] mpd: material property description
@@ -262,20 +281,23 @@ namespace mfront {
     os << "namespace {\n\n"
        << "//! \\brief evaluation of the '" << mpd.className
        << "' material property at one point\n"
+       << "template <typename NumericType>\n"
        << "struct " << getEvaluationName(name) << " {\n"
-       << "TFEL_HOST_DEVICE ::mfront::gpmp::PointResult operator()(\n"
-       << "[[maybe_unused]] const std::array<mfront_gmp_real, " << nargs
+       << "TFEL_HOST_DEVICE ::mfront::gpmp::PointResult<NumericType> "
+       << "operator()(\n"
+       << "[[maybe_unused]] const std::array<NumericType, " << nargs
        << ">& mfront_args,\n"
        << "[[maybe_unused]] const mfront_gmp_OutOfBoundsPolicy "
        << "mfront_out_of_bounds_policy) const {\n";
-    writeBeginningOfMaterialPropertyBody(os, mpd, fd, "double", true);
+    writeBeginningOfMaterialPropertyBody(os, mpd, fd, "NumericType", true,
+                                         device_compilation_macro);
     // parameters
     for (const auto& p : mpd.parameters) {
       if (static_parameters) {
         const auto pv =
             p.getAttribute<double>(VariableDescription::defaultValue);
         os << "constexpr auto " << p.name << " = "
-           << (qt ? p.type : std::string{"double"}) << "(" << pv << ");\n";
+           << (qt ? p.type : std::string{"real"}) << "(" << pv << ");\n";
       } else {
         os << "const auto " << p.name << " = "
            << (qt ? p.type : std::string{"real"}) << "(this->mfront_parameters."
@@ -305,7 +327,7 @@ namespace mfront {
                 [](std::ostream& out, const GenericBase::BoundCheck& c) {
                   out << "mfront_status.report(" << c.identifier
                       << "u, true);\n"
-                      << "return {std::numeric_limits<mfront_gmp_real>::"
+                      << "return {std::numeric_limits<NumericType>::"
                       << "quiet_NaN(), mfront_status};\n";
                 },
             .warning =
@@ -361,7 +383,7 @@ namespace mfront {
                    "writeBatchFunction: too many arguments");
     os << "MFRONT_SHAREDOBJ int " << name << "_generic_parallel("
        << "mfront_gpmp_OutputStatus* const mfront_output_status,\n"
-       << "const mfront_gpmp_BatchData* const mfront_batch){\n"
+       << "const " << getBatchDataType(mpd) << "* const mfront_batch){\n"
        << "return ::mfront::gpmp::handleExceptions(mfront_output_status, "
        << "[mfront_output_status, mfront_batch] {\n"
        << "if (mfront_batch == nullptr) {\n"
@@ -373,7 +395,9 @@ namespace mfront {
        << "if (mfront_batch->number_of_points == 0) {\n"
        << "return mfront_output_status->status;\n"
        << "}\n";
-    auto evaluation = getEvaluationName(name) + "{}";
+    const auto evaluation_type =
+        getEvaluationName(name) + "<" + mpd.getNumericType() + ">";
+    auto evaluation = evaluation_type + "{}";
     if ((!areParametersTreatedAsStaticVariables(mpd)) &&
         (!mpd.parameters.empty())) {
       const auto nname = i.getInterfaceInternalNamespace();
@@ -389,7 +413,7 @@ namespace mfront {
            << "mfront_parameters_handler.msg);\n"
            << "}\n";
       }
-      evaluation = getEvaluationName(name) + "{static_cast<const " + nname +
+      evaluation = evaluation_type + "{static_cast<const " + nname +
                    "::" + pcn + "&>(mfront_parameters_handler)}";
     }
     os << "constexpr auto mfront_arguments_names = std::array<const char*, "
@@ -450,10 +474,18 @@ namespace mfront {
     }
   }  // end of setOptions
 
+  std::vector<std::string>
+  GenericParallelMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return this->backend->getSupportedNumericTypes();
+  }  // end of getSupportedNumericTypes
+
   GenericParallelMaterialPropertyInterface::TypesDescription
-  GenericParallelMaterialPropertyInterface::getTypesDescription() const {
+  GenericParallelMaterialPropertyInterface::getTypesDescription(
+      const MaterialPropertyDescription& mpd) const {
     auto types = TypesDescription{};
-    types.real_type = "mfront_gmp_real";
+    types.numeric_type = mpd.getNumericType();
+    types.real_type =
+        types.numeric_type == "double" ? "mfront_gmp_real" : types.numeric_type;
     types.integer_type = "mfront_gmp_size_type";
     types.out_of_bounds_policy_type = "mfront_gmp_OutOfBoundsPolicy";
     types.output_status_type = "mfront_gpmp_OutputStatus";
@@ -621,7 +653,7 @@ namespace mfront {
     writeParametersSetterFunctionDeclaration(
         os, mpd,
         {.material_property_name = name,
-         .floating_point_type = "double",
+         .floating_point_type = mpd.getNumericType(),
          .interface_namespace = this->getInterfaceName()});
 
     os << "#ifdef __cplusplus\n"
@@ -702,12 +734,18 @@ namespace mfront {
     // primitive of the backend. Its header includes the header of the
     // execution policy of the backend
     this->backend->writeSpecificIncludes(os);
+    if (!mpd.materialLaws.empty()) {
+      os << "#include \"MFront/GenericParallel/DeviceCompilation.hxx\"\n";
+      writeMaterialLawsImplementationsIncludes(os, mpd.materialLaws,
+                                               device_compilation_macro);
+    }
     os << '\n';
 
-    writeMaterialPropertyParametersHandler(os, mpd,
-                                           {.material_property_name = name,
-                                            .floating_point_type = "double",
-                                            .interface_namespace = nname});
+    writeMaterialPropertyParametersHandler(
+        os, mpd,
+        {.material_property_name = name,
+         .floating_point_type = mpd.getNumericType(),
+         .interface_namespace = nname});
 
     writeEvaluation(os, *this, mpd, fd, name);
 
@@ -724,10 +762,11 @@ namespace mfront {
     writeEntryPointSymbol(os, name);
     writeTFELVersionSymbol(os, name);
     writeUnitSystemSymbol(os, name, mpd);
+    writeNumericTypeSymbol(os, name, mpd);
     writeInterfaceSymbol(os, name, this->getInterfaceNameInCamelCase());
     // backend, version of the generated functions, memory space and
     // execution policy
-    this->backend->writeSymbols(os, name);
+    this->backend->writeSymbols(os, name, mpd.getNumericType());
     writeLawSymbol(os, name, mpd.law);
     writeMaterialSymbol(os, name, mpd.material);
     writeMaterialKnowledgeTypeSymbol(os, name,
@@ -740,7 +779,7 @@ namespace mfront {
     writeParametersSetterFunctionImplementation(
         os, mpd,
         {.material_property_name = name,
-         .floating_point_type = "double",
+         .floating_point_type = mpd.getNumericType(),
          .interface_namespace = nname});
 
     writeReportFunction(os, mpd, name);

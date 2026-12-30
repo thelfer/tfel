@@ -58,6 +58,8 @@ namespace mfront {
     std::vector<std::string> variables;
     std::string function;
     std::string library;
+    // type of the arguments and of the result
+    std::string type = "Double";
   };  // end of ExcelInterface
 
   static void readExcelInterface(std::vector<ExcelInterface>& interfaces,
@@ -72,7 +74,12 @@ namespace mfront {
                      "invalid line '" +
                          line + "'");
       ExcelInterface i;
-      i.function = tokens[0];
+      // the type follows the name of the function if it is not `Double`
+      const auto pos = tokens[0].find(':');
+      i.function = tokens[0].substr(0, pos);
+      if (pos != std::string::npos) {
+        i.type = tokens[0].substr(pos + 1);
+      }
       i.library = tokens[1];
       i.variables.insert(i.variables.end(), tokens.cbegin() + 2, tokens.cend());
       interfaces.push_back(i);
@@ -80,6 +87,12 @@ namespace mfront {
   }  // end of readExcelInterface
 
   std::string ExcelMaterialPropertyInterface::getName() { return "excel"; }
+
+  std::vector<std::string>
+  ExcelMaterialPropertyInterface::getSupportedNumericTypes() const {
+    // Visual Basic has no equivalent of `long double`
+    return {"float", "double"};
+  }  // end of getSupportedNumericTypes
 
   ExcelMaterialPropertyInterface::~ExcelMaterialPropertyInterface() = default;
 
@@ -150,6 +163,7 @@ namespace mfront {
     }
     p2->function = name;
     p2->library = lib;
+    p2->type = mpd.getNumericType() == "float" ? "Single" : "Double";
     p2->variables.clear();
     for (const auto& v : mpd.inputs) {
       p2->variables.push_back(v.name);
@@ -157,7 +171,11 @@ namespace mfront {
     std::ofstream wrapper(fname);
     throw_if(!wrapper, "unable to open '" + fname + "'");
     for (const auto& i : interfaces) {
-      wrapper << i.function << " " << i.library << " ";
+      wrapper << i.function;
+      if (i.type != "Double") {
+        wrapper << ":" << i.type;
+      }
+      wrapper << " " << i.library << " ";
       copy(i.variables.begin(), i.variables.end(),
            std::ostream_iterator<std::string>(wrapper, " "));
       interfaces2[i.library].push_back(i);
@@ -173,12 +191,12 @@ namespace mfront {
         file << "Declare Function " << f.function << " Lib \"" << libName
              << ".dll\" (";
         for (auto p6 = f.variables.cbegin(); p6 != f.variables.cend();) {
-          file << "ByVal " << *p6 << " As Double";
+          file << "ByVal " << *p6 << " As " << f.type;
           if (++p6 != f.variables.end()) {
             file << ",";
           }
         }
-        file << ") As Double\n";
+        file << ") As " << f.type << "\n";
       }
     }
     tfel::system::systemCall::mkdir("excel");
@@ -191,20 +209,20 @@ namespace mfront {
              << "_mfront_impl_ Lib \"" << libName << ".dll\"  Alias \""
              << f.function << "\" (";
         for (auto p6 = f.variables.cbegin(); p6 != f.variables.cend();) {
-          file << "ByVal " << *p6 << " As Double";
+          file << "ByVal " << *p6 << " As " << f.type;
           if (++p6 != f.variables.end()) {
             file << ", ";
           }
         }
-        file << ") As Double\n\n";
+        file << ") As " << f.type << "\n\n";
         file << "Function " << f.function << " (";
         for (auto p6 = f.variables.cbegin(); p6 != f.variables.cend();) {
-          file << "ByVal " << *p6 << " As Double";
+          file << "ByVal " << *p6 << " As " << f.type;
           if (++p6 != f.variables.end()) {
             file << ", ";
           }
         }
-        file << ") As Double\n";
+        file << ") As " << f.type << "\n";
         file << f.function << " = " << f.function << "_mfront_impl_(";
         for (auto p6 = f.variables.cbegin(); p6 != f.variables.cend();) {
           file << *p6;

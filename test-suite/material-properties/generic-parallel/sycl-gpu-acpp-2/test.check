@@ -20,6 +20,8 @@
 @Command "sh ../build-libraries.sh @mfront@ config-sycl-default-acpp-2.json";
 @Command "@TFEL_ACPP_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 @Command "sh ../compare-all.sh ./compare sycl --tolerance=1e-13";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-sycl-default-acpp-2.json ./compare sycl float --tolerance=5e-5";
 
 @CleanFiles {"test-sycl-device", "test-sycl-usm-1-1", "compare"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

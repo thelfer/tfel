@@ -45,6 +45,35 @@ be modified using the `ExternalLibraryManager` class (See Section @???).
 > `cyrano` interface. In practice, both interfaces shares a common base
 > class (called `GenericMaterialPropertyInterfaceBase`).
 
+### Numeric type {#sec:mfront:gmp:numeric_type}
+
+The `mfront_gmp_real` type is an alias to `double`. If another type is
+given by the `@NumericType` keyword, the function generated for a material
+property named `X` uses this type for its arguments and its result, and is
+named:
+
+- `X_f` for `float`. The type of a pointer to this function is
+  `mfront_gmp_MaterialPropertyPtr_float`,
+- `X_ld` for `long double`. The type of a pointer to this function is
+  `mfront_gmp_MaterialPropertyPtr_long_double`.
+
+A calling code which only knows the functions using `double` does not find
+the function `X`, rather than calling it with the wrong type. The names of
+the other symbols are unchanged (`X_nargs`, `X_args`, etc.), and the
+`X_numeric_type` symbol gives the name of the numeric type. This symbol is
+only defined if the numeric type is not `double`. It is returned by the
+`getNumericType` method of the `ExternalLibraryManager` class, which also
+accepts the name of the function (`X_f` or `X_ld`): the
+`X_f_numeric_type` or `X_ld_numeric_type` symbol is defined for this
+purpose. In `MTest`, the name of the material property, `X`, shall be given.
+
+The directory of the sources shall be cleaned if the numeric type of a
+material property is changed: the `targets.lst` file keeps the functions
+generated previously.
+
+The function modifying the parameters and the default values of the
+parameters always use `double`.
+
 ### The `mfront_gmp_OutputStatus` structure
 
 The `mfront_gmp_OutputStatus` structure describes the output status of

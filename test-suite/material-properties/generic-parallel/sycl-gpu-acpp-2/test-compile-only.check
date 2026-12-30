@@ -21,7 +21,9 @@
 // comparison with the `generic` interface (see compare.cxx): the compared
 // libraries and the comparison program are compiled, but not run
 @Command "sh ../build-libraries.sh @mfront@ config-sycl-default-acpp-2.json";
+// same compilation with another numeric type
+@Command "sh ../build-numeric-type.sh @mfront@ config-sycl-default-acpp-2.json float";
 @Command "@TFEL_ACPP_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 
 @CleanFiles {"test-sycl-device", "test-sycl-usm-1-1", "compare"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

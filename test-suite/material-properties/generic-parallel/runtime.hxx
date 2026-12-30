@@ -420,12 +420,22 @@ makeExecutionPolicy(
   fail("no execution policy '" + identifier + "' in this program");
 }
 
-static void* load(const std::string& lib, const std::string& f) {
+/*!
+ * \return the address of a symbol, or a null pointer if it is not defined
+ * \param[in] lib: library
+ * \param[in] f: name of the symbol
+ */
+[[maybe_unused]] static void* loadIfDefined(const std::string& lib,
+                                            const std::string& f) {
   auto* const l = dlopen(lib.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (l == nullptr) {
     fail(dlerror());
   }
-  auto* const s = dlsym(l, f.c_str());
+  return dlsym(l, f.c_str());
+}
+
+static void* load(const std::string& lib, const std::string& f) {
+  auto* const s = loadIfDefined(lib, f);
   if (s == nullptr) {
     fail(dlerror());
   }

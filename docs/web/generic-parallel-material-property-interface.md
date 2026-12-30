@@ -136,6 +136,51 @@ runtime. A kernel specialized for unit strides gave no measurable gain on
 large batches, which are limited by the memory bandwidth, and a few
 percent on small batches evaluated sequentially on a CPU.
 
+## Numeric type {#sec:mfront:gpmp:numeric_type}
+
+The structures described above use `double`. If another type is given by
+the `@NumericType` keyword, the function of batches is given:
+
+- the `mfront_gpmp_BatchData_float` structure for `float`, which uses the
+  `mfront_gpmp_Field_float` and `mfront_gpmp_ConstField_float` structures,
+- the `mfront_gpmp_BatchData_long_double` structure for `long double`,
+  which is only supported by the `stlpar` backend when the computations are
+  made on the host, as most devices do not support this type.
+
+The members of those structures are the ones of `mfront_gpmp_BatchData`.
+The statistics are common to all numeric types.
+
+The `S_generic_parallel_api_version` symbol is then equal to the
+`MFRONT_GPMP_NUMERIC_TYPE_API_VERSION` macro (`2`), so that a calling code
+which only knows `mfront_gpmp_BatchData` refuses the library, and the
+`S_numeric_type` symbol gives the name of the numeric type. This symbol is
+only defined if the numeric type is not `double`.
+
+The point evaluation and the runtime of the interface are templates on the
+numeric type.
+
+## Material properties calling other material properties
+
+A material property may call another one, declared by the `@MaterialLaw`
+keyword. On the host, the kernel calls the functions of the
+`<name>-mfront.hxx` header, like the other interfaces. Those functions are not
+available on the devices. The `mfront` interface thus also generates the
+`<name>-mfront-implementation.hxx` header, which gives this material
+property as a function template on the numeric type. This template is used
+if the kernel is compiled for a device, with the following consequences:
+
+- the result is `NaN` if it is not finite or out of its physical bounds, as
+  with the compiled function. `errno` and the exceptions are not available;
+- the code given by the `@Includes` keyword of the called material property
+  is included in the file of the kernel. The functions defined by this code
+  must be `inline` and usable on the device. A function shared by several
+  material properties must be defined in a header file;
+- the static variables and the constants of the called material property use
+  `double` if the numeric type is `float`, as in the compiled function. A
+  parameter shall be used if the device does not support `double`;
+- a local function which calls this material property must capture it, for
+  instance by `[&]`.
+
 ## Execution policies and statistics
 
 The `execution_policy` and `statistics` members of the data of the batch
@@ -1181,7 +1226,11 @@ Each configuration runs:
   and `kokkos` configurations, whose compiler is the one of the library,
   and computations on a device). The comparisons include a material property with bounds and
   physical bounds on two arguments and on its output
-  (`BoundsOrderTest.mfront`), which checks the retained check.
+  (`BoundsOrderTest.mfront`), which checks the retained check, and a
+  material property calling another one
+  (`CalledMaterialPropertyTest.mfront`). They are also made using `float`,
+  and using `long double` by the `stlpar-parunseq-gcc` configuration
+  (`compare-numeric-type.sh`).
 
 The tests of the configurations which evaluate the material properties on
 the GPUs (`cuda-nvcc`, `cuda-clang`, `hip-hipcc`, `hip-clang` on the

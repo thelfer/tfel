@@ -32,7 +32,8 @@ namespace mfront {
     ~CyranoMaterialPropertyInterface() override;
 
    protected:
-    [[nodiscard]] TypesDescription getTypesDescription() const override;
+    [[nodiscard]] TypesDescription getTypesDescription(
+        const MaterialPropertyDescription&) const override;
     [[nodiscard]] std::vector<std::string> getInterfaceHeaderFiles()
         const override;
     [[nodiscard]] std::string getInterfaceName() const override;

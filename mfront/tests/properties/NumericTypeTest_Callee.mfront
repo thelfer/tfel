@@ -1,0 +1,16 @@
+@DSL MaterialLaw;
+@Law NumericTypeTest_Callee;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This material property is called by the material properties testing the "
+  "numeric types."
+}
+
+@Output y;
+@Input T;
+@PhysicalBounds T in [0:*[;
+
+@Function{
+  y = 1 / T + sqrt(T);
+}

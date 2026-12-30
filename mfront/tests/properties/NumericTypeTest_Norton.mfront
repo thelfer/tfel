@@ -1,0 +1,21 @@
+@DSL MaterialLaw;
+@Law NumericTypeTest_Norton;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This material property is called by a behaviour which uses `float`. One of "
+  "its constants can't be represented by this type."
+}
+
+@Output v;
+@Input seq;
+
+@Constant A = 8e-67;
+@Constant E = 8.2;
+
+@Function{
+  // the name of this variable is also the one of a function which can be used
+  // by this code
+  const auto max = pow(seq, E);
+  v = A * max;
+}
