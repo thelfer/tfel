@@ -2797,14 +2797,12 @@ namespace mfront {
           << "_checkBounds";
       this->writeExternalMFrontMaterialPropertyArguments(out, cmp, f);
       out << ";\n"
-          << "if(" << n << "_bounds_check_status!=0){\n"
+          << "if(" << n << "_bounds_check_status<0){\n"
           << "// physical bounds\n"
-          << "tfel::raise_if<OutOfBoundsException>(" << n
-          << "_bounds_check_status<0,\n"
-          << "\"" << this->bd.getClassName()
+          << "tfel::raise<OutOfBoundsException>(\"" << this->bd.getClassName()
           << ": a variable is out of its physical bounds \"\n"
           << "\"when calling the material property '" << n << "'\");\n"
-          << "} else {\n"
+          << "} else if(" << n << "_bounds_check_status>0){\n"
           << "// standard bounds\n"
           << "if(this->policy==Strict){\n"
           << "tfel::raise<OutOfBoundsException>(\"" << this->bd.getClassName()

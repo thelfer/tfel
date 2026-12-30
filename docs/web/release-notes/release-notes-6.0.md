@@ -317,6 +317,15 @@ the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
 
+## Issue 1561: [mfront] the check of the standard bounds of an external material property is inverted
+
+When an elastic material property or a Hill tensor is computed by an
+external `MFront` material property, the violation of the standard bounds
+of its inputs is now reported. An error or a warning, depending on the out
+of bounds policy, was previously reported when those bounds were satisfied.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1561>
+
 ## Issue 1550: [mfront] the compatibility mode of a file is not transmitted to the files it calls
 
 The [compatibility mode](mfront-compatibility-modes.html#called-files) of a
