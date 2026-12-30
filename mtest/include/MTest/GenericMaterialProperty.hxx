@@ -18,8 +18,8 @@
 #ifndef LIB_MTEST_GENERICMATERIALPROPERTY_HXX
 #define LIB_MTEST_GENERICMATERIALPROPERTY_HXX
 
-#include "MFront/GenericMaterialProperty/MaterialProperty.h"
 #include "MTest/MaterialPropertyBase.hxx"
+#include "MTest/GenericMaterialPropertyFunction.hxx"
 
 namespace mtest {
 
@@ -37,8 +37,8 @@ namespace mtest {
     ~GenericMaterialProperty() override;
 
    private:
-    //! \brief the castem function
-    ::mfront_gmp_MaterialPropertyPtr fct;
+    //! \brief the generic function
+    GenericMaterialPropertyFunction fct;
   };  // end of struct GenericMaterialProperty
 
 }  // end of namespace mtest

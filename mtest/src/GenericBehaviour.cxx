@@ -13,9 +13,11 @@
 
 #include <cmath>
 #include <limits>
+#include <vector>
 #include <cstring>
 #include <ostream>
 #include <algorithm>
+#include <type_traits>
 
 #include "TFEL/Raise.hxx"
 #include "TFEL/Math/tmatrix.hxx"
@@ -138,26 +140,37 @@ namespace mtest {
     using tfel::system::ExternalLibraryManager;
     auto& elm = ExternalLibraryManager::getExternalLibraryManager();
     const auto f = b + "_" + ModellingHypothesis::toString(h);
-    this->fct = elm.getGenericBehaviourFunction(l, f);
+    const auto t = elm.getNumericType(l, b);
+    if (t == "float") {
+      this->fct =
+          reinterpret_cast<FunctionPointer<mfront_gb_BehaviourData_float>>(
+              elm.getSymbolAddress(l, f));
+    } else if (t == "long double") {
+      this->fct = reinterpret_cast<
+          FunctionPointer<mfront_gb_BehaviourData_long_double>>(
+          elm.getSymbolAddress(l, f));
+    } else {
+      this->fct = elm.getGenericBehaviourFunction(l, f);
+    }
     if (this->stype == 1u) {
       // load the rotation functions
-      this->rg_fct = elm.getGenericBehaviourRotateGradientsFunction(
-          l, f + "_rotateGradients");
+      auto load = [&elm, &l, &f, &t](const std::string& n) -> RotationFunction {
+        auto* const p = elm.getSymbolAddress(l, f + n);
+        if (t == "float") {
+          return reinterpret_cast<RotationFunctionPointer<float>>(p);
+        } else if (t == "long double") {
+          return reinterpret_cast<RotationFunctionPointer<long double>>(p);
+        }
+        return reinterpret_cast<RotationFunctionPointer<double>>(p);
+      };
+      this->rg_fct = load("_rotateGradients");
       if (this->btype == 2u) {
         // finite strain behaviour
-        this->rtf_fct =
-            elm.getGenericBehaviourRotateThermodynamicForcesFunction(
-                l, f + "_rotateThermodynamicForces_CauchyStress");
-        this->rto_fct =
-            elm.getGenericBehaviourRotateTangentOperatorBlocksFunction(
-                l, f + "_rotateTangentOperatorBlocks_dsig_dF");
+        this->rtf_fct = load("_rotateThermodynamicForces_CauchyStress");
+        this->rto_fct = load("_rotateTangentOperatorBlocks_dsig_dF");
       } else {
-        this->rtf_fct =
-            elm.getGenericBehaviourRotateThermodynamicForcesFunction(
-                l, f + "_rotateThermodynamicForces");
-        this->rto_fct =
-            elm.getGenericBehaviourRotateTangentOperatorBlocksFunction(
-                l, f + "_rotateTangentOperatorBlocks");
+        this->rtf_fct = load("_rotateThermodynamicForces");
+        this->rto_fct = load("_rotateTangentOperatorBlocks");
       }
     }
     // additional material properties to compute the elastic stiffness
@@ -417,6 +430,137 @@ namespace mtest {
     return this->call_behaviour(wk.k, s, wk, dt, ktype, true);
   }  // end of integrate
 
+  /*!
+   * \return the conversion of a value to the numeric type of the behaviour
+   * \param[in] v: value
+   * \note the time step scaling factor is initialized to the greatest value of
+   * `double`, which shall not become infinite
+   */
+  template <typename NumericType>
+  static NumericType convertValue(const real v) {
+    constexpr auto m = std::numeric_limits<NumericType>::max();
+    if constexpr (std::numeric_limits<NumericType>::max_exponent <
+                  std::numeric_limits<real>::max_exponent) {
+      if (std::isfinite(v) && (std::abs(v) > static_cast<real>(m))) {
+        return v > 0 ? m : -m;
+      }
+    }
+    return static_cast<NumericType>(v);
+  }  // end of convertValue
+
+  /*!
+   * \return the conversion of an array to the numeric type of the behaviour
+   * \param[in] v: pointer to the values, which may be null
+   * \param[in] n: number of values
+   */
+  template <typename NumericType>
+  static std::vector<NumericType> convertValues(const real* const v,
+                                                const std::size_t n) {
+    auto r = std::vector<NumericType>(n);
+    if (v != nullptr) {
+      std::transform(v, v + n, r.begin(), convertValue<NumericType>);
+    }
+    return r;
+  }  // end of convertValues
+
+  /*!
+   * \brief copy values computed by a behaviour
+   * \param[out] d: destination, which may be null
+   * \param[in] s: values
+   */
+  template <typename NumericType>
+  static void exportValues(real* const d, const std::vector<NumericType>& s) {
+    if (d != nullptr) {
+      std::transform(s.begin(), s.end(), d,
+                     [](const NumericType v) { return static_cast<real>(v); });
+    }
+  }  // end of exportValues
+
+  void GenericBehaviour::rotate(const RotationFunction& f,
+                                real* const v,
+                                const std::size_t n,
+                                const real* const r) {
+    auto execute = [v, n, r]<typename NumericType>(
+                       const RotationFunctionPointer<NumericType> p) {
+      if constexpr (std::is_same_v<NumericType, real>) {
+        p(v, v, r);
+      } else {
+        auto values = convertValues<NumericType>(v, n);
+        const auto m = convertValues<NumericType>(r, 9u);
+        p(values.data(), values.data(), m.data());
+        exportValues(v, values);
+      }
+    };
+    std::visit(execute, f);
+  }  // end of rotate
+
+  int GenericBehaviour::executeBehaviour(mfront::gb::BehaviourData& d,
+                                         const std::size_t n) const {
+    auto execute = [this, &d, n]<typename BehaviourDataType>(
+                       const FunctionPointer<BehaviourDataType> f) {
+      using NumericType = mfront::gb::numeric_type<BehaviourDataType>;
+      if constexpr (std::is_same_v<NumericType, real>) {
+        return f(&d);
+      } else {
+        const auto ng = this->getGradientsSize();
+        // the first Piola-Kirchhoff stress is not symmetric
+        const auto nth = ((this->btype == 2u) && (this->stress_measure == PK1))
+                             ? ng
+                             : this->getThermodynamicForcesSize();
+        const auto nmps = this->getMaterialPropertiesSize();
+        const auto nivs = this->getInternalStateVariablesSize();
+        const auto nevs = this->getExternalStateVariablesSize();
+        auto convert = [](const real* const v, const std::size_t s) {
+          return convertValues<NumericType>(v, s);
+        };
+        auto K = convert(d.K, n);
+        auto rdt = convertValue<NumericType>(*(d.rdt));
+        const auto g0 = convert(d.s0.gradients, ng);
+        const auto g1 = convert(d.s1.gradients, ng);
+        const auto th0 = convert(d.s0.thermodynamic_forces, nth);
+        auto th1 = convert(d.s1.thermodynamic_forces, nth);
+        const auto mps0 = convert(d.s0.material_properties, nmps);
+        const auto mps1 = convert(d.s1.material_properties, nmps);
+        const auto ivs0 = convert(d.s0.internal_state_variables, nivs);
+        auto ivs1 = convert(d.s1.internal_state_variables, nivs);
+        const auto evs0 = convert(d.s0.external_state_variables, nevs);
+        const auto evs1 = convert(d.s1.external_state_variables, nevs);
+        const auto se0 = convert(d.s0.stored_energy, 1u);
+        auto se1 = convert(d.s1.stored_energy, 1u);
+        const auto de0 = convert(d.s0.dissipated_energy, 1u);
+        auto de1 = convert(d.s1.dissipated_energy, 1u);
+        auto v = BehaviourDataType{};
+        v.error_message = d.error_message;
+        v.dt = convertValue<NumericType>(d.dt);
+        v.K = K.data();
+        v.rdt = &rdt;
+        v.s0.gradients = g0.data();
+        v.s0.thermodynamic_forces = th0.data();
+        v.s0.material_properties = mps0.data();
+        v.s0.internal_state_variables = ivs0.data();
+        v.s0.external_state_variables = evs0.data();
+        v.s0.stored_energy = se0.data();
+        v.s0.dissipated_energy = de0.data();
+        v.s1.gradients = g1.data();
+        v.s1.thermodynamic_forces = th1.data();
+        v.s1.material_properties = mps1.data();
+        v.s1.internal_state_variables = ivs1.data();
+        v.s1.external_state_variables = evs1.data();
+        v.s1.stored_energy = se1.data();
+        v.s1.dissipated_energy = de1.data();
+        const auto r = f(&v);
+        exportValues(d.K, K);
+        exportValues(d.s1.thermodynamic_forces, th1);
+        exportValues(d.s1.internal_state_variables, ivs1);
+        exportValues(d.s1.stored_energy, se1);
+        exportValues(d.s1.dissipated_energy, de1);
+        *(d.rdt) = static_cast<real>(rdt);
+        return r;
+      }
+    };
+    return std::visit(execute, this->fct);
+  }  // end of executeBehaviour
+
   std::pair<bool, real> GenericBehaviour::call_behaviour(
       tfel::math::matrix<real>& Kt,
       CurrentState& s,
@@ -500,9 +644,9 @@ namespace mtest {
           wk.e1(i) -= s.e_th1(i);
         }
       }
-      this->rg_fct(&(wk.e0[0]), &(wk.e0[0]), s.r.begin());
-      this->rg_fct(&(wk.e1[0]), &(wk.e1[0]), s.r.begin());
-      this->rtf_fct(&(wk.s0[0]), &(wk.s0[0]), ir.begin());
+      rotate(this->rg_fct, &(wk.e0[0]), wk.e0.size(), s.r.begin());
+      rotate(this->rg_fct, &(wk.e1[0]), wk.e1.size(), s.r.begin());
+      rotate(this->rtf_fct, &(wk.s0[0]), wk.s0.size(), ir.begin());
       d.s0.gradients = &(wk.e0[0]);
       d.s1.gradients = &(wk.e1[0]);
       d.s0.thermodynamic_forces = &(wk.s0[0]);
@@ -557,7 +701,8 @@ namespace mtest {
       this->executeFiniteStrainBehaviourTangentOperatorPreProcessing(d, ktype);
     }
     // calling the behaviour
-    const auto r = (this->fct)(&d);
+    const auto r =
+        this->executeBehaviour(d, wk.D.getNbRows() * wk.D.getNbCols());
     if (r != 1) {
       mfront::getLogStream() << error_message << '\n';
       return {false, rdt};
@@ -593,7 +738,8 @@ namespace mtest {
         this->executeFiniteStrainBehaviourTangentOperatorPostProcessing(d);
       }
       if (this->stype == 1u) {
-        this->rto_fct(&(wk.D(0, 0)), &(wk.D(0, 0)), s.r.begin());
+        rotate(this->rto_fct, &(wk.D(0, 0)),
+               wk.D.getNbRows() * wk.D.getNbCols(), s.r.begin());
       }
       if (this->btype != 0u) {
         for (unsigned short i = 0; i != nth; ++i) {
@@ -670,7 +816,7 @@ namespace mtest {
       }
     }
     if (b && (this->stype == 1u)) {
-      this->rtf_fct(&s.s1[0], &s.s1[0], s.r.begin());
+      rotate(this->rtf_fct, &s.s1[0], s.s1.size(), s.r.begin());
     }
     // the generic interface reports a success (status 1) for time step
     // scaling factors greater than or equal to 0.99: the step is accepted,

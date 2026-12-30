@@ -14,7 +14,7 @@
 #ifndef LIB_MTEST_GENERICBEHAVIOUR_HXX
 #define LIB_MTEST_GENERICBEHAVIOUR_HXX
 
-#include "TFEL/System/ExternalFunctionsPrototypes.hxx"
+#include <variant>
 #include "MFront/GenericBehaviour/BehaviourData.hxx"
 #include "MTest/StandardBehaviourBase.hxx"
 
@@ -64,6 +64,18 @@ namespace mtest {
     ~GenericBehaviour() override;
 
    protected:
+    //! \brief pointer to a function integrating the behaviour
+    template <typename BehaviourDataType>
+    using FunctionPointer = int (*)(BehaviourDataType* const);
+    //! \brief pointer to a function rotating an array of values
+    template <typename NumericType>
+    using RotationFunctionPointer = void (*)(NumericType* const,
+                                             const NumericType* const,
+                                             const NumericType* const);
+    //! \brief pointer to a rotation function, whatever its numeric type
+    using RotationFunction = std::variant<RotationFunctionPointer<double>,
+                                          RotationFunctionPointer<float>,
+                                          RotationFunctionPointer<long double>>;
     /*!
      * \brief integrate the mechanical behaviour over the time step
      * \return a pair. The first member is true if the integration was
@@ -96,25 +108,46 @@ namespace mtest {
     virtual void executeFiniteStrainBehaviourTangentOperatorPostProcessing(
         mfront::gb::BehaviourData&) const;
 
+    /*!
+     * \brief call the function integrating the behaviour. The data are
+     * converted if the numeric type of the behaviour is not `double`.
+     * \param[in, out] d: behaviour data
+     * \param[in] n: size of the array containing the tangent operator
+     */
+    [[nodiscard]] int executeBehaviour(mfront::gb::BehaviourData&,
+                                       const std::size_t) const;
+    /*!
+     * \brief rotate in place an array of values. The values are converted if
+     * the numeric type of the behaviour is not `double`.
+     * \param[in] f: function
+     * \param[in, out] v: values
+     * \param[in] n: number of values
+     * \param[in] r: rotation matrix
+     */
+    static void rotate(const RotationFunction&,
+                       real* const,
+                       const std::size_t,
+                       const real* const);
     //! \brief pointer to the function
-    tfel::system::GenericBehaviourFctPtr fct;
+    std::variant<FunctionPointer<mfront_gb_BehaviourData>,
+                 FunctionPointer<mfront_gb_BehaviourData_float>,
+                 FunctionPointer<mfront_gb_BehaviourData_long_double>>
+        fct;
     /*!
      * \brief pointer to the function in charge of rotating the gradients from
      * the global frame to the material frame
      */
-    tfel::system::GenericBehaviourRotateGradientsFctPtr rg_fct = nullptr;
+    RotationFunction rg_fct;
     /*!
      * \brief pointer to the function in charge of rotating the thermodynamic
      * forces from the material frame to the global frame
      */
-    tfel::system::GenericBehaviourRotateThermodynamicForcesFctPtr rtf_fct =
-        nullptr;
+    RotationFunction rtf_fct;
     /*!
      * \brief pointer to the function in charge of rotating the tangent
      * operator blocks from the material frame to the global frame
      */
-    tfel::system::GenericBehaviourRotateThermodynamicForcesFctPtr rto_fct =
-        nullptr;
+    RotationFunction rto_fct;
     //! \brief stress measure requested for finite strain behaviours
     enum {
       CAUCHY,  //!< Cauchy stress

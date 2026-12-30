@@ -18,10 +18,10 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "MFront/GenericMaterialProperty/MaterialProperty.h"
 #include "MTest/Config.hxx"
 #include "MTest/Types.hxx"
 #include "MTest/Evolution.hxx"
+#include "MTest/GenericMaterialPropertyFunction.hxx"
 
 namespace mtest {
 
@@ -48,7 +48,7 @@ namespace mtest {
     //! \brief externally defined evolutions
     const EvolutionManager& evm;
     //! \brief the generic function
-    mfront_gmp_MaterialPropertyPtr f;
+    GenericMaterialPropertyFunction f;
     //! \brief names of the variables
     std::vector<std::string> vnames;
     //! \brief arguments send to the generic function

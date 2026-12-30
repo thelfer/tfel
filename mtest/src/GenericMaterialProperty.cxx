@@ -19,32 +19,39 @@
 #include <iterator>
 #include <algorithm>
 #include "TFEL/Raise.hxx"
-#include "TFEL/System/ExternalLibraryManager.hxx"
 #include "MTest/GenericMaterialProperty.hxx"
 
 namespace mtest {
 
-  GenericMaterialProperty::GenericMaterialProperty(const std::string& l,
-                                                   const std::string& f)
-      : MaterialPropertyBase(l, f) {
-    using ELM = tfel::system::ExternalLibraryManager;
-    if (this->mfront_interface != "Generic") {
+  /*!
+   * \brief load the function associated with a material property, after having
+   * checked the interface used to generate it
+   * \param[in] i: name of the interface
+   * \param[in] l: name of the library
+   * \param[in] f: name of the material property
+   */
+  static GenericMaterialPropertyFunction loadFunction(const std::string& i,
+                                                      const std::string& l,
+                                                      const std::string& f) {
+    if (i != "Generic") {
       tfel::raise(
           "GenericMaterialProperty::GenericMaterialProperty: "
           "function '" +
           f + "' in library '" + l +
           "' has not been generated using the `Generic` interface");
     }
-    auto& elm = ELM::getExternalLibraryManager();
-    this->fct = elm.getGenericMaterialProperty(l, f);
+    return GenericMaterialPropertyFunction{l, f};
+  }  // end of loadFunction
+
+  GenericMaterialProperty::GenericMaterialProperty(const std::string& l,
+                                                   const std::string& f)
+      : MaterialPropertyBase(l, f),
+        fct(loadFunction(this->mfront_interface, l, f)) {
   }  // end of GenericMaterialProperty
 
   real GenericMaterialProperty::getValue() const {
     auto s = ::mfront_gmp_OutputStatus{};
-    const auto v = (*this->fct)(
-        &s, this->arguments_values.data(),
-        static_cast<mfront_gmp_size_type>(this->arguments_values.size()),
-        GENERIC_MATERIALPROPERTY_NONE_POLICY);
+    const auto v = this->fct(s, this->arguments_values);
     if (s.status != 0) {
       auto e = std::string{s.msg, ::strnlen(s.msg, 512)};
       tfel::raise("GenericMaterialProperty::getValue: evaluation failed (" + e +
