@@ -3,7 +3,7 @@
  * \brief  This file declares the Castem21Interface class
  * \author Thomas Helfer
  * \date 23/02/2021
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are

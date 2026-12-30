@@ -3,11 +3,11 @@
  * \author Antoine Martin
  * \date 07/01/2026
  * \brief  This file gives the second moments with some classical homogenization
- * schemes. \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * schemes. \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved. This project is publicly released under either the GNU GPL Licence
- * or the CECILL-A licence. A copy of thoses licences are delivered with the
- * sources of TFEL. CEA or EDF may also distribute this project under specific
- * licensing conditions.
+ * with linking exception or the CECILL-A licence. A copy of thoses licences are
+ * delivered with the sources of TFEL. CEA or EDF may also distribute this
+ * project under specific licensing conditions.
  */
 
 #ifndef LIB_TFEL_MATERIAL_HOMOGENIZATIONSECONDMOMENTS_HXX

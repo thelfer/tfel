@@ -2,7 +2,7 @@
  * \file   MFront/BehaviourBrick/StrainRateSensitiveIsotropicHardeningRule.hxx
  * \brief  This file declares the StrainRateSensitiveIsotropicHardeningRule
  * class \author Thomas Helfer \date 13/11/2024
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of theses licences are

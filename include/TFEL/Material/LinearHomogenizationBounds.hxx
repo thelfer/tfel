@@ -3,11 +3,11 @@
  * \author Antoine Martin
  * \date 23/01/2025
  * \brief  This file declares some well-known homogenization bounds.
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All
  * rights reserved. This project is publicly released under either the GNU GPL
- * Licence or the CECILL-A licence. A copy of thoses licences are delivered with
- * the sources of TFEL. CEA or EDF may also distribute this project under
- * specific licensing conditions.
+ * Licence with linking exception or the CECILL-A licence. A copy of thoses
+ * licences are delivered with the sources of TFEL. CEA or EDF may also
+ * distribute this project under specific licensing conditions.
  */
 
 #ifndef LIB_TFEL_MATERIAL_LINEARHOMOGENIZATIONBOUNDS_HXX

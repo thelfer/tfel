@@ -104,19 +104,17 @@ Not built yet (second iteration, see #1468):
 
 ## Licensing
 
-The sources are dual licensed: GNU GPL (v2 or later) *with a linking
+The sources are dual licensed: GNU GPL (v3 or later) *with a linking
 exception*, or CECILL-A (v2.1, explicitly GPL-compatible). The spec
-currently uses
+uses
 
 ```
-License: GPL-2.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
+License: GPL-3.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
 ```
 
-as a placeholder: the linking exception is functionally close to the
-GNU Classpath exception but the exact expression must be confirmed
-with [Fedora Legal](https://docs.fedoraproject.org/en-US/packaging-guidelines/LicensingGuidelines/)
-during the review (see #1468). `include/FSES` is LGPL-2.1+ (see #1466)
-and must be documented separately in a review submission.
+since the [linking exception](../../docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION)
+has the text of the GNU Classpath exception. `include/FSES` is LGPL-2.1+
+(see #1466) and must be documented separately in a review submission.
 
 ## Status / trial results
 
