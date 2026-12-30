@@ -3,7 +3,7 @@
  * \brief  Defines the Name traits class which returns the Name of its template argument  
  * \author Helfer Thomas
  * \date   17 Jul 2006
- * \copyright Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights 
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights 
  * reserved. 
  * This project is publicly released under either the GNU GPL Licence 
  * or the CECILL-A licence. A copy of thoses licences are delivered 

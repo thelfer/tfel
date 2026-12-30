@@ -23,7 +23,7 @@ namespace tfel
 
 #ifdef __SUNPRO_CC
       extern "C" {
-#endif /* __SUNPRO_CC * \copyright Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights 
+#endif /* __SUNPRO_CC * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights 
  * reserved. 
  * This project is publicly released under either the GNU GPL Licence 
  * or the CECILL-A licence. A copy of thoses licences are delivered 

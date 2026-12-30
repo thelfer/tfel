@@ -3,7 +3,7 @@
  * \brief
  * \author Helfer Thomas
  * \brief 14 mai 2009
- * \copyright Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights 
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights 
  * reserved. 
  * This project is publicly released under either the GNU GPL Licence 
  * or the CECILL-A licence. A copy of thoses licences are delivered 
@@ -272,6 +272,12 @@ void generateCxxOutput(const GlossaryTokenizer& tokenizer)
   header << " *\\file   Glossary.hxx" << endl;
   header << " *\\author Helfer Thomas" << endl;
   header << " *\\date   09/06/14" << endl;
+  header << " * \\copyright Copyright (C) 2006-present CEA, EDF R&D. All rights" << endl;
+  header << " * reserved." << endl;
+  header << " * This project is publicly released under either the GNU GPL Licence with" << endl;
+  header << " * linking exception or the CECILL-A licence. A copy of thoses licences are" << endl;
+  header << " * delivered with the sources of TFEL. CEA or EDF may also distribute this" << endl;
+  header << " * project under specific licensing conditions." << endl;
   header << "*/" << endl;
   header << endl;
   header << "#ifndef __TFEL_GLOSSARY_GLOSSARY_HH__" << endl;
@@ -367,6 +373,12 @@ void generateCxxOutput(const GlossaryTokenizer& tokenizer)
   src << " *\\file   Glossary.cxx" << endl;
   src << " *\\author Helfer Thomas" << endl;
   src << " *\\date   09/06/14" << endl;
+  src << " * \\copyright Copyright (C) 2006-present CEA, EDF R&D. All rights" << endl;
+  src << " * reserved." << endl;
+  src << " * This project is publicly released under either the GNU GPL Licence with" << endl;
+  src << " * linking exception or the CECILL-A licence. A copy of thoses licences are" << endl;
+  src << " * delivered with the sources of TFEL. CEA or EDF may also distribute this" << endl;
+  src << " * project under specific licensing conditions." << endl;
   src << "*/" << endl;
   src << endl;
   src << "#include<stdexcept>" << endl;
@@ -703,6 +715,12 @@ void generateBoostPythonBindings(const GlossaryTokenizer& tokenizer)
   psrc << " *\\file   PythonGlossary.cxx" << endl;
   psrc << " *\\author Helfer Thomas" << endl;
   psrc << " *\\date   09/06/14" << endl;
+  psrc << " * \\copyright Copyright (C) 2006-present CEA, EDF R&D. All rights" << endl;
+  psrc << " * reserved." << endl;
+  psrc << " * This project is publicly released under either the GNU GPL Licence with" << endl;
+  psrc << " * linking exception or the CECILL-A licence. A copy of thoses licences are" << endl;
+  psrc << " * delivered with the sources of TFEL. CEA or EDF may also distribute this" << endl;
+  psrc << " * project under specific licensing conditions." << endl;
   psrc << "*/" << endl;
   psrc << endl;
   psrc << "#include<boost/python.hpp>" << endl;

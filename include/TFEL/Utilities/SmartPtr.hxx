@@ -3,7 +3,7 @@
  * \brief  this file describes the implementation of shared_ptr.
  * \author Thomas Helfer
  * \date   december 2005
- * \copyright Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights 
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights 
  * reserved. 
  * This project is publicly released under either the GNU GPL Licence 
  * or the CECILL-A licence. A copy of thoses licences are delivered 

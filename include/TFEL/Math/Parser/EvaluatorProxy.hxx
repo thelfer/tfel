@@ -128,7 +128,7 @@ namespace tfel
 
 #include"TFEL/Math/Parser/EvaluatorProxy.ixx"
 
-#endif /* _LIB_TFEL_MATH_EVALUATORPROXY_HXX_ * \copyright Copyright (C) 2006-2014 CEA/DEN, EDF R&D. All rights 
+#endif /* _LIB_TFEL_MATH_EVALUATORPROXY_HXX_ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights 
  * reserved. 
  * This project is publicly released under either the GNU GPL Licence 
  * or the CECILL-A licence. A copy of thoses licences are delivered 
