@@ -1,0 +1,37 @@
+name: Skip the macOS jobs without runner
+
+# GitHub cancels a macOS job when no runner is available, and the run fails.
+# If nothing else failed, the run is restarted once without its macOS jobs.
+on:
+  workflow_run:
+    workflows:
+      - "CMake"
+      - "CI with TDLS enabled"
+      - "Build and Publish Python Pip Package"
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    # not for the tags: a release needs the macOS wheels
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      !startsWith(github.event.workflow_run.head_branch, 'TFEL-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun if only macOS jobs without runner failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          skip=$(gh api "$RUN/jobs?per_page=100" --jq '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+            | length > 0 and all(.conclusion == "cancelled" and .steps == []
+                                 and any(.labels[]; startswith("macos")))')
+          echo "only macOS jobs without runner: $skip"
+          if [ "$skip" = true ]; then
+            gh api -X POST "$RUN/rerun-failed-jobs"
+          fi
