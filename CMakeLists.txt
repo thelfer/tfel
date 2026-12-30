@@ -538,7 +538,10 @@ if(TFEL_APPEND_VERSION)
   install (FILES LICENCE-CECILL-A-EN
     DESTINATION "share/doc/tfel-${TFEL_VERSION}"
     COMPONENT core)
-  install (FILES LICENCE-CECILL-A-FR
+  install (FILES docs/licences/LICENCE-CECILL-A-FR
+    DESTINATION "share/doc/tfel-${TFEL_VERSION}"
+    COMPONENT core)
+  install (FILES docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
     DESTINATION "share/doc/tfel-${TFEL_VERSION}"
     COMPONENT core)
 else(TFEL_APPEND_VERSION)
@@ -546,7 +549,10 @@ install (FILES LICENCE-GNU-GPL DESTINATION "share/doc/tfel"
   COMPONENT core)
 install (FILES LICENCE-CECILL-A-EN DESTINATION "share/doc/tfel"
   COMPONENT core)
-install (FILES LICENCE-CECILL-A-FR DESTINATION "share/doc/tfel"
+install (FILES docs/licences/LICENCE-CECILL-A-FR DESTINATION "share/doc/tfel"
+  COMPONENT core)
+install (FILES docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION
+  DESTINATION "share/doc/tfel"
   COMPONENT core)
 endif(TFEL_APPEND_VERSION)
 

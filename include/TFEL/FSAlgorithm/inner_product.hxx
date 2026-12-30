@@ -3,7 +3,7 @@
  * \brief  This file implements the inner_product class.
  * \author Helfer Thomas
  * \date   30 jun 2006
- * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
