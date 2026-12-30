@@ -107,21 +107,17 @@ cover the following languages: `C`, `C++`, `python`, `fortran`, etc.
 
 # Licences
 
-`TFEL` version prior to 0.1 were released under both the LGPL and the
-CECILL-B licences. A copy of those licences are included in the
-distributions of TFEL.
+`TFEL` is released under either the
+[GNU GPL](https://github.com/thelfer/tfel/blob/master/LICENCE-GNU-GPL), with a
+[linking exception](https://github.com/thelfer/tfel/blob/master/docs/licences/LICENCE-GNU-GPL-LINKING-EXCEPTION),
+or the CECILL-A licence ([English](https://github.com/thelfer/tfel/blob/master/LICENCE-CECILL-A-EN),
+[French](https://github.com/thelfer/tfel/blob/master/docs/licences/LICENCE-CECILL-A-FR)).
+CEA or EDF may also distribute it under specific licensing conditions.
 
-`TFEL` versions 1.x were developed by CEA within the PLEIADES
-project. Since svn revision 584, TFEL was part of the `PLEIADES`
-project.
-
-Starting from versions 2.x, TFEL has been publicly released under either
-the GPL or the CECILL-A licence. A copy of those licences are delivered
-with the sources of TFEL. CEA or EDF may also distribute this project
-under specific licensing conditions. Since 2023, the linking exception
-clause was added to the GPL licence.
+Versions prior to 0.1 were released under the GPL, the LGPL and the
+CECILL-B licences.
 
 Copyright (C) 2006-2013 CEA/DEN. All rights reserved. 
-Copyright (C) 2014-2025 CEA/DEN, EDF R&D. All rights reserved. 
+Copyright (C) 2014-present CEA, EDF R&D. All rights reserved. 
 
 <!-- Local IspellDict: english -->
