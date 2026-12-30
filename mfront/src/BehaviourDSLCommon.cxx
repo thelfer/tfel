@@ -191,6 +191,7 @@ namespace mfront {
     add("@Includes", &BehaviourDSLCommon::treatIncludes);
     add("@Members", &BehaviourDSLCommon::treatMembers);
     add("@UnitSystem", &BehaviourDSLCommon::treatUnitSystem);
+    add("@NumericType", &BehaviourDSLCommon::treatNumericType);
     add("@Coef", &BehaviourDSLCommon::treatCoef);
     add("@MaterialProperty", &BehaviourDSLCommon::treatCoef);
     add("@LocalVar", &BehaviourDSLCommon::treatLocalVar);
@@ -485,6 +486,10 @@ namespace mfront {
   void BehaviourDSLCommon::setUnitSystem(const std::string_view s) {
     this->mb.setUnitSystem(s);
   }  // end of setUnitSystem
+
+  void BehaviourDSLCommon::setNumericType(const std::string_view t) {
+    this->mb.setNumericType(t);
+  }  // end of setNumericType
 
   void BehaviourDSLCommon::treatDisabledCallBack() {
     --(this->current);
@@ -1669,6 +1674,9 @@ namespace mfront {
   }  // end of getModellingHypothesesToBeTreated
 
   void BehaviourDSLCommon::generateOutputFiles() {
+    for (const auto& i : this->interfaces) {
+      checkNumericType(this->mb, i.first, i.second->getSupportedNumericTypes());
+    }
     for (const auto& em : this->mb.getExternalMFrontFiles()) {
       this->callMFront({em.first}, std::get<0>(em.second),
                        std::get<1>(em.second));

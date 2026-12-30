@@ -152,6 +152,31 @@ namespace mfront {
     return *(this->unit_system);
   }  // end of setUnitSystem
 
+  bool MaterialKnowledgeDescription::hasNumericType() const {
+    return this->numeric_type.has_value();
+  }  // end of hasNumericType
+
+  void MaterialKnowledgeDescription::setNumericType(const std::string_view t) {
+    if (this->hasNumericType()) {
+      tfel::raise(
+          "MaterialKnowledgeDescription::setNumericType: "
+          "a numeric type has already been defined");
+    }
+    if ((t != "float") && (t != "double") && (t != "long double")) {
+      tfel::raise(
+          "MaterialKnowledgeDescription::setNumericType: "
+          "unsupported numeric type '" +
+          std::string{t} +
+          "'. The supported numeric types are 'float', 'double' and "
+          "'long double'");
+    }
+    this->numeric_type = t;
+  }  // end of setNumericType
+
+  std::string MaterialKnowledgeDescription::getNumericType() const {
+    return this->numeric_type.value_or("double");
+  }  // end of getNumericType
+
   MaterialKnowledgeDescription::~MaterialKnowledgeDescription() = default;
 
   void setDefaultOutOfBoundsPolicy(MaterialKnowledgeDescription& d,
@@ -258,5 +283,37 @@ namespace mfront {
     }
     return getGreatestCompatibilityMode();
   }  // end of getEffectiveCompatibilityMode
+
+  void checkNumericType(const MaterialKnowledgeDescription& d,
+                        const std::string_view i,
+                        const std::vector<std::string>& types) {
+    const auto t = d.getNumericType();
+    if (std::find(types.begin(), types.end(), t) != types.end()) {
+      return;
+    }
+    auto msg = "the '" + std::string{i} +
+               "' interface does not support the numeric type '" + t +
+               "'. The supported numeric types are:";
+    for (const auto& type : types) {
+      msg += " '" + type + "'";
+    }
+    tfel::raise(msg);
+  }  // end of checkNumericType
+
+  std::string getNumericTypeSuffix(const MaterialKnowledgeDescription& d) {
+    const auto t = d.getNumericType();
+    if (t == "float") {
+      return "_f";
+    }
+    return t == "long double" ? "_ld" : "";
+  }  // end of getNumericTypeSuffix
+
+  std::string getStructureSuffix(const MaterialKnowledgeDescription& d) {
+    const auto t = d.getNumericType();
+    if (t == "float") {
+      return "_float";
+    }
+    return t == "long double" ? "_long_double" : "";
+  }  // end of getStructureSuffix
 
 }  // end of namespace mfront

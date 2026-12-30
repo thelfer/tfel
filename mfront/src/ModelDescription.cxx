@@ -287,6 +287,9 @@ namespace mfront {
     if (md.use_qt.has_value()) {
       bd.setUseQt(*(md.use_qt));
     }
+    if (md.hasNumericType()) {
+      bd.setNumericType(md.getNumericType());
+    }
     // global options
     bd.setAttribute(MaterialKnowledgeDescription::buildIdentifier,
                     md.getAttribute<std::string>(

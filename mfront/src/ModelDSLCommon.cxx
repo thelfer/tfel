@@ -202,6 +202,10 @@ namespace mfront {
     this->md.setUnitSystem(s);
   }  // end of setUnitSystem
 
+  void ModelDSLCommon::setNumericType(const std::string_view t) {
+    this->md.setNumericType(t);
+  }  // end of setNumericType
+
   void ModelDSLCommon::setMaterial(const std::string& m) {
     if (!this->md.material.empty()) {
       this->throwRuntimeError("ModelDSLCommon::setMaterial",
@@ -285,6 +289,9 @@ namespace mfront {
   }  // end of setInterfaces
 
   void ModelDSLCommon::generateOutputFiles() {
+    for (const auto& i : this->interfaces) {
+      checkNumericType(this->md, i.first, i.second->getSupportedNumericTypes());
+    }
     // creating directories
     if (!this->interfaces.empty()) {
       tfel::system::systemCall::mkdir("include");

@@ -49,6 +49,7 @@ namespace mfront {
         {"--class-name", "show the class name"},
         {"--author", "show the author name"},
         {"--unit-system", "show the unit system used"},
+        {"--numeric-type", "show the numeric type of the generated functions"},
         {"--description", "show the file description"},
         {"--date", "show the file implementation date"},
         {"--material", "show the material name"},
@@ -106,6 +107,11 @@ namespace mfront {
              const auto& a = fd.authorName;
              std::cout << (!a.empty() ? a : "(undefined)") << std::endl;
            }});
+    } else if (qn == "--numeric-type") {
+      this->queries.push_back({"numeric-type", [](const FileDescription&,
+                                                  const ModelDescription& md) {
+                                 std::cout << md.getNumericType() << std::endl;
+                               }});
     } else if (qn == "--unit-system") {
       this->queries.push_back({"unit-system", [](const FileDescription&,
                                                  const ModelDescription& md) {

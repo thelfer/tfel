@@ -26,6 +26,8 @@ namespace mfront {
     MFrontModelInterface();
     //
     void setOptions(const DataMap &) override;
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     std::pair<bool, tokens_iterator> treatKeyword(
         const std::string &,
         const std::vector<std::string> &,

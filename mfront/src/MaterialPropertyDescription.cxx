@@ -29,12 +29,58 @@ namespace mfront {
     return false;
   }  // end of useQuantities
 
+  /*!
+   * \brief make the implementations of the material laws, and not the compiled
+   * functions, available in a function which is a template on the numeric type,
+   * named `NumericType`. The implementations are declared in the files whose
+   * names end with `-mfront-implementation.hxx`.
+   * \param[out] os: output stream
+   * \param[in] mpd: description of the calling material property
+   * \param[in] macro: if not empty, the compiled functions are called if this
+   * preprocessor macro is not defined
+   */
+  static void writeMaterialLawsImplementations(
+      std::ostream& os,
+      const MaterialPropertyDescription& mpd,
+      const std::string_view macro) {
+    if (mpd.materialLaws.empty()) {
+      return;
+    }
+    if (!macro.empty()) {
+      os << "#ifdef " << macro << "\n";
+    }
+    const auto& laws = mpd.materialLawsWithoutArgument;
+    for (const auto& l : mpd.materialLaws) {
+      const auto no_argument =
+          std::find(laws.begin(), laws.end(), l) != laws.end();
+      for (const auto& f : {l, l + "_checkBounds"}) {
+        if (no_argument) {
+          os << "using ::mfront::implementation::" << f << ";\n";
+        } else {
+          // the numeric type is given explicitly, which converts the arguments
+          os << "[[maybe_unused]] const auto " << f
+             << " = [](const auto&... mfront_args) {\n"
+             << "return ::mfront::implementation::" << f
+             << "<NumericType>(mfront_args...);\n"
+             << "};\n";
+        }
+      }
+    }
+    if (!macro.empty()) {
+      os << "#else /* " << macro << " */\n";
+      writeMaterialLaws(os, mpd.materialLaws);
+      os << "#endif /* " << macro << " */\n";
+    }
+  }  // end of writeMaterialLawsImplementations
+
   void writeBeginningOfMaterialPropertyBody(
       std::ostream& os,
       const MaterialPropertyDescription& mpd,
       const FileDescription& fd,
       const std::string_view numeric_type,
-      const bool areQuantitiesSupported) {
+      const bool areQuantitiesSupported,
+      const std::string_view macro,
+      const std::string_view static_variables_type) {
     const auto use_qt = (areQuantitiesSupported && useQuantities(mpd));
     os << "using namespace std;\n"
        << "using tfel::math::invert_type;\n"
@@ -48,8 +94,14 @@ namespace mfront {
        << "[[maybe_unused]] auto max = [](const auto a, const auto b) "
        << "{ return a > b ? a : b; };\n";
     writeScalarStandardTypedefs(os, mpd, numeric_type, areQuantitiesSupported);
-    writeMaterialLaws(os, mpd.materialLaws);
-    writeStaticVariables(os, mpd.staticVars, fd.fileName);
+    if (numeric_type == "NumericType") {
+      writeMaterialLawsImplementations(os, mpd, macro);
+    } else {
+      writeMaterialLaws(os, mpd.materialLaws);
+    }
+    writeStaticVariables(
+        os, mpd.staticVars, fd.fileName,
+        static_variables_type.empty() ? numeric_type : static_variables_type);
   }  // end of writeBeginningOfMaterialPropertyBody
 
   void writeScalarStandardTypedefs(std::ostream& os,
@@ -58,7 +110,9 @@ namespace mfront {
                                    const bool areQuantitiesSupported) {
     const auto use_qt =
         (areQuantitiesSupported && useQuantities(mpd)) ? "true" : "false";
-    os << "using NumericType [[maybe_unused]] = " << numeric_type << ";\n";
+    if (numeric_type != "NumericType") {
+      os << "using NumericType [[maybe_unused]] = " << numeric_type << ";\n";
+    }
     for (const auto& a : getScalarTypeAliases()) {
       os << "using " << a << " [[maybe_unused]] = typename "
          << "tfel::config::ScalarTypes<" << numeric_type << ", " << use_qt

@@ -166,6 +166,8 @@ namespace mfront {
     std::string members;
     //! \brief list of material laws used
     std::vector<std::string> materialLaws;
+    //! \brief list of the material laws used which have no argument
+    std::vector<std::string> materialLawsWithoutArgument;
     //! \brief static variables
     StaticVariableDescriptionContainer staticVars;
 
@@ -207,15 +209,26 @@ namespace mfront {
    * \param[in, out] os: output stream
    * \param[in] mpd: material property description
    * \param[in] fd: file description
-   * \param[in] numeric_type: numeric type used by the interface
+   * \param[in] numeric_type: numeric type used by the interface. If this
+   * numeric type is `NumericType`, the function is assumed to be a template on
+   * a parameter having this name: the implementations of the material laws used
+   * by the material property (see the `-mfront-implementation.hxx` files) are
+   * called rather than the compiled functions.
    * \param[in] areQuantitiesSupported: allow quantities
+   * \param[in] macro: if the numeric type is `NumericType` and if this argument
+   * is not empty, the implementations of the material laws are only called if
+   * this preprocessor macro is defined
+   * \param[in] static_variables_type: type of the `real` static variables. If
+   * empty, the numeric type is used
    */
   MFRONT_VISIBILITY_EXPORT void writeBeginningOfMaterialPropertyBody(
       std::ostream&,
       const MaterialPropertyDescription&,
       const FileDescription&,
       const std::string_view,
-      const bool areQuantitiesSupported);
+      const bool areQuantitiesSupported,
+      const std::string_view = "",
+      const std::string_view = "");
   /*!
    * \brief an helper function which writes the declaration of some `TFEL`
    * standard scalar alias. The `tfel::config::ScalarTypes` class for details.

@@ -25,6 +25,13 @@
 #include "TFEL/Glossary/Forward/Glossary.hxx"
 #include "MFront/MaterialKnowledgeType.hxx"
 
+namespace tfel::math {
+
+  // forward declaration
+  struct Evaluator;
+
+}  // end of namespace tfel::math
+
 namespace mfront {
 
   // forward declarations
@@ -190,6 +197,20 @@ namespace mfront {
       const std::string_view,
       const MaterialKnowledgeDescription&);
   /*!
+   * \brief write a specific symbol giving the numeric type of the arguments
+   * and of the results of the given entry point.
+   *
+   * This symbol is only written if this type is not `double`.
+   *
+   * \param[out] os: output stream
+   * \param[in]  n:  entry point name
+   * \param[in]  d:  description
+   */
+  MFRONT_VISIBILITY_EXPORT void writeNumericTypeSymbol(
+      std::ostream&,
+      const std::string_view,
+      const MaterialKnowledgeDescription&);
+  /*!
    * \brief write a specific symbol stating that a given name entry
    * point (`C`-like function for example) has been created using
    * `MFront`.
@@ -243,11 +264,30 @@ namespace mfront {
 
   MFRONT_VISIBILITY_EXPORT void writeMaterialLaws(
       std::ostream&, const std::vector<std::string>&);
+  /*!
+   * \brief include the implementations of the material laws
+   * \param[out] os: output stream
+   * \param[in] laws: names of the material laws
+   * \param[in] macro: if not empty, the files are only included if this
+   * preprocessor macro is defined
+   */
+  MFRONT_VISIBILITY_EXPORT void writeMaterialLawsImplementationsIncludes(
+      std::ostream&,
+      const std::vector<std::string>&,
+      const std::string_view = "");
 
+  /*!
+   * \brief write the declaration of the static variables
+   * \param[out] os: output stream
+   * \param[in] vc: static variables
+   * \param[in] f: name of the `MFront` file
+   * \param[in] t: numeric type associated with the `real` type
+   */
   MFRONT_VISIBILITY_EXPORT void writeStaticVariables(
       std::ostream&,
       const StaticVariableDescriptionContainer&,
-      const std::string_view);
+      const std::string_view,
+      const std::string_view = "double");
   /*!
    * \brief define the F77_FUNC and F77_FUNC_ macros. We support the
    * GNU (gfortran) and the intel compilers. By default, the GNU
@@ -450,6 +490,28 @@ namespace mfront {
    */
   MFRONT_VISIBILITY_EXPORT std::string selectPhysicalConstants(
       const MaterialKnowledgeDescription&, const std::string&);
+
+  /*!
+   * \return the `C++` translation of a formula used in a behaviour.
+   *
+   * The constants of the formula use `double`. The arguments of `min` and
+   * `max` are converted to the type of an operation between such a constant and
+   * the numeric type.
+   *
+   * \param[in] e: formula
+   * \param[in] m: names of the variables in the generated code
+   */
+  MFRONT_VISIBILITY_EXPORT std::string getCxxFormula(
+      const tfel::math::Evaluator&, const std::map<std::string, std::string>&);
+  /*!
+   * \return the value of a variable of a formula used in a behaviour: a formula
+   * only uses numbers without unit.
+   *
+   * \param[in] bd: behaviour description
+   * \param[in] v: variable or expression, in the generated code
+   */
+  MFRONT_VISIBILITY_EXPORT std::string getFormulaVariableValue(
+      const BehaviourDescription&, const std::string&);
 
   /*!
    * \brief write the contents of a generated file only if the file does

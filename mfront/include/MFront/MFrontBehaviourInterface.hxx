@@ -25,6 +25,8 @@ namespace mfront {
     //
     [[nodiscard]] static std::string getName();
     //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     void setOptions(const DataMap &) override;
     [[nodiscard]] std::string getInterfaceName() const override;
     [[nodiscard]] std::string getInterfaceVersion() const override;

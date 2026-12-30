@@ -533,6 +533,11 @@ namespace mfront {
      */
     virtual void setUnitSystem(const std::string_view) = 0;
     /*!
+     * \brief set the numeric type
+     * \param[in] t: numeric type
+     */
+    virtual void setNumericType(const std::string_view) = 0;
+    /*!
      * \brief set the name of the implementation, i.e. the material property'
      * name, the behaviour' name or the model' name.
      * \param[in] i: implementation name
@@ -548,6 +553,8 @@ namespace mfront {
     virtual void treatMaterial();
     //! \brief treat the `@UnitSystem` keyword
     virtual void treatUnitSystem();
+    //! \brief treat the `@NumericType` keyword
+    virtual void treatNumericType();
     //! \brief handle the `@MFront` keyword
     virtual void treatMFront();
     //! \brief handle the `@Import` keyword

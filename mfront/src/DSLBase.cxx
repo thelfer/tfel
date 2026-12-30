@@ -1244,6 +1244,11 @@ namespace mfront {
     }
   }  // end of treatUnitSystem
 
+  void DSLBase::treatNumericType() {
+    // `long double` is made of two tokens
+    this->setNumericType(this->readUntilEndOfInstruction());
+  }  // end of treatNumericType
+
   void DSLBase::setAuthor(const std::string& a) {
     if (!this->fd.authorName.empty()) {
       this->throwRuntimeError("DSLBase::setAuthor", "author already specified");

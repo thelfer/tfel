@@ -50,6 +50,13 @@ namespace mfront {
      */
     virtual void setOptions(const DataMap&) = 0;
     /*!
+     * \return the numeric types supported by the interface. By default, only
+     * `double` is supported.
+     * \see the `@NumericType` keyword
+     */
+    [[nodiscard]] virtual std::vector<std::string> getSupportedNumericTypes()
+        const;
+    /*!
      * \param[in] k  : keyword to be treated
      * \param[in] i:   list of interfaces to which the keyword is restricted
      * \param[in] p  : iterator to the current token

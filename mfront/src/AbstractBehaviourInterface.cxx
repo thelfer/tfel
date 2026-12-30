@@ -16,6 +16,11 @@
 
 namespace mfront {
 
+  std::vector<std::string>
+  AbstractBehaviourInterface::getSupportedNumericTypes() const {
+    return {"double"};
+  }  // end of getSupportedNumericTypes
+
   AbstractBehaviourInterface::~AbstractBehaviourInterface() = default;
 
 }  // end of namespace mfront

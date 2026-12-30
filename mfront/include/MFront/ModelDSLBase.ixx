@@ -36,6 +36,7 @@ namespace mfront {
     this->registerNewCallBack("@Author", &Child::treatAuthor);
     this->registerNewCallBack("@Date", &Child::treatDate);
     this->registerNewCallBack("@UnitSystem", &Child::treatUnitSystem);
+    this->registerNewCallBack("@NumericType", &Child::treatNumericType);
     this->registerNewCallBack("@UseQt", &Child::treatUseQt);
     this->registerNewCallBack("@Includes", &Child::treatIncludes);
     this->registerNewCallBack("@StaticVar", &Child::treatStaticVar);

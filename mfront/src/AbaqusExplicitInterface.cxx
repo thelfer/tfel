@@ -1950,6 +1950,12 @@ namespace mfront {
     this->writeIntegrateLoop(out, mb);
   }
 
+  std::vector<std::string> AbaqusExplicitInterface::getSupportedNumericTypes()
+      const {
+    // the functions associated with those types are always generated
+    return {"float", "double"};
+  }  // end of getSupportedNumericTypes
+
   std::string AbaqusExplicitInterface::getInterfaceName() const {
     return "AbaqusExplicit";
   }  // end of AbaqusExplicitInterface::getInterfaceName

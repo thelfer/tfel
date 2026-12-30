@@ -73,6 +73,12 @@ namespace mfront {
 
   MFrontModelInterface::MFrontModelInterface() = default;
 
+  std::vector<std::string> MFrontModelInterface::getSupportedNumericTypes()
+      const {
+    // a class template is generated
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   void MFrontModelInterface::setOptions(const DataMap& opts) {
     if (!opts.empty()) {
       tfel::raise("no options expected for interface '" + this->getName() +
@@ -351,8 +357,8 @@ namespace mfront {
       if ((p.type == "double") || (p.isScalar())) {
         const auto v =
             p.getAttribute<double>(VariableDescription::defaultValue);
-        header << "const " << p.type << " " << p.name << " = " << p.type << "{"
-               << v << "};\n";
+        header << "const " << p.type << " " << p.name << " = " << p.type << "("
+               << v << ");\n";
       } else if (p.type == "bool") {
         if (p.getAttribute<bool>(VariableDescription::defaultValue)) {
           header << "const bool " << p.name << " = true;\n";
