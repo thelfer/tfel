@@ -3,6 +3,12 @@
  * \brief  This file implements the checkUnitCompatibility function
  * \author Thomas Helfer
  * \date   12/11/2024
+ * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
+ * reserved.
+ * This project is publicly released under either the GNU GPL Licence with
+ * linking exception or the CECILL-A licence. A copy of thoses licences are
+ * delivered with the sources of TFEL. CEA or EDF may also distribute this
+ * project under specific licensing conditions.
  */
 
 #ifndef LIB_TFEL_MATH_TYPES_IXX
