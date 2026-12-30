@@ -173,7 +173,7 @@ namespace mfront {
     }
     this->writeBehaviourIntegratorPreprocessingStep(os);
     os << "this->seq_e = sigmaeq(this->se);\n"
-       << "if(this->seq_e> 0.01 * (this->young) * "
+       << "if(this->seq_e> (real(1)/100) * (this->young) * "
        << "std::numeric_limits<NumericType>::epsilon()){\n"
        << "this->n = 3 * (this->se)/(2 * this->seq_e);\n"
        << "} else {\n"
@@ -228,7 +228,8 @@ namespace mfront {
        << "computeElasticStiffness<N, "
           "NumericType>::exe(this->Dt,this->lambda_tdt,this-"
           ">mu_tdt);\n"
-       << "if(this->seq_e>(0.01*(this->young))*std::numeric_limits<NumericType>"
+       << "if(this->seq_e>((real(1)/"
+          "100)*(this->young))*std::numeric_limits<NumericType>"
           "::"
           "epsilon()){\n"
        << "const auto mfront_internal_ccto_tmp_1 =  this->dp/this->seq_e;\n"

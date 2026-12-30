@@ -878,7 +878,7 @@ namespace mfront {
            << "<< \"- next estimate of the porosity increment: \" << "
            << nextEstimateOfThePorosityIncrement << " << '\\n'\n"
            << "<< \"- difference: \" << "
-           << "std::abs(" << df << ") << '\\n';\n";
+           << "tfel::math::abs(" << df << ") << '\\n';\n";
       };
       // now we check that the staggered scheme has convergenced
       os << "if (converged && (!";
@@ -947,7 +947,7 @@ namespace mfront {
          << " - (this->" << currentEstimateOfThePorosityIncrement << ");\n";
       os << std::string(fixedPointConverged) << " =  ("
          << std::string(fixedPointConverged) << ") && "
-         << "(std::abs(" << df << ") < this->"
+         << "(tfel::math::abs(" << df << ") < this->"
          << staggeredSchemeConvergenceCriterion << ");\n";
       os << "if(" + std::string(fixedPointConverged) + "){\n";
       generate_debug_message(true);

@@ -132,7 +132,7 @@ namespace mfront::bbrick {
       std::ostringstream os;
       os.precision(14);
       os << v.second;
-      m += "return stress{" + os.str() + "};\n";
+      m += "return stress(" + os.str() + ");\n";
     } else {
       m += writeLinearInterpolationValues(*this, args);
       m += "return ";
@@ -151,7 +151,7 @@ namespace mfront::bbrick {
       std::ostringstream os;
       os.precision(14);
       os << v.second;
-      m += "return {stress{" + os.str() + "}, stress{0}};\n";
+      m += "return {stress(" + os.str() + "), stress(0)};\n";
     } else {
       m += writeLinearInterpolationValues(*this, args);
       m += "return ";
@@ -189,7 +189,7 @@ namespace mfront::bbrick {
       std::ostringstream os;
       os.precision(14);
       os << v.second;
-      m += "return stress{" + os.str() + "};\n";
+      m += "return stress(" + os.str() + ");\n";
     } else {
       m += writeCollocationPoints(*this, args);
       m += "return ";
@@ -208,7 +208,7 @@ namespace mfront::bbrick {
       std::ostringstream os;
       os.precision(14);
       os << v.second;
-      m += "return {stress{" + os.str() + "}, stress{0}};\n";
+      m += "return {stress(" + os.str() + "), stress(0)};\n";
     } else {
       m += writeCollocationPoints(*this, args);
       m += "return ";

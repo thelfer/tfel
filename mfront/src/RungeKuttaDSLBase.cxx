@@ -380,6 +380,7 @@ namespace mfront {
             throw_if(true, "Failed to read error normalisation factor.");
           }
           throw_if(value < 0., "invalid error normalisation factor.");
+          enf = "NumericType(" + enf + ")";
         }
         this->checkNotEndOfFile("RungeKuttaDSLBase::treatUnknowVariableMethod");
         this->readSpecifiedToken("RungeKuttaDSLBase::treatUnknowVariableMethod",

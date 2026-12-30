@@ -643,10 +643,10 @@ namespace mfront::bbrick {
       }
       ib.code += "(this->iter > " + imin + ")&&";
       ib.code += "(this->iter < " + imax + ")){\n";
-      ib.code += "if (std::abs(n" + id + " | this->np" + id + ") < ";
-      ib.code += "std::sqrt((n" + id + ") | (n" + id + ")) * ";
-      ib.code += "std::sqrt((this->np" + id + ") | (this->np" + id + ")) * " +
-                 std::to_string(this->cosine_threshold) + ") {\n";
+      ib.code += "if (tfel::math::abs(n" + id + " | this->np" + id + ") < ";
+      ib.code += "sqrt((n" + id + ") | (n" + id + ")) * ";
+      ib.code += "sqrt((this->np" + id + ") | (this->np" + id + ")) * real(" +
+                 std::to_string(this->cosine_threshold) + ")) {\n";
       ib.code += "return false;\n";
       ib.code += "}\n";
       ib.code += "}\n";

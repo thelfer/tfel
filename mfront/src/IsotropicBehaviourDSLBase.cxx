@@ -207,25 +207,27 @@ namespace mfront {
       this->throwRuntimeError("IsotropicBehaviourDSLBase::treatEpsilon",
                               "Epsilon value must be positive");
     }
-    if ((!safe) && (epsilon < 1e-18)) {
+    const auto use_float = this->mb.getNumericType() == "float";
+    const auto advice = std::string{use_float ? "1e-8" : "1e-14"};
+    if ((!safe) && (epsilon < (use_float ? 1e-10 : 1e-18))) {
       auto converter = std::ostringstream{};
       converter << std::scientific << epsilon;
       reportWarning(
           "the choosen default value for the convergence threshold could be "
           "too stringent (" +
           converter.str() +
-          "). You may want to consider a less stringent value (1e-14 "
-          "is generally a good choice).");
+          "). You may want to consider a less stringent value (" + advice +
+          " is generally a good choice).");
     }
-    if ((!safe) && (epsilon > 1e-12)) {
+    if ((!safe) && (epsilon > (use_float ? 1e-6 : 1e-12))) {
       auto converter = std::ostringstream{};
       converter << std::scientific << epsilon;
       reportWarning(
           "the choosen default value for the convergence threshold could be "
           "too loose (" +
           converter.str() +
-          "). You may want to consider a more stringent value (1e-14 "
-          "is generally a good choice).");
+          "). You may want to consider a more stringent value (" + advice +
+          " is generally a good choice).");
     }
     ++(this->current);
     this->readSpecifiedToken("IsotropicBehaviourDSLBase::treatEpsilon", ";");
@@ -662,11 +664,13 @@ namespace mfront {
           uh, VariableDescription("real", "\u03B5", "epsilon", 1u, 0u),
           BehaviourData::ALREADYREGISTRED);
       this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
-      reportWarning(
-          "using the default value for the convergence threshold. "
-          "This value is generally considered too loose. You may "
-          "want to consider a more stringent value (1e-14 is a good choice). "
-          "See the `@Epsilon` keyword for details");
+      if (this->mb.getNumericType() != "float") {
+        reportWarning(
+            "using the default value for the convergence threshold. "
+            "This value is generally considered too loose. You may "
+            "want to consider a more stringent value (1e-14 is a good choice). "
+            "See the `@Epsilon` keyword for details");
+      }
     }
     if (!this->mb.hasParameter(uh, "iterMax")) {
       unsigned short iterMax = 100u;

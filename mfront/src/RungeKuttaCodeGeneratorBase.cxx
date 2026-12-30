@@ -1074,7 +1074,7 @@ namespace mfront {
        << "if(error < 100*std::numeric_limits<real>::min()){\n"
        << "corrector=real(10);\n"
        << "} else {\n"
-       << "corrector = 0.8*pow(this->epsilon/error,0.2);\n"
+       << "corrector = (real(4)/5)*pow(this->epsilon/error,real(1)/5);\n"
        << "}\n"
        << "if(corrector<real(0.1f)){\n";
     if (getDebugMode()) {
@@ -2103,7 +2103,7 @@ namespace mfront {
        << "if(error<100*std::numeric_limits<real>::min()){\n"
        << "corrector=real(10.);\n"
        << "} else {\n"
-       << "corrector = 0.8*pow((this->epsilon)/error,1./3.);\n"
+       << "corrector = (real(4)/5)*pow((this->epsilon)/error,real(1)/3);\n"
        << "}\n"
        << "if(corrector<=real(0.1f)){\n"
        << "dt_ *= real(0.1f);\n";

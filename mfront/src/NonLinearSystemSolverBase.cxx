@@ -380,11 +380,12 @@ namespace mfront {
         if (mb.hasAttribute(h, iv.name + "_normalisation_factor")) {
           const auto& nf = mb.getAttribute<std::string>(
               h, iv.name + "_normalisation_factor");
-          out << "if(std::abs(" << v << "[" << n << "+idx])>(this->" << iv.name
-              << "_maximum_increment_value_per_iteration)/(" << nf << ")){\n";
+          out << "if(tfel::math::abs(" << v << "[" << n << "+idx])>(this->"
+              << iv.name << "_maximum_increment_value_per_iteration)/(" << nf
+              << ")){\n";
         } else {
-          out << "if(std::abs(" << v << "[" << n << "+idx])>this->" << iv.name
-              << "_maximum_increment_value_per_iteration){\n";
+          out << "if(tfel::math::abs(" << v << "[" << n << "+idx])>this->"
+              << iv.name << "_maximum_increment_value_per_iteration){\n";
         }
         out << "if(" << v << "[" << n << "+idx]<0){\n";
         if (mb.hasAttribute(h, iv.name + "_normalisation_factor")) {
@@ -411,7 +412,7 @@ namespace mfront {
         out << "}\n";
       } else if (mb.hasParameter(h, "maximum_increment_value_per_iteration")) {
         out << "for(unsigned short idx = 0; idx!=" << nv << ";++idx){\n";
-        out << "if(std::abs(" << v << "[" << n
+        out << "if(tfel::math::abs(" << v << "[" << n
             << "+idx])>this->maximum_increment_value_per_iteration){\n";
         out << "if(" << v << "[" << n << "+idx]<0){\n";
         out << "" << v << "[" << n
@@ -460,10 +461,11 @@ namespace mfront {
       }
       if (std::abs(bound) > std::numeric_limits<long double>::min()) {
         if (nf.empty()) {
-          out << zero << " = " << bound << "- (" << value << ");\n";
-        } else {
-          out << zero << " = (" << bound << "- (" << value << "))/(" << nf
+          out << zero << " = NumericType(" << bound << ")- (" << value
               << ");\n";
+        } else {
+          out << zero << " = (NumericType(" << bound << ")- (" << value
+              << "))/(" << nf << ");\n";
         }
       } else {
         out << zero << " = - (" << value << ")";
@@ -536,11 +538,11 @@ namespace mfront {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
               const auto& nf = mb.getAttribute<std::string>(
                   h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "] = (" << b.lowerBound
-                  << "- (this->" << v.name << "))/(" << nf << ");\n";
+              out << "this->zeros[" << n << "] = (NumericType(" << b.lowerBound
+                  << ")- (this->" << v.name << "))/(" << nf << ");\n";
             } else {
-              out << "this->zeros[" << n << "] = " << b.lowerBound
-                  << "- (this->" << v.name << ");\n";
+              out << "this->zeros[" << n << "] = NumericType(" << b.lowerBound
+                  << ")- (this->" << v.name << ");\n";
             }
           } else {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -572,11 +574,12 @@ namespace mfront {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
               const auto& nf = mb.getAttribute<std::string>(
                   h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "+idx] = (" << b.lowerBound
-                  << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
+              out << "this->zeros[" << n << "+idx] = (NumericType("
+                  << b.lowerBound << ")- (this->" << v.name << "[idx]))/(" << nf
+                  << ");\n";
             } else {
-              out << "this->zeros[" << n << "+idx] = " << b.lowerBound
-                  << "- (this->" << v.name << "[idx]);\n";
+              out << "this->zeros[" << n << "+idx] = NumericType("
+                  << b.lowerBound << ")- (this->" << v.name << "[idx]);\n";
             }
           } else {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -612,11 +615,12 @@ namespace mfront {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+idx] = (" << b.lowerBound
-                    << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
+                out << "this->zeros[" << n << "+idx] = (NumericType("
+                    << b.lowerBound << ")- (this->" << v.name << "[idx]))/("
+                    << nf << ");\n";
               } else {
-                out << "this->zeros[" << n << "+idx] = " << b.lowerBound
-                    << "- (this->" << v.name << "[idx]);\n";
+                out << "this->zeros[" << n << "+idx] = NumericType("
+                    << b.lowerBound << ")- (this->" << v.name << "[idx]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -648,13 +652,13 @@ namespace mfront {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << b.component << "] = ("
-                    << b.lowerBound << "- (this->" << v.name << "["
-                    << b.component << "]))/(" << nf << ");\n";
+                out << "this->zeros[" << n << "+" << b.component
+                    << "] = (NumericType(" << b.lowerBound << ")- (this->"
+                    << v.name << "[" << b.component << "]))/(" << nf << ");\n";
               } else {
                 out << "this->zeros[" << n << "+" << b.component
-                    << "] = " << b.lowerBound << "- (this->" << v.name << "["
-                    << b.component << "]);\n";
+                    << "] = NumericType(" << b.lowerBound << ")- (this->"
+                    << v.name << "[" << b.component << "]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -694,13 +698,14 @@ namespace mfront {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+idx2] = ("
-                    << b.lowerBound << "- (this->" << v.name
-                    << "[idx][idx2]))/(" << nf << ");\n";
+                out << "this->zeros[" << n << "+" << n2
+                    << "*idx+idx2] = (NumericType(" << b.lowerBound
+                    << ")- (this->" << v.name << "[idx][idx2]))/(" << nf
+                    << ");\n";
               } else {
                 out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = " << b.lowerBound << "- (this->" << v.name
-                    << "[idx][idx2]);\n";
+                    << "*idx+idx2] = NumericType(" << b.lowerBound
+                    << ")- (this->" << v.name << "[idx][idx2]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -734,13 +739,14 @@ namespace mfront {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
                 out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = (" << b.lowerBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]))/(" << nf
-                    << ");\n";
+                    << b.component << "] = (NumericType(" << b.lowerBound
+                    << ")- (this->" << v.name << "[idx][" << b.component
+                    << "]))/(" << nf << ");\n";
               } else {
                 out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = " << b.lowerBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]);\n";
+                    << b.component << "] = NumericType(" << b.lowerBound
+                    << ")- (this->" << v.name << "[idx][" << b.component
+                    << "]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -779,11 +785,11 @@ namespace mfront {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
               const auto& nf = mb.getAttribute<std::string>(
                   h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "] = (" << b.upperBound
-                  << "- (this->" << v.name << "))/(" << nf << ");\n";
+              out << "this->zeros[" << n << "] = (NumericType(" << b.upperBound
+                  << ")- (this->" << v.name << "))/(" << nf << ");\n";
             } else {
-              out << "this->zeros[" << n << "] = " << b.upperBound
-                  << "- (this->" << v.name << ");\n";
+              out << "this->zeros[" << n << "] = NumericType(" << b.upperBound
+                  << ")- (this->" << v.name << ");\n";
             }
           } else {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -815,11 +821,12 @@ namespace mfront {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
               const auto& nf = mb.getAttribute<std::string>(
                   h, v.name + "_normalisation_factor");
-              out << "this->zeros[" << n << "+idx] = (" << b.upperBound
-                  << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
+              out << "this->zeros[" << n << "+idx] = (NumericType("
+                  << b.upperBound << ")- (this->" << v.name << "[idx]))/(" << nf
+                  << ");\n";
             } else {
-              out << "this->zeros[" << n << "+idx] = " << b.upperBound
-                  << "- (this->" << v.name << "[idx]);\n";
+              out << "this->zeros[" << n << "+idx] = NumericType("
+                  << b.upperBound << ")- (this->" << v.name << "[idx]);\n";
             }
           } else {
             if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -855,11 +862,12 @@ namespace mfront {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+idx] = (" << b.upperBound
-                    << "- (this->" << v.name << "[idx]))/(" << nf << ");\n";
+                out << "this->zeros[" << n << "+idx] = (NumericType("
+                    << b.upperBound << ")- (this->" << v.name << "[idx]))/("
+                    << nf << ");\n";
               } else {
-                out << "this->zeros[" << n << "+idx] = " << b.upperBound
-                    << "- (this->" << v.name << "[idx]);\n";
+                out << "this->zeros[" << n << "+idx] = NumericType("
+                    << b.upperBound << ")- (this->" << v.name << "[idx]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -891,13 +899,13 @@ namespace mfront {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << b.component << "] = ("
-                    << b.upperBound << "- (this->" << v.name << "["
-                    << b.component << "]))/(" << nf << ");\n";
+                out << "this->zeros[" << n << "+" << b.component
+                    << "] = (NumericType(" << b.upperBound << ")- (this->"
+                    << v.name << "[" << b.component << "]))/(" << nf << ");\n";
               } else {
                 out << "this->zeros[" << n << "+" << b.component
-                    << "] = " << b.upperBound << "- (this->" << v.name << "["
-                    << b.component << "]);\n";
+                    << "] = NumericType(" << b.upperBound << ")- (this->"
+                    << v.name << "[" << b.component << "]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -937,13 +945,14 @@ namespace mfront {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
-                out << "this->zeros[" << n << "+" << n2 << "*idx+idx2] = ("
-                    << b.upperBound << "- (this->" << v.name
-                    << "[idx][idx2]))/(" << nf << ");\n";
+                out << "this->zeros[" << n << "+" << n2
+                    << "*idx+idx2] = (NumericType(" << b.upperBound
+                    << ")- (this->" << v.name << "[idx][idx2]))/(" << nf
+                    << ");\n";
               } else {
                 out << "this->zeros[" << n << "+" << n2
-                    << "*idx+idx2] = " << b.upperBound << "- (this->" << v.name
-                    << "[idx][idx2]);\n";
+                    << "*idx+idx2] = NumericType(" << b.upperBound
+                    << ")- (this->" << v.name << "[idx][idx2]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {
@@ -977,13 +986,14 @@ namespace mfront {
                 const auto& nf = mb.getAttribute<std::string>(
                     h, v.name + "_normalisation_factor");
                 out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = (" << b.upperBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]))/(" << nf
-                    << ");\n";
+                    << b.component << "] = (NumericType(" << b.upperBound
+                    << ")- (this->" << v.name << "[idx][" << b.component
+                    << "]))/(" << nf << ");\n";
               } else {
                 out << "this->zeros[" << n << "+" << n2 << "*idx+"
-                    << b.component << "] = " << b.upperBound << "- (this->"
-                    << v.name << "[idx][" << b.component << "]);\n";
+                    << b.component << "] = NumericType(" << b.upperBound
+                    << ")- (this->" << v.name << "[idx][" << b.component
+                    << "]);\n";
               }
             } else {
               if (mb.hasAttribute(h, v.name + "_normalisation_factor")) {

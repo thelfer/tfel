@@ -70,12 +70,11 @@ namespace mfront::bbrick {
         const auto An =
             StrainRateSensitivityFactor::getVariableId("A", fid, id);
         init.code += "this->" + delta_p_epsn + " = (" + dp0n +
-                     ")*(this->dt)*(std::pow(" + Rs_epsn + "/" + An + ", 1 / " +
-                     nn + "));\n";
+                     ")*(this->dt)*(pow(" + Rs_epsn + "/" + An + ", 1 / " + nn +
+                     "));\n";
       } else {
         init.code += "this->" + delta_p_epsn + " = (" + dp0n +
-                     ")*(this->dt)*(std::pow(" + Rs_epsn + " , 1 / " + nn +
-                     "));\n";
+                     ")*(this->dt)*(pow(" + Rs_epsn + " , 1 / " + nn + "));\n";
       }
       init.code += "this->" + initial_slopen + " = ";
       init.code += Rs_epsn + " / " + delta_p_epsn + ";\n";
@@ -130,11 +129,11 @@ namespace mfront::bbrick {
     if (!this->A.empty()) {
       const auto An =
           "this->" + StrainRateSensitivityFactor::getVariableId("A", fid, id);
-      c += "  return 1 + (" + An + ") * std::pow(" + dpn + " / (" + dp0n +
+      c += "  return 1 + (" + An + ") * pow(" + dpn + " / (" + dp0n +
            " * (this->dt)), " + nn + ");\n";
     } else {
-      c += "  return 1 + std::pow(" + dpn + " / (" + dp0n + " * (this->dt)), " +
-           nn + ");\n";
+      c += "  return 1 + pow(" + dpn + " / (" + dp0n + " * (this->dt)), " + nn +
+           ");\n";
     }
     c += "}();\n";
     return c;

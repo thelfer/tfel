@@ -205,6 +205,9 @@ namespace mfront::bbrick {
         m.insert({v, mts(i)});
       }
     }
+    for (auto& v : m) {
+      v.second = getFormulaVariableValue(bd, v.second);
+    }
     return m;
   }  // end of getVariablesMap
 
@@ -222,7 +225,7 @@ namespace mfront::bbrick {
     }
     c += "const auto vp" + id + " = [this, mfront_udvf_f" + id + "] {\n";
     c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
-    c += "   return strainrate(" + this->vp.getCxxFormula(m) + ");\n";
+    c += "   return strainrate(" + getCxxFormula(this->vp, m) + ");\n";
     c += "  }\n";
     c += "  return strainrate{0};\n";
     c += "}();\n";
@@ -239,11 +242,12 @@ namespace mfront::bbrick {
           auto r = std::map<std::string, std::string>{};
           for (const auto& v : df.getVariablesNames()) {
             if (v == "vp") {
-              r.insert({"vp", "vp" + id});
+              r.insert({"vp", getFormulaVariableValue(bd, "vp" + id)});
               continue;
             }
             if (v == "seps") {
-              r.insert({"seps", sp.getEquivalentStressLowerBound(bd)});
+              r.insert({"seps", getFormulaVariableValue(
+                                    bd, sp.getEquivalentStressLowerBound(bd))});
               continue;
             }
             if (m.count(v) == 0) {
@@ -265,7 +269,7 @@ namespace mfront::bbrick {
     }
     c += "const auto vp" + id + " = [this, mfront_udvf_f" + id + "] {\n";
     c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
-    c += "   return strainrate(" + this->vp.getCxxFormula(m) + ");\n";
+    c += "   return strainrate(" + getCxxFormula(this->vp, m) + ");\n";
     c += "  }\n";
     c += "  return strainrate{0};\n";
     c += "}();\n";
@@ -286,13 +290,13 @@ namespace mfront::bbrick {
     c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
     c += "return derivative_type<strainrate, stress>(";
     if (this->dvp_df.has_value()) {
-      c += this->dvp_df->getCxxFormula(
-               buildDerivativesVariablesMap(*(this->dvp_df))) +
+      c += getCxxFormula(*(this->dvp_df),
+                         buildDerivativesVariablesMap(*(this->dvp_df))) +
            ");\n";
     } else {
       const auto dvp = std::dynamic_pointer_cast<tfel::math::Evaluator>(
           this->vp.differentiate("f"));
-      c += dvp->getCxxFormula(m) + ");\n";
+      c += getCxxFormula(*dvp, m) + ");\n";
     }
     c += "  }\n";
     c += "  return derivative_type<strainrate, stress>{0};\n";
@@ -303,13 +307,13 @@ namespace mfront::bbrick {
       c += "  if(mfront_udvf_f" + id + " >= stress{0}){\n";
       c += "return derivative_type<strainrate, strain>(";
       if (this->dvp_dp.has_value()) {
-        c += this->dvp_dp->getCxxFormula(
-                 buildDerivativesVariablesMap(*(this->dvp_dp))) +
+        c += getCxxFormula(*(this->dvp_dp),
+                           buildDerivativesVariablesMap(*(this->dvp_dp))) +
              ");\n";
       } else {
         const auto dvp = std::dynamic_pointer_cast<tfel::math::Evaluator>(
             this->vp.differentiate("p"));
-        c += dvp->getCxxFormula(m) + ");\n";
+        c += getCxxFormula(*dvp, m) + ");\n";
       }
       c += "  }\n";
       c += "  return derivative_type<strainrate, strain>{0};\n";
