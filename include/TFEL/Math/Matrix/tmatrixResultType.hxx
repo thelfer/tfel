@@ -2,7 +2,7 @@
  * \file   include/TFEL/Math/Matrix/tmatrixResultType.hxx
  * \brief  this file implements partial specialisations of the ResultType and
  * GenerateMatrix traits class for tmatrix. \author Thomas Helfer \date   12 Jul
- * 2006 \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
+ * 2006 \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are

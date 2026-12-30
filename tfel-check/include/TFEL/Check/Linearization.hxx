@@ -8,11 +8,11 @@
  *  \brief Class that makes that stores values for a linear interpolation
  *
  *  Class that makes that stores values for a linear interpolation based on
- * TFEL's MLPITestEvolution \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D.
+ * TFEL's MLPITestEvolution \copyright Copyright (C) 2006-present CEA, EDF R&D.
  * All rights reserved. This project is publicly released under either the GNU
- * GPL Licence or the CECILL-A licence. A copy of thoses licences are delivered
- * with the sources of TFEL. CEA or EDF may also distribute this
- * project under specific licensing conditions.
+ * GPL Licence with linking exception or the CECILL-A licence. A copy of thoses
+ * licences are delivered with the sources of TFEL. CEA or EDF may also
+ * distribute this project under specific licensing conditions.
  */
 
 #ifndef LIB_TFELCHECK_LINEARIZATION_HXX
