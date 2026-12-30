@@ -1424,8 +1424,11 @@ namespace mfront {
         (this->solver->usesJacobian())) {
       const std::string nje = "numerical_jacobian_epsilon";
       if (!this->mb.hasParameter(uh, nje)) {
-        const auto eps = 0.1 * this->mb.getFloattingPointParameterDefaultValue(
-                                   uh, "epsilon");
+        const auto eps =
+            getEffectiveCompatibilityMode(this->mb) > CompatibilityMode::v5_2_0
+                ? 1e-8
+                : 0.1 * this->mb.getFloattingPointParameterDefaultValue(
+                            uh, "epsilon");
         VariableDescription v("NumericType", nje, 1u, 0u);
         v.description =
             "perturbation value used to compute a numerical "
@@ -1454,7 +1457,10 @@ namespace mfront {
         this->mb.addParameter(uh, v, BehaviourData::ALREADYREGISTRED);
         this->mb.setParameterDefaultValue(
             uh, "jacobianComparisonCriterion",
-            this->mb.getFloattingPointParameterDefaultValue(uh, "epsilon"));
+            getEffectiveCompatibilityMode(this->mb) > CompatibilityMode::v5_2_0
+                ? 1e-6
+                : this->mb.getFloattingPointParameterDefaultValue(uh,
+                                                                  "epsilon"));
       }
     }
     // reserve names for jacobian blocks

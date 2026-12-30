@@ -40,3 +40,15 @@ mfront_query_test(
   "mfront-query-default-compatibility-mode.ref")
 # mfront_query_test("--state-variables" "Norton.mfront"
 #   "mfront-query-norton-material-properites.ref")
+
+# default values which depend on the compatibility mode, see Issue 1560
+foreach(parameter "numerical_jacobian_epsilon" "jacobianComparisonCriterion")
+  mfront_query_test(
+    "--modelling-hypothesis=Tridimensional\\\\;--parameter-default-value=${parameter}"
+    "unit-tests/ImplicitScheme1.mfront"
+    "mfront-query-${parameter}.ref")
+  mfront_query_test(
+    "--modelling-hypothesis=Tridimensional\\\\;--parameter-default-value=${parameter}"
+    "unit-tests/WarningTest21.mfront"
+    "mfront-query-${parameter}-5.2.ref")
+endforeach()

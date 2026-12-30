@@ -60,6 +60,11 @@ The `6.0.0` mode differs from the `5.2.0` mode by:
   option: the internal objects of the non linear solver and the local
   variables added by `MFront` itself, which are computed before being used,
   are no longer set to zero,
+- the default value of the
+  `@PerturbationValueForNumericalJacobianComputation` keyword, which is
+  \(10^{-8}\) rather than one tenth of the convergence criterion, and the
+  default value of the `@JacobianComparisonCriterion` keyword, which is
+  \(10^{-6}\) rather than the convergence criterion,
 - the optimisation flags used by `mfront --obuild` (`-O3` instead of `-O2`,
   for instance), as described [below](#optimisation-flags).
 
