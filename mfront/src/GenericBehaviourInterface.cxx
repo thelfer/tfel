@@ -1146,8 +1146,13 @@ namespace mfront {
     for (const auto h : mhs) {
       const auto f = this->getFunctionNameForHypothesis(name, h);
       out << "MFRONT_SHAREDOBJ int " << f
-          << "(mfront_gb_BehaviourData* const d){\n"
-          << "using namespace tfel::material;\n";
+          << "(mfront_gb_BehaviourData* const d){\n";
+      if ((type == BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) ||
+          (is_finite_strain_through_strain_measure)) {
+        // exceptions thrown during the integration must not leave the library
+        out << "try {\n";
+      }
+      out << "using namespace tfel::material;\n";
       if ((type == BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) ||
           (is_finite_strain_through_strain_measure)) {
         out << "using TangentOperator = "
@@ -1209,6 +1214,14 @@ namespace mfront {
             << "  }\n"
             << "}();\n";
       }
+      if ((type == BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) ||
+          (is_finite_strain_through_strain_measure)) {
+        // the determinant of the deformation gradient at the end of the time
+        // step must be strictly positive
+        out << "if (!mfront::gb::checkDeformationGradient<h>(*d)) {\n"
+            << "  return -1;\n"
+            << "}\n";
+      }
       if (type == BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) {
         this->writeStandardFiniteStrainBehaviourPreProcessing(out, bd, h);
       }
@@ -1257,8 +1270,15 @@ namespace mfront {
         this->generateMTestFile(out, bd, h);
         out << "}\n";
       }
-      out << "return r;\n"
-          << "} // end of " << f << "\n\n";
+      out << "return r;\n";
+      if ((type == BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) ||
+          (is_finite_strain_through_strain_measure)) {
+        out << "} catch (...) {\n"
+            << "mfront::gb::reportIntegrationFailure(*d);\n"
+            << "return -1;\n"
+            << "}\n";
+      }
+      out << "} // end of " << f << "\n\n";
     }
     out << "#ifdef __cplusplus\n"
         << "}\n"
