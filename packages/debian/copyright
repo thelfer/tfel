@@ -21,7 +21,7 @@ License: GPL-2+ or CECILL-1.1
  .
  The complete text of the CECILL licence version 1.1 (CECILL-A) is
  available in the source files `LICENCE-CECILL-A-EN' and
- `LICENCE-CECILL-A-FR'.
+ `docs/licences/LICENCE-CECILL-A-FR'.
 
 Files: include/FSES/*
 Copyright: 2006 Joachim Kopp

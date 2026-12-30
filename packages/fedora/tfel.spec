@@ -246,7 +246,7 @@ fi
 # path must be used instead)
 %license LICENCE-GNU-GPL
 %license LICENCE-CECILL-A-EN
-%license LICENCE-CECILL-A-FR
+%license docs/licences/LICENCE-CECILL-A-FR
 %{_libdir}/lib*.so.*
 # `share/tfel/env`: shell/fish environment helpers; installed by
 # TFEL >= 5.2 only when a solver interface is enabled (the 4.2.5
