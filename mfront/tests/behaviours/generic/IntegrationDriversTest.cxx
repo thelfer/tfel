@@ -18,7 +18,9 @@
 
 #include <cmath>
 #include <array>
+#include <limits>
 #include <string>
+#include <utility>
 #include <cstdlib>
 #include <iostream>
 #include <algorithm>
@@ -101,6 +103,8 @@ struct IntegrationDriversTest final : public tfel::tests::TestCase {
 
   tfel::tests::TestResult execute() override {
     this->checkTimeStepScalingFactor();
+    this->checkDeformationGradient();
+    this->checkExceptionInStressConversion();
     this->checkPostProcessing();
     this->checkInitializeFunctions();
     return this->result;
@@ -146,6 +150,67 @@ struct IntegrationDriversTest final : public tfel::tests::TestCase {
     this->registerResult("time step scaling factor: tangent operator",
                          are_equal(m1.K, m2.K));
   }  // end of checkTimeStepScalingFactor
+  /*!
+   * \brief the integration must fail if the determinant of the deformation
+   * gradient at the end of the time step is not strictly positive.
+   */
+  void checkDeformationGradient() {
+    auto& elm =
+        tfel::system::ExternalLibraryManager::getExternalLibraryManager();
+    for (const std::string b : {"HenckyTimeStepScalingFactorTest",
+                                "GreenLagrangeInitializeFunctionTest",
+                                "FiniteStrainInitializeFunctionTest"}) {
+      const auto f =
+          elm.getGenericBehaviourFunction(this->library, b + "_Tridimensional");
+      const auto integrate = [&f](const mfront_gb_real F) {
+        MaterialPoint m;
+        m.g1 = {1, F, 1, 0, 0, 0, 0, 0, 0};
+        m.mps = {150e9, 0.3, 1};
+        // no tangent operator
+        m.K[0] = 0;
+        const auto r = f(&(m.d));
+        return std::make_pair(r, std::string{m.error_message.data()});
+      };
+      this->registerResult(b + ": positive determinant",
+                           integrate(0.9).first == 1);
+      for (const auto F : {mfront_gb_real{-0.9}, mfront_gb_real{0},
+                           std::numeric_limits<mfront_gb_real>::quiet_NaN()}) {
+        const auto [r, msg] = integrate(F);
+        this->registerResult(
+            b + ": invalid determinant",
+            (r == -1) && (msg.find("determinant") != std::string::npos));
+      }
+    }
+  }  // end of checkDeformationGradient
+  /*!
+   * \brief no exception must leave the library if the stress at the beginning
+   * of the time step can't be converted: here, the derivative of the
+   * logarithmic strain can't be inverted, since its first component is lower
+   * than the smallest pivot allowed.
+   */
+  void checkExceptionInStressConversion() {
+    auto& elm =
+        tfel::system::ExternalLibraryManager::getExternalLibraryManager();
+    const auto f = elm.getGenericBehaviourFunction(
+        this->library, "HenckyTimeStepScalingFactorTest_Tridimensional");
+    MaterialPoint m;
+    m.g0 = {1e153, 1, 1, 0, 0, 0, 0, 0, 0};
+    m.mps = {150e9, 0.3, 1};
+    // first Piola-Kirchhoff stress and its derivative with respect to the
+    // deformation gradient
+    m.K[0] = 4;
+    m.K[1] = 2;
+    m.K[2] = 2;
+    const auto r = [&f, &m] {
+      try {
+        return f(&(m.d));
+      } catch (...) {
+        return 1;
+      }
+    }();
+    this->registerResult("exception in the conversion of the stress",
+                         (r == -1) && (m.error_message[0] != '\0'));
+  }  // end of checkExceptionInStressConversion
   /*!
    * \brief a post-processing must see the internal state variables at the
    * end of the time step.
