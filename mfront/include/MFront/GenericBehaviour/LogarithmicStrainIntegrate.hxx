@@ -34,7 +34,7 @@ namespace mfront::gb::logarithmic_strain {
   template <typename Behaviour, void (Behaviour::*m)(const real* const)>
   int executeInitializeFunction(mfront_gb_BehaviourData& d,
                                 const real* const initialize_variables,
-                                const tfel::material::OutOfBoundsPolicy p) {
+                                const tfel::material::OutOfBoundsPolicy p) try {
     using namespace tfel::material;
     using mfront::gb::real;
     using Traits = GenericBehaviourTraits<Behaviour>;
@@ -126,6 +126,9 @@ namespace mfront::gb::logarithmic_strain {
       S1 = tfel::math::convertCauchyStressToSecondPiolaKirchhoffStress(s1, F0);
     }
     return r;
+  } catch (...) {
+    reportFailureByException(d);
+    return -1;
   }  // end of executeInitializeFunction
 
   /*!
@@ -139,7 +142,7 @@ namespace mfront::gb::logarithmic_strain {
    */
   template <typename Behaviour>
   int integrate(mfront_gb_BehaviourData& d,
-                const tfel::material::OutOfBoundsPolicy p) {
+                const tfel::material::OutOfBoundsPolicy p) try {
     using namespace tfel::material;
     using mfront::gb::real;
     using Traits = GenericBehaviourTraits<Behaviour>;
@@ -160,6 +163,10 @@ namespace mfront::gb::logarithmic_strain {
     const auto smf = getTangentOperator(d.K);
     if (smf == FiniteStrainTangentOperator::C_TRUESDELL) {
       reportError(d, "invalid choice for consistent tangent operator");
+      return -1;
+    }
+    //
+    if (!checkDeformationGradient<hypothesis>(d)) {
       return -1;
     }
     //
@@ -330,6 +337,9 @@ namespace mfront::gb::logarithmic_strain {
       }    // end of if(bp)
     }
     return r;
+  } catch (...) {
+    reportFailureByException(d);
+    return -1;
   }  // end of integrate
 
   /*!
@@ -349,7 +359,7 @@ namespace mfront::gb::logarithmic_strain {
             const bool use_initial_state>
   int executePostProcessing(real* const post_processing_variables,
                             mfront_gb_BehaviourData& d,
-                            const tfel::material::OutOfBoundsPolicy p) {
+                            const tfel::material::OutOfBoundsPolicy p) try {
     using namespace tfel::material;
     using mfront::gb::real;
     using Traits = GenericBehaviourTraits<Behaviour>;
@@ -455,6 +465,9 @@ namespace mfront::gb::logarithmic_strain {
     d.s0.thermodynamic_forces = thermodynamic_forces0_old;
     d.s1.thermodynamic_forces = thermodynamic_forces1_old;
     return r;
+  } catch (...) {
+    reportFailureByException(d);
+    return -1;
   }  // end of executePostProcessing
 
 }  // end of namespace mfront::gb::logarithmic_strain
