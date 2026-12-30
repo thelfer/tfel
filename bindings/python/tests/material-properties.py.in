@@ -16,6 +16,7 @@ class PyMFrontMaterialProperty(unittest.TestCase):
 
         elm = tfel_system.ExternalLibraryManager.getExternalLibraryManager()
 
+        self.assertTrue(elm.getNumericType(l, mp) == "double")
         names = elm.getMaterialPropertyVariables(l, mp)
         self.assertTrue(len(names) == 1)
         self.assertTrue(names[0] == "Temperature")
@@ -38,6 +39,7 @@ class PyMFrontMaterialProperty(unittest.TestCase):
         l = os.environ['MFRONT_MATERIAL_PROPERTY_LIBRARY']
         mp = os.environ['MFRONT_MATERIAL_PROPERTY_FUNCTION']
         emp = tfel_system.ExternalMaterialPropertyDescription(l, mp)
+        self.assertTrue(emp.numeric_type == "double")
 
         self.assertTrue(emp.author == "T . Helfer")
         self.assertTrue(emp.date == "2008 - 11 - 17")

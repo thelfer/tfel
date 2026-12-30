@@ -58,6 +58,8 @@ namespace tfel::system {
      * system has been specified)
      */
     std::string unit_system;
+    //! \brief numeric type of the arguments and of the results
+    std::string numeric_type;
     //! \brief build identifier
     std::string build_id;
     //! \brief MFront source file
