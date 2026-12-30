@@ -55,11 +55,11 @@ struct FiniteStrainBehaviourTangentOperator16 final
     using t2tot2 = tfel::math::t2tot2<N, real>;
     using Variant = FiniteStrainBehaviourTangentOperator<N, real>;
     const auto size = tfel::math::TensorDimeToSize<N>::value;
-    const auto check_equal = [this, size](const t2tot2& a, const t2tot2& b) {
+    const auto check_equal = [this, size](const t2tot2& a, const t2tot2& b,
+                                          const real eps = 0) {
       for (unsigned short i = 0; i != size; ++i) {
         for (unsigned short j = 0; j != size; ++j) {
-          // the values must be identical
-          TFEL_TESTS_ASSERT(a(i, j) == b(i, j));
+          TFEL_TESTS_ASSERT(std::abs(a(i, j) - b(i, j)) <= eps);
         }
       }
     };
@@ -110,6 +110,9 @@ struct FiniteStrainBehaviourTangentOperator16 final
     {
       const real l0 = 1.09465e+11;
       const real m0 = 5.6391e+10;
+      // the same conversion made twice may be rounded differently, depending on
+      // the use of fused multiply-add instructions
+      const real eps = 1e-14 * l0;
       const real v0[9u] = {1.01, 0.995,  1.02,  0.012, -0.007,
                            0.02, -0.011, 0.004, -0.009};
       const real v1[9u] = {1.03, 0.98,   1.09,   0.03, -0.012,
@@ -144,7 +147,7 @@ struct FiniteStrainBehaviourTangentOperator16 final
       convert<TangentOperator::DPK1_DF, TangentOperator::DSIG_DF>(
           Dt.template get<result_type>(), tangentOperator_DSIG_DF, F0, F1, s);
       TFEL_TESTS_ASSERT(Dt.template is<t2tot2>());
-      check_equal(Dt.template get<t2tot2>(), dP);
+      check_equal(Dt.template get<t2tot2>(), dP, eps);
       // conversion whose result has the type of the source
       Dt = dtau_ddF;
       const t2tost2 source = Dt.template get<t2tost2>();
@@ -160,7 +163,7 @@ struct FiniteStrainBehaviourTangentOperator16 final
       for (unsigned short i = 0; i != tfel::math::StensorDimeToSize<N>::value;
            ++i) {
         for (unsigned short j = 0; j != size; ++j) {
-          TFEL_TESTS_ASSERT(r(i, j) == dtau2(i, j));
+          TFEL_TESTS_ASSERT(std::abs(r(i, j) - dtau2(i, j)) <= eps);
         }
       }
     }
