@@ -72,6 +72,7 @@ namespace tfel::math {
       if (levmar_r < this->levmar_p0) {
         // rejecting the step
         this->levmar_mu *= 4;
+        child.rejectCurrentCorrection();
         this->zeros -= this->delta_zeros;
         this->fzeros = this->levmar_fzeros_1;
         this->jacobian = this->levmar_jacobian_1;

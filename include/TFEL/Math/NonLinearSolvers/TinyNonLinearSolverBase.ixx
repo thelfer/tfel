@@ -45,18 +45,20 @@ namespace tfel::math {
     child.executeInitialisationTaskBeforeBeginningOfCoreAlgorithm();
     while (true) {
       if (!child.computeResidual()) {
-        child.rejectCurrentCorrection();
         child.reportInvalidResidualEvaluation();
         return false;
       }
       const auto error = child.computeResidualNorm();
       const auto finite_error = ieee754::isfinite(error);
       if (!finite_error) {
-        child.rejectCurrentCorrection();
         child.reportInvalidResidualEvaluation();
         return false;
       }
       child.reportStandardIteration(error);
+      // `checkConvergence` resets this flag to state that the next correction
+      // shall not be halved
+      const auto is_previous_correction_defined = this->is_delta_zeros_defined;
+      this->is_delta_zeros_defined = true;
       converged = child.checkConvergence(error);
       if (converged) {
         return true;
@@ -65,23 +67,36 @@ namespace tfel::math {
         break;
       }
       if (!child.computeNewCorrection()) {
+        this->is_delta_zeros_defined =
+            this->is_delta_zeros_defined && is_previous_correction_defined;
         child.reportNewCorrectionComputationFailure();
         break;
       }
-      this->is_delta_zeros_defined = true;
-      child.processNewCorrection();
-      this->zeros += this->delta_zeros;
-      // `processNewEstimate` may modify the new estimate, for instance to
-      // apply bounds: the correction is updated so that it remains the step
-      // actually taken, which is used by the quasi-Newton updates of the
-      // jacobian, the rejection of a step and the halving of the last step.
-      const EvaluationResult<decltype(this->zeros)> new_estimate = this->zeros;
-      child.processNewEstimate();
-      this->delta_zeros += this->zeros - new_estimate;
+      this->applyCurrentCorrection();
       ++(this->iter);
     }
     return false;
   }  // end of solveNonLinearSystem2
+
+  template <unsigned short N,
+            typename NumericType,
+            typename Child,
+            template <unsigned short, typename>
+            typename ExternalWorkSpace>
+  TFEL_HOST_DEVICE void
+  TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
+      applyCurrentCorrection() {
+    auto& child = static_cast<Child&>(*this);
+    child.processNewCorrection();
+    this->zeros += this->delta_zeros;
+    // `processNewEstimate` may modify the new estimate, for instance to
+    // apply bounds: the correction is updated so that it remains the step
+    // actually taken, which is used by the quasi-Newton updates of the
+    // jacobian, the rejection of a step and the halving of the last step.
+    const EvaluationResult<decltype(this->zeros)> new_estimate = this->zeros;
+    child.processNewEstimate();
+    this->delta_zeros += this->zeros - new_estimate;
+  }  // end of applyCurrentCorrection
 
   template <unsigned short N,
             typename NumericType,
@@ -98,8 +113,8 @@ namespace tfel::math {
         N, NumericType, Child, ExternalWorkSpace>::iteration_number_type{};
     this->is_delta_zeros_defined = false;
     child.executeInitialisationTaskBeforeResolution();
+    child.processNewEstimate();
     while (this->iter != this->iterMax) {
-      child.processNewEstimate();
       if (child.solveNonLinearSystem2()) {
         child.reportSuccess();
         return true;
@@ -108,10 +123,19 @@ namespace tfel::math {
         break;
       }
       if (this->is_delta_zeros_defined) {
-        this->delta_zeros *= one_half;
+        child.rejectCurrentCorrection();
         this->zeros -= this->delta_zeros;
+        child.processPreviousEstimate();
+        this->delta_zeros *= one_half;
+        this->applyCurrentCorrection();
       } else {
         this->zeros *= one_half;
+        child.processNewEstimate();
+        // this change is not a correction: it can't be used to update an
+        // approximation of the jacobian
+        for (auto& dz : this->delta_zeros) {
+          dz = NumericType{};
+        }
       }
       ++(this->iter);
     }
