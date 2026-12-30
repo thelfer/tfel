@@ -2,14 +2,13 @@
 /.travis.yml -text
 /AUTHORS -text
 /CMakeLists.txt -text
-/COPYING -text
 /ChangeLog -text
 /Doxyfile.in -text
 /INSTALL -text
 /INSTALL-EDF-calibre -text
 /INSTALL-cmake -text
 /LICENCE-CECILL-A-EN -text
-/LICENCE-CECILL-A-FR -text
+/docs/licences/LICENCE-CECILL-A-FR -text
 /LICENCE-GNU-GPL -text
 /Makefile.am -text
 /README -text
