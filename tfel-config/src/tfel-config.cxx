@@ -252,12 +252,12 @@ static void listOptions(std::ostream& os) {
   std::cout
       << "Copyright (C) 2006-present CEA, EDF R&D. All rights reserved.\n";
   std::cout << "This project is publicly released under either the GNU GPL "
-               "Licence or the\n";
-  std::cout << "CECILL-A licence. A copy of thoses licences are delivered with "
-               "the sources of\n";
-  std::cout << "TFEL. CEA or EDF may also distribute this project under "
-               "specific licensing\n";
-  std::cout << "conditions.\n\n";
+               "Licence with\n";
+  std::cout << "linking exception or the CECILL-A licence. A copy of thoses "
+               "licences are\n";
+  std::cout << "delivered with the sources of TFEL. CEA or EDF may also "
+               "distribute this\n";
+  std::cout << "project under specific licensing conditions.\n\n";
   std::cout << "For further information, please read the licences files or "
                "visit the following\n";
   std::cout << "websites:\n";
