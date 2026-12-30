@@ -42,34 +42,38 @@ namespace tfel::material {
   template <typename T>
   TFEL_HOST_DEVICE T computeFlowStressGTN(
       const T seq, const T skk, const T fst, const T q1, const T q2) {
+    using std::abs;
+    using std::acosh;
+    using std::cosh;
+    using std::sinh;
+    using std::sqrt;
     // Here we use a Newton-Raphson algorithm to find the value of
     // 1/sigma*, as in computeGursonTvergaardNeedleman1982Stress
     const auto q1f = q1 * fst;
     const auto c = 1 + q1f * q1f;
     // special case: the von Mises stress vanishes
-    if (seq <= std::numeric_limits<T>::epsilon() * std::abs(skk)) {
-      return (q1f > 0) ? q2 * std::abs(skk) / (2 * std::acosh(c / (2 * q1f)))
-                       : seq;
+    if (seq <= std::numeric_limits<T>::epsilon() * abs(skk)) {
+      return (q1f > 0) ? q2 * abs(skk) / (2 * acosh(c / (2 * q1f))) : seq;
     }
     // second order approximation (development of the hyperbolic cosine to
     // the second order), bounded by the solution for a vanishing von Mises
     // stress to avoid an overflow of the hyperbolic cosine
-    auto x = std::sqrt(4 * (c - 2 * q1f) /
-                       (4 * seq * seq + q1f * q2 * q2 * skk * skk));
-    if ((q1f > 0) && (std::abs(q2 * skk) > 0)) {
-      x = std::min(x, 2 * std::acosh(c / (2 * q1f)) / std::abs(q2 * skk));
+    auto x =
+        sqrt(4 * (c - 2 * q1f) / (4 * seq * seq + q1f * q2 * q2 * skk * skk));
+    if ((q1f > 0) && (abs(q2 * skk) > 0)) {
+      x = std::min(x, 2 * acosh(c / (2 * q1f)) / abs(q2 * skk));
     }
-    auto S = seq * seq * x * x + 2 * q1f * std::cosh(q2 * skk * x / 2) - c;
+    auto S = seq * seq * x * x + 2 * q1f * cosh(q2 * skk * x / 2) - c;
     while (S > T(1.e-10)) {
       const auto dS =
-          2 * seq * seq * x + q1f * q2 * skk * std::sinh(q2 * skk * x / 2);
+          2 * seq * seq * x + q1f * q2 * skk * sinh(q2 * skk * x / 2);
       const auto dx = S / dS;
       x -= dx;
       // stop if the accuracy of the floating point type is reached
-      if (std::abs(dx) < std::numeric_limits<T>::epsilon() * x) {
+      if (abs(dx) < std::numeric_limits<T>::epsilon() * x) {
         break;
       }
-      S = seq * seq * x * x + 2 * q1f * std::cosh(q2 * skk * x / 2) - c;
+      S = seq * seq * x * x + 2 * q1f * cosh(q2 * skk * x / 2) - c;
     }
     return 1 / x;
   }  // end of computeFlowStressGTN

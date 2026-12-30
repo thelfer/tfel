@@ -36,6 +36,7 @@ namespace tfel::math::v5_2_0 {
       const tmatrix<N, N, NumericType>& jacobian,
       const tvector<N, NumericType>& fzeros,
       const NumericType radius) noexcept {
+    using std::sqrt;
     if (tfel::math::abs(delta_zeros) < N * radius) {
       return;
     }
@@ -62,7 +63,7 @@ namespace tfel::math::v5_2_0 {
       const auto c3 = delta_zeros | delta_zeros;
       const auto c4 = (c2 - c0) * (c2 - c0) + (c3 - c0) * (c0 - c1);
       const auto alpha =
-          (c0 - c1) / (c2 - c1 + std::sqrt(std::max(c4, NumericType(0))));
+          (c0 - c1) / (c2 - c1 + sqrt(std::max(c4, NumericType(0))));
       g = -alpha * delta_zeros + (1 - alpha) * g;
     } else {
       const auto alpha = radius / norm(g);

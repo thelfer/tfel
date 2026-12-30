@@ -23,6 +23,7 @@ namespace tfel::material {
   strainrate
   computeEquivalentStrainRateOfHarmonicSumOfNortonHoffViscoplasticFlows(
       const strainrate A, const stress K, const real n, const stress seq) {
+    using std::pow;
     if (!(seq > stress(0))) {
       return strainrate(0);
     }
@@ -36,6 +37,7 @@ namespace tfel::material {
       tfel::math::BinaryOperationResult<strainrate, stress, tfel::math::OpDiv>>
   computeEquivalentStrainRateAndDerivativeOfHarmonicSumOfNortonHoffViscoplasticFlows(
       const strainrate A, const stress K, const real n, const stress seq) {
+    using std::pow;
     using dtype = tfel::math::BinaryOperationResult<strainrate, stress,
                                                     tfel::math::OpDiv>;
     using result = std::tuple<strainrate, dtype>;
@@ -58,6 +60,7 @@ namespace tfel::material {
       const tfel::math::fsarray<N, stress>& K,
       const tfel::math::fsarray<N, real>& n,
       const stress seq) {
+    using std::pow;
     if (!(seq > stress(0))) {
       return strainrate(0);
     }
@@ -81,6 +84,7 @@ namespace tfel::material {
       const tfel::math::fsarray<N, stress>& K,
       const tfel::math::fsarray<N, real>& n,
       const stress seq) {
+    using std::pow;
     using dtype = tfel::math::BinaryOperationResult<strainrate, stress,
                                                     tfel::math::OpDiv>;
     using result = std::tuple<strainrate, dtype>;

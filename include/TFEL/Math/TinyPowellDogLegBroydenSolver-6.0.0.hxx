@@ -74,7 +74,7 @@ namespace tfel::math::v6_0_0 {
       : TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace> {
     //
     static_assert(N != 0, "invalid size");
-    static_assert(std::is_floating_point_v<NumericType>,
+    static_assert(FloatingPointTypeConcept<NumericType>,
                   "invalid numeric type");
     //! \brief default constructor
     TinyPowellDogLegBroydenSolver() = default;

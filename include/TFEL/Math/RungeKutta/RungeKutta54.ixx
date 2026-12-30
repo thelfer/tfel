@@ -15,6 +15,7 @@
 #ifndef LIB_TFEL_MATH_RUNGEKUTTA54_IXX
 #define LIB_TFEL_MATH_RUNGEKUTTA54_IXX
 
+#include <cmath>
 #include <cassert>
 #include "TFEL/Raise.hxx"
 #include "TFEL/FSAlgorithm/accumulate.hxx"
@@ -24,6 +25,7 @@ namespace tfel::math {
 
   template <unsigned short N, typename Child, typename Scalar>
   void RungeKutta54<N, Child, Scalar>::iterate() {
+    using std::pow;
     constexpr auto cste_12_13 = Scalar(12) / Scalar(13);
     constexpr auto cste_1932_2197 = Scalar(1932) / Scalar(2197);
     constexpr auto cste_7200_2197 = Scalar(7200) / Scalar(2197);
@@ -60,8 +62,8 @@ namespace tfel::math {
       auto y_ = typename TinyRungeKuttaSolverBase<N, Scalar>::SolutionType(
           this->y + k1 / 4);
       const auto k2 = this->dt * child.computeF(t_, y_);
-      t_ = t + 0.375 * (this->dt);
-      y_ = this->y + 0.09375 * (k1 + 3 * k2);
+      t_ = t + Scalar(0.375) * (this->dt);
+      y_ = this->y + Scalar(0.09375) * (k1 + 3 * k2);
       const auto k3 = this->dt * child.computeF(t_, y_);
       t_ = t + cste_12_13 * (this->dt);
       y_ = this->y + cste_1932_2197 * k1 - cste_7200_2197 * k2 +
@@ -89,9 +91,9 @@ namespace tfel::math {
               });
         }
       }();
-      assert(e >= 0.);
-      if (e < 0.01 * (this->epsilon)) {
-        e = 0.01 * (this->epsilon);
+      assert(e >= 0);
+      if (e < (Scalar(1) / 100) * (this->epsilon)) {
+        e = (Scalar(1) / 100) * (this->epsilon);
       }
       if (e > 100 * (this->epsilon)) {
         e = 100 * (this->epsilon);
@@ -104,7 +106,7 @@ namespace tfel::math {
       }
       // time multiplier
       if (t < this->tf) {
-        this->dt *= 0.8 * pow(this->epsilon / e, 0.2);
+        this->dt *= (Scalar(4) / 5) * pow(this->epsilon / e, Scalar(1) / 5);
       }
     }
   }  // end of RungeKutta54<N,C,S>::iterate

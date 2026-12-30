@@ -30,7 +30,8 @@ namespace tfel::math {
 
     [[nodiscard]] TFEL_MATH_INLINE T
     covariance(const typename KrigingVariable<1u, T>::type& v) const {
-      return std::abs(v);
+      using std::abs;
+      return abs(v);
     }  // end of covariance
 
     typedef T (*Drifts)(const typename KrigingVariable<1u, T>::type&);

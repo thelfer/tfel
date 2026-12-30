@@ -49,6 +49,9 @@ namespace fses {
              const real A,
              const real B,
              const real C) {
+    using std::abs;
+    using std::fpclassify;
+    using std::sqrt;
     constexpr auto zero = real(0);
     constexpr auto one = real(1);
     constexpr auto two = real(2);
@@ -57,7 +60,7 @@ namespace fses {
 
     real sm = A + C;
     real df = A - C;
-    real rt = std::sqrt(square(df) + four * B * B);
+    real rt = sqrt(square(df) + four * B * B);
     real t;
 
     if (sm > zero) {
@@ -81,16 +84,16 @@ namespace fses {
       cs = df - rt;
     }
 
-    if (std::abs(cs) > two * std::abs(B)) {
+    if (abs(cs) > two * abs(B)) {
       t = -two * B / cs;
-      sn = one / std::sqrt(one + square(t));
+      sn = one / sqrt(one + square(t));
       cs = t * (sn);
-    } else if (std::fpclassify(B) == FP_ZERO) {
+    } else if (fpclassify(B) == FP_ZERO) {
       cs = one;
       sn = zero;
     } else {
       t = -one_half * (cs) / B;
-      cs = one / std::sqrt(one + square(t));
+      cs = one / sqrt(one + square(t));
       sn = t * (cs);
     }
 

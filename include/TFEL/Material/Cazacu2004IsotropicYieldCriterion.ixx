@@ -21,13 +21,14 @@ namespace tfel::material {
   template <typename StressStensor>
   Cazacu2004StressType<StressStensor> computeCazacu2004IsotropicStressCriterion(
       const StressStensor& sig, const Cazacu2004BaseType<StressStensor> c) {
+    using std::cbrt;
     using stress = Cazacu2004StressType<StressStensor>;
     const auto s = tfel::math::deviator(sig);
     const auto J2 = (s | s) / 2;
     const auto J3 = det(s);
     const auto sJ2 = tfel::math::power<1, 2>(J2);
-    return stress(std::cbrt(
-        tfel::math::base_type_cast(tfel::math::power<3>(sJ2) - c * J3)));
+    return stress(
+        cbrt(tfel::math::base_type_cast(tfel::math::power<3>(sJ2) - c * J3)));
   }  // end of computeCazacu2004IsotropicStressCriterion
 
   template <typename StressStensor>
@@ -37,13 +38,14 @@ namespace tfel::material {
       const StressStensor& sig,
       const Cazacu2004BaseType<StressStensor> c,
       const Cazacu2004StressType<StressStensor> seps) {
+    using std::cbrt;
     using stress = Cazacu2004StressType<StressStensor>;
     const auto s = tfel::math::deviator(sig);
     const auto J2 = (s | s) / 2;
     const auto J3 = tfel::math::det(s);
     const auto sJ2 = tfel::math::power<1, 2>(J2);
-    const auto seq = stress(std::cbrt(
-        tfel::math::base_type_cast(tfel::math::power<3>(sJ2) - c * J3)));
+    const auto seq = stress(
+        cbrt(tfel::math::base_type_cast(tfel::math::power<3>(sJ2) - c * J3)));
     const auto iseq = 1 / std::max(seq, seps);
     // the derivative of J2 is s
     const auto dJ3 = tfel::math::computeDeviatorDeterminantDerivative(sig);
@@ -60,6 +62,7 @@ namespace tfel::material {
       const StressStensor& sig,
       const Cazacu2004BaseType<StressStensor> c,
       const Cazacu2004StressType<StressStensor> seps) {
+    using std::cbrt;
     using real = Cazacu2004BaseType<StressStensor>;
     using stress = Cazacu2004StressType<StressStensor>;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
@@ -67,8 +70,8 @@ namespace tfel::material {
     const auto J2 = (s | s) / 2;
     const auto J3 = tfel::math::det(s);
     const auto sJ2 = tfel::math::power<1, 2>(J2);
-    const auto seq = stress(std::cbrt(
-        tfel::math::base_type_cast(tfel::math::power<3>(sJ2) - c * J3)));
+    const auto seq = stress(
+        cbrt(tfel::math::base_type_cast(tfel::math::power<3>(sJ2) - c * J3)));
     const auto iseq = 1 / std::max(seq, seps);
     // the derivative of J2 is s
     const auto d2J2 = tfel::math::st2tost2<N, real>::K();

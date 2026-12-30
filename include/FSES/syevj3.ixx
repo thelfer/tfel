@@ -44,6 +44,8 @@ namespace fses {
 
   template <typename MatrixType, typename VectorType, typename MatrixType2>
   int syevj3(MatrixType& Q, VectorType& w, MatrixType2& A) {
+    using std::abs;
+    using std::sqrt;
     using real = GetMatrixNumericType_t<MatrixType2>;
 
     constexpr auto zero = real(0);
@@ -74,7 +76,7 @@ namespace fses {
 
     // Calculate square(tr(A))
     sd = zero;
-    for (int i = 0; i < n; i++) sd += std::abs(at(w, i));
+    for (int i = 0; i < n; i++) sd += abs(at(w, i));
     sd = square(sd);
 
     // Main iteration loop
@@ -82,7 +84,7 @@ namespace fses {
       // Test for convergence
       so = zero;
       for (int p = 0; p < n; p++)
-        for (int q = p + 1; q < n; q++) so += std::abs(at(A, p, q));
+        for (int q = p + 1; q < n; q++) so += abs(at(A, p, q));
       if (tfel::math::ieee754::fpclassify(so) == FP_ZERO) return 0;
 
       if (nIter < 4)
@@ -93,23 +95,23 @@ namespace fses {
       // Do sweep
       for (int p = 0; p < n; p++) {
         for (int q = p + 1; q < n; q++) {
-          g = c100 * std::abs(at(A, p, q));
-          if (nIter > 4 && is_negligible(g, std::abs(at(w, p))) &&
-              is_negligible(g, std::abs(at(w, q)))) {
+          g = c100 * abs(at(A, p, q));
+          if (nIter > 4 && is_negligible(g, abs(at(w, p))) &&
+              is_negligible(g, abs(at(w, q)))) {
             at(A, p, q) = zero;
-          } else if (std::abs(at(A, p, q)) > thresh) {
+          } else if (abs(at(A, p, q)) > thresh) {
             // Calculate Jacobi transformation
             h = at(w, q) - at(w, p);
-            if (is_negligible(g, std::abs(h))) {
+            if (is_negligible(g, abs(h))) {
               t = at(A, p, q) / h;
             } else {
               theta = one_half * h / at(A, p, q);
               if (theta < zero)
-                t = -one / (std::sqrt(one + square(theta)) - theta);
+                t = -one / (sqrt(one + square(theta)) - theta);
               else
-                t = one / (std::sqrt(one + square(theta)) + theta);
+                t = one / (sqrt(one + square(theta)) + theta);
             }
-            c = one / std::sqrt(one + square(t));
+            c = one / sqrt(one + square(t));
             s = t * c;
             z = t * at(A, p, q);
 

@@ -21,6 +21,7 @@ namespace tfel::material {
   template <typename StressStensor>
   Drucker1949StressType<StressStensor> computeDrucker1949StressCriterion(
       const StressStensor& sig, const Drucker1949BaseType<StressStensor> c) {
+    using std::pow;
     using stress = Drucker1949StressType<StressStensor>;
     using real = Drucker1949BaseType<StressStensor>;
     constexpr const auto e = real(1) / 6;
@@ -36,7 +37,7 @@ namespace tfel::material {
     const auto s = deviator(sig_n);
     const auto J2 = (s | s) / 2;
     const auto J3 = det(s);
-    return vm * sqrt3 * std::pow(J2 * J2 * J2 - c * J3 * J3, e);
+    return vm * sqrt3 * pow(J2 * J2 * J2 - c * J3 * J3, e);
   }  // end of computeDrucker1949StressCriterion
 
   template <typename StressStensor>
@@ -46,6 +47,7 @@ namespace tfel::material {
       const StressStensor& sig,
       const Drucker1949BaseType<StressStensor> c,
       const Drucker1949StressType<StressStensor> seps) {
+    using std::pow;
     using stress = Drucker1949StressType<StressStensor>;
     using real = Drucker1949BaseType<StressStensor>;
     constexpr const auto e = real(1) / 6;
@@ -65,7 +67,7 @@ namespace tfel::material {
       const auto& dJ2 = s;
       const auto dJ3 = computeJ3Derivative(sig_n);
       const auto s6 = J2_3 - c * J3_2;
-      const auto seq = sqrt3 * std::pow(s6, e);
+      const auto seq = sqrt3 * pow(s6, e);
       const auto dseq_dJ2 = J2_2 / (2 * s6) * seq;
       const auto dseq_dJ3 = -c * J3 / (3 * s6) * seq;
       const auto n = eval(dseq_dJ2 * dJ2 + dseq_dJ3 * dJ3);
@@ -83,6 +85,7 @@ namespace tfel::material {
       const StressStensor& sig,
       const Drucker1949BaseType<StressStensor> c,
       const Drucker1949StressType<StressStensor> seps) {
+    using std::pow;
     using stress = Drucker1949StressType<StressStensor>;
     using real = Drucker1949BaseType<StressStensor>;
     using istress = Drucker1949InvertStressType<StressStensor>;
@@ -107,7 +110,7 @@ namespace tfel::material {
       const auto dJ3 = computeJ3Derivative(sig_n);
       const auto d2J3 = computeJ3SecondDerivative(sig_n);
       const auto s6 = J2_3 - c * J3_2;
-      const auto seq = sqrt3 * std::pow(s6, e);
+      const auto seq = sqrt3 * pow(s6, e);
       const auto dseq_dJ2 = J2_2 / (2 * s6) * seq;
       const auto dseq_dJ3 = -c * J3 / (3 * s6) * seq;
       const auto n = eval(dseq_dJ2 * dJ2 + dseq_dJ3 * dJ3);

@@ -33,7 +33,7 @@ namespace tfel::material::internals {
         tfel::math::st2tost2<1u, StressType>& C,
         const StressType E,
         const RealType n) noexcept {
-      const StressType l = E * n / ((1. - 2 * n) * (1 + n));
+      const StressType l = E * n / ((1 - 2 * n) * (1 + n));
       const StressType G = E / (1 + n);
       const StressType C11 = l + G;
       C(0, 0) = C11;

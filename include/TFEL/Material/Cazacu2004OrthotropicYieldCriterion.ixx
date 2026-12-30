@@ -23,12 +23,13 @@ namespace tfel::material {
       const J2OCoefficients<StressStensor>& a,
       const J3OCoefficients<StressStensor>& b,
       const Cazacu2004BaseType<StressStensor> c) {
+    using std::cbrt;
     using stress = Cazacu2004StressType<StressStensor>;
     const auto J2O = computeJ2O(sig, a);
     const auto J3O = computeJ3O(sig, b);
     const auto sJ2O = tfel::math::power<1, 2>(J2O);
-    return stress(std::cbrt(
-        tfel::math::base_type_cast(tfel::math::power<3>(sJ2O) - c * J3O)));
+    return stress(
+        cbrt(tfel::math::base_type_cast(tfel::math::power<3>(sJ2O) - c * J3O)));
   }  // end of computeCazacu2004OrthotropicStressCriterion
 
   template <typename StressStensor>
@@ -40,12 +41,13 @@ namespace tfel::material {
       const J3OCoefficients<StressStensor>& b,
       const Cazacu2004BaseType<StressStensor> c,
       const Cazacu2004StressType<StressStensor> seps) {
+    using std::cbrt;
     using stress = Cazacu2004StressType<StressStensor>;
     const auto J2O = computeJ2O(sig, a);
     const auto J3O = computeJ3O(sig, b);
     const auto sJ2O = tfel::math::power<1, 2>(J2O);
-    const auto seq = stress(std::cbrt(
-        tfel::math::base_type_cast(tfel::math::power<3>(sJ2O) - c * J3O)));
+    const auto seq = stress(
+        cbrt(tfel::math::base_type_cast(tfel::math::power<3>(sJ2O) - c * J3O)));
     const auto iseq = 1 / std::max(seq, seps);
     const auto dJ2O = computeJ2ODerivative(sig, a);
     const auto dJ3O = computeJ3ODerivative(sig, b);
@@ -64,12 +66,13 @@ namespace tfel::material {
       const J3OCoefficients<StressStensor>& b,
       const Cazacu2004BaseType<StressStensor> c,
       const Cazacu2004StressType<StressStensor> seps) {
+    using std::cbrt;
     using stress = Cazacu2004StressType<StressStensor>;
     const auto J2O = computeJ2O(sig, a);
     const auto J3O = computeJ3O(sig, b);
     const auto sJ2O = tfel::math::power<1, 2>(J2O);
-    const auto seq = stress(std::cbrt(
-        tfel::math::base_type_cast(tfel::math::power<3>(sJ2O) - c * J3O)));
+    const auto seq = stress(
+        cbrt(tfel::math::base_type_cast(tfel::math::power<3>(sJ2O) - c * J3O)));
     const auto iseq = 1 / std::max(seq, seps);
     const auto dJ2O = computeJ2ODerivative(sig, a);
     const auto d2J2O = computeJ2OSecondDerivative(sig, a);

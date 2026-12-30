@@ -32,6 +32,7 @@ namespace tfel::material {
           params,
       const StressStensorType& sig,
       const PowerLawStressBasedNucleationModelRealType<StressStensorType>& p) {
+    using std::pow;
     if (p < params.pmin) {
       return 0;
     }
@@ -41,7 +42,7 @@ namespace tfel::material {
     if (rs < 0) {
       return 0;
     }
-    return (params.fn) * std::pow(rs, params.m);
+    return (params.fn) * pow(rs, params.m);
   }  // end of computePowerLawStressBasedNucleationModelPorosityRate
 
   template <typename StressStensorType>
@@ -52,6 +53,7 @@ namespace tfel::material {
           params,
       const StressStensorType& sig,
       const PowerLawStressBasedNucleationModelRealType<StressStensorType>& p) {
+    using std::pow;
     using real = PowerLawStressBasedNucleationModelRealType<StressStensorType>;
     using stress =
         PowerLawStressBasedNucleationModelStressType<StressStensorType>;
@@ -81,7 +83,7 @@ namespace tfel::material {
       return std::make_tuple(real(0), DerivativeType(inverse_stress(0)));
     }
     const auto irs1 = std::max(real(rs1), real(1e-12));
-    const auto An = (params.fn) * std::pow(rs1, params.m);
+    const auto An = (params.fn) * pow(rs1, params.m);
     // derivative of fn * rs1^m: (m / sn) * fn * rs1^(m - 1)
     const auto dAn_ds1 = (params.m / params.sn) * An / irs1;
     //

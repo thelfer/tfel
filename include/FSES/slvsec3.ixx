@@ -52,6 +52,12 @@ namespace fses {
                int i0,
                int i1,
                int i2) {
+    using std::abs;
+    using std::atan2;
+    using std::cos;
+    using std::fpclassify;
+    using std::sin;
+    using std::sqrt;
     constexpr auto c_sqrt3 = std::numbers::sqrt3_v<real>;
     constexpr auto zero = real(0);
     constexpr auto one = real(1);
@@ -83,11 +89,11 @@ namespace fses {
       a[0] = d[i0];
       a[1] = d[i1];
       a[2] = d[i2];
-      a[3] = std::abs(d[0] + three * z[0]) + std::abs(d[1] + three * z[1]) +
-             std::abs(d[2] + three * z[2]);
+      a[3] = abs(d[0] + three * z[0]) + abs(d[1] + three * z[1]) +
+             abs(d[2] + three * z[2]);
     } else {
-      a[0] = -std::abs(d[0] + three * z[0]) - std::abs(d[1] + three * z[1]) -
-             std::abs(d[2] + three * z[2]);
+      a[0] = -abs(d[0] + three * z[0]) - abs(d[1] + three * z[1]) -
+             abs(d[2] + three * z[2]);
       a[1] = d[i0];
       a[2] = d[i1];
       a[3] = d[i2];
@@ -107,13 +113,13 @@ namespace fses {
     p = square(alpha) -
         three * beta;  // Transformation that removes the x^2 term
     q = alpha * (p - (three / two) * beta) + (c27 / two) * gamma;
-    sqrt_p = std::sqrt(std::abs(p));
+    sqrt_p = sqrt(abs(p));
 
     phi = c27 *
           (square(beta) * (p - beta) / four - gamma * (q - c27 / four * gamma));
-    phi = (one / three) * std::atan2(std::sqrt(std::abs(phi)), q);
-    c = sqrt_p * std::cos(phi);
-    s = (one / c_sqrt3) * sqrt_p * std::abs(std::sin(phi));
+    phi = (one / three) * atan2(sqrt(abs(phi)), q);
+    c = sqrt_p * cos(phi);
+    s = (one / c_sqrt3) * sqrt_p * abs(sin(phi));
 
     x0[0] = x0[1] = x0[2] = (one / three) * (alpha - c);
     if (c > s) {  // Make sure the roots are in ascending order
@@ -137,7 +143,7 @@ namespace fses {
       dx = dxold = one_half * (xh - xl);
 
       // Make sure that xl != xh
-      if (std::fpclassify(dx) == FP_ZERO) {
+      if (fpclassify(dx) == FP_ZERO) {
         w[i] = xl;
         for (int j = 0; j < 3; j++) {
           R[j][i] = d[j] - xl;
@@ -186,13 +192,13 @@ namespace fses {
           t[1] = z[j] * t[0];
           t[2] = t[1] * t[0];
           F += t[1];
-          error += std::abs(t[1]);
+          error += abs(t[1]);
           dF += t[2];
         }
 
         // Check for convergence
-        if (std::abs(F) <= std::numeric_limits<real>::epsilon() *
-                               (eight * error + std::abs(x * dF)))
+        if (abs(F) <= std::numeric_limits<real>::epsilon() *
+                          (eight * error + abs(x * dF)))
           break;
 
         // Adjust interval boundaries
@@ -204,7 +210,7 @@ namespace fses {
         // Check, whether Newton-Raphson would converge fast enough. If so,
         // give it a try. If not, or if it would run out of bounds, use
         // bisection
-        if (std::abs(two * F) < std::abs(dxold * dF)) {
+        if (abs(two * F) < abs(dxold * dF)) {
           dxold = dx;
           dx = F / dF;
           x = x - dx;

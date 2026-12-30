@@ -270,9 +270,9 @@ namespace tfel::material::homogenization::elasticity {
         const auto dmu0 = dKG[1];
         const auto dki = dKG[2];
         const auto dmui = dKG[3];
-        const auto alpha0 = 3. * k0 + 4. * mu0;
+        const auto alpha0 = 3 * k0 + 4 * mu0;
         const auto beta0 = 5 * mu0 * alpha0 / (k0 + 2 * mu0);
-        const auto dalpha0 = 3. * dk0 + 4. * dmu0;
+        const auto dalpha0 = 3 * dk0 + 4 * dmu0;
         const auto denb = k0 + 2 * mu0;
         const auto dbeta0 = (5 * (dmu0 * alpha0 + mu0 * dalpha0) * denb -
                              5 * mu0 * alpha0 * (dk0 + 2 * dmu0)) /
@@ -282,11 +282,11 @@ namespace tfel::material::homogenization::elasticity {
         const auto db_ =
             (6 * (dmui - dmu0) * beta0 - 6 * (mui - mu0) * dbeta0) / beta0 /
             beta0;
-        const auto denJ = 1. + 3. * (ki - k0) / alpha0;
-        const auto daJ = -1. / denJ / denJ * da_;
+        const auto denJ = 1 + 3 * (ki - k0) / alpha0;
+        const auto daJ = -1 / denJ / denJ * da_;
         const auto denK =
-            1. + 6. * (mui - mu0) * (k0 + 2. * mu0) / 5. / mu0 / alpha0;
-        const auto daK = -1. / denK / denK * db_;
+            1 + 6 * (mui - mu0) * (k0 + 2 * mu0) / 5 / mu0 / alpha0;
+        const auto daK = -1 / denK / denK * db_;
         return daJ * tfel::math::st2tost2<3u, real>::J() +
                daK * tfel::math::st2tost2<3u, real>::K();
       } else {

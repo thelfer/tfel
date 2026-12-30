@@ -48,6 +48,9 @@ namespace fses {
 
   template <typename MatrixType, typename VectorType, typename MatrixType2>
   int syevd3(MatrixType& Q, VectorType& w, const MatrixType2& A) {
+    using std::abs;
+    using std::fpclassify;
+    using std::sqrt;
     using real = std::decay_t<decltype(at(A, 0, 0))>;
     constexpr auto zero = real(0);
     constexpr auto one = real(1);
@@ -77,8 +80,8 @@ namespace fses {
     // Detect matrices that factorize to avoid multiple eigenvalues in the
     // Divide/Conquer algorithm
     for (int i = 0; i < n - 1; i++) {
-      t = std::abs(at(w, i)) + std::abs(at(w, i + 1));
-      if (std::abs(e[i]) <= eight * ulp * t) {
+      t = abs(at(w, i)) + abs(at(w, i + 1));
+      if (abs(e[i]) <= eight * ulp * t) {
         if (i == 0) {
           syev2(d[1], d[2], c, s, at(w, 1), e[1], at(w, 2));
           at(w, 1) = d[1];
@@ -135,24 +138,23 @@ namespace fses {
     // The eigenvectors computed from the secular equation lose their
     // orthogonality as eps / gap when two eigenvalues are close (and are
     // meaningless when a deflation is missed): fall back to the QL algorithm
-    const auto wmax =
-        std::max({std::abs(at(w, 0)), std::abs(at(w, 1)), std::abs(at(w, 2))});
+    const auto wmax = std::max({abs(at(w, 0)), abs(at(w, 1)), abs(at(w, 2))});
     const auto gap =
-        std::min({std::abs(at(w, 0) - at(w, 1)), std::abs(at(w, 0) - at(w, 2)),
-                  std::abs(at(w, 1) - at(w, 2))});
-    if (gap <= std::sqrt(std::sqrt(ulp)) * wmax) {
+        std::min({abs(at(w, 0) - at(w, 1)), abs(at(w, 0) - at(w, 2)),
+                  abs(at(w, 1) - at(w, 2))});
+    if (gap <= sqrt(sqrt(ulp)) * wmax) {
       return syevq3(Q, w, A);
     }
 
     // Calculate eigenvectors of matrix D + beta * z * z^t and store them in the
     // columns of P
-    z[0] = std::sqrt(std::abs(e[0]));
+    z[0] = sqrt(abs(e[0]));
     z[1] = c * z[0];
     z[2] = -s * z[0];
 
     // Detect duplicate elements in d to avoid division by zero
-    t = eight * ulp * (std::abs(d[0]) + std::abs(d[1]) + std::abs(d[2]));
-    if (std::abs(d[1] - d[0]) <= t) {
+    t = eight * ulp * (abs(d[0]) + abs(d[1]) + abs(d[2]));
+    if (abs(d[1] - d[0]) <= t) {
       for (int j = 0; j < n; j++) {
         if (P[0][j] * P[1][j] <= zero) {
           P[0][j] = z[1];
@@ -164,7 +166,7 @@ namespace fses {
           }
         }
       }
-    } else if (std::abs(d[2] - d[0]) <= t) {
+    } else if (abs(d[2] - d[0]) <= t) {
       for (int j = 0; j < n; j++) {
         if (P[0][j] * P[2][j] <= zero) {
           P[0][j] = z[2];
@@ -179,7 +181,7 @@ namespace fses {
     } else {
       for (int j = 0; j < n; j++) {
         for (int i = 0; i < n; i++) {
-          if (std::fpclassify(P[i][j]) == FP_ZERO) {
+          if (fpclassify(P[i][j]) == FP_ZERO) {
             P[i][j] = one;
             P[(i + 1) % n][j] = zero;
             P[(i + 2) % n][j] = zero;
@@ -194,7 +196,7 @@ namespace fses {
     // Normalize eigenvectors of D + beta * z * z^t
     for (int j = 0; j < n; j++) {
       t = square(P[0][j]) + square(P[1][j]) + square(P[2][j]);
-      t = one / std::sqrt(t);
+      t = one / sqrt(t);
       for (int i = 0; i < n; i++) {
         P[i][j] *= t;
       }

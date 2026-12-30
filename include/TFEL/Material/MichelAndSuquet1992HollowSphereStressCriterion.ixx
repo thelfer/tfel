@@ -39,6 +39,7 @@ namespace tfel::material {
       const MichelAndSuquet1992HollowSphereStressCriterionParameters<
           StressStensor>& p,
       const MichelAndSuquet1992HollowSphereStressType<StressStensor> seps) {
+    using std::pow;
     // a simple alias to the underlying numeric type
     using real = MichelAndSuquet1992HollowSphereBaseType<StressStensor>;
     constexpr auto cste_3_2 = real(3) / 2;
@@ -48,10 +49,9 @@ namespace tfel::material {
     const auto pr = trace(sig) / 3;
     const auto n = p.n;
     const auto is_zero = tfel::math::ieee754::fpclassify(f) == FP_ZERO;
-    const auto A0 =
-        f < p.feps ? std::pow((f + p.feps) / 2, -1 / n) : std::pow(f, -1 / n);
-    const auto A = is_zero ? 0 : std::pow(n * (A0 - 1), -2 * n / (n + 1));
-    const auto B = (1 + (2 * f) / 3) * std::pow(1 - f, -2 * n / (n + 1));
+    const auto A0 = f < p.feps ? pow((f + p.feps) / 2, -1 / n) : pow(f, -1 / n);
+    const auto A = is_zero ? 0 : pow(n * (A0 - 1), -2 * n / (n + 1));
+    const auto B = (1 + (2 * f) / 3) * pow(1 - f, -2 * n / (n + 1));
     return tfel::math::power<1, 2>(cste_9_4 * A * pr * pr + B * s2);
   }  // end of computeMichelAndSuquet1992HollowSphereYieldStress
 
@@ -67,6 +67,7 @@ namespace tfel::material {
       const MichelAndSuquet1992HollowSphereStressCriterionParameters<
           StressStensor>& p,
       const MichelAndSuquet1992HollowSphereStressType<StressStensor> seps) {
+    using std::pow;
     using real = MichelAndSuquet1992HollowSphereBaseType<StressStensor>;
     constexpr auto id =
         MichelAndSuquet1992HollowSphereStressNormalType<StressStensor>::Id();
@@ -80,11 +81,10 @@ namespace tfel::material {
     const auto d = 1 - f;
     const auto inv_d = 1 / std::max(d, p.feps);
     const auto is_zero = tfel::math::ieee754::fpclassify(f) == FP_ZERO;
-    const auto A0 =
-        f < p.feps ? std::pow((f + p.feps) / 2, -1 / n) : std::pow(f, -1 / n);
-    const auto A = is_zero ? 0 : std::pow(n * (A0 - 1), -2 * n / (n + 1));
+    const auto A0 = f < p.feps ? pow((f + p.feps) / 2, -1 / n) : pow(f, -1 / n);
+    const auto A = is_zero ? 0 : pow(n * (A0 - 1), -2 * n / (n + 1));
     const auto B1 = 1 + cste_2_3 * f;
-    const auto B2 = std::pow(1 - f, -2 * n / (n + 1));
+    const auto B2 = pow(1 - f, -2 * n / (n + 1));
     const auto B = B1 * B2;
     const auto seq = tfel::math::power<1, 2>(cste_9_4 * A * pr * pr + B * s2);
     const auto iseq = 1 / (std::max(seq, seps));
@@ -112,6 +112,7 @@ namespace tfel::material {
       const MichelAndSuquet1992HollowSphereStressCriterionParameters<
           StressStensor>& p,
       const MichelAndSuquet1992HollowSphereStressType<StressStensor> seps) {
+    using std::pow;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
     using real = MichelAndSuquet1992HollowSphereBaseType<StressStensor>;
     using normal =
@@ -128,11 +129,10 @@ namespace tfel::material {
     const auto d = 1 - f;
     const auto inv_d = 1 / std::max(d, p.feps);
     const auto is_zero = tfel::math::ieee754::fpclassify(f) == FP_ZERO;
-    const auto A0 =
-        f < p.feps ? std::pow((f + p.feps) / 2, -1 / n) : std::pow(f, -1 / n);
-    const auto A = is_zero ? 0 : std::pow(n * (A0 - 1), -2 * n / (n + 1));
+    const auto A0 = f < p.feps ? pow((f + p.feps) / 2, -1 / n) : pow(f, -1 / n);
+    const auto A = is_zero ? 0 : pow(n * (A0 - 1), -2 * n / (n + 1));
     const auto B1 = 1 + cste_2_3 * f;
-    const auto B2 = std::pow(1 - f, -2 * n / (n + 1));
+    const auto B2 = pow(1 - f, -2 * n / (n + 1));
     const auto B = B1 * B2;
     const auto seq = tfel::math::power<1, 2>(cste_9_4 * A * pr * pr + B * s2);
     // derivatives with respect to the stress

@@ -54,7 +54,8 @@ namespace tfel::math {
 
     static TFEL_MATH_INLINE T
     covariance(const typename KrigingVariable<3u, T>::type& v) {
-      return std::sqrt(v(0) * v(0) + v(1) * v(1) + v(2) * v(2));
+      using std::sqrt;
+      return sqrt(v(0) * v(0) + v(1) * v(1) + v(2) * v(2));
     }  // end of covariance
 
     typedef T (*Drifts)(const typename KrigingVariable<3u, T>::type&);

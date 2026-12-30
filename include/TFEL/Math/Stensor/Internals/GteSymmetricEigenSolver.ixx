@@ -33,6 +33,7 @@ namespace tfel::math::internals {
       real a12,
       real a22,
       bool aggressive) {
+    using std::sqrt;
     // compute the Householder reflection H and B = H*A*H, where b02 = 0.
     constexpr const real zero = real(0);
     constexpr const real one = real(1);
@@ -62,7 +63,7 @@ namespace tfel::math::internals {
       for (iteration = 0; iteration < maxIteration; ++iteration) {
         // compute the Givens reflection.
         getCosSin(one_half * (b00 - b11), b01, c2, s2);
-        s = std::sqrt(one_half * (one - c2));  // >= 1/std::sqrt(2)
+        s = sqrt(one_half * (one - c2));  // >= 1/std::sqrt(2)
         c = one_half * s2 / s;
 
         // update Q by the Givens reflection.
@@ -87,7 +88,7 @@ namespace tfel::math::internals {
         if (converged(aggressive, b00, b11, b01)) {
           // compute the Householder reflection.
           getCosSin(one_half * (b00 - b11), b01, c2, s2);
-          s = std::sqrt(one_half * (one - c2));
+          s = sqrt(one_half * (one - c2));
           c = one_half * s2 / s;  // >= 1/std::sqrt(2)
 
           // update Q by the Householder reflection.
@@ -112,7 +113,7 @@ namespace tfel::math::internals {
       for (iteration = 0; iteration < maxIteration; ++iteration) {
         // compute the Givens reflection.
         getCosSin(one_half * (b22 - b11), b12, c2, s2);
-        s = std::sqrt(one_half * (one - c2));  // >= 1/std::sqrt(2)
+        s = sqrt(one_half * (one - c2));  // >= 1/std::sqrt(2)
         c = one_half * s2 / s;
 
         // update Q by the Givens reflection.
@@ -137,7 +138,7 @@ namespace tfel::math::internals {
         if (converged(aggressive, b11, b22, b12)) {
           // compute the Householder reflection.
           getCosSin(one_half * (b11 - b22), b12, c2, s2);
-          s = std::sqrt(one_half * (one - c2));
+          s = sqrt(one_half * (one - c2));
           c = one_half * s2 / s;  // >= 1/std::sqrt(2)
 
           // update Q by the Householder reflection.
@@ -247,13 +248,14 @@ namespace tfel::math::internals {
                                                                     real v,
                                                                     real& cs,
                                                                     real& sn) {
+    using std::sqrt;
     constexpr real zero = real(0);
     constexpr real one = real(1);
     const real maxAbsComp = std::max(tfel::math::abs(u), tfel::math::abs(v));
     if (maxAbsComp > zero) {
       u /= maxAbsComp;  // in [-1,1]
       v /= maxAbsComp;  // in [-1,1]
-      const real l = std::sqrt(u * u + v * v);
+      const real l = sqrt(u * u + v * v);
       cs = u / l;
       sn = v / l;
       if (cs > zero) {

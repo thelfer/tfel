@@ -103,7 +103,7 @@ namespace tfel::math {
   struct TinyNonLinearSolverBase : public ExternalWorkSpace<N, NumericType> {
     //
     static_assert(N != 0, "invalid size");
-    static_assert(std::is_floating_point_v<NumericType>,
+    static_assert(FloatingPointTypeConcept<NumericType>,
                   "invalid numeric type");
     //! \brief a simple alias
     using iteration_number_type = unsigned short;

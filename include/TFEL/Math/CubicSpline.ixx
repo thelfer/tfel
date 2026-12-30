@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "TFEL/Raise.hxx"
 #include "TFEL/Math/General/Abs.hxx"
+#include "TFEL/Math/General/MathObjectTraits.hxx"
 
 namespace tfel::math {
 
@@ -212,31 +213,32 @@ namespace tfel::math {
   template <typename AbscissaType, typename ValueType>
   void CubicSpline<AbscissaType, ValueType>::solveTridiagonalLinearSystem(
       const AbscissaType* const c, AbscissaType* const b) {
+    using std::abs;
     const auto prec = 100 * std::numeric_limits<AbscissaType>::min();
     const auto n = this->points.size();
     decltype(this->points.size()) i;
     for (i = 1; i < n; i++) {
-      if (std::abs(b[i - 1]) < prec) {
+      if (abs(b[i - 1]) < prec) {
         tfel::raise<CubicSplineNullPivot>();
       }
       const auto m = c[i - 1] / b[i - 1];
       b[i] -= m * c[i - 1];
       this->points[i].d -= m * this->points[i - 1].d;
     }
-    if (std::abs(b[n - 1]) < prec) {
+    if (abs(b[n - 1]) < prec) {
       tfel::raise<CubicSplineNullPivot>();
     }
     this->points[n - 1].d /= b[n - 1];
     i = n;
     i -= 2u;
     for (; i != 0; i--) {
-      if (std::abs(b[i]) < prec) {
+      if (abs(b[i]) < prec) {
         tfel::raise<CubicSplineNullPivot>();
       }
       this->points[i].d =
           (this->points[i].d - c[i] * (this->points[i + 1].d)) / b[i];
     }
-    if (std::abs(b[0]) < prec) {
+    if (abs(b[0]) < prec) {
       tfel::raise<CubicSplineNullPivot>();
     }
     this->points[0].d = (this->points[0].d - c[0] * (this->points[1].d)) / b[0];
@@ -252,6 +254,7 @@ namespace tfel::math {
   result_type<ValueType, AbscissaType, OpMult>
   CubicSpline<AbscissaType, ValueType>::computeIntegral(
       const AbscissaType xa, const AbscissaType xb) const {
+    constexpr auto one_half = base_type<AbscissaType>(0.5);
     if (this->points.empty()) {
       tfel::raise<CubicSplineUninitialised>();
     }
@@ -276,7 +279,7 @@ namespace tfel::math {
         // l'intégrale est alors:
         // (ye-df*xe)*(xb-xa)+0.5*df*(xb-xa)*(xb-xa)
         return ye * (xb - xa) +
-               0.5 * df * ((xb - xe) * (xb - xe) - (xa - xe) * (xa - xe));
+               one_half * df * ((xb - xe) * (xb - xe) - (xa - xe) * (xa - xe));
       } else if (pb == this->points.end()) {
         const AbscissaType xe = this->points.back().x;
         const auto& ye = this->points.back().y;
@@ -286,7 +289,7 @@ namespace tfel::math {
         // l'intégrale est alors:
         // (ye-df*xe)*(xb-xa)+0.5*df*(xb-xa)*(xb-xa)
         return ye * (xb - xa) +
-               0.5 * df * ((xb - xe) * (xb - xe) - (xa - xe) * (xa - xe));
+               one_half * df * ((xb - xe) * (xb - xe) - (xa - xe) * (xa - xe));
       } else {
         const auto ppb = std::prev(pb);
         // spline=pa->y+(x-pa->x)*(pa->d+(x-pa->x)*(a2+(x-pa->x)*a3));
@@ -304,7 +307,7 @@ namespace tfel::math {
       // y = ye-df*xe + df*x
       // l'intégrale est alors:
       // (ye-df*xe)*(pa->a-xa)+0.5*df*(pa->a-xa)*(pa->a-xa)
-      s += ye * (xe - xa) - 0.5 * df * ((xa - xe) * (xa - xe));
+      s += ye * (xe - xa) - one_half * df * ((xa - xe) * (xa - xe));
     } else {
       s += tfel::math::internals::computeCubicSplineLocalIntegral(
           xa, pa->x, *(std::prev(pa)), *pa);
@@ -317,7 +320,7 @@ namespace tfel::math {
       // y = ye-df*xe + df*x
       // l'intégrale est alors:
       // (ye-df*xe)*(xb-xa)+0.5*df*(xb-xa)*(xb-xa)
-      s += ye * (xb - xe) + 0.5 * df * ((xb - xe) * (xb - xe));
+      s += ye * (xb - xe) + one_half * df * ((xb - xe) * (xb - xe));
       //	s += (ye-df*xe)*(xb-pb->x)+0.5*df*(xb-pb->x)*(xb-pb->x);
     } else {
       s += tfel::math::internals::computeCubicSplineLocalIntegral(

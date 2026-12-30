@@ -26,20 +26,20 @@ namespace tfel::material {
       const real angle_c,
       const real lodeT_c,
       const stress a_c)
-      : c(c_c),
-        angle(angle_c),
-        lodeT(lodeT_c),
-        a(a_c),
-        cos_angle(std::cos(angle_c)),
-        sin_angle(std::sin(angle_c)),
-        cos_lodeT(std::cos(lodeT_c)),
-        sin_lodeT(std::sin(lodeT_c)),
-        tan_lodeT(std::tan(lodeT_c)),
-        cos_3_lodeT(std::cos(3 * lodeT_c)),
-        sin_3_lodeT(std::sin(3 * lodeT_c)),
-        cos_6_lodeT(std::cos(6 * lodeT_c)),
-        sin_6_lodeT(std::sin(6 * lodeT_c)),
-        tan_3_lodeT(std::tan(3 * lodeT_c)) {
+      : c(c_c), angle(angle_c), lodeT(lodeT_c), a(a_c) {
+    using std::cos;
+    using std::sin;
+    using std::tan;
+    this->cos_angle = cos(angle_c);
+    this->sin_angle = sin(angle_c);
+    this->cos_lodeT = cos(lodeT_c);
+    this->sin_lodeT = sin(lodeT_c);
+    this->tan_lodeT = tan(lodeT_c);
+    this->cos_3_lodeT = cos(3 * lodeT_c);
+    this->sin_3_lodeT = sin(3 * lodeT_c);
+    this->cos_6_lodeT = cos(6 * lodeT_c);
+    this->sin_6_lodeT = sin(6 * lodeT_c);
+    this->tan_3_lodeT = tan(3 * lodeT_c);
   }  // end of MohrCoulombParameters<StressStensor>::MohrCoulombParameters
 
   template <typename StressStensor>
@@ -83,6 +83,9 @@ namespace tfel::material {
   template <typename StressStensor>
   MohrCoulombStressType<StressStensor> computeMohrCoulombStressCriterion(
       const MohrCoulombParameters<StressStensor>& p, const StressStensor& sig) {
+    using std::asin;
+    using std::cos;
+    using std::sin;
     using real = MohrCoulombBaseType<StressStensor>;
     using stress = MohrCoulombStressType<StressStensor>;
     using stress2 = tfel::math::result_type<stress, stress, tfel::math::OpMult>;
@@ -102,9 +105,9 @@ namespace tfel::material {
         std::max(real(-3 * sqrt3 * J3 / (2 * J2 * tfel::math::power<1, 2>(J2))),
                  -1 + local_zero_tolerance),
         1 - local_zero_tolerance);
-    const auto lode = std::asin(arg) / 3;
-    const auto cos_lode = std::cos(lode);
-    const auto sin_lode = std::sin(lode);
+    const auto lode = asin(arg) / 3;
+    const auto cos_lode = cos(lode);
+    const auto sin_lode = sin(lode);
     const auto sin_3_lode = arg;
     const auto K = [&]() {
       if (tfel::math::abs(lode) < p.lodeT) {
@@ -142,6 +145,9 @@ namespace tfel::material {
              MohrCoulombStressNormalType<StressStensor>>
   computeMohrCoulombStressCriterionNormal(
       const MohrCoulombParameters<StressStensor>& p, const StressStensor& sig) {
+    using std::asin;
+    using std::cos;
+    using std::sin;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
     using real = MohrCoulombBaseType<StressStensor>;
     using stress = MohrCoulombStressType<StressStensor>;
@@ -164,10 +170,10 @@ namespace tfel::material {
         std::max(real(-3 * sqrt3 * J3 / (2 * J2 * tfel::math::power<1, 2>(J2))),
                  -1 + local_zero_tolerance),
         1 - local_zero_tolerance);
-    const auto lode = std::asin(arg) / 3;
-    const auto cos_lode = std::cos(lode);
-    const auto sin_lode = std::sin(lode);
-    const auto cos_3_lode = std::cos(3 * lode);
+    const auto lode = asin(arg) / 3;
+    const auto cos_lode = cos(lode);
+    const auto sin_lode = sin(lode);
+    const auto cos_3_lode = cos(3 * lode);
     const auto sin_3_lode = arg;
     // K and its derivative with respect to x = sin(3 lode)
     auto K = real{0};
@@ -224,6 +230,9 @@ namespace tfel::material {
              MohrCoulombStressSecondDerivativeType<StressStensor>>
   computeMohrCoulombStressCriterionSecondDerivative(
       const MohrCoulombParameters<StressStensor>& p, const StressStensor& sig) {
+    using std::asin;
+    using std::cos;
+    using std::sin;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
     using real = MohrCoulombBaseType<StressStensor>;
     using stress = MohrCoulombStressType<StressStensor>;
@@ -248,10 +257,10 @@ namespace tfel::material {
         std::max(real(-3 * sqrt3 * J3 / (2 * J2 * tfel::math::power<1, 2>(J2))),
                  -1 + local_zero_tolerance),
         1 - local_zero_tolerance);
-    const auto lode = std::asin(arg) / 3;
-    const auto cos_lode = std::cos(lode);
-    const auto sin_lode = std::sin(lode);
-    const auto cos_3_lode = std::cos(3 * lode);
+    const auto lode = asin(arg) / 3;
+    const auto cos_lode = cos(lode);
+    const auto sin_lode = sin(lode);
+    const auto cos_3_lode = cos(3 * lode);
     const auto sin_3_lode = arg;
     // K and its first and second derivatives with respect to
     // x = sin(3 lode)

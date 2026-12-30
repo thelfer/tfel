@@ -44,6 +44,11 @@ namespace fses {
 
   template <typename MatrixType, typename VectorType>
   int syevc3(VectorType& w, const MatrixType& A) {
+    using std::abs;
+    using std::atan2;
+    using std::cos;
+    using std::sin;
+    using std::sqrt;
     using real = GetMatrixNumericType_t<MatrixType>;
     constexpr auto c_sqrt3 = std::numbers::sqrt3_v<real>;
     constexpr auto one = real(1);
@@ -79,13 +84,13 @@ namespace fses {
 
     const real p = square(m) - three * c1;
     const real q = m * (p - c3_2 * c1) - c27_2 * c0;
-    const real sqrt_p = std::sqrt(std::abs(p));
+    const real sqrt_p = sqrt(abs(p));
 
     real phi = c27 * (c1_4 * square(c1) * (p - c1) + c0 * (q + c27_4 * c0));
-    phi = (one_third)*std::atan2(std::sqrt(std::abs(phi)), q);
+    phi = (one_third)*atan2(sqrt(abs(phi)), q);
 
-    const real c = sqrt_p * std::cos(phi);
-    const real s = (one / c_sqrt3) * sqrt_p * std::sin(phi);
+    const real c = sqrt_p * cos(phi);
+    const real s = (one / c_sqrt3) * sqrt_p * sin(phi);
 
     at(w, 1) = one_third * (m - c);
     at(w, 2) = at(w, 1) + s + mean;

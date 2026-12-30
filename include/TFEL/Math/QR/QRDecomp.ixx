@@ -145,13 +145,14 @@ namespace tfel::math {
                                            const index_type<MatrixType> c,
                                            const index_type<MatrixType> b,
                                            const index_type<MatrixType> e) {
+    using std::sqrt;
     using real = numeric_type<MatrixType>;
     auto n = real(0);
     for (index_type<MatrixType> i = b; i != e; ++i) {
       const auto v = m(i, c);
       n += v * v;
     }
-    return std::sqrt(n);
+    return sqrt(n);
   }
 
 }  // end of namespace tfel::math

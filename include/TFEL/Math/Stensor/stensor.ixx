@@ -485,14 +485,15 @@ namespace tfel::math {
   }  // end of tresca
 
   TFEL_HOST_DEVICE auto square_root(const StensorConcept auto& s) {
+    using std::sqrt;
     using StensorType = decltype(s);
     using T = numeric_type<StensorType>;
     stensor<getSpaceDimension<StensorType>(), T> tmp(s);
     stensor<getSpaceDimension<StensorType>(), T> r(T(0));
     const auto [vp, m] = tmp.computeEigenVectors();
-    r[0] = std::sqrt(vp[0]);
-    r[1] = std::sqrt(vp[1]);
-    r[2] = std::sqrt(vp[2]);
+    r[0] = sqrt(vp[0]);
+    r[1] = sqrt(vp[1]);
+    r[2] = sqrt(vp[2]);
     r.changeBasis(transpose(m));
     return r;
   }  // end of square_root
@@ -662,15 +663,17 @@ namespace tfel::math {
       const T& v2,
       const T& v3,
       const rotation_matrix<T>& m) noexcept {
-    return stensor::buildFromEigenValuesAndVectors(std::log(v1), std::log(v2),
-                                                   std::log(v3), m);
+    using std::log;
+    return stensor::buildFromEigenValuesAndVectors(log(v1), log(v2), log(v3),
+                                                   m);
   }  // end of buildLogarithmFromEigenValuesAndVectors
 
   template <unsigned short N, typename T>
   TFEL_HOST_DEVICE auto stensor<N, T>::buildLogarithmFromEigenValuesAndVectors(
       const tvector<3u, T>& vp, const rotation_matrix<T>& m) noexcept {
-    return stensor::buildFromEigenValuesAndVectors(
-        std::log(vp(0)), std::log(vp(1)), std::log(vp(2)), m);
+    using std::log;
+    return stensor::buildFromEigenValuesAndVectors(log(vp(0)), log(vp(1)),
+                                                   log(vp(2)), m);
   }  // end of buildLogarithmFromEigenValuesAndVectors
 
   template <unsigned short N, typename T>
@@ -739,16 +742,16 @@ namespace tfel::math {
   TFEL_HOST_DEVICE auto logarithm(const StensorType& s, const bool b) requires(
       tfel::typetraits::IsFundamentalNumericType<
           numeric_type<StensorType>>::cond) {
+    using std::log;
     using NumType = numeric_type<StensorType>;
     constexpr auto N = getSpaceDimension<StensorType>();
     if constexpr (N == 1) {
-      return stensor<1u, NumType>{std::log(s(0)), std::log(s(1)),
-                                  std::log(s(2))};
+      return stensor<1u, NumType>{log(s(0)), log(s(1)), log(s(2))};
     } else {
       stensor<N, NumType> tmp(s);
       const auto [vp, m] = tmp.computeEigenVectors(b);
       return stensor<N, NumType>::buildFromEigenValuesAndVectors(
-          std::log(vp(0)), std::log(vp(1)), std::log(vp(2)), m);
+          log(vp(0)), log(vp(1)), log(vp(2)), m);
     }
   }  // end of logarithm
 

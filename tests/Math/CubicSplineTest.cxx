@@ -15,7 +15,9 @@
 #undef NDEBUG
 #endif /* NDEBUG */
 
+#include <array>
 #include <cmath>
+#include <limits>
 #include <fstream>
 #include <cstdlib>
 #include <iostream>
@@ -25,6 +27,7 @@
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
 
+#include "TFEL/Math/qt.hxx"
 #include "TFEL/Math/tvector.hxx"
 #include "TFEL/Math/CubicSpline.hxx"
 
@@ -67,6 +70,9 @@ struct CubicSplineTest final : public tfel::tests::TestCase {
   tfel::tests::TestResult execute() override {
     this->test1();
     this->test2();
+    this->test3<float>();
+    this->test3<double>();
+    this->test3<long double>();
     return this->result;
   }  // end of execute
 
@@ -167,6 +173,30 @@ struct CubicSplineTest final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(abs(f - 6.25) < eps);
     TFEL_TESTS_ASSERT(abs(df - 2.25) < eps);
     TFEL_TESTS_ASSERT(abs(d2f) < eps);
+  }
+  /*!
+   * \brief check the integral of a spline whose values are quantities
+   */
+  template <typename NumericType>
+  void test3() {
+    using namespace tfel::math;
+    using stress = qt<unit::Stress, NumericType>;
+    const auto check = [this]<typename ValueType>(const ValueType) {
+      constexpr auto eps = 50 * std::numeric_limits<NumericType>::epsilon();
+      const auto x = std::array{NumericType(0), NumericType(1), NumericType(3)};
+      const auto v =
+          std::array{ValueType(NumericType(1)), ValueType(NumericType(3)),
+                     ValueType(NumericType(7))};
+      CubicSpline<NumericType, ValueType> s;
+      s.setCollocationPoints(x.begin(), x.end(), v.begin());
+      // the spline is the function 1 + 2 * x, extrapolated linearly
+      const auto i = s.computeIntegral(NumericType(-1), NumericType(4));
+      TFEL_TESTS_ASSERT(tfel::math::abs(base_type_cast(i) - 20) < 20 * eps);
+      const auto m = s.computeMeanValue(NumericType(1), NumericType(2));
+      TFEL_TESTS_ASSERT(tfel::math::abs(base_type_cast(m) - 4) < 4 * eps);
+    };
+    check(NumericType{});
+    check(stress{});
   }
 };
 

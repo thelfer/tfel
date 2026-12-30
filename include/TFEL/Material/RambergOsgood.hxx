@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include "TFEL/Config/TFELConfig.hxx"
+#include "TFEL/Math/General/MathObjectTraits.hxx"
 
 namespace tfel::material {
 
@@ -68,8 +69,11 @@ namespace tfel::material {
   template <typename T1, typename T2>
   TFEL_HOST_DEVICE void computeRambergOsgoodParameters(
       T1& K, T1& n, const T2 E, const T2 Rp02, const T2 Rm, const T2 Ag) {
-    n = std::log(500 * Ag) / std::log(Rm / Rp02);
-    K = 0.2e-2 * E * std::pow(Rp02 / E, 1 - n) / Rp02;
+    using std::log;
+    using std::pow;
+    n = log(500 * Ag) / log(Rm / Rp02);
+    K = (tfel::math::numeric_type<T2>(2) / 1000) * E * pow(Rp02 / E, 1 - n) /
+        Rp02;
   }  // end of computeRambergOsgoodParameters
 
 }  // end of namespace tfel::material

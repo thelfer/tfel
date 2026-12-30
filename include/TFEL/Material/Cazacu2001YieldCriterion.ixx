@@ -22,6 +22,7 @@ namespace tfel::material {
       const J2OCoefficients<StressStensor>& a,
       const J3OCoefficients<StressStensor>& b,
       const Cazacu2001BaseType<StressStensor> c) {
+    using std::pow;
     using stress = Cazacu2001StressType<StressStensor>;
     using real = Cazacu2001BaseType<StressStensor>;
     constexpr const auto e = real(1) / 6;
@@ -36,7 +37,7 @@ namespace tfel::material {
     const auto sig_n = eval(sig / vm);
     const auto J2O = computeJ2O(sig_n, a);
     const auto J3O = computeJ3O(sig_n, b);
-    return vm * sqrt3 * std::pow(J2O * J2O * J2O - c * J3O * J3O, e);
+    return vm * sqrt3 * pow(J2O * J2O * J2O - c * J3O * J3O, e);
   }  // end of computeCazacu2001StressCriterion
 
   template <typename StressStensor>
@@ -48,6 +49,7 @@ namespace tfel::material {
       const J3OCoefficients<StressStensor>& b,
       const Cazacu2001BaseType<StressStensor> c,
       const Cazacu2001StressType<StressStensor> seps) {
+    using std::pow;
     using stress = Cazacu2001StressType<StressStensor>;
     using real = Cazacu2001BaseType<StressStensor>;
     constexpr const auto e = real(1) / 6;
@@ -66,7 +68,7 @@ namespace tfel::material {
       const auto dJ2O = computeJ2ODerivative(sig_n, a);
       const auto dJ3O = computeJ3ODerivative(sig_n, b);
       const auto s6 = J2O_3 - c * J3O_2;
-      const auto seq = sqrt3 * std::pow(s6, e);
+      const auto seq = sqrt3 * pow(s6, e);
       const auto dseq_dJ2O = J2O_2 / (2 * s6) * seq;
       const auto dseq_dJ3O = -c * J3O / (3 * s6) * seq;
       const auto n = dseq_dJ2O * dJ2O + dseq_dJ3O * dJ3O;
@@ -86,6 +88,7 @@ namespace tfel::material {
       const J3OCoefficients<StressStensor>& b,
       const Cazacu2001BaseType<StressStensor> c,
       const Cazacu2001StressType<StressStensor> seps) {
+    using std::pow;
     using stress = Cazacu2001StressType<StressStensor>;
     using real = Cazacu2001BaseType<StressStensor>;
     using istress = Cazacu2001InvertStressType<StressStensor>;
@@ -108,7 +111,7 @@ namespace tfel::material {
       const auto dJ3O = computeJ3ODerivative(sig_n, b);
       const auto d2J3O = computeJ3OSecondDerivative(sig_n, b);
       const auto s6 = J2O_3 - c * J3O_2;
-      const auto seq = sqrt3 * std::pow(s6, e);
+      const auto seq = sqrt3 * pow(s6, e);
       const auto dseq_dJ2O = J2O_2 / (2 * s6) * seq;
       const auto dseq_dJ3O = -c * J3O / (3 * s6) * seq;
       const auto n = dseq_dJ2O * dJ2O + dseq_dJ3O * dJ3O;

@@ -237,13 +237,14 @@ namespace tfel::material {
   TFEL_HOST_DEVICE NumericType
   computeBergstromBoyce1998ApproximateInverseLangevinFunction(
       const NumericType y) {
+    using std::tan;
     constexpr auto c0 = NumericType(0.84136);
     constexpr auto c1 = NumericType(1.31446);
     constexpr auto c2 = NumericType(1.58986);
     constexpr auto c3 = NumericType(0.91209);
     const auto ay = tfel::math::abs(y);
     if (ay < c0) {
-      return c1 * std::tan(c2 * y) + c3 * y;
+      return c1 * tan(c2 * y) + c3 * y;
     }
     const auto sy = NumericType(y > 0 ? 1 : -1);
     return 1 / (sy - y);
@@ -253,13 +254,15 @@ namespace tfel::material {
   TFEL_HOST_DEVICE std::pair<NumericType, NumericType>
   computeBergstromBoyce1998ApproximateInverseLangevinFunctionAndDerivative(
       const NumericType y) {
+    using std::cos;
+    using std::tan;
     constexpr auto c0 = NumericType(0.84136);
     constexpr auto c1 = NumericType(1.31446);
     constexpr auto c2 = NumericType(1.58986);
     constexpr auto c3 = NumericType(0.91209);
     const auto ay = tfel::math::abs(y);
     if (ay < c0) {
-      return {c1 * std::tan(c2 * y) + c3 * y,
+      return {c1 * tan(c2 * y) + c3 * y,
               c1 * c2 / tfel::math::power<2>(cos(c2 * y)) + c3};
     }
     const auto sy = NumericType(y > 0 ? 1 : -1);
