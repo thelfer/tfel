@@ -104,7 +104,7 @@ namespace mfront {
     }
     os << " 
                   * \copyright Copyright(C) 2006 -
-              present CEA / DEN,
+              present CEA,
         EDF R & D.All rights *
                     reserved.*This project is publicly released under either the
                                   GNU GPL Licence with *

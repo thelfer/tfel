@@ -3,7 +3,7 @@
  * \brief  This file declares the CastemOrthotropicBehaviour class
  * \author Thomas Helfer
  * \date 18/03/2008
- * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are

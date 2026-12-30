@@ -3,7 +3,7 @@
  * \brief  check that the Runge-Kutta solvers reach the final time
  * \author Tristan Chenaille
  * \date   26/10/2026
- * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are

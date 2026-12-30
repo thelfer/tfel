@@ -38,7 +38,7 @@ Versions prior to 0.1 were released under the GPL, the LGPL and the
 CECILL-B licences.
 
 Copyright (C) 2006-2013 CEA/DEN. All rights reserved. 
-Copyright (C) 2014-present CEA/DEN, EDF R&D. All rights reserved. 
+Copyright (C) 2014-present CEA, EDF R&D. All rights reserved. 
 
 # How to cite `TFEL/MFront`
 

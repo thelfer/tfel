@@ -3,7 +3,7 @@
  * \brief  declaration of the `raise` function.
  * \author Thomas Helfer
  * \date 19/09/2017
- * \copyright Copyright (C) 2006-present CEA/DEN, EDF R&D. All rights
+ * \copyright Copyright (C) 2006-present CEA, EDF R&D. All rights
  * reserved.
  * This project is publicly released under either the GNU GPL Licence with
  * linking exception or the CECILL-A licence. A copy of thoses licences are
