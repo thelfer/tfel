@@ -17,8 +17,50 @@
 
 #include "TFEL/Raise.hxx"
 #include "TFEL/Math/General/Abs.hxx"
+#include "TFEL/Math/General/IEEE754.hxx"
 #include "TFEL/Math/LU/LUDecomp.hxx"
 #include "TFEL/Math/LU/TinyPermutation.hxx"
+
+namespace tfel::math::internals {
+
+  /*!
+   * \return if a pivot, or a determinant, allows the resolution of a linear
+   * system
+   * \tparam use_exceptions: if true, only a null value is rejected. If false,
+   * a value which is not finite is rejected as well
+   * \param[in] v: value tested
+   * \param[in] eps: value below which a pivot is considered null
+   */
+  template <bool use_exceptions, typename T>
+  [[nodiscard]] TFEL_HOST_DEVICE constexpr bool isInvertible(
+      const T v, const T eps) noexcept {
+    if constexpr (!use_exceptions) {
+      if (!ieee754::isfinite(v)) {
+        return false;
+      }
+    }
+    return !(tfel::math::abs(v) < eps);
+  }  // end of isInvertible
+
+  /*!
+   * \return if the solution of a linear system is valid
+   * \tparam use_exceptions: if true, the solution is not tested. If false, a
+   * solution which is not finite is rejected
+   * \param[in] x: values tested
+   * \note after a backward substitution, only the first unknown has to be
+   * tested, as it is computed from all the others
+   */
+  template <bool use_exceptions, typename... T>
+  [[nodiscard]] TFEL_HOST_DEVICE constexpr bool isValidSolution(
+      [[maybe_unused]] const T... x) noexcept {
+    if constexpr (use_exceptions) {
+      return true;
+    } else {
+      return (ieee754::isfinite(x) && ...);
+    }
+  }  // end of isValidSolution
+
+}  // end of namespace tfel::math::internals
 
 namespace tfel::math {
 
@@ -54,7 +96,7 @@ namespace tfel::math {
         for (size_type j = 0; j != i; ++j) {
           v += m(i, j) * b(j);
         }
-        if (tfel::math::abs(m(i, i)) < eps) {
+        if (!internals::isInvertible<use_exceptions>(m(i, i), eps)) {
           if constexpr (use_exceptions) {
             tfel::raise<LUNullPivot>();
           } else {
@@ -80,7 +122,7 @@ namespace tfel::math {
         for (size_type j = 0; j != i; ++j) {
           v += m(pi, j) * x(p(j));
         }
-        if (tfel::math::abs(m(pi, i)) < eps) {
+        if (!internals::isInvertible<use_exceptions>(m(pi, i), eps)) {
           if constexpr (use_exceptions) {
             tfel::raise<LUNullPivot>();
           } else {
@@ -101,7 +143,7 @@ namespace tfel::math {
         b(pi2) = x(pi) - v;
       }
     }
-    return true;
+    return internals::isValidSolution<use_exceptions>(b(0));
   }  // end of TinyMatrixSolve<N,T>::exe
 
   template <unsigned short N,
@@ -126,7 +168,7 @@ namespace tfel::math {
             v(k) += m(i, j) * b(j, k);
           }
         }
-        if (tfel::math::abs(m(i, i)) < eps) {
+        if (!internals::isInvertible<use_exceptions>(m(i, i), eps)) {
           if constexpr (use_exceptions) {
             tfel::raise<LUNullPivot>();
           } else {
@@ -161,7 +203,7 @@ namespace tfel::math {
             v(k) += m(pi, j) * x(pj, k);
           }
         }
-        if (tfel::math::abs(m(pi, i)) < eps) {
+        if (!internals::isInvertible<use_exceptions>(m(pi, i), eps)) {
           if constexpr (use_exceptions) {
             tfel::raise<LUNullPivot>();
           } else {
@@ -189,6 +231,11 @@ namespace tfel::math {
         for (size_type k = 0; k != M; ++k) {
           b(pi2, k) = x(pi, k) - v(k);
         }
+      }
+    }
+    for (size_type k = 0; k != M; ++k) {
+      if (!internals::isValidSolution<use_exceptions>(b(0, k))) {
+        return false;
       }
     }
     return true;
@@ -287,7 +334,7 @@ namespace tfel::math {
         return false;
       }
     }
-    if (tfel::math::abs(m(0, 0)) < eps) {
+    if (!internals::isInvertible<use_exceptions>(m(0, 0), eps)) {
       if constexpr (use_exceptions) {
         tfel::raise<LUNullDeterminant>();
       } else {
@@ -295,7 +342,7 @@ namespace tfel::math {
       }
     }
     b(0) /= m(0, 0);
-    return true;
+    return internals::isValidSolution<use_exceptions>(b(0));
   }  // end of TinyMatrixSolve<2u,T>::exe
 
   template <typename T, bool use_exceptions, bool perfom_runtime_checks>
@@ -305,7 +352,7 @@ namespace tfel::math {
       const tmatrix<1u, 1u, T>& m,
       tmatrix<1u, M, T>& b,
       const T eps) noexcept(!use_exceptions) {
-    if (tfel::math::abs(m(0, 0)) < eps) {
+    if (!internals::isInvertible<use_exceptions>(m(0, 0), eps)) {
       if constexpr (use_exceptions) {
         tfel::raise<LUNullDeterminant>();
       } else {
@@ -313,6 +360,11 @@ namespace tfel::math {
       }
     }
     b /= m(0, 0);
+    for (unsigned short k = 0; k != M; ++k) {
+      if (!internals::isValidSolution<use_exceptions>(b(0, k))) {
+        return false;
+      }
+    }
     return true;
   }  // end of TinyMatrixSolve<2u,T>::exe
 
@@ -337,7 +389,7 @@ namespace tfel::math {
       }
     }
     const auto det = m(0, 0) * m(1, 1) - m(0, 1) * m(1, 0);
-    if (tfel::math::abs(det) < eps) {
+    if (!internals::isInvertible<use_exceptions>(det, eps)) {
       if constexpr (use_exceptions) {
         tfel::raise<LUNullDeterminant>();
       } else {
@@ -348,7 +400,7 @@ namespace tfel::math {
     const auto b1 = b(1);
     b(0) = (m(1, 1) * b0 - m(0, 1) * b1) / det;
     b(1) = (-m(1, 0) * b0 + m(0, 0) * b1) / det;
-    return true;
+    return internals::isValidSolution<use_exceptions>(b(0), b(1));
   }  // end of TinyMatrixSolve<2u,T>::exe
 
   template <typename T, bool use_exceptions, bool perfom_runtime_checks>
@@ -359,7 +411,7 @@ namespace tfel::math {
       tmatrix<2u, M, T>& b,
       const T eps) noexcept(!use_exceptions) {
     const auto det = m(0, 0) * m(1, 1) - m(0, 1) * m(1, 0);
-    if (tfel::math::abs(det) < eps) {
+    if (!internals::isInvertible<use_exceptions>(det, eps)) {
       if constexpr (use_exceptions) {
         tfel::raise<LUNullDeterminant>();
       } else {
@@ -371,6 +423,9 @@ namespace tfel::math {
       const auto b1 = b(1, k);
       b(0, k) = (m(1, 1) * b0 - m(0, 1) * b1) / det;
       b(1, k) = (-m(1, 0) * b0 + m(0, 0) * b1) / det;
+      if (!internals::isValidSolution<use_exceptions>(b(0, k), b(1, k))) {
+        return false;
+      }
     }
     return true;
   }  // end of TinyMatrixSolve<2u,T>::exe
@@ -398,7 +453,7 @@ namespace tfel::math {
     const auto det = m(0, 0) * (m(1, 1) * m(2, 2) - m(1, 2) * m(2, 1)) -
                      m(0, 1) * (m(1, 0) * m(2, 2) - m(1, 2) * m(2, 0)) +
                      m(0, 2) * (m(1, 0) * m(2, 1) - m(1, 1) * m(2, 0));
-    if (tfel::math::abs(det) < eps) {
+    if (!internals::isInvertible<use_exceptions>(det, eps)) {
       if constexpr (use_exceptions) {
         tfel::raise<LUNullDeterminant>();
       } else {
@@ -420,7 +475,7 @@ namespace tfel::math {
             (m(0, 0) * m(2, 1) - m(0, 1) * m(2, 0)) * b1 +
             (m(0, 0) * m(1, 1) - m(0, 1) * m(1, 0)) * b2) /
            det;
-    return true;
+    return internals::isValidSolution<use_exceptions>(b(0), b(1), b(2));
   }  // end of TinyMatrixSolve<2u,T>::exe
 
   template <typename T, bool use_exceptions, bool perfom_runtime_checks>
@@ -433,7 +488,7 @@ namespace tfel::math {
     const auto det = m(0, 0) * (m(1, 1) * m(2, 2) - m(1, 2) * m(2, 1)) -
                      m(0, 1) * (m(1, 0) * m(2, 2) - m(1, 2) * m(2, 0)) +
                      m(0, 2) * (m(1, 0) * m(2, 1) - m(1, 1) * m(2, 0));
-    if (tfel::math::abs(det) < eps) {
+    if (!internals::isInvertible<use_exceptions>(det, eps)) {
       if constexpr (use_exceptions) {
         tfel::raise<LUNullDeterminant>();
       } else {
@@ -456,6 +511,10 @@ namespace tfel::math {
                  (m(0, 0) * m(2, 1) - m(0, 1) * m(2, 0)) * b1 +
                  (m(0, 0) * m(1, 1) - m(0, 1) * m(1, 0)) * b2) /
                 det;
+      if (!internals::isValidSolution<use_exceptions>(b(0, k), b(1, k),
+                                                      b(2, k))) {
+        return false;
+      }
     }
     return true;
   }  // end of exe

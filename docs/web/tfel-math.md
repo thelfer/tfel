@@ -1247,7 +1247,8 @@ the robustness of the algorithm:
     `callUpdateOrCheckJacobian` method.
   - `solveLinearSystem`: This method can be used to solve a linear
     system if required. By default, an LU method with partial
-    decomposition is used (implemented by the `TinyMatrixSolve` class).
+    decomposition is used (implemented by the `TinyMatrixSolve` class). It
+    returns `false` if the matrix or the solution is not finite.
 
 The algorithm also provides methods which are meant to display
 information about the state of the resolution:
