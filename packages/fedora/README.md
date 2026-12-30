@@ -104,12 +104,12 @@ Not built yet (second iteration, see #1468):
 
 ## Licensing
 
-The sources are dual licensed: GNU GPL (v2 or later) *with a linking
+The sources are dual licensed: GNU GPL (v3 or later) *with a linking
 exception*, or CECILL-A (v2.1, explicitly GPL-compatible). The spec
 currently uses
 
 ```
-License: GPL-2.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
+License: GPL-3.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
 ```
 
 as a placeholder: the linking exception is functionally close to the

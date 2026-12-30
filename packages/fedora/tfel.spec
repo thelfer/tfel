@@ -29,8 +29,8 @@ Name:           tfel
 Version:        %{tfel_version}
 Release:        1%{?dist}
 Summary:        Numerical library for material laws and MFront code generator
-License:        GPL-2.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
-# The sources are dual licensed: the GNU GPL (version 2 or later) *with*
+License:        GPL-3.0-or-later WITH Classpath-exception-2.0 OR CECILL-2.1
+# The sources are dual licensed: the GNU GPL (version 3 or later) *with*
 # a "linking exception" allowing code built with TFEL to remain
 # proprietary, or the CECILL-A (v2.1) licence, which is explicitly
 # compatible with the GNU GPL. The linking exception is functionally
