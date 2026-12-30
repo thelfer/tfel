@@ -53,8 +53,8 @@ namespace tfel::math::parser {
         const std::vector<std::string>&,
         const std::map<std::string, std::vector<double>::size_type>&)
         const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     [[nodiscard]] double getValue() const override;
     //! \brief destructor
     ~Number() override;

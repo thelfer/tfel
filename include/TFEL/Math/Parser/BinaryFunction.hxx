@@ -34,8 +34,11 @@ namespace tfel::math::parser {
      * \param[in] n: name
      * \param[in] e1: first  argument
      * \param[in] e2: second argument
+     * \param[in] t: type to which the arguments of `min` and `max`, which must
+     * have the same type, are converted, if not empty
      */
     static std::string getCxxFormula(const char* const,
+                                     const std::string&,
                                      const std::string&,
                                      const std::string&);
 
@@ -61,8 +64,8 @@ namespace tfel::math::parser {
     [[nodiscard]] bool dependsOnVariable(
         const std::vector<double>::size_type) const override;
     [[nodiscard]] double getValue() const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     void checkCyclicDependency(std::vector<std::string>&) const override;
     [[nodiscard]] std::shared_ptr<Expr> resolveDependencies(
         const std::vector<double>&) const override;

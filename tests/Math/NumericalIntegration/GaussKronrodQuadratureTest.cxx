@@ -15,10 +15,13 @@
 #undef NDEBUG
 #endif
 
+#include <array>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <cstdlib>
 #include <iostream>
+#include "WitnessNumericType.hxx"
 #include "TFEL/Config/TFELTypes.hxx"
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
@@ -39,6 +42,7 @@ struct GaussKronrodQuadratureTest final : public tfel::tests::TestCase {
     this->test4();
     this->test5();
     this->test6();
+    this->test7();
     return this->result;
   }
 
@@ -179,6 +183,42 @@ struct GaussKronrodQuadratureTest final : public tfel::tests::TestCase {
       TFEL_TESTS_ASSERT(tfel::math::abs(*oi - c * b * b / 2) < strain{1e-12});
     }
   }  // end of test6
+  //! \brief check that a class storing a `double` gives the results of `double`
+  void test7() {
+    using tfel::tests::Witness;
+    const auto w = GaussKronrodQuadratureTest::computeIntegrals<Witness>();
+    const auto d = GaussKronrodQuadratureTest::computeIntegrals<double>();
+    for (std::size_t i = 0; i != d.size(); ++i) {
+      TFEL_TESTS_ASSERT(std::abs(w[i].value - d[i]) < 1e-12 * std::abs(d[i]));
+    }
+  }  // end of test7
+  /*!
+   * \return the values of an integral on a bounded interval, without and with
+   * refinements, on an unbounded interval, and using quantities
+   */
+  template <typename NumericType>
+  static std::array<NumericType, 4> computeIntegrals() {
+    using Types = tfel::config::ScalarTypes<NumericType, true>;
+    using time = typename Types::time;
+    using real = typename Types::real;
+    const auto params =
+        tfel::math::GaussKronrodQuadrature::NumericalParameters<NumericType>{
+            .absolute_tolerance = NumericType(1e-12),
+            .maximum_number_of_refinements = 8};
+    const auto f = [](const NumericType x) { return 1 / (1 + x * x); };
+    const auto a = NumericType(0);
+    const auto b = NumericType(10);
+    const auto i1 = tfel::math::gauss_kronrod_integrate(f, a, b);
+    const auto i2 = tfel::math::gauss_kronrod_integrate(f, a, b, params);
+    const auto i3 = tfel::math::gauss_kronrod_integrate(
+        f, a, std::numeric_limits<NumericType>::max(), params);
+    const auto i4 = tfel::math::gauss_kronrod_integrate(
+        [](const time t) { return real(1) / (time(1) + t); }, time(a), time(b),
+        {.absolute_tolerance = real(1e-12),
+         .maximum_number_of_refinements = 8});
+    return {std::get<0>(i1.value()), i2.value(), i3.value(),
+            tfel::math::base_type_cast(i4.value())};
+  }  // end of computeIntegrals
 };
 
 TFEL_TESTS_GENERATE_PROXY(GaussKronrodQuadratureTest,

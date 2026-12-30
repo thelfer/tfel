@@ -215,7 +215,10 @@ namespace tfel::math {
       }
       const auto n = params.maximum_number_of_refinements - 1;
       const auto c = [a, b] {
-        if constexpr (ImmutableQuantityConcept<real>) {
+        if constexpr (tfel::typetraits::FloatingPointClassConcept<
+                          base_type<real>>) {
+          return a + (b - a) / 2;
+        } else if constexpr (ImmutableQuantityConcept<real>) {
           return real{std::midpoint(base_type_cast(a), base_type_cast(b))};
         } else {
           return std::midpoint(a, b);
@@ -244,22 +247,22 @@ namespace tfel::math {
       noexcept(std::is_nothrow_invocable_v<FunctionType, real>)         //
       requires(std::is_invocable_v<FunctionType, real>) {
     using result_type = std::decay_t<std::invoke_result_t<FunctionType, real>>;
-    // positions of Kronrod's quadrature points in [-1:1]
-    // Those points are sorted so that pt2, pt4, pt6 and pt8 also corresponds to
-    // Gauss' quadrature points.
-    constexpr auto pt1 = static_cast<base_type<real>>(0.991455371120813);
-    constexpr auto pt2 = static_cast<base_type<real>>(0.949107912342759);
-    constexpr auto pt3 = static_cast<base_type<real>>(0.864864423359769);
-    constexpr auto pt4 = static_cast<base_type<real>>(0.741531185599394);
-    constexpr auto pt5 = static_cast<base_type<real>>(0.586087235467691);
-    constexpr auto pt6 = static_cast<base_type<real>>(0.405845151377397);
-    constexpr auto pt7 = static_cast<base_type<real>>(0.207784955007898);
-    constexpr auto pt8 = base_type<real>{};
     // values of the function evaluated at Kronrod's quadature points.
     // those values will be reused to evaluate the integral using the Gauss'
     // quadrature rule.
     const auto values = [&f, a, b ]<std::size_t... Is>(
         std::integer_sequence<std::size_t, Is...>) {
+      // positions of Kronrod's quadrature points in [-1:1]
+      // Those points are sorted so that pt2, pt4, pt6 and pt8 also corresponds
+      // to Gauss' quadrature points.
+      constexpr auto pt1 = static_cast<base_type<real>>(0.991455371120813);
+      constexpr auto pt2 = static_cast<base_type<real>>(0.949107912342759);
+      constexpr auto pt3 = static_cast<base_type<real>>(0.864864423359769);
+      constexpr auto pt4 = static_cast<base_type<real>>(0.741531185599394);
+      constexpr auto pt5 = static_cast<base_type<real>>(0.586087235467691);
+      constexpr auto pt6 = static_cast<base_type<real>>(0.405845151377397);
+      constexpr auto pt7 = static_cast<base_type<real>>(0.207784955007898);
+      constexpr auto pt8 = base_type<real>{};
       constexpr auto kronrod_pts = std::array<base_type<real>, 15>{
           -pt1, -pt2, -pt3, -pt4, -pt5, -pt6, -pt7, pt8,
           pt7,  pt6,  pt5,  pt4,  pt3,  pt2,  pt1};

@@ -1248,7 +1248,7 @@ namespace tfel::math {
   }  // end of setVariableValue
 
   std::string Evaluator::getCxxFormula(
-      const std::map<std::string, std::string>& m) const {
+      const std::map<std::string, std::string>& m, const std::string& t) const {
     raise_if(this->expr == nullptr,
              "Evaluator::getCxxFormula: "
              "uninitialized expression.");
@@ -1268,7 +1268,7 @@ namespace tfel::math {
         vn[mv.second] = mv.first;
       }
     }
-    return this->expr->getCxxFormula(vn);
+    return this->expr->getCxxFormula(vn, t);
   }  // end of getCxxFormula
 
   double Evaluator::operator()(const std::map<std::string, double>& vs) {

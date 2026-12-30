@@ -77,8 +77,8 @@ namespace tfel::math::parser {
     StandardFunction& operator=(StandardFunction&&) = delete;
     //
     [[nodiscard]] double getValue() const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     [[nodiscard]] std::shared_ptr<Expr> resolveDependencies(
         const std::vector<double>&) const override;
     [[nodiscard]] std::shared_ptr<Expr> differentiate(

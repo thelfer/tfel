@@ -28,8 +28,9 @@ namespace tfel::math::parser {
     return this->expr->dependsOnVariable(p);
   }  // end of dependsOnVariable
 
-  std::string Negation::getCxxFormula(const std::vector<std::string>& m) const {
-    return "-(" + this->expr->getCxxFormula(m) + ')';
+  std::string Negation::getCxxFormula(const std::vector<std::string>& m,
+                                      const std::string& t) const {
+    return "-(" + this->expr->getCxxFormula(m, t) + ')';
   }  // end of getCxxFormula
 
   double Negation::getValue() const {

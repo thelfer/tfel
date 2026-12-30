@@ -36,9 +36,9 @@ namespace tfel::math::parser {
   }  // end of getValue
 
   std::string GeneralPowerFunction::getCxxFormula(
-      const std::vector<std::string>& m) const {
-    const auto a = this->expr->getCxxFormula(m);
-    return "std::pow(" + a + "," + std::to_string(this->n) + ")";
+      const std::vector<std::string>& m, const std::string& t) const {
+    const auto a = this->expr->getCxxFormula(m, t);
+    return "pow(" + a + "," + std::to_string(this->n) + ")";
   }  // end of getCxxFormula()
 
   std::shared_ptr<Expr> GeneralPowerFunction::resolveDependencies(

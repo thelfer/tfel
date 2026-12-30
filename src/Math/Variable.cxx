@@ -35,7 +35,8 @@ namespace tfel::math::parser {
     return this->v[this->pos];
   }  // end of Variable::getValue
 
-  std::string Variable::getCxxFormula(const std::vector<std::string>& m) const {
+  std::string Variable::getCxxFormula(const std::vector<std::string>& m,
+                                      const std::string&) const {
     tfel::raise_if(this->pos >= m.size(),
                    "Variable::getCxxFormula: "
                    "invalid argument");

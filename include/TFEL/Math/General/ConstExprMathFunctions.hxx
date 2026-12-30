@@ -30,7 +30,8 @@ namespace tfel::math::constexpr_fct {
 
   template <typename T>
   TFEL_HOST_DEVICE constexpr T sqrt_helper(const T x, const T g) {
-    return abs(g - x / g) < 2 * std::numeric_limits<T>::epsilon()
+    const T e = g - x / g;
+    return ((e < T{0}) ? T{-e} : e) < 2 * std::numeric_limits<T>::epsilon()
                ? g
                : sqrt_helper(x, (g + x / g) / T{2});
   }

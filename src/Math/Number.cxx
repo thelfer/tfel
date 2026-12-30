@@ -36,7 +36,8 @@ namespace tfel::math::parser {
     return false;
   }  // end of dependsOnVariable
 
-  std::string Number::getCxxFormula(const std::vector<std::string>&) const {
+  std::string Number::getCxxFormula(const std::vector<std::string>&,
+                                    const std::string&) const {
     const auto b = (!this->str.empty()) && (this->str[0] == '-')
                        ? std::next(this->str.begin())
                        : this->str.begin();

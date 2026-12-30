@@ -23,9 +23,9 @@ namespace tfel::math::internals {
 
   template <int N, unsigned int D>
   struct TFEL_VISIBILITY_LOCAL PowerGenerator {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
-      return std::pow(
-          x, static_cast<decltype(x)>(N) / static_cast<decltype(x)>(D));
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
+      using std::pow;
+      return pow(x, static_cast<decltype(x)>(N) / static_cast<decltype(x)>(D));
     }
   };
 
@@ -37,7 +37,7 @@ namespace tfel::math::internals {
 
   template <unsigned int N, unsigned int M>
   struct TFEL_VISIBILITY_LOCAL PowerPosImpl {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       const auto tmp = PowerPos<N>::exe(x);
       const auto tmp2 = PowerPos<M>::exe(x);
       return tmp * tmp * tmp * tmp * tmp2;
@@ -46,7 +46,7 @@ namespace tfel::math::internals {
 
   template <unsigned int N>
   struct TFEL_VISIBILITY_LOCAL PowerPosImpl<N, 0u> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       const auto tmp = PowerPos<N>::exe(x);
       return tmp * tmp * tmp * tmp;
     }
@@ -54,42 +54,42 @@ namespace tfel::math::internals {
 
   template <unsigned int M>
   struct TFEL_VISIBILITY_LOCAL PowerPosImpl<0u, M> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       return PowerPos<M>::exe(x);
     }
   };
 
   template <>
   struct TFEL_VISIBILITY_LOCAL PowerPosImpl<0u, 0u> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       return static_cast<decltype(x)>(1);
     }
   };
 
   template <>
   struct TFEL_VISIBILITY_LOCAL PowerPos<0u> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       return static_cast<decltype(x)>(1);
     }
   };
 
   template <>
   struct TFEL_VISIBILITY_LOCAL PowerPos<1u> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       return x;
     }
   };
 
   template <>
   struct TFEL_VISIBILITY_LOCAL PowerPos<2u> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       return x * x;
     }
   };
 
   template <>
   struct TFEL_VISIBILITY_LOCAL PowerPos<3u> {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       return x * x * x;
     }
   };
@@ -100,7 +100,7 @@ namespace tfel::math::internals {
    */
   template <int N>
   struct TFEL_VISIBILITY_LOCAL PowerNeg {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
       static_assert(N < 0, "invalid exponent");
       constexpr auto opposite = static_cast<unsigned int>(-N);
       constexpr auto one = static_cast<decltype(x)>(1);
@@ -110,11 +110,12 @@ namespace tfel::math::internals {
 
   template <int N>
   struct TFEL_VISIBILITY_LOCAL PowerSqrtNeg {
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
+      using std::sqrt;
       static_assert(N < 0, "invalid exponent");
       constexpr auto opposite = static_cast<unsigned int>(-N);
       constexpr auto one = static_cast<decltype(x)>(1);
-      return std::sqrt(PowerPos<opposite>::exe(one / x));
+      return sqrt(PowerPos<opposite>::exe(one / x));
     }
   };
 
@@ -129,8 +130,9 @@ namespace tfel::math::internals {
      * \result std::sqrt(power<N>(x))
      * \param x: variable whose square root of the power N must be computed
      */
-    TFEL_HOST_DEVICE static auto exe(const std::floating_point auto x) {
-      return std::sqrt(PowerPos<N>::exe(x));
+    TFEL_HOST_DEVICE static auto exe(const FloatingPointTypeConcept auto x) {
+      using std::sqrt;
+      return sqrt(PowerPos<N>::exe(x));
     }
   };
 
@@ -187,12 +189,12 @@ namespace tfel::math::internals {
 namespace tfel::math {
 
   template <int N>
-  TFEL_HOST_DEVICE auto power(const std::floating_point auto x) noexcept {
+  TFEL_HOST_DEVICE auto power(const FloatingPointTypeConcept auto x) noexcept {
     return tfel::math::internals::PowerImplSelector<N, 1u>::type::exe(x);
   }
 
   template <int N, unsigned int D>
-  TFEL_HOST_DEVICE auto power(const std::floating_point auto x) noexcept
+  TFEL_HOST_DEVICE auto power(const FloatingPointTypeConcept auto x) noexcept
       requires(D != 0) {
     return tfel::math::internals::PowerImplSelector<N, D>::type::exe(x);
   }

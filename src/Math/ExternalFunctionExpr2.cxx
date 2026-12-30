@@ -69,7 +69,7 @@ namespace tfel::math::parser {
   }  // end of getValue
 
   std::string ExternalFunctionExpr2::getCxxFormula(
-      const std::vector<std::string>&) const {
+      const std::vector<std::string>&, const std::string&) const {
     tfel::raise(
         "ExternalFunctionExpr2::getCxxFormula: "
         "unimplemented feature");

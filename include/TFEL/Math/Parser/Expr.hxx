@@ -51,10 +51,12 @@ namespace tfel::math::parser {
     /*!
      * \return a string representation of the evaluator suitable to
      * be integrated in a C++ code.
-     * \param[in] m: a map used to change the names of the variables
+     * \param[in] m: names of the variables
+     * \param[in] t: type to which the arguments of the `min` and `max`
+     * functions are converted, if not empty
      */
     [[nodiscard]] virtual std::string getCxxFormula(
-        const std::vector<std::string>&) const = 0;
+        const std::vector<std::string>&, const std::string&) const = 0;
 
     [[nodiscard]] virtual std::shared_ptr<Expr>
     createFunctionByChangingParametersIntoVariables(

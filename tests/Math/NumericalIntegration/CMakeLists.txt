@@ -13,3 +13,5 @@ function(tests_math_numerical_integration test_arg)
 endfunction(tests_math_numerical_integration)
 
 tests_math_numerical_integration(GaussKronrodQuadratureTest)
+target_include_directories(GaussKronrodQuadratureTest
+  PRIVATE "${PROJECT_SOURCE_DIR}/tests/Math")

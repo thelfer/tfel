@@ -109,8 +109,8 @@ namespace tfel::math::parser {
     [[nodiscard]] double getValue() const final;
     [[nodiscard]] bool dependsOnVariable(
         const std::vector<double>::size_type) const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const final;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const final;
     void checkCyclicDependency(std::vector<std::string>&) const final;
     [[nodiscard]] std::shared_ptr<Expr> resolveDependencies(
         const std::vector<double>&) const final;

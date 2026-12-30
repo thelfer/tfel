@@ -61,9 +61,9 @@ namespace tfel::math::parser {
 
   template <StandardFunctionPtr f>
   std::string StandardFunction<f>::getCxxFormula(
-      const std::vector<std::string>& m) const {
+      const std::vector<std::string>& m, const std::string& t) const {
     return FunctionBase::getCxxFormula(this->name,
-                                       this->expr->getCxxFormula(m));
+                                       this->expr->getCxxFormula(m, t));
   }  // end of getCxxFormula
 
   template <StandardFunctionPtr f>
@@ -151,7 +151,7 @@ namespace tfel::math::parser {
    */
   template <>
   std::string StandardFunction<Evaluator::Heavyside>::getCxxFormula(
-      const std::vector<std::string>&) const;
+      const std::vector<std::string>&, const std::string&) const;
 
   template <StandardFunctionPtr f>
   StandardFunction<f>::~StandardFunction() = default;

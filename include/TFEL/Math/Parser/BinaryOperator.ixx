@@ -40,9 +40,9 @@ namespace tfel::math::parser {
 
   template <typename Op>
   std::string BinaryOperation<Op>::getCxxFormula(
-      const std::vector<std::string>& m) const {
-    return Op::getCxxFormula(this->a->getCxxFormula(m),
-                             this->b->getCxxFormula(m));
+      const std::vector<std::string>& m, const std::string& t) const {
+    return Op::getCxxFormula(this->a->getCxxFormula(m, t),
+                             this->b->getCxxFormula(m, t));
   }  // end of getCxxFormula
 
   template <typename Op>

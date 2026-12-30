@@ -230,9 +230,13 @@ namespace tfel::math {
      * \return a string representation of the evaluator suitable to
      * be integrated in a C++ code.
      * \param[in] m: a map used to change the names of the variables
+     * \param[in] t: type to which the arguments of the `min` and `max`
+     * functions, which must have the same type, are converted. If empty, those
+     * arguments are not converted.
      */
     [[nodiscard]] virtual std::string getCxxFormula(
-        const std::map<std::string, std::string>& = {}) const;
+        const std::map<std::string, std::string>& = {},
+        const std::string& = "") const;
     /*!
      * \return the names of the variables, ordered by their positions: the
      * index of a name in the returned vector is the position of the variable,

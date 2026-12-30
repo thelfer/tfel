@@ -130,7 +130,7 @@ namespace tfel::math::parser {
      * \param[in] m: a map used to change the names of the variables
      */
     [[nodiscard]] virtual std::string getCxxFormula(
-        const std::vector<std::string>&) const = 0;
+        const std::vector<std::string>&, const std::string&) const = 0;
     virtual void checkCyclicDependency(std::vector<std::string>&) const = 0;
     [[nodiscard]] virtual std::shared_ptr<LogicalExpr> resolveDependencies(
         const std::vector<double>&) const = 0;
@@ -159,8 +159,8 @@ namespace tfel::math::parser {
     [[nodiscard]] bool dependsOnVariable(
         const std::vector<double>::size_type) const override;
     [[nodiscard]] bool getValue() const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     void checkCyclicDependency(std::vector<std::string>&) const override;
     [[nodiscard]] LogicalExprPtr resolveDependencies(
         const std::vector<double>&) const override;
@@ -192,8 +192,8 @@ namespace tfel::math::parser {
     [[nodiscard]] bool dependsOnVariable(
         const std::vector<double>::size_type) const override;
     [[nodiscard]] bool getValue() const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     void checkCyclicDependency(std::vector<std::string>&) const override;
     [[nodiscard]] LogicalExprPtr resolveDependencies(
         const std::vector<double>&) const override;
@@ -223,8 +223,8 @@ namespace tfel::math::parser {
     [[nodiscard]] bool dependsOnVariable(
         const std::vector<double>::size_type) const override;
     [[nodiscard]] bool getValue() const override;
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     void checkCyclicDependency(std::vector<std::string>&) const override;
     [[nodiscard]] LogicalExprPtr resolveDependencies(
         const std::vector<double>&) const override;

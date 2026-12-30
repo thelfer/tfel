@@ -20,7 +20,7 @@ namespace tfel::math::parser {
   EvaluatorFunctionBase::EvaluatorFunctionBase() = default;
 
   std::string EvaluatorFunctionBase::getCxxFormula(
-      const std::vector<std::string>&) const {
+      const std::vector<std::string>&, const std::string&) const {
     raise(
         "EvaluatorFunctionBase::getCxxFormula: "
         "unimplemented feature");

@@ -41,8 +41,8 @@ namespace tfel::math::parser {
   struct EvaluatorFunctionBase : public Expr {
     //! \brief constructor
     EvaluatorFunctionBase();
-    [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>&) const override;
+    [[nodiscard]] std::string getCxxFormula(const std::vector<std::string>&,
+                                            const std::string&) const override;
     [[nodiscard]] std::shared_ptr<Expr> differentiate(
         const std::vector<double>::size_type,
         const std::vector<double>&) const override;

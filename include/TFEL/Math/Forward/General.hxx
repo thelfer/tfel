@@ -53,6 +53,10 @@ namespace tfel::math {
       tfel::typetraits::StandardArithmeticTypeConcept<T>;
 
   template <typename T>
+  concept FloatingPointTypeConcept =
+      tfel::typetraits::FloatingPointTypeConcept<T>;
+
+  template <typename T>
   concept FundamentalNumericTypeConcept =
       tfel::typetraits::FundamentalNumericTypeConcept<T>;
 
