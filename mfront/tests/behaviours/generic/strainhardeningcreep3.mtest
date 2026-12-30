@@ -13,6 +13,7 @@
 @ModellingHypothesis 'Axisymmetrical';
 
 @Behaviour<generic> @library@ 'StrainHardeningCreep3';
+@OutOfBoundsPolicy 'Strict';
 
 @Real 'tm' '10';
 @Real 'dt' '10/200';
