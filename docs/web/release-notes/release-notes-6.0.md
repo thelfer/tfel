@@ -105,6 +105,31 @@ unrolling policies of the `TDLS` library:
 
 This option requires a version of `TDLS` later than 0.3.0.
 
+## New options of the `TDLS` linear solver
+
+The `TDLS` linear solver supports five new options, named after the
+parameters of the `TiledLUppConfig` class that they set:
+
+- `pivot_search`, which defines where the pivot of a column is searched:
+  `in_column_deferred`, `in_column_immediate` or `in_tile`,
+- `row_interchange`: `logical` or `physical`,
+- `pass_width`, the number of right-hand sides solved together by a
+  substitution,
+- `inline_functions`: `forced`, `compiler_choice` or `forbidden`,
+- `runtime_indices`: `tested` or `indexed`.
+
+~~~~{.cxx}
+@LinearSystemSolver TDLS{
+  pivot_search : "in_column_immediate",
+  row_interchange : "physical"
+};
+~~~~
+
+Those options require a version of `TDLS` later than 0.3.0. With such a
+version, the pivot is searched in the whole column by default and the
+`out_of_tile_search_strategy` and `out_of_tile_search_threshold` options
+only have an effect if `pivot_search` is `in_tile`.
+
 # New `TFEL/Math` features
 
 ## Fixed size arrays left uninitialized {#sec:tfel:6.0:tfel_math:uninitialized}

@@ -64,17 +64,29 @@ namespace mfront {
    protected:
     //
     enum struct SchedulePolicy { LEFT_LOOKING, RIGHT_LOOKING };
+    enum struct RowInterchangePolicy { LOGICAL, PHYSICAL };
+    enum struct PivotSearchPolicy {
+      IN_TILE,
+      IN_COLUMN_DEFERRED,
+      IN_COLUMN_IMMEDIATE
+    };
     enum struct OutOfTileSearchStrategy { FIRST_ACCEPTABLE, FULL_SCAN };
     //! \brief values of the code generation options of the `TDLS` library
     enum struct CodegenPolicy { FORCED, COMPILER_CHOICE, FORBIDDEN };
+    enum struct RuntimeIndicesPolicy { INDEXED, TESTED };
     //
     std::optional<std::variant<int, std::string>> tile_size;
     std::optional<CodegenPolicy> unroll_inner;
+    std::optional<CodegenPolicy> inline_functions;
+    std::optional<RuntimeIndicesPolicy> runtime_indices;
     std::optional<SchedulePolicy> schedule;
+    std::optional<RowInterchangePolicy> row_interchange;
+    std::optional<PivotSearchPolicy> pivot_search;
     std::optional<OutOfTileSearchStrategy> out_of_tile_search_strategy;
     std::optional<double> out_of_tile_search_threshold;
     std::optional<double> relative_pivot_threshold;
     std::optional<double> singular_pivot_threshold;
+    std::optional<int> pass_width;
     bool out_of_tile_search_diagnostics = false;
   };  // end of struct TDLSLinearSystemSolver
 
