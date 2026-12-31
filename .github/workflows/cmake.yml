@@ -20,7 +20,7 @@ jobs:
 
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         include:
           - os: ubuntu-latest
             jobs_flag: '-j $(nproc)'
@@ -29,12 +29,10 @@ jobs:
               -Dlocal-castem-header=ON -Denable-fortran=ON -Denable-aster=ON
               -Denable-abaqus=ON -Denable-ansys=ON -Denable-calculix=ON
               -Denable-cyrano=ON -Denable-europlexus=ON
-          - os: macos-latest
-            jobs_flag: '-j $(sysctl -n hw.ncpu)'
 
     runs-on: ${{ matrix.os }}
 
-    steps:
+    steps: &steps
     - uses: actions/checkout@v7
       with:
         path: tfel
@@ -78,3 +76,15 @@ jobs:
       if: ${{ matrix.os == 'ubuntu-latest' && (success() || failure()) }} # always run even if the previous step fails
       with:
         report_paths: '**/tests-results/**/*.xml'
+
+  build-macos:
+    # skipped when the run is restarted by skip-macos-without-runner.yml, on master
+    if: ${{ github.run_attempt == 1 || github.triggering_actor != 'github-actions[bot]' }}
+    strategy:
+      matrix:
+        os: [macos-latest]
+        include:
+          - os: macos-latest
+            jobs_flag: '-j $(sysctl -n hw.ncpu)'
+    runs-on: ${{ matrix.os }}
+    steps: *steps
