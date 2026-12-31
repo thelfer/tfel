@@ -1,0 +1,10 @@
+@DSL Implicit;
+@Behaviour TDLSElasticity16;
+@LinearSystemSolver TDLS {
+  row_interchange : "physical",
+  pivot_search : "in_column_immediate",
+  pass_width : 2,
+  inline_functions : "forced",
+  runtime_indices : "indexed"
+};
+@Import "TDLSElasticity-common.mfront";

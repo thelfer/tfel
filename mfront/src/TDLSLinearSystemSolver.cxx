@@ -27,11 +27,16 @@ namespace mfront {
         tfel::utilities::DataMapValidator{}  //
             .addDataTypeValidator<int, std::string>("tile_size")
             .addDataTypeValidator<std::string>("schedule")
+            .addDataTypeValidator<std::string>("row_interchange")
+            .addDataTypeValidator<std::string>("pivot_search")
             .addDataTypeValidator<std::string>("out_of_tile_search_strategy")
             .addDataTypeValidator<std::string>("unroll_inner_loop")
+            .addDataTypeValidator<std::string>("inline_functions")
+            .addDataTypeValidator<std::string>("runtime_indices")
             .addDataTypeValidator<int, double>("out_of_tile_search_threshold")
             .addDataTypeValidator<int, double>("relative_pivot_threshold")
             .addDataTypeValidator<int, double>("singular_pivot_threshold")
+            .addDataTypeValidator<int>("pass_width")
             .addDataTypeValidator<bool>("out_of_tile_search_diagnostics")
             .addDataTypeValidator<bool>("simultaneous_substitutions");
     validator.validate(opts);
@@ -50,23 +55,47 @@ namespace mfront {
         this->tile_size = get<std::string>(opts, "tile_size");
       }
     }
-    if (opts.contains("unroll_inner_loop")) {
-      const auto& p = get<std::string>(opts, "unroll_inner_loop");
+    const auto get_codegen_policy =
+        [&opts](const std::string& n) -> std::optional<CodegenPolicy> {
+      if (!opts.contains(n)) {
+        return {};
+      }
+      const auto& p = get<std::string>(opts, n);
       if ((p == "forced") ||  //
           (p == "Forced")) {
-        this->unroll_inner = CodegenPolicy::FORCED;
+        return CodegenPolicy::FORCED;
       } else if ((p == "compiler_choice") ||  //
                  (p == "compiler-choice") ||  //
                  (p == "CompilerChoice")) {
-        this->unroll_inner = CodegenPolicy::COMPILER_CHOICE;
+        return CodegenPolicy::COMPILER_CHOICE;
       } else if ((p == "forbidden") ||  //
                  (p == "Forbidden")) {
-        this->unroll_inner = CodegenPolicy::FORBIDDEN;
+        return CodegenPolicy::FORBIDDEN;
       } else {
         tfel::raise(
             "TDLSLinearSystemSolver: "  //
-            "invalid value for the 'unroll_inner_loop' option (expected "
+            "invalid value for the '" +
+            n +
+            "' option (expected "
             "'forced', 'compiler_choice' or 'forbidden', got '" +
+            p + "')");
+      }
+    };
+    this->unroll_inner = get_codegen_policy("unroll_inner_loop");
+    this->inline_functions = get_codegen_policy("inline_functions");
+    if (opts.contains("runtime_indices")) {
+      const auto& p = get<std::string>(opts, "runtime_indices");
+      if ((p == "indexed") ||  //
+          (p == "Indexed")) {
+        this->runtime_indices = RuntimeIndicesPolicy::INDEXED;
+      } else if ((p == "tested") ||  //
+                 (p == "Tested")) {
+        this->runtime_indices = RuntimeIndicesPolicy::TESTED;
+      } else {
+        tfel::raise(
+            "TDLSLinearSystemSolver: "  //
+            "invalid value for the 'runtime_indices' option (expected "
+            "'indexed' or 'tested', got '" +
             p + "')");
       }
     }
@@ -92,6 +121,44 @@ namespace mfront {
             "invalid schedule policy (expected 'left_looking' "
             "or 'right_looking', got '" +
             s + "')");
+      }
+    }
+    if (opts.contains("row_interchange")) {
+      const auto& r = get<std::string>(opts, "row_interchange");
+      if ((r == "logical") ||  //
+          (r == "Logical")) {
+        this->row_interchange = RowInterchangePolicy::LOGICAL;
+      } else if ((r == "physical") ||  //
+                 (r == "Physical")) {
+        this->row_interchange = RowInterchangePolicy::PHYSICAL;
+      } else {
+        tfel::raise(
+            "TDLSLinearSystemSolver: "  //
+            "invalid value for the 'row_interchange' option (expected "
+            "'logical' or 'physical', got '" +
+            r + "')");
+      }
+    }
+    if (opts.contains("pivot_search")) {
+      const auto& p = get<std::string>(opts, "pivot_search");
+      if ((p == "in_tile") ||  //
+          (p == "in-tile") ||  //
+          (p == "InTile")) {
+        this->pivot_search = PivotSearchPolicy::IN_TILE;
+      } else if ((p == "in_column_deferred") ||  //
+                 (p == "in-column-deferred") ||  //
+                 (p == "InColumnDeferred")) {
+        this->pivot_search = PivotSearchPolicy::IN_COLUMN_DEFERRED;
+      } else if ((p == "in_column_immediate") ||  //
+                 (p == "in-column-immediate") ||  //
+                 (p == "InColumnImmediate")) {
+        this->pivot_search = PivotSearchPolicy::IN_COLUMN_IMMEDIATE;
+      } else {
+        tfel::raise(
+            "TDLSLinearSystemSolver: "  //
+            "invalid value for the 'pivot_search' option (expected "
+            "'in_tile', 'in_column_deferred' or 'in_column_immediate', got '" +
+            p + "')");
       }
     }
     if (opts.contains("out_of_tile_search_strategy")) {
@@ -150,6 +217,15 @@ namespace mfront {
             "positive value");
       }
       this->singular_pivot_threshold = v;
+    }
+    if (opts.contains("pass_width")) {
+      const auto w = get<int>(opts, "pass_width");
+      if (w < 0) {
+        tfel::raise(
+            "TDLSLinearSystemSolver: invalid value for the 'pass_width' "
+            "option, expecting a positive value or zero");
+      }
+      this->pass_width = w;
     }
     if (this->singular_pivot_threshold.has_value()) {
       if (!this->out_of_tile_search_threshold.has_value()) {
@@ -241,6 +317,25 @@ namespace mfront {
         os << "tdls::Schedule::RightLooking,";
       }
     }
+    if (this->row_interchange.has_value()) {
+      os << "\n.row_interchange = ";
+      if (*(this->row_interchange) == RowInterchangePolicy::LOGICAL) {
+        os << "tdls::RowInterchange::Logical,";
+      } else {
+        os << "tdls::RowInterchange::Physical,";
+      }
+    }
+    if (this->pivot_search.has_value()) {
+      os << "\n.pivot_search = ";
+      if (*(this->pivot_search) == PivotSearchPolicy::IN_TILE) {
+        os << "tdls::PivotSearchPolicy::InTile,";
+      } else if (*(this->pivot_search) ==
+                 PivotSearchPolicy::IN_COLUMN_DEFERRED) {
+        os << "tdls::PivotSearchPolicy::InColumnDeferred,";
+      } else {
+        os << "tdls::PivotSearchPolicy::InColumnImmediate,";
+      }
+    }
     if (this->out_of_tile_search_threshold.has_value()) {
       os << "\n.oot_pivot_threshold = NumericType{"
          << *out_of_tile_search_threshold << "},";
@@ -262,14 +357,30 @@ namespace mfront {
       os << "\n.singular_floor = NumericType{"
          << *(this->singular_pivot_threshold) << "},";
     }
-    if (this->unroll_inner.has_value()) {
-      os << "\n.unroll_loops = ";
-      if (*(this->unroll_inner) == CodegenPolicy::FORCED) {
+    if (this->pass_width.has_value()) {
+      os << "\n.pass_width = " << *(this->pass_width) << ",";
+    }
+    const auto write_codegen_policy = [&os](const char* n, const auto& p) {
+      if (!p.has_value()) {
+        return;
+      }
+      os << "\n." << n << " = ";
+      if (*p == CodegenPolicy::FORCED) {
         os << "tdls::CodegenPolicy::Forced,";
-      } else if (*(this->unroll_inner) == CodegenPolicy::COMPILER_CHOICE) {
+      } else if (*p == CodegenPolicy::COMPILER_CHOICE) {
         os << "tdls::CodegenPolicy::CompilerChoice,";
       } else {
         os << "tdls::CodegenPolicy::Forbidden,";
+      }
+    };
+    write_codegen_policy("unroll_loops", this->unroll_inner);
+    write_codegen_policy("inline_functions", this->inline_functions);
+    if (this->runtime_indices.has_value()) {
+      os << "\n.runtime_indices = ";
+      if (*(this->runtime_indices) == RuntimeIndicesPolicy::INDEXED) {
+        os << "tdls::CodegenPolicy::Indexed,";
+      } else {
+        os << "tdls::CodegenPolicy::Tested,";
       }
     }
     os << "};\n\n";
