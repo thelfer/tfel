@@ -19,7 +19,7 @@ eqnPrefixTemplate: "($$i$$)"
 files can be processed using [`pandoc`](http://pandoc.org/) and be
 converted to one of the many file formats supported by
 [`pandoc`](http://pandoc.org/), including
-[`LaTeX`](www.latex-project.org), `html` or various Word processor
+[`LaTeX`](https://www.latex-project.org), `html` or various Word processor
 formats: Microsoft Word
 [docx](http://www.microsoft.com/interop/openup/openxml/default.aspx),
 OpenOffice/LibreOffice
