@@ -21,7 +21,7 @@ name: Generic-parallel interface on CPU
 
 on:
   pull_request:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
   workflow_dispatch:
 
 env:

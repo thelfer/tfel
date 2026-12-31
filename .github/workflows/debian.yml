@@ -2,10 +2,15 @@ name: Debian
 
 on:
   push:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
   pull_request:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
   workflow_dispatch:
+
+# a new push cancels the one in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

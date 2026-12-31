@@ -2,9 +2,14 @@ name: CMake with the Ninja Multi-Config generator
 
 on:
   push:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
   pull_request:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
+
+# without cache, a run is long: a new push cancels the one in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -16,12 +21,6 @@ jobs:
       with:
         path: tfel
 
-    - name: Set up ccache
-      id: ccache
-      uses: ./tfel/.github/actions/setup-ccache
-      with:
-        key: cmake-ninja-multi-config
-
     - name: Install ninja
       run: |
         sudo apt-get update
@@ -31,9 +30,7 @@ jobs:
       run: |
         cmake -G "Ninja Multi-Config" ${{github.workspace}}/tfel   \
               -B ${{github.workspace}}/build                       \
-              -Denable-portable-build=ON                           \
-              -DCMAKE_C_COMPILER_LAUNCHER=ccache                   \
-              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+              -Denable-portable-build=ON
 
     - name: Build
       run: |
@@ -48,8 +45,3 @@ jobs:
       if: ${{ failure() }}
       run: |
         cat ${{github.workspace}}/build/Testing/Temporary/*.log
-
-    # even when a test fails, so that the next run does not compile everything again
-    - name: Save ccache
-      if: ${{ !cancelled() && steps.ccache.outcome == 'success' }}
-      uses: ./tfel/.github/actions/save-ccache

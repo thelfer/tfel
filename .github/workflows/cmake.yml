@@ -2,9 +2,14 @@ name: CMake
 
 on:
   push:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
   pull_request:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
+
+# without cache, a run is long: a new push cancels the one in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
@@ -35,12 +40,6 @@ jobs:
       with:
         path: tfel
 
-    - name: Set up ccache
-      id: ccache
-      uses: ./tfel/.github/actions/setup-ccache
-      with:
-        key: cmake-${{ matrix.os }}
-
     - name: Configure CMake
       run: |
         cmake ${{github.workspace}}/tfel                           \
@@ -48,8 +47,6 @@ jobs:
               -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}               \
               -Denable-portable-build=ON                           \
               ${{ matrix.options }}                                \
-              -DCMAKE_C_COMPILER_LAUNCHER=ccache                   \
-              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache                 \
               -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/install
 
     - name: Build
@@ -103,8 +100,3 @@ jobs:
             cat "$o"
           done
         done
-
-    # even when a test fails, so that the next run does not compile everything again
-    - name: Save ccache
-      if: ${{ !cancelled() && steps.ccache.outcome == 'success' }}
-      uses: ./tfel/.github/actions/save-ccache

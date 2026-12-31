@@ -2,9 +2,14 @@ name: CI with python bindings and madnex support enabled
 
 on:
   push:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
   pull_request:
-    branches: [ master ]
+    branches: [ rliv-5.2 ]
+
+# without cache, a run is long: a new push cancels the one in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
@@ -24,12 +29,6 @@ jobs:
     - uses: actions/checkout@v7
       with:
         path: tfel
-
-    - name: Set up ccache
-      id: ccache
-      uses: ./tfel/.github/actions/setup-ccache
-      with:
-        key: madnex-${{ matrix.os }}
 
     - name: Install HDF5 and NumPy
       run: |
@@ -57,8 +56,6 @@ jobs:
               -B ${{github.workspace}}/build                                       \
               -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}                               \
               -Denable-portable-build=ON                                           \
-              -DCMAKE_C_COMPILER_LAUNCHER=ccache                                   \
-              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache                                 \
               -Denable-madnex=ON                                                   \
               -Denable-python=ON -Denable-python-bindings=ON                       \
               -DMadnex_DIR=${{github.workspace}}/install-madnex/share/madnex/cmake \
@@ -97,8 +94,3 @@ jobs:
         source ${{github.workspace}}/install/share/tfel/env/env.sh
         cd ${{github.workspace}}/install/share/tfel/test-suite
         tfel-check  -j $(nproc)
-
-    # even when a test fails, so that the next run does not compile everything again
-    - name: Save ccache
-      if: ${{ !cancelled() && steps.ccache.outcome == 'success' }}
-      uses: ./tfel/.github/actions/save-ccache
