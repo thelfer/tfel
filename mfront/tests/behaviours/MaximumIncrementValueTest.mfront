@@ -1,0 +1,36 @@
+@DSL Implicit;
+@Behaviour MaximumIncrementValueTest;
+@Author Tristan Chenaille;
+@Date 30 / 12 / 2026;
+@Description {
+  "This elastic behaviour tests that the maximum value of the increments per "
+  "iteration takes into account the normalisation factor and does not limit "
+  "the reduction of an initial estimate which can't be evaluated. See Issue "
+  "1560."
+}
+
+@ModellingHypothesis Tridimensional;
+@Epsilon 1.e-14;
+@IterMax 12;
+@MaximumIncrementValuePerIteration 2.5e-4;
+
+eel.setNormalisationFactor(1.e-1);
+
+@Predictor {
+  deel = 32 * deto;
+}
+
+@Integrator {
+  if (abs(deel(0)) > 2 * abs(deto(0))) {
+    return false;
+  }
+  feel -= deto;
+}
+
+@ComputeFinalStress {
+  sig = 150.e9 * eel;
+}
+
+@TangentOperator {
+  Dt = 150.e9 * Stensor4::Id();
+}

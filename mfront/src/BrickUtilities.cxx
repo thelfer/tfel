@@ -270,8 +270,7 @@ namespace mfront::bbrick {
                    "equation 'f" +
                        n +
                        "', some jacobian blocks of which are computed by a "
-                       "brick (the generated code does not scale these "
-                       "blocks)");
+                       "brick");
   }  // end of checkNoImplicitEquationNormalisationFactor
 
   void checkNoImplicitEquationNormalisationFactor(

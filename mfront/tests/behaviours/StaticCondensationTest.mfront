@@ -1,0 +1,60 @@
+@DSL Implicit;
+@Behaviour StaticCondensationTest;
+@Author Tristan Chenaille;
+@Date 30 / 12 / 2026;
+@Description {
+  "This file tests that a variable eliminated from the implicit system, and "
+  "updated by the @ProcessNewCorrection code block, is neither affected by "
+  "the perturbations used to compute the jacobian numerically, nor by the "
+  "evaluations of the residual which fail. See Issue 1560."
+}
+
+@ModellingHypothesis Tridimensional;
+@Algorithm NewtonRaphson_NumericalJacobian;
+@Epsilon 1.e-14;
+@Theta 1;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+
+@StateVariable real p;
+@AuxiliaryStateVariable real y;
+@AuxiliaryStateVariable real error;
+
+@LocalVariable real dy, ddy, ry, dy_ddp;
+
+@InitLocalVariables {
+  dy = 0;
+  ddy = 0;
+}
+
+@Integrator {
+  // the equation dy = log(1 - dp / 0.01) is eliminated
+  const auto x = 1 - dp / 0.01;
+  ry = dy - log(x);
+  dy_ddp = -1 / (0.01 * x);
+  feel -= deto;
+  fp = dp - 2.e-3 * (dy - ry) - 5 * deto(0);
+}
+
+@ProcessNewCorrection {
+  ddy = dy_ddp * delta_dp - ry;
+  dy += ddy;
+}
+
+@RejectCurrentCorrection {
+  dy -= ddy;
+}
+
+@UpdateAuxiliaryStateVariables {
+  y += dy;
+  error = dy - log(1 - dp / 0.01);
+}
+
+@ComputeFinalStress {
+  sig = young * eel;
+}
+
+@TangentOperator {
+  Dt = young * Stensor4::Id();
+}

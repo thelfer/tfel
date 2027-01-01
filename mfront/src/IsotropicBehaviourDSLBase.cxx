@@ -172,7 +172,11 @@ namespace mfront {
     mfront::addSymbol(symbols, "\u0394t", "dt");
   }  // end of getSymbols
 
-  double IsotropicBehaviourDSLBase::getDefaultThetaValue() const { return 0.5; }
+  double IsotropicBehaviourDSLBase::getDefaultThetaValue() const {
+    return getEffectiveCompatibilityMode(this->mb) > CompatibilityMode::v5_2_0
+               ? 1
+               : 0.5;
+  }  // end of getDefaultThetaValue
 
   std::string IsotropicBehaviourDSLBase::getIsotropicHardeningRulesTheta(
       const std::size_t) const {
@@ -214,7 +218,7 @@ namespace mfront {
           "the choosen default value for the convergence threshold could be "
           "too stringent (" +
           converter.str() +
-          "). You may want to consider a less stringent value (1e-14 "
+          "). You may want to consider a less stringent value (1e-12 "
           "is generally a good choice).");
     }
     if ((!safe) && (epsilon > 1e-12)) {
@@ -224,7 +228,7 @@ namespace mfront {
           "the choosen default value for the convergence threshold could be "
           "too loose (" +
           converter.str() +
-          "). You may want to consider a more stringent value (1e-14 "
+          "). You may want to consider a more stringent value (1e-12 "
           "is generally a good choice).");
     }
     ++(this->current);
@@ -661,12 +665,16 @@ namespace mfront {
       this->mb.addParameter(
           uh, VariableDescription("real", "\u03B5", "epsilon", 1u, 0u),
           BehaviourData::ALREADYREGISTRED);
-      this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
-      reportWarning(
-          "using the default value for the convergence threshold. "
-          "This value is generally considered too loose. You may "
-          "want to consider a more stringent value (1e-14 is a good choice). "
-          "See the `@Epsilon` keyword for details");
+      if (getEffectiveCompatibilityMode(this->mb) > CompatibilityMode::v5_2_0) {
+        this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-12);
+      } else {
+        this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
+        reportWarning(
+            "using the default value for the convergence threshold (1e-8). "
+            "This value is generally considered too loose. You may "
+            "want to consider a more stringent value (1e-12 is a good choice). "
+            "See the `@Epsilon` keyword for details");
+      }
     }
     if (!this->mb.hasParameter(uh, "iterMax")) {
       unsigned short iterMax = 100u;

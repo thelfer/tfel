@@ -1,0 +1,14 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+
+@XMLOutputFile @xml_output@;
+@MaximumNumberOfSubSteps 1;
+@Behaviour<generic> @library@ 'StaticCondensationTest';
+
+@MaterialProperty<constant> 'YoungModulus' 150.e9;
+@ExternalStateVariable 'Temperature' 293.15;
+
+@ImposedStrain 'EXX' {0 : 0, 1 : 3e-3};
+@Times {0., 1};
+
+@Test<function> 'error' '0' 1.e-13;

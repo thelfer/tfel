@@ -13,6 +13,8 @@
 
 #include <ostream>
 #include <sstream>
+#include <algorithm>
+#include <functional>
 #include "TFEL/Glossary/Glossary.hxx"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "MFront/CodeGeneratorUtilities.hxx"
@@ -80,15 +82,10 @@ namespace mfront {
       const BehaviourDescription& d,
       const BehaviourInterfaceMap& bim,
       const AbstractLinearSystemSolver& ls,
-      const AbstractNonLinearSystemSolver& s,
-      const std::set<std::string>& s1,
-      const std::set<std::string>& s2)
+      const AbstractNonLinearSystemSolver& s)
       : BehaviourCodeGeneratorBase(f, d, bim),
         linear_solver(ls),
-        solver(s),
-        jacobianPartsUsedInIntegrator(s1),
-        integrationVariablesIncrementsUsedInPredictor(s2) {
-  }  // end of ImplicitCodeGeneratorBase
+        solver(s) {}  // end of ImplicitCodeGeneratorBase
 
   void ImplicitCodeGeneratorBase::
       writeBehaviourParserSpecificInheritanceRelationship(
@@ -378,8 +375,12 @@ namespace mfront {
     //
     BehaviourCodeGeneratorBase::writeBehaviourParserSpecificMembers(os, h);
     // updating material properties
-    os << "// updating material properties, in mandatory\n"
-       << "TFEL_HOST_DEVICE void "
+    os << "/*!\n"
+       << " * \\brief update the material properties depending on the state\n"
+       << " * variables, if any\n"
+       << " * \\return false if a variable is out of its bounds\n"
+       << " */\n"
+       << "TFEL_HOST_DEVICE bool "
           "updateMaterialPropertiesDependantOnStateVariables(){\n"
        << "using namespace std;\n"
        << "using namespace tfel::math;\n"
@@ -390,9 +391,9 @@ namespace mfront {
       if (this->bd.areElasticMaterialPropertiesDependantOnStateVariables()) {
         os << "// updating the stiffness tensor at the middle of the time "
               "step\n";
-        this->writeStiffnessTensorComputation(os, "this->D", mts);
+        this->writeStiffnessTensorComputation(os, "this->D", mts, true);
         os << "// stiffness tensor at the end of the time step\n";
-        this->writeStiffnessTensorComputation(os, "this->D_tdt", ets);
+        this->writeStiffnessTensorComputation(os, "this->D_tdt", ets, true);
       }
     }
     for (const auto& ht : this->bd.getHillTensors()) {
@@ -407,9 +408,9 @@ namespace mfront {
             "or small strain behaviours");
       }
       if (this->bd.areMaterialPropertiesDependantOnStateVariables(ht.c)) {
-        this->writeHillTensorComputation(os, "this->" + ht.name, ht, mts);
+        this->writeHillTensorComputation(os, "this->" + ht.name, ht, mts, true);
         this->writeHillTensorComputation(os, "this->" + ht.name + "_tdt", ht,
-                                         ets);
+                                         ets, true);
       }
     }
     if ((!this->bd.getAttribute(BehaviourDescription::computesStiffnessTensor,
@@ -424,8 +425,10 @@ namespace mfront {
             "invalid number of material properties");
       }
       if (this->bd.isMaterialPropertyDependantOnStateVariables(emps[0])) {
-        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[0], mts);
-        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[0], ets);
+        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[0], mts,
+                                                         true);
+        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[0], ets,
+                                                         true);
         os << "this->young = stress(";
         this->writeMaterialPropertyEvaluation(os, emps[0], mts);
         os << ");\n";
@@ -434,8 +437,10 @@ namespace mfront {
         os << ");\n";
       }
       if (this->bd.isMaterialPropertyDependantOnStateVariables(emps[1])) {
-        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[1], mts);
-        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[1], ets);
+        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[1], mts,
+                                                         true);
+        this->writeMaterialPropertyCheckBoundsEvaluation(os, emps[1], ets,
+                                                         true);
         os << "this->nu = ";
         this->writeMaterialPropertyEvaluation(os, emps[1], mts);
         os << ";\n";
@@ -451,7 +456,8 @@ namespace mfront {
            << "this->mu_tdt     = computeMu(young_tdt,nu_tdt);\n";
       }
     }
-    os << "}\n\n";
+    os << "return true;\n"
+       << "}\n\n";
     //
     const auto& d = this->bd.getBehaviourData(h);
     SupportedTypes::TypeSize n;
@@ -582,6 +588,18 @@ namespace mfront {
          << "static_cast<void>(smt);\n"
          << "} // end of additionalConvergenceChecks\n\n";
     }
+    //
+    if (this->bd.hasCode(h, BehaviourData::ProcessNewEstimate)) {
+      os << "TFEL_HOST_DEVICE void executeProcessNewEstimateCodeBlock("
+         << "const bool perturbatedSystemEvaluation){\n"
+         << "using namespace std;\n"
+         << "using namespace tfel::math;\n"
+         << "using std::vector;\n"
+         << "static_cast<void>(perturbatedSystemEvaluation);\n";
+      writeMaterialLaws(os, this->bd.getMaterialLaws());
+      os << this->bd.getCodeBlock(h, BehaviourData::ProcessNewEstimate).code
+         << "\n} // end of executeProcessNewEstimateCodeBlock\n\n";
+    }
     // compute stress
     if (this->bd.hasCode(h, BehaviourData::ComputeThermodynamicForces)) {
       os << "TFEL_HOST_DEVICE void computeThermodynamicForces(){\n"
@@ -648,8 +666,8 @@ namespace mfront {
         if (this->bd.hasAttribute(h, p + iv.name + "_normalisation_factor")) {
           auto nf = this->bd.getAttribute<std::string>(
               h, p + iv.name + "_normalisation_factor");
-          if (nf.starts_with("this->")) {
-            nf = b + nf.substr(6);
+          if (const auto pos = nf.find("this->"); pos != std::string::npos) {
+            nf.replace(pos, 6, b);
           }
           os << "for(ushort mfront_idx = " << cr << "; mfront_idx != " << nr
              << "; ++mfront_idx){\n"
@@ -1192,18 +1210,14 @@ namespace mfront {
        << "auto mfront_success = true;\n"
        << "for(ushort mfront_idx = 0; mfront_idx != " << n
        << "; ++mfront_idx){\n"
-       << "this->zeros(mfront_idx) -= this->numerical_jacobian_epsilon;\n";
-    if (this->bd.hasCode(h, BehaviourData::ComputeThermodynamicForces)) {
-      os << "this->computeThermodynamicForces();\n";
-    }
-    os << "const auto mfront_backward_evaluation = this->computeFdF(true);\n"
+       << "this->zeros(mfront_idx) -= this->numerical_jacobian_epsilon;\n"
+       << "const auto mfront_backward_evaluation = "
+       << "this->evaluateImplicitSystem(true);\n"
        << "this->zeros = tzeros;\n"
        << "tvector<" << n << ", NumericType> tfzeros2(this->fzeros);\n"
-       << "this->zeros(mfront_idx) += this->numerical_jacobian_epsilon;\n";
-    if (this->bd.hasCode(h, BehaviourData::ComputeThermodynamicForces)) {
-      os << "this->computeThermodynamicForces();\n";
-    }
-    os << "const auto mfront_forward_evaluation = this->computeFdF(true);\n"
+       << "this->zeros(mfront_idx) += this->numerical_jacobian_epsilon;\n"
+       << "const auto mfront_forward_evaluation = "
+       << "this->evaluateImplicitSystem(true);\n"
        << "if((mfront_backward_evaluation) && (mfront_forward_evaluation)){\n"
        << "this->fzeros = "
           "(this->fzeros-tfzeros2) / (2 * "
@@ -1223,12 +1237,14 @@ namespace mfront {
        << "njacobian(mfront_idx2,mfront_idx) = this->fzeros(mfront_idx2);\n"
        << "}\n"
        << "}\n"
-       << "this->zeros    = tzeros;\n"
-       << "this->fzeros   = tfzeros;\n"
+       << "this->zeros = tzeros;\n"
        << "if(!mfront_success){\n"
        << "break;\n"
        << "}\n"
-       << "}\n"
+       << "}\n";
+    NonLinearSystemSolverBase::writeRestoreVariablesOfTheCurrentEstimate(
+        os, this->bd, h);
+    os << "this->fzeros = tfzeros;\n"
        << "if(mfront_save_jacobian){\n"
        << "this->jacobian = tjacobian;\n"
        << "}\n"
@@ -1281,14 +1297,10 @@ namespace mfront {
       os << this->bd.getCode(h, BehaviourData::ComputePredictor) << '\n';
       // correct prediction to take into account normalisation factors
       for (const auto& v : d.getIntegrationVariables()) {
-        if (this->integrationVariablesIncrementsUsedInPredictor.find('d' +
-                                                                     v.name) !=
-            this->integrationVariablesIncrementsUsedInPredictor.end()) {
-          if (this->bd.hasAttribute(h, v.name + "_normalisation_factor")) {
-            const auto& nf = this->bd.getAttribute<std::string>(
-                h, v.name + "_normalisation_factor");
-            os << "this->d" << v.name << " /= " << nf << ";\n";
-          }
+        if (this->bd.hasAttribute(h, v.name + "_normalisation_factor")) {
+          const auto& nf = this->bd.getAttribute<std::string>(
+              h, v.name + "_normalisation_factor");
+          os << "this->d" << v.name << " /= " << nf << ";\n";
         }
       }
     }
@@ -1320,8 +1332,18 @@ namespace mfront {
       os << "return MechanicalBehaviour<" << btype
          << ",hypothesis, NumericType, false>::FAILURE;\n";
     }
-    os << "}\n"
-       << "}\n";
+    os << "}\n";
+    if ((this->solver.requiresNumericalJacobian()) ||
+        (d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
+        (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
+                               false))) {
+      os << "// restore the variables computed by the code blocks, which were\n"
+         << "// evaluated for perturbed estimates\n"
+         << "const auto mfront_jacobian = this->jacobian;\n"
+         << "static_cast<void>(this->evaluateImplicitSystem(true));\n"
+         << "this->jacobian = mfront_jacobian;\n";
+    }
+    os << "}\n";
     if (this->bd.getAttribute(BehaviourData::profiling, false)) {
       writeStandardPerformanceProfilingEnd(os);
     }
@@ -1334,6 +1356,8 @@ namespace mfront {
     }
     os << "this->updateIntegrationVariables();\n";
     os << "this->updateStateVariables();\n";
+    NonLinearSystemSolverBase::writeStateVariablesPhysicalBoundsCorrection(
+        os, this->bd, h);
     if (this->bd.hasCode(h, BehaviourData::ComputeFinalThermodynamicForces)) {
       os << "this->computeFinalThermodynamicForces();\n";
     }
@@ -1389,12 +1413,8 @@ namespace mfront {
     }
     os << "} // end of " << this->bd.getClassName() << "::integrate\n\n";
     //
-    os << "TFEL_HOST_DEVICE bool computeResidual(){\n";
-    if (this->bd.hasCode(h, BehaviourData::ComputeThermodynamicForces)) {
-      os << "this->computeThermodynamicForces();\n";
-    }
-    os << "return this->computeFdF(false);\n"
-       << "}\n";
+    this->writeUpdateVariablesDependantOnCurrentEstimate(os, h);
+    this->writeComputeResidual(os, h);
     //
     os << "//! \\return the norm of the residual\n"
        << "TFEL_HOST_DEVICE NumericType computeResidualNorm() {\n"
@@ -1417,9 +1437,6 @@ namespace mfront {
        << "}\n"
        << "/*!\n"
        << " * \\brief update the jacobian matrix if required.\n"
-       << " * \\param[in] converged: boolean stating if the method is\n"
-       << " * called after the convergence of the algorithm or before\n"
-       << " * the computation of the next correction.\n"
        << " *\n"
        << " * This method can be used to compute the jacobian or part\n"
        << " * of the jacobian numerically. If the jacobian was computed\n"
@@ -1435,7 +1452,8 @@ namespace mfront {
     } else {
       NonLinearSystemSolverBase::writeEvaluateNumericallyComputedBlocks(
           os, this->bd, h);
-      if (this->bd.hasAttribute(h, BehaviourData::compareToNumericalJacobian)) {
+      if (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
+                                false)) {
         os << "tfel::math::tmatrix<" << n2 << ", " << n2
            << ", NumericType> njacobian(tfel::math::uninitialized);\n";
         NonLinearSystemSolverBase::writeComparisonToNumericalJacobian(
@@ -1443,8 +1461,26 @@ namespace mfront {
       }
       os << "return true;\n";
     }
-    os << "}\n"
-       << "/*!\n"
+    os << "}\n";
+    auto limits = std::ostringstream{};
+    NonLinearSystemSolverBase::writeLimitsOnIncrementValues(
+        limits, this->bd, h, "this->delta_zeros");
+    if (!limits.str().empty()) {
+      // the limits are not applied when an estimate is divided by two
+      os << "/*!\n"
+         << " * \\brief compute a new correction and limit its amplitude\n"
+         << " * \\return true on success\n"
+         << " */\n"
+         << "[[nodiscard]] TFEL_HOST_DEVICE bool computeNewCorrection()\n"
+         << "{\n"
+         << "if(!" << this->solver.getExternalAlgorithmClassName(this->bd, h)
+         << "::computeNewCorrection()){\n"
+         << "return false;\n"
+         << "}\n"
+         << limits.str() << "return true;\n"
+         << "}\n";
+    }
+    os << "/*!\n"
        << " * \\brief method meant to set bounds on some components\n"
        << " * of the current Newton correction or to implement a line\n"
        << " * search.\n"
@@ -1461,10 +1497,10 @@ namespace mfront {
           os, d.getIntegrationVariables(),
           [](const std::string& n) { return "delta_d" + n; },
           "this->delta_zeros", this->bd.useQt());
-    }
-    NonLinearSystemSolverBase::writeLimitsOnIncrementValues(
-        os, this->bd, h, "this->delta_zeros");
-    if (this->bd.hasCode(h, BehaviourData::ProcessNewCorrection)) {
+      // the code block shall treat the correction which is really applied
+      NonLinearSystemSolverBase::
+          writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds(
+              os, this->bd, h, true);
       os << this->bd.getCodeBlock(h, BehaviourData::ProcessNewCorrection).code
          << "\n";
       writeIgnoreVariablesOffsets(os, d.getIntegrationVariables());
@@ -1473,6 +1509,19 @@ namespace mfront {
       }
     }
     os << "}\n";
+    if (this->bd.hasCode(h, BehaviourData::ProcessNewCorrection)) {
+      os << "/*!\n"
+         << " * \\brief restore the variables computed by the `@Integrator` "
+            "code\n"
+         << " * block, which `processNewCorrection` may use, after the failure "
+            "of\n"
+         << " * an evaluation\n"
+         << " */\n"
+         << "TFEL_HOST_DEVICE void processPreviousEstimate()\n"
+         << "{\n"
+         << "static_cast<void>(this->evaluateImplicitSystem(true));\n"
+         << "}\n";
+    }
     if (this->bd.hasCode(h, BehaviourData::RejectCurrentCorrection)) {
       os << "/*!\n"
          << " * \\brief method called when the current Newton is rejected\n"
@@ -1500,29 +1549,23 @@ namespace mfront {
     os << "/*!\n"
        << " * \\brief method meant to process the new estimate.\n"
        << " *\n"
-       << " * This method may be called to apply bounds on the\n"
-       << " * new estimate and update material properties\n"
-       << " * dependending on the current state.\n"
+       << " * This method applies bounds on the new estimate and\n"
+       << " * executes the `@ProcessNewEstimate` code block, if any.\n"
        << " */\n"
        << "TFEL_HOST_DEVICE void processNewEstimate(){\n";
-    if (this->bd.hasCode(h, BehaviourData::ProcessNewEstimate)) {
-      os << "using namespace std;\n"
-         << "using namespace tfel::math;\n"
-         << "using std::vector;\n";
-      writeMaterialLaws(os, this->bd.getMaterialLaws());
-    }
     NonLinearSystemSolverBase::
         writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds(
-            os, this->bd, h);
+            os, this->bd, h, false);
     NonLinearSystemSolverBase::
         writeLimitsOnIncrementValuesBasedOnIntegrationVariablesIncrementsPhysicalBounds(
             os, this->bd, h);
     if (this->bd.hasCode(h, BehaviourData::ProcessNewEstimate)) {
-      os << this->bd.getCodeBlock(h, BehaviourData::ProcessNewEstimate).code
-         << "\n";
+      os << "// if this update fails, so does the evaluation of the residual\n"
+         << "if(this->updateMaterialPropertiesDependantOnStateVariables()){\n"
+         << "this->executeProcessNewEstimateCodeBlock(false);\n"
+         << "}\n";
     }
-    os << "this->updateMaterialPropertiesDependantOnStateVariables();\n"
-       << "}\n";
+    os << "}\n";
     if (getDebugMode()) {
       os << "//! \\brief method called when the resolution begins\n"
          << "void reportBeginningOfResolution() const {\n"
@@ -1548,7 +1591,7 @@ namespace mfront {
          << " */\n"
          << "void reportInvalidResidualEvaluation() const {"
          << "std::cout << '\\n' << \"" << this->bd.getClassName()
-         << "::integrate() : computFdF returned false or the norm of the "
+         << "::integrate() : computeFdF returned false or the norm of the "
          << "residual is not finite, dividing increment by "
          << "two\\n\\n\";\n"
          << "}\n"
@@ -1600,17 +1643,163 @@ namespace mfront {
     this->writeComputeFdF(os, h);
   }  // end of writeBehaviourIntegrator
 
+  void
+  ImplicitCodeGeneratorBase::writeUpdateVariablesDependantOnCurrentEstimate(
+      std::ostream& os, const Hypothesis h) const {
+    os << "/*!\n"
+       << " * \\brief update the material properties depending on the state\n"
+       << " * variables and, for a perturbed estimate, the variables computed\n"
+       << " * by the `@ProcessNewEstimate` code block\n"
+       << " * \\param[in] perturbatedSystemEvaluation: boolean stating if the\n"
+       << " * unknowns are perturbed to compute the jacobian numerically\n"
+       << " * \\return false if a variable is out of its bounds\n"
+       << " */\n"
+       << "TFEL_HOST_DEVICE bool updateVariablesDependantOnCurrentEstimate("
+       << "[[maybe_unused]] const bool perturbatedSystemEvaluation){\n"
+       << "if(!this->updateMaterialPropertiesDependantOnStateVariables()){\n"
+       << "return false;\n"
+       << "}\n";
+    if (this->bd.hasCode(h, BehaviourData::ProcessNewEstimate)) {
+      os << "if(perturbatedSystemEvaluation){\n"
+         << "// the code block shall not modify the perturbed unknowns\n"
+         << "const auto mfront_perturbed_zeros = this->zeros;\n"
+         << "this->executeProcessNewEstimateCodeBlock(true);\n"
+         << "this->zeros = mfront_perturbed_zeros;\n"
+         << "}\n";
+    }
+    os << "return true;\n"
+       << "}\n";
+  }  // end of writeUpdateVariablesDependantOnCurrentEstimate
+
+  //! \brief unknowns, or implicit equations, having a normalisation factor
+  struct NormalisedRange {
+    SupportedTypes::TypeSize begin;
+    SupportedTypes::TypeSize end;
+    std::string factor;
+  };
+
+  // `prefix` is empty for the unknowns and equal to "f" for the equations
+  static std::vector<NormalisedRange> getNormalisedRanges(
+      const BehaviourDescription& bd,
+      const ImplicitCodeGeneratorBase::Hypothesis h,
+      const std::string& prefix) {
+    auto ranges = std::vector<NormalisedRange>{};
+    auto begin = SupportedTypes::TypeSize{};
+    for (const auto& v : bd.getBehaviourData(h).getIntegrationVariables()) {
+      auto end = begin;
+      end += mfront::getTypeSize(v);
+      const auto a = prefix + v.name + "_normalisation_factor";
+      if (bd.hasAttribute(h, a)) {
+        ranges.push_back({begin, end, bd.getAttribute<std::string>(h, a)});
+      }
+      begin = end;
+    }
+    return ranges;
+  }  // end of getNormalisedRanges
+
+  void ImplicitCodeGeneratorBase::writeComputeResidual(
+      std::ostream& os, const Hypothesis h) const {
+    const auto n = mfront::getTypeSize(
+        this->bd.getBehaviourData(h).getIntegrationVariables());
+    const auto unknowns = getNormalisedRanges(this->bd, h, "");
+    const auto equations = getNormalisedRanges(this->bd, h, "f");
+    auto multiply = [](const std::string& f) { return " *= " + f + ";\n"; };
+    auto divide = [](const std::string& f) {
+      return " *= NumericType(1) / (" + f + ");\n";
+    };
+    auto write_vector_scaling = [&os](const std::string& v, const auto& ranges,
+                                      const auto& scale) {
+      for (const auto& r : ranges) {
+        os << "for(ushort mfront_idx = " << r.begin
+           << "; mfront_idx != " << r.end << "; ++mfront_idx){\n"
+           << v << "(mfront_idx)" << scale(r.factor) << "}\n";
+      }
+    };
+    auto write_jacobian_scaling = [&os, &n](const std::string& indexes,
+                                            const auto& ranges,
+                                            const auto& scale) {
+      for (const auto& r : ranges) {
+        os << "for(ushort mfront_idx = " << r.begin
+           << "; mfront_idx != " << r.end << "; ++mfront_idx){\n"
+           << "for(ushort mfront_idx2 = 0; mfront_idx2 != " << n
+           << "; ++mfront_idx2){\n"
+           << "this->jacobian(" << indexes << ")" << scale(r.factor) << "}\n"
+           << "}\n";
+      }
+    };
+    const auto row = std::string{"mfront_idx, mfront_idx2"};
+    const auto column = std::string{"mfront_idx2, mfront_idx"};
+    const auto has_analytical_jacobian =
+        (this->solver.usesJacobian()) &&
+        (!this->solver.requiresNumericalJacobian());
+    const auto is_jacobian_reinitialised =
+        this->solver
+            .requiresJacobianToBeReinitialisedToIdentityAtEachIterations();
+    os << "/*!\n"
+       << " * \\brief compute the residual, and the jacobian if it is\n"
+       << " * analytical\n"
+       << " * \\param[in] perturbatedSystemEvaluation: boolean stating if the\n"
+       << " * unknowns are perturbed to compute the jacobian numerically\n"
+       << " * \\return false if the evaluation fails\n"
+       << " */\n"
+       << "TFEL_HOST_DEVICE bool evaluateImplicitSystem("
+       << "const bool perturbatedSystemEvaluation){\n"
+       << "if(!this->updateVariablesDependantOnCurrentEstimate("
+       << "perturbatedSystemEvaluation)){\n"
+       << "return false;\n"
+       << "}\n";
+    if (!unknowns.empty()) {
+      os << "// the code blocks use the increments of the integration\n"
+         << "// variables rather than the normalised unknowns\n"
+         << "const auto mfront_unknowns = this->zeros;\n";
+    }
+    write_vector_scaling("this->zeros", unknowns, multiply);
+    if ((has_analytical_jacobian) && (!is_jacobian_reinitialised)) {
+      write_jacobian_scaling(row, equations, multiply);
+      write_jacobian_scaling(column, unknowns, divide);
+    }
+    if (this->bd.hasCode(h, BehaviourData::ComputeThermodynamicForces)) {
+      os << "this->computeThermodynamicForces();\n";
+    }
+    os << "const auto mfront_success = "
+       << "this->computeFdF(perturbatedSystemEvaluation);\n";
+    for (const auto& r : unknowns) {
+      // an unknown is exactly restored if it was not modified
+      os << "for(ushort mfront_idx = " << r.begin << "; mfront_idx != " << r.end
+         << "; ++mfront_idx){\n"
+         << "const auto mfront_increment = this->zeros(mfront_idx);\n"
+         << "this->zeros(mfront_idx) = mfront_unknowns(mfront_idx);\n"
+         << "if(tfel::math::ieee754::fpclassify(mfront_increment - "
+         << "this->zeros(mfront_idx) * (" << r.factor << ")) != FP_ZERO){\n"
+         << "this->zeros(mfront_idx) = mfront_increment / (" << r.factor
+         << ");\n"
+         << "}\n"
+         << "}\n";
+    }
+    write_vector_scaling("this->fzeros", equations, divide);
+    if (has_analytical_jacobian) {
+      write_jacobian_scaling(row, equations, divide);
+      write_jacobian_scaling(column, unknowns, multiply);
+    }
+    os << "if((mfront_success) && (perturbatedSystemEvaluation)){\n"
+       << "return tfel::math::ieee754::isfinite("
+       << "this->computeResidualNorm());\n"
+       << "}\n"
+       << "return mfront_success;\n"
+       << "}\n"
+       << "/*!\n"
+       << " * \\brief compute the residual, and the jacobian if it is\n"
+       << " * analytical, for the current estimate of the unknowns\n"
+       << " * \\return false if the evaluation fails\n"
+       << " */\n"
+       << "TFEL_HOST_DEVICE bool computeResidual(){\n"
+       << "return this->evaluateImplicitSystem(false);\n"
+       << "}\n";
+  }  // end of writeComputeResidual
+
   void ImplicitCodeGeneratorBase::writeComputeFdF(std::ostream& os,
                                                   const Hypothesis h) const {
     const auto& d = this->bd.getBehaviourData(h);
-    auto jp(this->jacobianPartsUsedInIntegrator);
-    if (this->solver
-            .requiresJacobianToBeReinitialisedToIdentityAtEachIterations()) {
-      for (const auto& v : d.getIntegrationVariables()) {
-        jp.insert("df" + v.name + "_dd" + v.name);
-      }
-    }
-    //
     os << "/*!\n"
        << "* \\brief compute fzeros and jacobian\n"
        << "*/\n"
@@ -1660,22 +1849,8 @@ namespace mfront {
          << "}\n";
     }
     os << "// setting f values to zeros\n"
-       << "this->fzeros = this->zeros;\n";
-    for (const auto& v : d.getIntegrationVariables()) {
-      if (this->bd.hasAttribute(h, v.name + "_normalisation_factor")) {
-        const auto& nf = this->bd.getAttribute<std::string>(
-            h, v.name + "_normalisation_factor");
-        os << "f" << v.name << " *= " << nf << ";\n";
-      }
-    }
-    os << this->bd.getCodeBlock(h, BehaviourData::Integrator).code << "\n";
-    for (const auto& v : d.getIntegrationVariables()) {
-      if (this->bd.hasAttribute(h, 'f' + v.name + "_normalisation_factor")) {
-        const auto& nf = this->bd.getAttribute<std::string>(
-            h, 'f' + v.name + "_normalisation_factor");
-        os << "f" << v.name << "*= NumericType(1)/(" << nf << ");\n";
-      }
-    }
+       << "this->fzeros = this->zeros;\n"
+       << this->bd.getCodeBlock(h, BehaviourData::Integrator).code << "\n";
     if ((this->solver.usesJacobian()) &&
         (!(this->solver.requiresNumericalJacobian()))) {
       for (const auto& v : d.getIntegrationVariables()) {
@@ -1684,110 +1859,13 @@ namespace mfront {
             os << "static_cast<void>(df" << v.name << "_dd" << v2.name
                << "); /* suppress potential warnings */\n";
           }
-          if (jp.find("df" + v.name + "_dd" + v2.name) != jp.end()) {
-            const bool bfnf = this->bd.hasAttribute(
-                h, 'f' + v.name + "_normalisation_factor");
-            const bool bvnf =
-                this->bd.hasAttribute(h, v2.name + "_normalisation_factor");
-            if (bfnf) {
-              const auto& fnf = this->bd.getAttribute<std::string>(
-                  h, 'f' + v.name + "_normalisation_factor");
-              if (bvnf) {
-                const auto& vnf = this->bd.getAttribute<std::string>(
-                    h, v2.name + "_normalisation_factor");
-                if ((v.arraySize != 1u) && (v2.arraySize != 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "for(ushort mfront_idx2=0; mfront_idx2!="
-                     << v2.arraySize << "; ++mfront_idx2){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx,mfront_idx2) *= " << vnf << "/(" << fnf
-                     << ");\n";
-                  os << "}\n";
-                  os << "}\n";
-                } else if ((v.arraySize != 1u) && (v2.arraySize == 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx) *= " << vnf << "/(" << fnf << ");\n";
-                  os << "}\n";
-                } else if ((v.arraySize == 1u) && (v2.arraySize != 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v2.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx) *= " << vnf << "/(" << fnf << ");\n";
-                  os << "}\n";
-                } else if ((v.arraySize == 1u) && (v2.arraySize == 1u)) {
-                  os << "df" << v.name << "_dd" << v2.name << " *= " << vnf
-                     << "/(" << fnf << ");\n";
-                }
-              } else {
-                if ((v.arraySize != 1u) && (v2.arraySize != 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "for(ushort mfront_idx2=0; mfront_idx2!="
-                     << v2.arraySize << "; ++mfront_idx2){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx,mfront_idx2) *= "
-                     << "NumericType(1)/(" << fnf << ");\n";
-                  os << "}\n";
-                  os << "}\n";
-                } else if ((v.arraySize != 1u) && (v2.arraySize == 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "df" << v.name << "_dd" << v2.name << "(mfront_idx) *= "
-                     << "NumericType(1)/(" << fnf << ");\n";
-                  os << "}\n";
-                } else if ((v.arraySize == 1u) && (v2.arraySize != 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v2.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "df" << v.name << "_dd" << v2.name << "(mfront_idx) *= "
-                     << "NumericType(1)/(" << fnf << ");\n";
-                  os << "}\n";
-                } else if ((v.arraySize == 1u) && (v2.arraySize == 1u)) {
-                  os << "df" << v.name << "_dd" << v2.name << " *= "
-                     << "NumericType(1)/(" << fnf << ");\n";
-                }
-              }
-            } else {
-              if (bvnf) {
-                const auto& vnf = this->bd.getAttribute<std::string>(
-                    h, v2.name + "_normalisation_factor");
-                if ((v.arraySize != 1u) && (v2.arraySize != 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "for(ushort mfront_idx2=0; mfront_idx2!="
-                     << v2.arraySize << "; ++mfront_idx2){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx,mfront_idx2) *= " << vnf << ";\n";
-                  os << "}\n";
-                  os << "}\n";
-                } else if ((v.arraySize != 1u) && (v2.arraySize == 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx) *= " << vnf << ";\n";
-                  os << "}\n";
-                } else if ((v.arraySize == 1u) && (v2.arraySize != 1u)) {
-                  os << "for(ushort mfront_idx=0; mfront_idx !=" << v2.arraySize
-                     << "; ++mfront_idx){\n";
-                  os << "df" << v.name << "_dd" << v2.name
-                     << "(mfront_idx) *= " << vnf << ";\n";
-                  os << "}\n";
-                } else if ((v.arraySize == 1u) && (v2.arraySize == 1u)) {
-                  os << "df" << v.name << "_dd" << v2.name << " *= " << vnf
-                     << ";\n";
-                }
-              }
-            }
-          }
         }
       }
     }
     writeIgnoreVariablesOffsets(os, d.getIntegrationVariables());
     os << "return true;\n"
        << "}\n\n";
-  }  // end of writeBehaviourIntegrator
+  }  // end of writeComputeFdF
 
   std::string
   ImplicitCodeGeneratorBase::getIntegrationVariablesIncrementsInitializers(

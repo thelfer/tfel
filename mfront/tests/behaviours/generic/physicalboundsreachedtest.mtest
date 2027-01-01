@@ -1,0 +1,21 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+
+// The state variables increase at various rates up to their upper bound. See
+// Issue 1560.
+
+@XMLOutputFile @xml_output@;
+@MaximumNumberOfSubSteps 1;
+@Behaviour<generic> @library@ 'PhysicalBoundsReachedTest';
+@ExternalStateVariable 'Temperature' 293.15;
+
+@ImposedStrain 'EXX' {0 : 0, 1 : 2e-1};
+@ImposedStrain 'EYY' 0;
+@ImposedStrain 'EZZ' 0;
+@ImposedStrain 'EXY' 0;
+@ImposedStrain 'EXZ' 0;
+@ImposedStrain 'EYZ' 0;
+@Times {0., 1 in 17};
+
+@Test<function> 'd[0]' 'min(7*EXX,0.9)' 1.e-12;
+@Test<function> 'd[19]' 'min(26*EXX,0.9)' 1.e-12;

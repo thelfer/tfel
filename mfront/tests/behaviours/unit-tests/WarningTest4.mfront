@@ -1,4 +1,6 @@
-@DSL Implicit;
+@DSL Implicit{
+  compatibility_mode : "5.2.0"
+};
 @Behaviour WarningTest4;
 @Algorithm NewtonRaphson_NumericalJacobian;
 @Epsilon 1e-12;

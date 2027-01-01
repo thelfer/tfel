@@ -1,0 +1,25 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+
+// The maximum number of iterations given below is only sufficient if the
+// numerical jacobian is correct. See Issue 1560.
+
+@XMLOutputFile @xml_output@;
+@MaximumNumberOfSubSteps 1;
+@Behaviour<generic> @library@ 'ImplicitNorton_ProcessNewEstimate';
+
+@MaterialProperty<constant> 'YoungModulus' 150.e9;
+@MaterialProperty<constant> 'PoissonRatio' 0.3;
+@ExternalStateVariable 'Temperature' 293.15;
+@UnsignedIntegerParameter 'iterMax' 10;
+
+@ImposedStrain 'EXX' {0 : 0, 1 : 1e-2};
+@ImposedStrain 'EYY' 0;
+@ImposedStrain 'EZZ' 0;
+@ImposedStrain 'EXY' 0;
+@ImposedStrain 'EXZ' 0;
+@ImposedStrain 'EYZ' 0;
+@Times {0., 1 in 20};
+
+@Test<file> @reference_file@ {'SXX':2,'SYY':3,'SZZ':4} 1.e5;
+@Test<function> 'error' '0' 1.e-14;

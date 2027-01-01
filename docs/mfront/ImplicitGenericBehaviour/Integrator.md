@@ -5,10 +5,10 @@ aims at determining the increments of the integration variables
 (integration variables are introduced either by the @IntegrationVariable
 or the @StateVariable keyword).
 
-￼## Specific conventions 
-￼
+## Specific conventions
 
-￼The following conventions apply: 
+
+The following conventions apply:
 
 - for any thermodynamic force thf (declared using the
   @ThermodynamicForce keyword), thf represents the value of the
@@ -43,6 +43,6 @@ variable).
 
 - For an integration variable Y declared by the @IntegrationVariable
   keyword (and not introduced by the @StateVariable keyword), the
-  variable Y is defined by not initialized.
+  variable Y is defined and set to zero.
 - The residual can be accessed through the fzeros variable.
 - The jacobian matrix can be accessed through the jacobian variable.

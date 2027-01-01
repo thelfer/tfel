@@ -40,9 +40,7 @@ namespace mfront {
                               const BehaviourDescription&,
                               const BehaviourInterfaceMap&,
                               const AbstractLinearSystemSolver&,
-                              const AbstractNonLinearSystemSolver&,
-                              const std::set<std::string>&,
-                              const std::set<std::string>&);
+                              const AbstractNonLinearSystemSolver&);
     //! \brief destructor
     ~ImplicitCodeGeneratorBase() override;
 
@@ -98,6 +96,24 @@ namespace mfront {
      */
     virtual void writeDerivativeView(std::ostream&,
                                      const DerivativeViewDescription&) const;
+    /*!
+     * \brief write the `updateVariablesDependantOnCurrentEstimate` method
+     * \param[in] os: output stream
+     * \param[in] h: modelling hypothesis
+     */
+    virtual void writeUpdateVariablesDependantOnCurrentEstimate(
+        std::ostream&, const Hypothesis) const;
+    /*!
+     * \brief write the `evaluateImplicitSystem` and `computeResidual` methods
+     *
+     * All the evaluations of the implicit system, including the ones used to
+     * compute a jacobian numerically, are made by the first method, which is
+     * the only one treating the normalisation factors. The second method calls
+     * it for the current estimate.
+     * \param[in] os: output stream
+     * \param[in] h: modelling hypothesis
+     */
+    virtual void writeComputeResidual(std::ostream&, const Hypothesis) const;
     virtual void writeComputeFdF(std::ostream&, const Hypothesis) const;
     virtual void writeComputeNumericalJacobian(std::ostream&,
                                                const Hypothesis) const;
@@ -114,12 +130,6 @@ namespace mfront {
     const AbstractLinearSystemSolver& linear_solver;
     //! \brief non linear solver
     const AbstractNonLinearSystemSolver& solver;
-
-#pragma message("shall be removed, this is ugly !")
-    const std::set<std::string>& jacobianPartsUsedInIntegrator;
-#pragma message("shall be removed, this is ugly !")
-    const std::set<std::string>& integrationVariablesIncrementsUsedInPredictor;
-
   };  // end of ImplicitCodeGeneratorBase
 
 }  // end of namespace mfront

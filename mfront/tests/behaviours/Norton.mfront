@@ -20,6 +20,8 @@
 
 @UMATFiniteStrainStrategies[umat] {None,LogarithmicStrain1D};
 
+@Theta 0.5;
+
 //! the Norton coefficient
 @MaterialProperty real A;
 A.setEntryName("NortonCoefficient");

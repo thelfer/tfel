@@ -635,6 +635,11 @@ namespace mfront {
       }
       return "";
     }();
+    // this component may not exist for all the space dimensions
+    if (!c.empty()) {
+      os << "if constexpr(" << c << " < "
+         << SupportedTypes::getTypeSize(v.type, 1u) << "){\n";
+    }
     if (bounds.boundsType == VariableBoundsDescription::LOWER) {
       os << "tfel::material::BoundsCheck<" << space_dimension
          << ">::lowerBoundCheck(\"" << name << "\", " << this_pointer << value
@@ -680,6 +685,9 @@ namespace mfront {
     } else {
       tfel::raise(
           "writeBoundsChecks: internal error (unsupported bounds type)");
+    }
+    if (!c.empty()) {
+      os << "}\n";
     }
   }
 

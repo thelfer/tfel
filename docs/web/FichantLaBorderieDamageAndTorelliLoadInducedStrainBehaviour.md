@@ -256,12 +256,11 @@ short description), as follows:
 
 We specify two numerical parameters impacting the implicit scheme:
 
-- the \(\theta\) parameter (default value is \(1/2\)). In practice, we
+- the \(\theta\) parameter (default value is \(1\)). In practice, we
   set to \(1\) to indicate that the resolution is purely implicit, but
   we won't use this value in the implementation.
-- the stopping criteria (default value is \(10^{-8}\)). This may be
-  sufficient in most cases, but not for the computation of the
-  consistent tangent operator.
+- the stopping criteria (default value is \(10^{-12}\)). A lower value
+  is used to ensure the quality of the consistent tangent operator.
 
 ~~~~{.cxx}
 @Epsilon 1.e-14;

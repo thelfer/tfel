@@ -1,4 +1,6 @@
-@DSL IsotropicPlasticMisesFlow;
+@DSL IsotropicPlasticMisesFlow{
+  compatibility_mode : "5.2.0"
+};
 @Behaviour WarningTest7;
 
 @MaterialProperty stress H;

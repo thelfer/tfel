@@ -3,10 +3,9 @@ The `@Integrator` keyword allows the user to compute:
 - the evolution of the state variables and auxiliary state variables,
 - the value of the stress at the end of the time step.
 
-￼## Specific conventions 
-￼
+## Specific conventions
 
-￼The following conventions apply: 
+The following conventions apply:
 
 - sig is initialized by value of the Cauchy stress at the beginning of
   the time step. This value must be updated.

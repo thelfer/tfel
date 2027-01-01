@@ -227,10 +227,7 @@ This value can be changed at runtime by modifying the `theta`
 parameter.
 
 The stopping criterion is chosen low, to ensure the quality of the
-consistent tangent operator (the default value, \(10^{-8}\) is enough
-to ensure a good estimation of the state variable evolution, but is
-not enough to have a proper estimation of the consistent tangent
-operator):
+consistent tangent operator:
 
 ~~~~{.cpp}
 @Epsilon 1e-14;

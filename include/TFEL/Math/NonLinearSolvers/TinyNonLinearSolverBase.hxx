@@ -73,12 +73,18 @@ namespace tfel::math {
    * This class has numerous customisation points:
    *
    * - `checkConvergence`: checks if convergence is achieved.
+   * - `processNewCorrection`: this method is called each time a correction is
+   * about to be added to the estimate of the solution. The default
+   * implementation does nothing.
    * - `processNewEstimate`: this method is called at the beginning of the
    * `resolution and each time the estimate of the solution is updated. The
    * default implementation does nothing.
    * - `rejectCurrentCorrection`: this method is meant to
    * be overloaded by the `Child` class to handle the rejection of the current
    * correction. The default implementation does nothing.
+   * - `processPreviousEstimate`: this method is called when the unknowns are
+   * reset to their previous values after the rejection of a correction. The
+   * default implementation does nothing.
    * - `reportBeginningOfResolution`: this method is meant to be overloaded by
    * the `Child` class to trace the beginning of the resolution. The default
    * implementation does nothing.
@@ -137,7 +143,8 @@ namespace tfel::math {
      * Failure is handled by dividing the last correction by two and restarting
      * the resolution algorithm implemented in `solveNonLinearSystem2`. This can
      * be done several times, up to the moment when the correction allows the
-     * resolution algorithm to restart correctly.
+     * resolution algorithm to restart correctly. The last correction is first
+     * rejected (see `rejectCurrentCorrection`).
      *
      * If the resolution algorithm fails before being able to compute a
      * correction, it probably means that the initial estimate given by the user
@@ -149,6 +156,9 @@ namespace tfel::math {
      * `solveNonLinearSystem2`. Of course, this strategy is questionable in the
      * general case.
      *
+     * In both cases, the update of the estimate is treated as any other
+     * correction (see `applyCurrentCorrection`).
+     *
      * \return true on success
      */
     TFEL_HOST_DEVICE bool solveNonLinearSystem();
@@ -159,6 +169,13 @@ namespace tfel::math {
      * \return true on success
      */
     TFEL_HOST_DEVICE bool solveNonLinearSystem2();
+    /*!
+     * \brief add the current correction to the current estimate of the unknowns
+     *
+     * This method calls `processNewCorrection` before the update of the
+     * estimate and `processNewEstimate` after it.
+     */
+    TFEL_HOST_DEVICE void applyCurrentCorrection();
     /*!
      * \brief this method is called at the beginning of the
      * `solveNonLinearSystem` method.
@@ -186,6 +203,11 @@ namespace tfel::math {
     /*!
      * \brief check the convergence of the method
      * \param[in] e: current error
+     *
+     * If this method changes the system to be solved once convergence is
+     * reached, the next correction is negligible and halving it is useless. The
+     * derived class shall then set `is_delta_zeros_defined` to `false`: if the
+     * next evaluation of the residual fails, the whole estimate is halved.
      */
     [[nodiscard]] TFEL_HOST_DEVICE constexpr bool checkConvergence(
         const NumericType e) const noexcept {
@@ -228,14 +250,27 @@ namespace tfel::math {
      * \brief method meant to set bounds on some components of the current
      * correction or to implement a line search or to implement static
      * decondensation.
+     *
+     * This method is called each time a correction is about to be added to the
+     * estimate, including when the last correction is halved. It is not called
+     * when the whole estimate is halved.
      */
     TFEL_HOST_DEVICE constexpr void processNewCorrection() noexcept {}
     /*!
      * \brief method called when the current correction is rejected.
      *
-     * This can be used to cancel static decondensation.
+     * This can be used to cancel static decondensation. This method is called
+     * at most once for each call to `processNewCorrection`.
      */
     TFEL_HOST_DEVICE constexpr void rejectCurrentCorrection() noexcept {}
+    /*!
+     * \brief method called when the unknowns are reset to their previous values
+     * after the rejection of a correction, before halving the latter.
+     *
+     * This method may be used to restore the variables required by
+     * `processNewCorrection`, which the failed evaluation may have modified.
+     */
+    TFEL_HOST_DEVICE constexpr void processPreviousEstimate() noexcept {}
     /*!
      * \brief method meant to process the new estimate.
      *
@@ -277,7 +312,8 @@ namespace tfel::math {
     //! \brief maximum number of iterations
     iteration_number_type iterMax;
     /*!
-     * \brief boolean stating if an increment of the unknowns has been computed.
+     * \brief boolean stating if an increment of the unknowns has been computed
+     * and can be halved if the resolution algorithm fails.
      */
     bool is_delta_zeros_defined;
   };

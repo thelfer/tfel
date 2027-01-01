@@ -1,0 +1,35 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme1;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests various ways of declaring normalisation factors and "
+  "numerically computed blocks, the default values of the parameters "
+  "related to the numerical jacobian and the profiling of the code blocks. "
+  "See Issue 1560."
+}
+
+@ModellingHypotheses {Axisymmetrical, Tridimensional};
+@Algorithm NewtonRaphson;
+@CompareToNumericalJacobian true;
+@Profiling true;
+@ElasticMaterialProperties {150.e9, 0.3};
+
+@StateVariable strain p_v;
+@StateVariable strain εᵖ;
+@Parameter real nf = 1.e-2;
+
+p_v.setNormalisationFactor(nf);
+fp_v.setNormalisationFactor(10);
+εᵖ.setNormalisationFactor(nf);
+fεᵖ.setNormalisationFactor(young);
+
+@NumericallyComputedJacobianBlocks<Axisymmetrical, Tridimensional> {
+  dfp_v_ddp_v, dfeel_ddp_v
+};
+@NumericallyComputedJacobianBlocks {∂fεᵖ∕∂Δεᵖ};
+
+@ProcessNewEstimate {}
+
+@Integrator {
+  feel -= deto;
+}

@@ -77,6 +77,13 @@ set(mfront_tests_SOURCES
   ImplicitNorton_PowellDogLegBroyden
   ImplicitNorton_Broyden2
   ImplicitNorton_LevenbergMarquardt
+  ImplicitNorton_ComputeNumericalJacobian
+  ImplicitNorton_NormalisationFactors
+  ImplicitNorton_ProcessNewEstimate
+  ImplicitNorton_ProcessNewEstimate2
+  MaximumIncrementValueTest
+  PhysicalBoundsReachedTest
+  StaticCondensationTest
   PartialJacobianInvertTest
   PartialJacobianInvertTest_SimultaneousSubstitutions
   JohnsonCook_s
@@ -589,6 +596,13 @@ test_generic(implicitnorton-smallstraintridimensionbehaviourwrapper)
 test_generic(implicitnorton-broyden implicitnorton-uniaxialstrain.ref)
 test_generic(implicitnorton-powelldoglegbroyden implicitnorton-uniaxialstrain.ref)
 test_generic(implicitnorton-broyden2)
+test_generic(implicitnorton-computenumericaljacobian implicitnorton-uniaxialstrain.ref)
+test_generic(implicitnorton-normalisationfactors implicitnorton-uniaxialstrain.ref)
+test_generic(implicitnorton-processnewestimate implicitnorton-uniaxialstrain.ref)
+test_generic(implicitnorton-processnewestimate2 implicitnorton-uniaxialstrain.ref)
+test_generic(maximumincrementvaluetest)
+test_generic(physicalboundsreachedtest)
+test_generic(staticcondensationtest)
 test_generic(partialjacobianinverttest)
 test_generic(partialjacobianinverttest-simultaneoussubstitutions)
 # test_generic(implicitnorton-levenbergmarquardt)

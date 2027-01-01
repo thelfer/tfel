@@ -1082,9 +1082,9 @@ struct NewtonRaphsonSolver
     auto& x = this->zeros;
     auto& f = this->fzeros;
     auto& J = this->jacobian;
-    f = {1 - x(0), 100 * (x(1) - x(0) * x(0))};
+    f = {a - x(0), b * (x(1) - x(0) * x(0))};
     J = {-1., 0.,  //
-         -200 * x(0), 100.};
+         -2 * b * x(0), b};
     return true;
   }  // end of computeResidual
 
@@ -1174,7 +1174,8 @@ The `TinyNonLinearSolverBase` class provides the following data members:
 - `delta_zeros`: last computed correction.
 - `iter`: current iteration number.
 - `is_delta_zeros_defined`: boolean stating if an increment of the
-  unknowns has already been computed.
+  unknowns has already been computed and can be divided by two if the
+  resolution algorithm fails.
 - `epsilon`: criterion value
 - `iterMax`: maximum number of iterations.
 
@@ -1182,12 +1183,12 @@ It is worth mentioning that a few variables must be initialized, by the
 base class before calling this method, such as:
 
 - The initial estimate of the unknowns. The method `processNewEstimate`
-  must be called must be called one this initial estimate is known.
+  must be called once this initial estimate is known.
 - The values `epsilon` and `iterMax`, as well as other numerical
   parameters required by the core algorithm and declared in derived
   class.
 
-The `iter` and `has_delta_zeros` members are automatically initialized
+The `iter` and `is_delta_zeros_defined` members are automatically initialized
 at the beginning of the `solveNonLinearSystem` method. This method also
 calls the `processNewEstimate` method.
 
@@ -1224,11 +1225,24 @@ the robustness of the algorithm:
 - `checkConvergence` which checks if convergence is reached. By default,
   this method checks if the residual norm is lower than the criterion
   value `epsilon`. This method can also be used to implement active-sets
-  algorithms for non-smooth functions.
+  algorithms for non-smooth functions, as described in the next section.
 - `processNewCorrection`: this method meant to set bounds on some
   components of the current correction or to implement a line search
   along the search direction returned by the `computeNewCorrection`
+  method. This method is called for each correction applied to the
+  unknowns, including the corrections divided by two by the
+  `solveNonLinearSystem` method.
+- `rejectCurrentCorrection`: this method is called by the
+  `solveNonLinearSystem` method when the last correction is rejected,
+  before dividing it by two. The Levenberg-Marquardt and Powell dog leg
+  solvers also call it when they reject a correction to compute another one.
+  It is meant to cancel the operations made by the `processNewCorrection`
   method.
+- `processPreviousEstimate`: this method is called by the
+  `solveNonLinearSystem` method after the rejection of a correction, once
+  the unknowns are reset to their previous values. It is meant to restore
+  the variables used by the `processNewCorrection` method, which the failed
+  evaluation may have modified.
 - `processNewEstimate`: this method is meant to update variables
   depending on the current estimate of the unknowns. It may also apply
   bounds on the estimate: after the update of the estimate by a new
@@ -1247,7 +1261,8 @@ the robustness of the algorithm:
     `callUpdateOrCheckJacobian` method.
   - `solveLinearSystem`: This method can be used to solve a linear
     system if required. By default, an LU method with partial
-    decomposition is used (implemented by the `TinyMatrixSolve` class).
+    decomposition is used (implemented by the `TinyMatrixSolve` class). It
+    returns `false` if the matrix or the solution is not finite.
 
 The algorithm also provides methods which are meant to display
 information about the state of the resolution:
@@ -1271,6 +1286,11 @@ available but are called in the `solveNonLinearMethod`.
 >   (or `@ComputeStress` for mechanical behaviours) and then evaluates the
 >   residual using the code given by the `@Integrator` code block and the
 >   jacobian if it is computed analytically.
+>   Those code blocks are preceded by the update of the material
+>   properties, of the stiffness tensor and of the Hill tensors which
+>   depend on the current estimate of the integration variables. A typical
+>   example is given by the case of porous viscoplastic behaviours for
+>   which the elastic properties depend on the porosity.
 > - The `updateOrCheckJacobian` method is overloaded if:
 >   - A numerical approximation of the jacobian or blocks of the jacobian
 >     are required.
@@ -1282,16 +1302,15 @@ available but are called in the `solveNonLinearMethod`.
 >   implement active-sets algorithms or interior points methods for
 >   multi-surface plasticity or the fixed-point method used by the
 >   `StandardElastoViscoplasticity` brick for porous viscoplasticity.
-> - The `processNewCorrection` is used either to set bounds on some
->   components of the current correction based on the physical bounds of
->   the variables or to limit the magnitude of the corrections of some
->   integration variables. See the `setMaximumIncrementValuePerIteration`
->   method for integration variables or the
->   `@MaximumIncrementValuePerIteration` keyword.
-> - The `processNewEstimate` method is overloaded if some quantities
->   depend on the current estimation of the integration variables. A
->   typical example is given by the case of porous viscoplastic behaviours
->   for which the elastic properties depend on the porosity.
+> - The `computeNewCorrection` method is overloaded to limit the magnitude
+>   of the corrections of some integration variables. See the
+>   `setMaximumIncrementValuePerIteration` method for integration
+>   variables or the `@MaximumIncrementValuePerIteration` keyword.
+> - The `processNewCorrection` method is used to execute the
+>   `@ProcessNewCorrection` code block, if any.
+> - The `processNewEstimate` method is used to set bounds on the current
+>   estimate based on the physical bounds of the state variables. It also
+>   executes the `@ProcessNewEstimate` code block, if any.
 
 ### The `solveNonLinearSystem` method {#sec:tfel_math:TinyNonLinearSolverBase:solveNonLinearSystem}
 
@@ -1315,16 +1334,26 @@ algorithm. In other words, the search direction is leaved unchanged, but
 the norm of the correction is reduced. This operation can be repeated
 several times to find a suitable estimate of the unknowns.
 
-Of course, this only works a correction is known, i.e. if the
-`has_delta_zeros` flag is `true`. Otherwise, this means that the initial
-guess of the unknowns is incorrect. In this case, we just divide this
-initial guess by zero. This choice may seem arbitrary but does make
+More precisely, the `rejectCurrentCorrection` method is called, the
+unknowns are reset to their previous values and the
+`processPreviousEstimate` method is called. The correction divided by two
+is then treated as any other correction by the `processNewCorrection` and
+`processNewEstimate` methods.
+
+Of course, this only works if a correction is known, i.e. if the
+`is_delta_zeros_defined` flag is `true`. Otherwise, this means that the
+initial guess of the unknowns is incorrect. In this case, we just divide
+this initial guess by two. This choice may seem arbitrary but does make
 sense in most cases of `MFront` implicit schemes where the unknowns are
 almost always the increment of the state variables: if we divide the
 increments of the state variables, their estimates at the middle of the
 time step tends to theirs values at the beginning of the time step,
 which is generally physically
-acceptable[^tfel:math:mfront_initial_guess].
+acceptable[^tfel:math:mfront_initial_guess]. This change of the estimate
+is not a correction: only the `processNewEstimate` method is called. If the
+initial guess is null, it is not
+changed: the resolution only succeeds if the failed evaluation has changed
+the system, for instance by activating a plastic mechanism.
 
 [^tfel:math:mfront_initial_guess]: This is the reason why, by default,
 the initial guess of the unknowns in `MFront` is simply a null vector.
@@ -1384,6 +1413,7 @@ bool checkConvergence(const NumericType error) {
   if((mfront_internals_converged) && (!converged)){
     this->is_delta_zeros_defined = false;
   }
+  return converged;
 }
 ~~~~
 

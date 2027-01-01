@@ -1,0 +1,16 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme3;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests that the @CompareToNumericalJacobian keyword is rejected "
+  "after a code block. See Issue 1560."
+}
+
+@Algorithm NewtonRaphson;
+@StateVariable strain p;
+
+@Integrator {
+  feel -= deto;
+}
+
+@CompareToNumericalJacobian true;

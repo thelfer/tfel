@@ -185,6 +185,10 @@ namespace mfront {
                "invalid component value for a scalar "
                "(" +
                    std::to_string(b.component) + ")");
+      throw_if(b.component >=
+                   SupportedTypes::getTypeSize(v.type).getValueForDimension(3),
+               "invalid component value for variable '" + v.name + "' (" +
+                   std::to_string(b.component) + ")");
     }
     if (b.boundsType == VariableBoundsDescription::LOWERANDUPPER) {
       throw_if(b.lowerBound > b.upperBound, "invalid bounds value");

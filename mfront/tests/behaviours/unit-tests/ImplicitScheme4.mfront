@@ -1,0 +1,20 @@
+@DSL Implicit;
+@Behaviour ImplicitScheme4;
+@Author Tristan Chenaille;
+@Description {
+  "This file tests that the numerical jacobian can't be computed by the "
+  "@Integrator code block if a normalisation factor is defined. See Issue "
+  "1560."
+}
+
+@Algorithm NewtonRaphson;
+@StateVariable strain p;
+
+p.setNormalisationFactor(1.e-2);
+
+@Integrator {
+  feel -= deto;
+  if (!perturbatedSystemEvaluation) {
+    return computeNumericalJacobian(this->jacobian);
+  }
+}
