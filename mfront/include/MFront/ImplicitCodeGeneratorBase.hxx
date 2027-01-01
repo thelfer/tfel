@@ -65,6 +65,12 @@ namespace mfront {
       SupportedTypes::TypeSize derivative_column_position;
     };  // end of struct DerivativeViewDescription
     //
+    /*!
+     * \return true if the jacobian of the converged point, used by the
+     * consistent tangent operator, is decomposed by the Newton algorithm
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool isJacobianDecompositionShared(const Hypothesis) const;
     [[nodiscard]] std::string getLocalVariablesInitializers(
         const Hypothesis) const override;
     [[nodiscard]] std::string getIntegrationVariablesIncrementsInitializers(

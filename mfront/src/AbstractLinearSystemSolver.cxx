@@ -11,9 +11,25 @@
  * project under specific licensing conditions.
  */
 
+#include "TFEL/Raise.hxx"
 #include "MFront/AbstractLinearSystemSolver.hxx"
 
 namespace mfront {
+
+  bool AbstractLinearSystemSolver::allowsSharedDecomposition() const {
+    return false;
+  }  // end of allowsSharedDecomposition
+
+  void AbstractLinearSystemSolver::writeSharedLinearSystemResolution(
+      std::ostream&,
+      const std::string&,
+      const std::string&,
+      const std::string&,
+      const std::string&) const {
+    tfel::raise(
+        "AbstractLinearSystemSolver::writeSharedLinearSystemResolution: "
+        "unimplemented method");
+  }  // end of writeSharedLinearSystemResolution
 
   AbstractLinearSystemSolver::~AbstractLinearSystemSolver() = default;
 

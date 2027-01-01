@@ -11,6 +11,7 @@
  * project under specific licensing conditions.
  */
 
+#include <cctype>
 #include <ostream>
 #include <sstream>
 #include <algorithm>
@@ -30,6 +31,21 @@
 #include "MFront/ImplicitCodeGeneratorBase.hxx"
 
 namespace mfront {
+
+  //! \return true if the given code contains the given identifier
+  static bool containsIdentifier(const std::string& c, const std::string& n) {
+    auto is_word = [&c](const std::string::size_type i) {
+      return (i < c.size()) &&
+             ((std::isalnum(static_cast<unsigned char>(c[i]))) ||
+              (c[i] == '_'));
+    };
+    for (auto p = c.find(n); p != std::string::npos; p = c.find(n, p + 1)) {
+      if (((p == 0) || (!is_word(p - 1))) && (!is_word(p + n.size()))) {
+        return true;
+      }
+    }
+    return false;
+  }  // end of containsIdentifier
 
   static void writeVariablesOffsets(
       std::ostream& os, const VariableDescriptionContainer& variables) {
@@ -128,6 +144,38 @@ namespace mfront {
         "(tfel::math::uninitialized)";
     return init.empty() ? solver_init : solver_init + ",\n" + init;
   }  // end of getBehaviourConstructorsInitializers
+
+  bool ImplicitCodeGeneratorBase::isJacobianDecompositionShared(
+      const Hypothesis h) const {
+    if ((this->bd.getAttribute(BehaviourData::profiling, false)) ||
+        (!this->solver.getExternalAlgorithmClassName(this->bd, h)
+              .starts_with("tfel::math::TinyNewtonRaphsonSolver<"))) {
+      return false;
+    }
+    const auto& d = this->bd.getBehaviourData(h);
+    // the jacobian is replaced by its decomposition once the convergence is
+    // reached and the residual is modified: they can't be read any more
+    auto reads_system = [](const std::string& c) {
+      return (containsIdentifier(c, "jacobian")) ||
+             (containsIdentifier(c, "fzeros"));
+    };
+    if ((!this->linear_solver.allowsSharedDecomposition()) ||
+        (reads_system(d.getPrivateCode())) || (reads_system(d.getMembers()))) {
+      return false;
+    }
+    auto shared = false;
+    for (const auto& n : d.getCodeBlockNames()) {
+      const auto& c = d.getCodeBlock(n);
+      if ((n.starts_with(BehaviourData::ComputeTangentOperator)) &&
+          (getAttribute(c, CodeBlock::requires_jacobian_decomposition,
+                        false))) {
+        shared = true;
+      } else if ((n != BehaviourData::Integrator) && (reads_system(c.code))) {
+        return false;
+      }
+    }
+    return shared;
+  }  // end of isJacobianDecompositionShared
 
   void ImplicitCodeGeneratorBase::writeDerivativeView(
       std::ostream& os, const DerivativeViewDescription& d) const {
@@ -549,6 +597,17 @@ namespace mfront {
     //
     os << "\n/* members declared by the linear solver */\n";
     this->linear_solver.writeSpecificMembers(os, this->bd, h);
+    if (this->isJacobianDecompositionShared(h)) {
+      const auto t = this->linear_solver
+                         .getMatrixDecompositionResults(this->bd, this->solver,
+                                                        h, "this->jacobian")
+                         .variables.begin()
+                         ->type;
+      const auto comment =
+          "//! \\brief permutation of the rows of the "
+          "decomposed jacobian\n";
+      os << comment << t << " mfront_permutation;\n";
+    }
     os << "\n/* members declared by the nonlinear solver */\n";
     this->solver.writeSpecificMembers(os, this->bd, h);
     os << "\n//\n";
@@ -680,7 +739,16 @@ namespace mfront {
         cr = nr;
       }
     };
-    if (getAttribute(cb, CodeBlock::requires_jacobian_decomposition, false)) {
+    if ((getAttribute(cb, CodeBlock::requires_jacobian_decomposition, false)) &&
+        (this->isJacobianDecompositionShared(h))) {
+      // decomposed by the last call to `solveLinearSystem`
+      decomposition_results = this->linear_solver.getMatrixDecompositionResults(
+          this->bd, this->solver, h, "this->jacobian");
+      for (const auto& v : decomposition_results.variables) {
+        os << "const auto& " << v.name << " = this->mfront_permutation;\n";
+      }
+    } else if (getAttribute(cb, CodeBlock::requires_jacobian_decomposition,
+                            false)) {
       os << "auto mfront_jacobian_decomposition_success = true;\n";
       decomposition_results = this->linear_solver.writeMatrixDecomposition(
           os, this->bd, this->solver, h,
@@ -1323,16 +1391,18 @@ namespace mfront {
     // using the partial jacobian invert. We consider very unlikely
     // that a user may use a numerical jacobian and provide an
     // analytic definition of the tangent operator
-    os << "if (this->stiffness_matrix_type != NOSTIFFNESSREQUESTED){\n"
-       << "if(!this->updateOrCheckJacobian()){\n";
-    if (this->bd.useQt()) {
-      os << "return MechanicalBehaviour<" << btype
-         << ",hypothesis, NumericType, use_qt>::FAILURE;\n";
-    } else {
-      os << "return MechanicalBehaviour<" << btype
-         << ",hypothesis, NumericType, false>::FAILURE;\n";
+    os << "if (this->stiffness_matrix_type != NOSTIFFNESSREQUESTED){\n";
+    if (!this->isJacobianDecompositionShared(h)) {
+      os << "if(!this->updateOrCheckJacobian()){\n";
+      if (this->bd.useQt()) {
+        os << "return MechanicalBehaviour<" << btype
+           << ",hypothesis, NumericType, use_qt>::FAILURE;\n";
+      } else {
+        os << "return MechanicalBehaviour<" << btype
+           << ",hypothesis, NumericType, false>::FAILURE;\n";
+      }
+      os << "}\n";
     }
-    os << "}\n";
     if ((this->solver.requiresNumericalJacobian()) ||
         (d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
         (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
@@ -1546,26 +1616,31 @@ namespace mfront {
       }
       os << "}\n";
     }
-    os << "/*!\n"
-       << " * \\brief method meant to process the new estimate.\n"
-       << " *\n"
-       << " * This method applies bounds on the new estimate and\n"
-       << " * executes the `@ProcessNewEstimate` code block, if any.\n"
-       << " */\n"
-       << "TFEL_HOST_DEVICE void processNewEstimate(){\n";
+    std::ostringstream new_estimate;
     NonLinearSystemSolverBase::
         writeLimitsOnIncrementValuesBasedOnStateVariablesPhysicalBounds(
-            os, this->bd, h, false);
+            new_estimate, this->bd, h, false);
     NonLinearSystemSolverBase::
         writeLimitsOnIncrementValuesBasedOnIntegrationVariablesIncrementsPhysicalBounds(
-            os, this->bd, h);
+            new_estimate, this->bd, h);
     if (this->bd.hasCode(h, BehaviourData::ProcessNewEstimate)) {
-      os << "// if this update fails, so does the evaluation of the residual\n"
-         << "if(this->updateMaterialPropertiesDependantOnStateVariables()){\n"
-         << "this->executeProcessNewEstimateCodeBlock(false);\n"
-         << "}\n";
+      new_estimate
+          << "// if this update fails, so does the evaluation of the residual\n"
+          << "if(this->updateMaterialPropertiesDependantOnStateVariables()){\n"
+          << "this->executeProcessNewEstimateCodeBlock(false);\n"
+          << "}\n";
     }
-    os << "}\n";
+    // the solver does not copy the estimate if this method is not defined
+    if (!new_estimate.str().empty()) {
+      os << "/*!\n"
+         << " * \\brief method meant to process the new estimate.\n"
+         << " *\n"
+         << " * This method applies bounds on the new estimate and\n"
+         << " * executes the `@ProcessNewEstimate` code block, if any.\n"
+         << " */\n"
+         << "TFEL_HOST_DEVICE void processNewEstimate(){\n"
+         << new_estimate.str() << "}\n";
+    }
     if (getDebugMode()) {
       os << "//! \\brief method called when the resolution begins\n"
          << "void reportBeginningOfResolution() const {\n"
@@ -1623,8 +1698,23 @@ namespace mfront {
        << "TFEL_HOST_DEVICE bool solveLinearSystem("
        << "tfel::math::tmatrix<" << n2 << ", " << n2
        << ", NumericType>& mfront_matrix,"
-       << "tfel::math::tvector<" << n2 << ", NumericType>& mfront_vector)"
-       << "const noexcept{\n"
+       << "tfel::math::tvector<" << n2 << ", NumericType>& mfront_vector)";
+    if (this->isJacobianDecompositionShared(h)) {
+      os << " noexcept{\n";
+      this->linear_solver.writeSharedLinearSystemResolution(
+          os, mfront::getTypeSize(d.getIntegrationVariables()).asString(),
+          "mfront_matrix", "mfront_vector", "this->mfront_permutation");
+      os << "}\n"
+         << "//! \\return true if the tangent operator uses the decomposition "
+         << "of the jacobian\n"
+         << "TFEL_HOST_DEVICE bool isJacobianDecompositionRequired() "
+         << "const noexcept{\n"
+         << "return this->stiffness_matrix_type != NOSTIFFNESSREQUESTED;\n"
+         << "}\n";
+      this->writeComputeFdF(os, h);
+      return;
+    }
+    os << "const noexcept{\n"
        << "auto mfront_success = true;\n";
     if (this->bd.getAttribute(BehaviourData::profiling, false)) {
       writeStandardPerformanceProfilingBegin(os, this->bd.getClassName(),

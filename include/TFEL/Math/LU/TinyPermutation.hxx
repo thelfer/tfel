@@ -39,6 +39,9 @@ namespace tfel::math {
     TFEL_HOST_DEVICE constexpr void swap(const unsigned short,
                                          const unsigned short);
 
+    //! \brief copy the given permutation
+    TFEL_HOST_DEVICE constexpr void assign(const TinyPermutation&);
+
     [[nodiscard]] TFEL_HOST_DEVICE constexpr bool isIdentity() const;
 
    protected:

@@ -100,6 +100,31 @@ namespace mfront {
         const Hypothesis,
         const LinearSystemVariables &) const = 0;
     /*!
+     * \return true if the `writeSharedLinearSystemResolution` method is
+     * implemented. By default, this method returns false.
+     */
+    [[nodiscard]] virtual bool allowsSharedDecomposition() const;
+    /*!
+     * \brief write the body of the method solving the linear system of the
+     * Newton algorithm when the jacobian of the converged point is decomposed
+     * by the same method (see `isJacobianDecompositionRequired`). By default,
+     * this method throws an exception.
+     *
+     * If the member `is_converged` is true, the matrix is decomposed and the
+     * permutation of its rows is kept, the right hand side being meaningless.
+     *
+     * \param[in] os: output stream
+     * \param[in] n: size of the system
+     * \param[in] m: name of the matrix
+     * \param[in] rhs: name of the right hand side
+     * \param[in] p: name of the member holding the permutation
+     */
+    virtual void writeSharedLinearSystemResolution(std::ostream&,
+                                                   const std::string&,
+                                                   const std::string&,
+                                                   const std::string&,
+                                                   const std::string&) const;
+    /*!
      * \brief return the description of the results of the matrix
      * decomposition (see `writeMatrixDecomposition`)
      * \param[in] bd: behaviour description

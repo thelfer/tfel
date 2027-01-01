@@ -32,6 +32,12 @@ namespace mfront {
         const AbstractNonLinearSystemSolver &,
         const Hypothesis,
         const LinearSystemVariables &) const override;
+    [[nodiscard]] bool allowsSharedDecomposition() const override;
+    void writeSharedLinearSystemResolution(std::ostream&,
+                                           const std::string&,
+                                           const std::string&,
+                                           const std::string&,
+                                           const std::string&) const override;
     MatrixDecompositionResult getMatrixDecompositionResults(
         const BehaviourDescription &,
         const AbstractNonLinearSystemSolver &,

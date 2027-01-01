@@ -141,7 +141,7 @@ namespace tfel::math {
      * algorithm and tries to handles failures of the latter.
      *
      * Failure is handled by dividing the last correction by two and restarting
-     * the resolution algorithm implemented in `solveNonLinearSystem2`. This can
+     * the resolution algorithm implemented in `computeCorrection`. This can
      * be done several times, up to the moment when the correction allows the
      * resolution algorithm to restart correctly. The last correction is first
      * rejected (see `rejectCurrentCorrection`).
@@ -153,7 +153,7 @@ namespace tfel::math {
      * behaviours, the null vector is a pretty natural choice for an intial
      * estimate, so we simply choose here to divide the initial estimate by two
      * and restart the resolution algorithm implemented in
-     * `solveNonLinearSystem2`. Of course, this strategy is questionable in the
+     * `computeCorrection`. Of course, this strategy is questionable in the
      * general case.
      *
      * In both cases, the update of the estimate is treated as any other
@@ -163,12 +163,13 @@ namespace tfel::math {
      */
     TFEL_HOST_DEVICE bool solveNonLinearSystem();
     /*!
-     * \brief solve the non linear problem. This method is called by the
-     * `solveNonLinearSystem` and must contain the core of the resolution
-     * algorithm.
-     * \return true on success
+     * \brief evaluate the residual, check the convergence and, if it is not
+     * reached, compute a new correction.
+     * \return true if a new correction has been computed. Otherwise, either
+     * the convergence is reached (see `is_converged`) or the last correction
+     * must be rejected.
      */
-    TFEL_HOST_DEVICE bool solveNonLinearSystem2();
+    [[nodiscard]] TFEL_HOST_DEVICE bool computeCorrection();
     /*!
      * \brief add the current correction to the current estimate of the unknowns
      *
@@ -187,7 +188,7 @@ namespace tfel::math {
     executeInitialisationTaskBeforeResolution() noexcept {}
     /*!
      * \brief this method is called at the beginning of the
-     * `solveNonLinearSystem2` method.
+     * `computeCorrection` method.
      *
      *
      * This method can be used to initialize some internal state, including
@@ -212,6 +213,17 @@ namespace tfel::math {
     [[nodiscard]] TFEL_HOST_DEVICE constexpr bool checkConvergence(
         const NumericType e) const noexcept {
       return e < this->epsilon;
+    }
+    /*!
+     * \return true if the decomposition of the jacobian is required once the
+     * convergence is reached, to compute the tangent operator for instance. The
+     * method `solveLinearSystem` of the derived class must then keep the
+     * permutation, and may leave the right hand side unsolved if
+     * `is_converged` is true.
+     */
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr bool
+    isJacobianDecompositionRequired() const noexcept {
+      return false;
     }
     /*!
      * \brief solve linear system
@@ -316,6 +328,8 @@ namespace tfel::math {
      * and can be halved if the resolution algorithm fails.
      */
     bool is_delta_zeros_defined;
+    //! \brief boolean stating if the convergence is reached
+    bool is_converged;
   };
 
 }  // end of namespace tfel::math

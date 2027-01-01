@@ -22,8 +22,7 @@ namespace tfel::math {
   template <unsigned short N,
             typename NumericType,
             typename Child,
-            template <unsigned short, typename>
-            typename ExternalWorkSpace>
+            template <unsigned short, typename> typename ExternalWorkSpace>
   template <typename... ExternalWorkSpaceArguments>
   TFEL_HOST_DEVICE
   TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
@@ -35,74 +34,79 @@ namespace tfel::math {
   template <unsigned short N,
             typename NumericType,
             typename Child,
-            template <unsigned short, typename>
-            typename ExternalWorkSpace>
-  TFEL_HOST_DEVICE bool
-  TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
-      solveNonLinearSystem2() {
-    auto& child = static_cast<Child&>(*this);
-    auto converged = false;
-    child.executeInitialisationTaskBeforeBeginningOfCoreAlgorithm();
-    while (true) {
-      if (!child.computeResidual()) {
-        child.reportInvalidResidualEvaluation();
-        return false;
-      }
-      const auto error = child.computeResidualNorm();
-      const auto finite_error = ieee754::isfinite(error);
-      if (!finite_error) {
-        child.reportInvalidResidualEvaluation();
-        return false;
-      }
-      child.reportStandardIteration(error);
-      // `checkConvergence` resets this flag to state that the next correction
-      // shall not be halved
-      const auto is_previous_correction_defined = this->is_delta_zeros_defined;
-      this->is_delta_zeros_defined = true;
-      converged = child.checkConvergence(error);
-      if (converged) {
-        return true;
-      }
-      if (this->iter == this->iterMax) {
-        break;
-      }
-      if (!child.computeNewCorrection()) {
-        this->is_delta_zeros_defined =
-            this->is_delta_zeros_defined && is_previous_correction_defined;
-        child.reportNewCorrectionComputationFailure();
-        break;
-      }
-      this->applyCurrentCorrection();
-      ++(this->iter);
-    }
-    return false;
-  }  // end of solveNonLinearSystem2
-
-  template <unsigned short N,
-            typename NumericType,
-            typename Child,
-            template <unsigned short, typename>
-            typename ExternalWorkSpace>
+            template <unsigned short, typename> typename ExternalWorkSpace>
   TFEL_HOST_DEVICE void
   TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
       applyCurrentCorrection() {
     auto& child = static_cast<Child&>(*this);
     child.processNewCorrection();
     this->zeros += this->delta_zeros;
-    // `processNewEstimate` may modify the new estimate, for instance to
-    // apply bounds: the correction is updated so that it remains the step
-    // actually taken, which is used by the quasi-Newton updates of the
-    // jacobian, the rejection of a step and the halving of the last step.
-    const EvaluationResult<decltype(this->zeros)> new_estimate = this->zeros;
-    child.processNewEstimate();
-    this->delta_zeros += this->zeros - new_estimate;
+    if constexpr (!std::is_same_v<
+                      decltype(&Child::processNewEstimate),
+                      decltype(&TinyNonLinearSolverBase::processNewEstimate)>) {
+      // `processNewEstimate` may modify the new estimate, for instance to
+      // apply bounds: the correction is updated so that it remains the step
+      // actually taken, which is used by the quasi-Newton updates of the
+      // jacobian, the rejection of a step and the halving of the last step.
+      const EvaluationResult<decltype(this->zeros)> new_estimate = this->zeros;
+      child.processNewEstimate();
+      this->delta_zeros += this->zeros - new_estimate;
+    }
   }  // end of applyCurrentCorrection
 
   template <unsigned short N,
             typename NumericType,
             typename Child,
-            template <unsigned short, typename>
-            typename ExternalWorkSpace>
+            template <unsigned short, typename> typename ExternalWorkSpace>
+  TFEL_HOST_DEVICE bool
+  TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
+      computeCorrection() {
+    auto& child = static_cast<Child&>(*this);
+    if (!child.computeResidual()) {
+      child.reportInvalidResidualEvaluation();
+      return false;
+    }
+    const auto error = child.computeResidualNorm();
+    if (!ieee754::isfinite(error)) {
+      child.reportInvalidResidualEvaluation();
+      return false;
+    }
+    child.reportStandardIteration(error);
+    // `checkConvergence` resets this flag to state that the next correction
+    // shall not be halved
+    const auto is_previous_correction_defined = this->is_delta_zeros_defined;
+    this->is_delta_zeros_defined = true;
+    this->is_converged = child.checkConvergence(error);
+    if ((this->is_converged) && (!child.isJacobianDecompositionRequired())) {
+      return false;
+    }
+    // the iteration counter may have been set to its maximum value to
+    // abort the resolution
+    if ((!this->is_converged) && (this->iter >= this->iterMax)) {
+      return false;
+    }
+    // Once the convergence is reached, the jacobian is only decomposed, for the
+    // tangent operator. This is made here so that the decomposition appears
+    // once in the code. On GPUs, the converged points then decompose their
+    // jacobian along with the points of their warp which still iterate.
+    if (!child.computeNewCorrection()) {
+      this->is_delta_zeros_defined =
+          this->is_delta_zeros_defined && is_previous_correction_defined;
+      child.reportNewCorrectionComputationFailure();
+      if (this->is_converged) {
+        // the tangent operator can't be computed: the resolution is aborted
+        this->is_converged = false;
+        this->iter = this->iterMax;
+      }
+      return false;
+    }
+    return !this->is_converged;
+  }  // end of computeCorrection
+
+  template <unsigned short N,
+            typename NumericType,
+            typename Child,
+            template <unsigned short, typename> typename ExternalWorkSpace>
   TFEL_HOST_DEVICE bool
   TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
       solveNonLinearSystem() {
@@ -112,21 +116,30 @@ namespace tfel::math {
     this->iter = typename TinyNonLinearSolverBase<
         N, NumericType, Child, ExternalWorkSpace>::iteration_number_type{};
     this->is_delta_zeros_defined = false;
+    this->is_converged = false;
     child.executeInitialisationTaskBeforeResolution();
     child.processNewEstimate();
-    while (this->iter != this->iterMax) {
-      if (child.solveNonLinearSystem2()) {
-        child.reportSuccess();
-        return true;
+    // The rejection of a correction is treated by the same loop as the other
+    // iterations: on GPUs, the points which reject a correction then join the
+    // other points of their warp at the next evaluation of the residual,
+    // rather than waiting for the end of a nested loop.
+    auto restart = true;
+    while ((!restart) || (this->iter < this->iterMax)) {
+      if (restart) {
+        child.executeInitialisationTaskBeforeBeginningOfCoreAlgorithm();
       }
-      if (this->iter == this->iterMax) {
+      restart = !this->computeCorrection();
+      if ((this->is_converged) ||
+          ((restart) && (this->iter >= this->iterMax))) {
         break;
       }
-      if (this->is_delta_zeros_defined) {
-        child.rejectCurrentCorrection();
-        this->zeros -= this->delta_zeros;
-        child.processPreviousEstimate();
-        this->delta_zeros *= one_half;
+      if ((!restart) || (this->is_delta_zeros_defined)) {
+        if (restart) {
+          child.rejectCurrentCorrection();
+          this->zeros -= this->delta_zeros;
+          child.processPreviousEstimate();
+          this->delta_zeros *= one_half;
+        }
         this->applyCurrentCorrection();
       } else {
         this->zeros *= one_half;
@@ -139,15 +152,18 @@ namespace tfel::math {
       }
       ++(this->iter);
     }
-    child.reportFailure();
-    return false;
-  }  // end of solve
+    if (this->is_converged) {
+      child.reportSuccess();
+    } else {
+      child.reportFailure();
+    }
+    return this->is_converged;
+  }  // end of solveNonLinearSystem
 
   template <unsigned short N,
             typename NumericType,
             typename Child,
-            template <unsigned short, typename>
-            typename ExternalWorkSpace>
+            template <unsigned short, typename> typename ExternalWorkSpace>
   TFEL_HOST_DEVICE bool
   TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
       callUpdateOrCheckJacobian() {
@@ -164,8 +180,7 @@ namespace tfel::math {
   template <unsigned short N,
             typename NumericType,
             typename Child,
-            template <unsigned short, typename>
-            typename ExternalWorkSpace>
+            template <unsigned short, typename> typename ExternalWorkSpace>
   template <MatrixConcept FixedSizeMatrixType,
             VectorConcept FixedSizeVectorType>
   TFEL_HOST_DEVICE bool
