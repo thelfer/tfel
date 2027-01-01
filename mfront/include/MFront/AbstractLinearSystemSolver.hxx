@@ -36,6 +36,8 @@ namespace mfront {
     struct MatrixDecompositionVariables {
       std::optional<std::string> returned_value;
       std::string matrix;
+      //! \brief if defined, condition required to decompose the matrix
+      std::optional<std::string> condition = {};
     };
     //! \brief structure containing the results of the matrix decomposition
     struct [[nodiscard]] MatrixDecompositionResult {

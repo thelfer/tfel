@@ -12,12 +12,15 @@
  */
 
 #include <cctype>
+#include <cstddef>
+#include <iterator>
 #include <ostream>
 #include <sstream>
 #include <algorithm>
 #include <functional>
 #include "TFEL/Glossary/Glossary.hxx"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
+#include "TFEL/Utilities/CxxTokenizer.hxx"
 #include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/FileDescription.hxx"
 #include "MFront/PedanticMode.hxx"
@@ -46,6 +49,71 @@ namespace mfront {
     }
     return false;
   }  // end of containsIdentifier
+
+  //! \brief operators which use the jacobian, each value includes the previous
+  enum struct JacobianUse { NEVER, CONSISTENT, ALLBUTELASTIC, ALWAYS };
+
+  /*!
+   * \return the operators for which a tangent operator block uses the jacobian.
+   * Two forms are recognized, `if (smt == CONSISTENTTANGENTOPERATOR) {...}` and
+   * `if (smt == ELASTIC) {...} else {...}`. Any other use is unconditional.
+   * \param[in] c: code block
+   */
+  static JacobianUse getJacobianUse(const CodeBlock& c) {
+    // the blocks of the invert are computed before the user code
+    if (c.attributes.contains(CodeBlock::used_jacobian_invert_blocks)) {
+      return JacobianUse::ALWAYS;
+    }
+    auto tokenizer = tfel::utilities::CxxTokenizer{};
+    tokenizer.parseString(c.code);
+    auto words = std::vector<std::string>{};
+    // line of the last preprocessor directive (`#line`), which is ignored
+    auto directive = tfel::utilities::Token::size_type{};
+    for (const auto& t : tokenizer) {
+      if (t.flag == tfel::utilities::Token::Preprocessor) {
+        directive = t.line;
+      }
+      if ((t.line != directive) && (!tfel::utilities::isComment(t))) {
+        words.push_back(t.value);
+      }
+    }
+    auto p = words.cbegin();
+    const auto read = [&p, &words](const std::vector<std::string>& expected) {
+      const auto found = (words.cend() - p >= std::ssize(expected)) &&
+                         (std::equal(expected.begin(), expected.end(), p));
+      p += found ? std::ssize(expected) : 0;
+      return found;
+    };
+    const auto isJacobianUsed = [](const std::string& w) {
+      return (w == "getPartialJacobianInvert") ||
+             (w.starts_with("getIntegrationVariablesDerivatives_"));
+    };
+    // reads a branch up to its closing brace
+    const auto isJacobianUsedInBranch = [&p, &words, &isJacobianUsed] {
+      const auto b = p;
+      for (auto depth = 1; (depth != 0) && (p != words.cend()); ++p) {
+        depth += (*p == "{") - (*p == "}");
+      }
+      return std::any_of(b, p, isJacobianUsed);
+    };
+    auto use = JacobianUse::CONSISTENT;
+    while (p != words.cend()) {
+      if (read({"if", "(", "smt", "==", "CONSISTENTTANGENTOPERATOR", ")",
+                "{"})) {
+        isJacobianUsedInBranch();
+      } else if (read({"if", "(", "smt", "==", "ELASTIC", ")", "{"})) {
+        if (isJacobianUsedInBranch()) {
+          return JacobianUse::ALWAYS;
+        }
+        if ((read({"else", "{"})) && (isJacobianUsedInBranch())) {
+          use = JacobianUse::ALLBUTELASTIC;
+        }
+      } else if (isJacobianUsed(*(p++))) {
+        return JacobianUse::ALWAYS;
+      }
+    }
+    return use;
+  }  // end of getJacobianUse
 
   static void writeVariablesOffsets(
       std::ostream& os, const VariableDescriptionContainer& variables) {
@@ -144,6 +212,60 @@ namespace mfront {
         "(tfel::math::uninitialized)";
     return init.empty() ? solver_init : solver_init + ",\n" + init;
   }  // end of getBehaviourConstructorsInitializers
+
+  std::optional<std::string> ImplicitCodeGeneratorBase::getJacobianUseCondition(
+      const Hypothesis h) const {
+    const auto& d = this->bd.getBehaviourData(h);
+    auto use = JacobianUse::NEVER;
+    if ((containsIdentifier(d.getPrivateCode(), "jacobian")) ||
+        (containsIdentifier(d.getMembers(), "jacobian"))) {
+      use = JacobianUse::ALWAYS;
+    }
+    for (const auto& n : d.getCodeBlockNames()) {
+      const auto& c = d.getCodeBlock(n);
+      if (n == BehaviourData::Integrator) {
+        continue;
+      }
+      if (containsIdentifier(c.code, "jacobian")) {
+        use = JacobianUse::ALWAYS;
+      } else if ((n.starts_with(BehaviourData::ComputeTangentOperator)) &&
+                 (getAttribute(c, CodeBlock::requires_jacobian_decomposition,
+                               false))) {
+        use = std::max(use, getJacobianUse(c));
+      }
+    }
+    if (use == JacobianUse::NEVER) {
+      return {};
+    }
+    if (use == JacobianUse::CONSISTENT) {
+      return "this->stiffness_matrix_type == CONSISTENTTANGENTOPERATOR";
+    }
+    if (use == JacobianUse::ALLBUTELASTIC) {
+      return "(this->stiffness_matrix_type != ELASTIC) && "
+             "(this->stiffness_matrix_type != NOSTIFFNESSREQUESTED)";
+    }
+    return "this->stiffness_matrix_type != NOSTIFFNESSREQUESTED";
+  }  // end of getJacobianUseCondition
+
+  bool ImplicitCodeGeneratorBase::areUncoupledColumnsDetected(
+      const Hypothesis h) const {
+    const auto& d = this->bd.getBehaviourData(h);
+    // a numerical jacobian is not known when the convergence is reached
+    if ((!this->isJacobianDecompositionShared(h)) ||
+        (this->solver.requiresNumericalJacobian()) ||
+        (d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
+        (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
+                               false))) {
+      return false;
+    }
+    return std::ranges::none_of(
+        d.getCodeBlockNames(), [&d](const std::string& n) {
+          const auto& a = d.getCodeBlock(n).attributes;
+          return (a.contains(CodeBlock::used_jacobian_invert_blocks)) ||
+                 (a.contains(
+                     CodeBlock::used_get_integration_variables_derivatives));
+        });
+  }  // end of areUncoupledColumnsDetected
 
   bool ImplicitCodeGeneratorBase::isJacobianDecompositionShared(
       const Hypothesis h) const {
@@ -648,6 +770,12 @@ namespace mfront {
           "decomposed jacobian\n";
       os << comment << t << " mfront_permutation;\n";
     }
+    if (this->areUncoupledColumnsDetected(h)) {
+      os << "//! \\brief true if the first columns of the jacobian of the\n"
+         << "//! converged point, and thus of its invert, are the ones of the\n"
+         << "//! identity\n"
+         << "bool mfront_uncoupled_columns = false;\n";
+    }
     os << "\n/* members declared by the nonlinear solver */\n";
     this->solver.writeSpecificMembers(os, this->bd, h);
     os << "\n//\n";
@@ -793,7 +921,8 @@ namespace mfront {
       decomposition_results = this->linear_solver.writeMatrixDecomposition(
           os, this->bd, this->solver, h,
           {.returned_value = "mfront_jacobian_decomposition_success",
-           .matrix = "this->jacobian"});
+           .matrix = "this->jacobian",
+           .condition = this->getJacobianUseCondition(h)});
       os << "if(!mfront_jacobian_decomposition_success){\n"
             "return false;\n"
             "}\n";
@@ -1170,6 +1299,7 @@ namespace mfront {
       }
       return "vect_e(" + r + ")";
     };
+    const auto uncoupled_columns = this->areUncoupledColumnsDetected(h);
     for (std::size_t i = 0; i != isvs.size(); ++i) {
       os << "[[nodiscard]] TFEL_HOST_DEVICE "
             "bool\ncomputePartialJacobianInvert(";
@@ -1191,11 +1321,29 @@ namespace mfront {
         os << "tmatrix<" << n << ", StensorSize, NumericType> "
            << "mfront_partial_jacobian_invert(tfel::math::uninitialized);\n"
            << "auto mfront_jacobian_substitution_success = true;\n";
+        if (uncoupled_columns) {
+          os << "#ifndef TFEL_DEVICE_CODE\n"
+             << "if(this->mfront_uncoupled_columns){\n"
+             << "for(ushort mfront_idx = 0; mfront_idx != " << n
+             << "; ++mfront_idx){\n"
+             << "for(ushort mfront_idx2 = 0; mfront_idx2 != StensorSize; "
+             << "++mfront_idx2){\n"
+             << "mfront_partial_jacobian_invert(mfront_idx, mfront_idx2) = "
+             << "NumericType(mfront_idx == mfront_idx2 ? 1 : 0);\n"
+             << "}\n"
+             << "}\n"
+             << "} else\n"
+             << "#endif /* TFEL_DEVICE_CODE */\n"
+             << "{\n";
+        }
         this->linear_solver.writeIdentityColumnsSubstitution(
             os, decomposition_results,
             {.returned_value = "mfront_jacobian_substitution_success",
              .rhs = "mfront_partial_jacobian_invert",
              .rhs_column_size = "StensorSize"});
+        if (uncoupled_columns) {
+          os << "}\n";
+        }
         os << "if(!mfront_jacobian_substitution_success){\n"
            << "return false;\n"
            << "}\n"
@@ -1207,11 +1355,20 @@ namespace mfront {
            << "tvector<" << n << ", NumericType> vect_e(NumericType(0));\n"
            << "vect_e(mfront_idx) = NumericType(1);\n";
         os << "auto mfront_jacobian_substitution_success = true;\n";
+        if (uncoupled_columns) {
+          os << "#ifndef TFEL_DEVICE_CODE\n"
+             << "if(!this->mfront_uncoupled_columns)\n"
+             << "#endif /* TFEL_DEVICE_CODE */\n"
+             << "{\n";
+        }
         this->linear_solver.writeLinearSystemSubstitution(
             os, decomposition_results,
             {.returned_value = "mfront_jacobian_substitution_success",
              .rhs = "vect_e",
              .rhs_column_size = n.asString()});
+        if (uncoupled_columns) {
+          os << "}\n";
+        }
         os << "if(!mfront_jacobian_substitution_success){\n"
            << "return false;\n"
            << "}\n";
@@ -1453,34 +1610,34 @@ namespace mfront {
          << ",hypothesis, NumericType, false>::FAILURE;\n";
     }
     os << "}\n";
-    // We compute the numerical jacobian even if we converged since
-    // most of the time, this tangent operator will be computed
-    // using the partial jacobian invert. We consider very unlikely
-    // that a user may use a numerical jacobian and provide an
-    // analytic definition of the tangent operator
-    os << "if (this->stiffness_matrix_type != NOSTIFFNESSREQUESTED){\n";
-    if (!this->isJacobianDecompositionShared(h)) {
-      os << "if(!this->updateOrCheckJacobian()){\n";
-      if (this->bd.useQt()) {
-        os << "return MechanicalBehaviour<" << btype
-           << ",hypothesis, NumericType, use_qt>::FAILURE;\n";
-      } else {
-        os << "return MechanicalBehaviour<" << btype
-           << ",hypothesis, NumericType, false>::FAILURE;\n";
+    // the numerical jacobian of the converged point is only computed if it is
+    // used by the tangent operator
+    if (const auto c = this->getJacobianUseCondition(h); c.has_value()) {
+      os << "if (" << *c << "){\n";
+      if (!this->isJacobianDecompositionShared(h)) {
+        os << "if(!this->updateOrCheckJacobian()){\n";
+        if (this->bd.useQt()) {
+          os << "return MechanicalBehaviour<" << btype
+             << ",hypothesis, NumericType, use_qt>::FAILURE;\n";
+        } else {
+          os << "return MechanicalBehaviour<" << btype
+             << ",hypothesis, NumericType, false>::FAILURE;\n";
+        }
+        os << "}\n";
+      }
+      if ((!this->solver.requiresNumericalJacobian()) &&
+          ((d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
+           (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
+                                  false)))) {
+        os << "// restore the variables computed by the code blocks, which "
+              "were\n"
+           << "// evaluated for perturbed estimates\n"
+           << "const auto mfront_jacobian = this->jacobian;\n"
+           << "static_cast<void>(this->evaluateImplicitSystem(true));\n"
+           << "this->jacobian = mfront_jacobian;\n";
       }
       os << "}\n";
     }
-    if ((!this->solver.requiresNumericalJacobian()) &&
-        ((d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
-         (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
-                                false)))) {
-      os << "// restore the variables computed by the code blocks, which were\n"
-         << "// evaluated for perturbed estimates\n"
-         << "const auto mfront_jacobian = this->jacobian;\n"
-         << "static_cast<void>(this->evaluateImplicitSystem(true));\n"
-         << "this->jacobian = mfront_jacobian;\n";
-    }
-    os << "}\n";
     if (this->bd.getAttribute(BehaviourData::profiling, false)) {
       writeStandardPerformanceProfilingEnd(os);
     }
@@ -1779,9 +1936,36 @@ namespace mfront {
          << "//! \\return true if the tangent operator uses the decomposition "
          << "of the jacobian\n"
          << "TFEL_HOST_DEVICE bool isJacobianDecompositionRequired() "
-         << "const noexcept{\n"
-         << "return this->stiffness_matrix_type != NOSTIFFNESSREQUESTED;\n"
-         << "}\n";
+         << "noexcept{\n";
+      if (this->areUncoupledColumnsDetected(h)) {
+        os << "if (!(" << *(this->getJacobianUseCondition(h)) << ")){\n"
+           << "return false;\n"
+           << "}\n"
+           << "#ifndef TFEL_DEVICE_CODE\n"
+           << "this->mfront_uncoupled_columns = false;\n"
+           << "for(ushort mfront_idx = 0; mfront_idx != " << n2
+           << "; ++mfront_idx){\n"
+           << "for(ushort mfront_idx2 = 0; mfront_idx2 != StensorSize; "
+           << "++mfront_idx2){\n"
+           << "const auto mfront_id = "
+           << "NumericType(mfront_idx == mfront_idx2 ? 1 : 0);\n"
+           << "if(tfel::math::ieee754::fpclassify("
+           << "this->jacobian(mfront_idx, mfront_idx2) - mfront_id) "
+           << "!= FP_ZERO){\n"
+           << "return true;\n"
+           << "}\n"
+           << "}\n"
+           << "}\n"
+           << "this->mfront_uncoupled_columns = true;\n"
+           << "return false;\n"
+           << "#else /* TFEL_DEVICE_CODE */\n"
+           << "// the points computed together wait for each other\n"
+           << "return true;\n"
+           << "#endif /* TFEL_DEVICE_CODE */\n";
+      } else {
+        os << "return " << *(this->getJacobianUseCondition(h)) << ";\n";
+      }
+      os << "}\n";
       this->writeComputeFdF(os, h);
       return;
     }

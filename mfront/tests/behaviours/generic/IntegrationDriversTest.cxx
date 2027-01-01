@@ -25,6 +25,8 @@
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
+#include "TFEL/Math/stensor.hxx"
+#include "TFEL/Math/st2tost2.hxx"
 #include "TFEL/System/ExternalLibraryManager.hxx"
 #include "MFront/GenericBehaviour/BehaviourData.h"
 
@@ -74,9 +76,9 @@ struct MaterialPoint {
   //! \brief material properties
   std::array<mfront_gb_real, 3> mps = {};
   //! \brief internal state variables at the beginning of the time step
-  std::array<mfront_gb_real, 1> isvs0 = {};
+  std::array<mfront_gb_real, 7> isvs0 = {};
   //! \brief internal state variables at the end of the time step
-  std::array<mfront_gb_real, 1> isvs1 = {};
+  std::array<mfront_gb_real, 7> isvs1 = {};
   //! \brief external state variables (temperature)
   std::array<mfront_gb_real, 1> esvs = {293.15};
   mfront_gb_real mass_density = 1;
@@ -105,6 +107,8 @@ struct IntegrationDriversTest final : public tfel::tests::TestCase {
     this->checkPostProcessing();
     this->checkInitializeFunctions();
     this->checkInitializeFunctionArrayVariables();
+    this->checkTangentOperatorRequests("TangentOperatorRequestTest");
+    this->checkTangentOperatorRequests("SuccessiveIntegrationsTest");
     return this->result;
   }  // end of execute
 
@@ -148,6 +152,61 @@ struct IntegrationDriversTest final : public tfel::tests::TestCase {
     this->registerResult("time step scaling factor: tangent operator",
                          are_equal(m1.K, m2.K));
   }  // end of checkTimeStepScalingFactor
+  /*!
+   * \brief the stress shall not depend on the kind of operator requested. The
+   * elastic operator is returned if it is requested, and the consistent
+   * tangent operator, known analytically, otherwise.
+   * \param[in] b: name of the behaviour
+   */
+  void checkTangentOperatorRequests(const std::string& b) {
+    using Stensor = tfel::math::stensor<3u, mfront_gb_real>;
+    using Stensor4 = tfel::math::st2tost2<3u, mfront_gb_real>;
+    constexpr auto lambda = mfront_gb_real{120e9};
+    constexpr auto mu = mfront_gb_real{80e9};
+    constexpr auto R0 = mfront_gb_real{200e6};
+    constexpr auto H = mfront_gb_real{10e9};
+    auto& elm =
+        tfel::system::ExternalLibraryManager::getExternalLibraryManager();
+    const auto f =
+        elm.getGenericBehaviourFunction(this->library, b + "_Tridimensional");
+    const Stensor4 De = lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id();
+    // elastic and plastic loadings
+    for (const auto e : {1e-4, 1e-2}) {
+      const auto eto = Stensor{e, -e / 2, e / 5, e / 3, 0, -e / 4};
+      // elastic prediction and radial return
+      const Stensor s = 2 * mu * tfel::math::deviator(eto);
+      const auto seq = tfel::math::sigmaeq(s);
+      const auto dp = std::max((seq - R0) / (3 * mu + H), mfront_gb_real{});
+      const Stensor n = 3 * s / (2 * seq);
+      const Stensor sig = lambda * tfel::math::trace(eto) * Stensor::Id() +
+                          2 * mu * (eto - dp * n);
+      auto Dt = De;
+      if (dp > 0) {
+        Dt -= 4 * mu * mu *
+              ((dp / seq) * (Stensor4::M() - (n ^ n)) + (n ^ n) / (3 * mu + H));
+      }
+      for (const auto request : {0, 1, 2, 3, 4}) {
+        MaterialPoint m;
+        std::fill(m.g0.begin(), m.g0.end(), 0);
+        std::copy(eto.begin(), eto.end(), m.g1.begin());
+        m.K[0] = request;
+        TFEL_TESTS_ASSERT(f(&(m.d)) == 1);
+        const auto& K = request == 1 ? De : Dt;
+        auto success = std::equal(
+            sig.begin(), sig.end(), m.th1.begin(),
+            [](const auto x, const auto y) { return std::abs(x - y) < 1; });
+        if (request != 0) {
+          success = success && std::equal(K.begin(), K.end(), m.K.begin(),
+                                          [](const auto x, const auto y) {
+                                            return std::abs(x - y) < 1e3;
+                                          });
+        }
+        this->registerResult(b + ": strain " + std::to_string(e) +
+                                 ", request " + std::to_string(request),
+                             success);
+      }
+    }
+  }  // end of checkTangentOperatorRequests
   /*!
    * \brief a post-processing must see the internal state variables at the
    * end of the time step.

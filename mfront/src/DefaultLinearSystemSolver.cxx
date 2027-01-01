@@ -101,6 +101,9 @@ namespace mfront {
     for (const auto& v : results.variables) {
       os << "auto " << v.name << " = " << v.type << "{};\n";
     }
+    if (s.condition.has_value()) {
+      os << "if (" << *(s.condition) << ") ";
+    }
     if (s.returned_value.has_value()) {
       os << *(s.returned_value) << " = ";
     }

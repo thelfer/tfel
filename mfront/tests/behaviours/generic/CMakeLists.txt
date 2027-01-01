@@ -304,12 +304,14 @@ mfront_behaviour_check_library(MFrontGenericIntegrationDriversBehaviours generic
   FiniteStrainInitializeFunctionTest
   GreenLagrangeInitializeFunctionTest
   HenckyInitializeFunctionTest
-  InitializeFunctionArrayVariableTest)
+  InitializeFunctionArrayVariableTest
+  TangentOperatorRequestTest
+  SuccessiveIntegrationsTest)
 
 add_executable(generic-IntegrationDriversTest EXCLUDE_FROM_ALL
   IntegrationDriversTest.cxx)
 target_link_libraries(generic-IntegrationDriversTest
-  TFELSystem TFELUtilities TFELTests TFELException)
+  TFELMath TFELSystem TFELUtilities TFELTests TFELException)
 add_dependencies(generic-IntegrationDriversTest MFrontGenericIntegrationDriversBehaviours)
 add_dependencies(build-tests generic-IntegrationDriversTest)
 add_test(NAME generic-IntegrationDriversTest
