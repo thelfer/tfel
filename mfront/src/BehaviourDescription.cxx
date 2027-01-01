@@ -52,6 +52,8 @@ namespace mfront {
   const char* const
       BehaviourDescription::declareUninitializedInternalSolverObjects =
           "declare_uninitialized_internal_solver_objects";
+  const char* const BehaviourDescription::useFinalStateAsInitialEstimate =
+      "use_final_state_as_initial_estimate";
   const char* const BehaviourDescription::saveThermalExpansion =
       "save_thermal_expansion";
 
@@ -524,7 +526,8 @@ namespace mfront {
     for (const auto* const n :
          {BehaviourDescription::useUninitializedVariables,
           BehaviourDescription::declareUninitializedLocalVariables,
-          BehaviourDescription::declareUninitializedInternalSolverObjects}) {
+          BehaviourDescription::declareUninitializedInternalSolverObjects,
+          BehaviourDescription::useFinalStateAsInitialEstimate}) {
       if (!opts.contains(n)) {
         continue;
       }
@@ -589,6 +592,12 @@ namespace mfront {
             BehaviourDescription::useUninitializedVariables,
             getEffectiveCompatibilityMode(*this) > CompatibilityMode::v5_2_0));
   }  // end of areInternalSolverObjectsLeftUninitialized
+
+  bool BehaviourDescription::isFinalStateUsableAsInitialEstimate() const {
+    return this->getAttribute<bool>(
+        BehaviourDescription::useFinalStateAsInitialEstimate,
+        getEffectiveCompatibilityMode(*this) > CompatibilityMode::v5_2_0);
+  }  // end of isFinalStateUsableAsInitialEstimate
 
   bool BehaviourDescription::isLocalVariableLeftUninitialized(
       const VariableDescription& v) const {

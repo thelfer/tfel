@@ -56,6 +56,42 @@ namespace mfront::gb {
     return StressMeasure::INVALID_STRESS_MEASURE;
   }  // end of getStressMeasure
 
+  /*!
+   * \brief computation requested by the calling solver in the first component
+   * of `K`, see `mfront_gb_BehaviourData` for details.
+   */
+  struct RequestedComputation {
+    /*!
+     * \brief constructor
+     * \param[in] K0: first component of `K`
+     */
+    explicit constexpr RequestedComputation(const real K0) noexcept
+        : use_final_state(K0 > 500),
+          compute_speed_of_sound((this->use_final_state ? K0 - 1000 : K0) > 50),
+          Ke(K0 - (this->use_final_state ? 1000 : 0) -
+             (this->compute_speed_of_sound ? 100 : 0)) {}
+    /*!
+     * \brief boolean stating if the state variables at the end of the time step
+     * contain an estimate of their values
+     */
+    const bool use_final_state;
+    //! \brief boolean stating if the speed of sound shall be computed
+    const bool compute_speed_of_sound;
+    //! \brief type of the integration or of the prediction operator
+    const real Ke;
+  };  // end of struct RequestedComputation
+
+  /*!
+   * \return true if the resolution of the implicit system can start from the
+   * state variables at the end of the time step, if the calling solver requests
+   * it.
+   * \tparam Behaviour: class implementing the behaviour
+   */
+  template <typename Behaviour>
+  constexpr bool usesFinalStateAsInitialEstimate() noexcept {
+    return requires { Behaviour::mfront_uses_final_state; };
+  }  // end of usesFinalStateAsInitialEstimate
+
   //! \brief a simple alias
   using FiniteStrainTangentOperator =
       tfel::material::FiniteStrainBehaviourTangentOperatorBase::Flag;
@@ -67,7 +103,8 @@ namespace mfront::gb {
    * error.
    */
   inline FiniteStrainTangentOperator getTangentOperator(const real* const K) {
-    if ((K[0] > -0.5) && (K[0] < 0.5)) {
+    const auto Ke = RequestedComputation{K[0]}.Ke;
+    if ((Ke > -0.5) && (Ke < 0.5)) {
       // no stiffness requested,
       // returned value is meaningless
       return FiniteStrainTangentOperator::DSIG_DF;
@@ -212,8 +249,7 @@ namespace mfront::gb {
                                 mfront_gb_BehaviourData& d,
                                 const typename Behaviour::SMFlag f) {
     const auto smt = [&d] {
-      // the offset used to request the speed of sound is removed
-      const auto Ke = d.K[0] > 50 ? d.K[0] - 100 : d.K[0];
+      const auto Ke = RequestedComputation{d.K[0]}.Ke;
       if (-1.5 < Ke) {
         return Behaviour::ELASTIC;
       } else if ((-2.5 < Ke) && (Ke < -1.5)) {
@@ -330,8 +366,9 @@ namespace mfront::gb {
         return -1;
       }
       b.checkBounds();
-      const auto bs = d.K[0] > 50;
-      const auto Ke = bs ? d.K[0] - 100 : d.K[0];
+      const auto request = RequestedComputation{d.K[0]};
+      const auto bs = request.compute_speed_of_sound;
+      const auto Ke = request.Ke;
       if (Ke < -0.25) {
         if (bs) {
           tfel::math::map<speed>(d.speed_of_sound) =
@@ -367,7 +404,15 @@ namespace mfront::gb {
       if (!tsf.first) {
         return -1;
       }
-      const auto r = b.integrate(f, smt);
+      const auto r = [&] {
+        if constexpr (usesFinalStateAsInitialEstimate<Behaviour>()) {
+          if (request.use_final_state) {
+            return b.integrate(f, smt, d.s0.internal_state_variables,
+                               d.s1.internal_state_variables);
+          }
+        }
+        return b.integrate(f, smt);
+      }();
       if (r == Behaviour::FAILURE) {
         rdt = b.getMinimalTimeStepScalingFactor();
         return -1;

@@ -1472,6 +1472,13 @@ namespace mfront {
             << "}\n\n";
       }
       // behaviour integration
+      exportSymbol(
+          out, "unsigned short", f + "_usesFinalStateAsInitialEstimate",
+          "(mfront::gb::usesFinalStateAsInitialEstimate<"
+          "tfel::material::" +
+              bd.getClassName() + "<tfel::material::ModellingHypothesis::" +
+              ModellingHypothesis::toUpperCaseString(h) + ",mfront::gb::real," +
+              (bd.useQt() ? "true" : "false") + ">>())");
       out << "MFRONT_SHAREDOBJ int " << f
           << "(mfront_gb_BehaviourData* const d){\n"
           << "using namespace tfel::material;\n";

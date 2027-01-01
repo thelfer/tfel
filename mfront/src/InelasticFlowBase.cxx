@@ -371,6 +371,8 @@ namespace mfront::bbrick {
       init.code = "this->np" + id + " = Stensor(real(0));\n";
       bd.setCode(uh, BehaviourData::BeforeInitializeLocalVariables, init,
                  BehaviourData::CREATEORAPPEND, BehaviourData::AT_BEGINNING);
+      bd.setCode(uh, BehaviourData::RevokeInitialEstimate, init,
+                 BehaviourData::CREATEORAPPEND, BehaviourData::AT_END);
     }
     if (this->sc == nullptr) {
       raise("criterion has not been defined");

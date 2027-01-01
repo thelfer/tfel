@@ -200,7 +200,13 @@ set(mfront_tests_SOURCES
   PowellDogLegBroyden_v5_2_0
   PowellDogLegBroyden_v6_0_0
   NumericalJacobian_v5_2_0
-  NumericalJacobian_v6_0_0)
+  NumericalJacobian_v6_0_0
+  FinalStateAsInitialEstimateTest
+  FinalStateAsInitialEstimateTest2
+  FinalStateAsInitialEstimateTest3
+  FinalStateAsInitialEstimateTest4
+  FinalStateAsInitialEstimateTest5
+  FinalStateAsInitialEstimateTest6)
 
 if(enable-mfront-quantity-tests)
   list(APPEND mfront_tests_SOURCES
@@ -339,6 +345,24 @@ set_property(TEST generic-CompatibilityModeTest
   MFrontGenericBehavioursBuildPath=$<TARGET_FILE:MFrontGenericBehaviours>)
 if((CMAKE_HOST_WIN32) AND (NOT MSYS))
   set_property(TEST generic-CompatibilityModeTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
+
+add_executable(generic-FinalStateAsInitialEstimateTest EXCLUDE_FROM_ALL
+  FinalStateAsInitialEstimateTest.cxx)
+target_link_libraries(generic-FinalStateAsInitialEstimateTest
+  TFELSystem TFELUtilities TFELTests TFELException)
+target_include_directories(generic-FinalStateAsInitialEstimateTest
+  PRIVATE "${PROJECT_SOURCE_DIR}/mfront/include")
+add_dependencies(generic-FinalStateAsInitialEstimateTest MFrontGenericBehaviours)
+add_dependencies(build-tests generic-FinalStateAsInitialEstimateTest)
+add_test(NAME generic-FinalStateAsInitialEstimateTest
+  COMMAND generic-FinalStateAsInitialEstimateTest)
+set_property(TEST generic-FinalStateAsInitialEstimateTest
+  PROPERTY ENVIRONMENT
+  MFrontGenericBehavioursBuildPath=$<TARGET_FILE:MFrontGenericBehaviours>)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST generic-FinalStateAsInitialEstimateTest
     APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
 endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 

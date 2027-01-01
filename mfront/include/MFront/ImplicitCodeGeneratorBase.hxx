@@ -88,6 +88,34 @@ namespace mfront {
      * \param[in] h: modelling hypothesis
      */
     [[nodiscard]] bool areUncoupledColumnsDetected(const Hypothesis) const;
+    /*!
+     * \return true if the resolution may start from the state at the end of the
+     * time step given by the calling solver, see
+     * `BehaviourDescription::useFinalStateAsInitialEstimate`
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool isFinalStateUsedAsInitialEstimate(
+        const Hypothesis) const;
+    /*!
+     * \return true if the algorithm can give up an initial estimate which
+     * proves to be bad and start again from null increments
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool canInitialEstimateBeRevoked(const Hypothesis) const;
+    /*!
+     * \return true if the predictor of the behaviour is an estimate which is
+     * given up if it proves to be bad, see `CodeBlock::is_revocable_estimate`
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool isPredictorRevocable(const Hypothesis) const;
+    /*!
+     * \brief write the computation of the initial estimate from the state at
+     * the end of the time step, if the behaviour does not compute it by itself
+     * \param[in] os: output stream
+     * \param[in] h: modelling hypothesis
+     */
+    void writeInitialEstimateFromFinalState(std::ostream&,
+                                            const Hypothesis) const;
     [[nodiscard]] std::string getIntegrationVariablesIncrementsInitializers(
         const Hypothesis) const override;
     void writeBehaviourFriends(std::ostream&, const Hypothesis) const override;

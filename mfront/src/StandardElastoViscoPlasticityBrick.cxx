@@ -606,6 +606,9 @@ namespace mfront {
         tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
     //
     if (this->isCoupledWithPorosityEvolution()) {
+      const auto& f =
+          bd.getBehaviourData(uh).getStateVariableDescriptionByExternalName(
+              tfel::glossary::Glossary::Porosity);
       if (this->porosity_evolution_algorithm ==
           mfront::bbrick::PorosityEvolutionAlgorithm::STAGGERED_SCHEME) {
         const auto& broken =
@@ -636,10 +639,21 @@ namespace mfront {
         }
         bd.setCode(uh, BehaviourData::BeforeInitializeLocalVariables, init,
                    BehaviourData::CREATEORAPPEND, BehaviourData::AT_BEGINNING);
+        if (bd.isFinalStateUsableAsInitialEstimate()) {
+          init.code += "this->" +
+                       std::string(staggeredSchemeBissectionAlgorithm) +
+                       " = tfel::math::BissectionAlgorithmBase<real>{};\n";
+          bd.setCode(uh, BehaviourData::RevokeInitialEstimate, init,
+                     BehaviourData::CREATEORAPPEND,
+                     BehaviourData::AT_BEGINNING);
+          // the staggered scheme starts from a null increment of the porosity
+          CodeBlock porosity;
+          porosity.code = "this->d" + f.name + " = real{};\n";
+          bd.setCode(uh, BehaviourData::CompleteInitialEstimate, porosity,
+                     BehaviourData::CREATEORAPPEND,
+                     BehaviourData::AT_BEGINNING);
+        }
       }
-      const auto& f =
-          bd.getBehaviourData(uh).getStateVariableDescriptionByExternalName(
-              tfel::glossary::Glossary::Porosity);
       const auto f_ = f.name + "_";
       mfront::bbrick::checkNoNormalisationFactor(bd, f.name);
       // value of the porosity at t+theta*dt
@@ -845,6 +859,7 @@ namespace mfront {
       const auto f_ets = nextEstimateOfThePorosityAtTheEndOfTheTimeStep;
       // additional convergence checks
       CodeBlock acc;
+      acc.attributes[CodeBlock::uses_intermediate_solutions] = true;
       // defining the `nextEstimateOfThePorosityIncrement` variable before the
       // user code, so that the user can update the porosity with its own
       // contribution

@@ -142,8 +142,7 @@ namespace mfront::gb::finite_strain {
       reportError(d, "invalid choice for consistent tangent operator");
       return -1;
     }
-    const auto bs = d.K[0] > 50;
-    const auto Ke = bs ? d.K[0] - 100 : d.K[0];
+    const auto Ke = RequestedComputation{d.K[0]}.Ke;
     tfel::math::stensor<N, real> s0(tfel::math::uninitialized);
     tfel::math::stensor<N, real> s1(tfel::math::uninitialized);
     auto* const thermodynamic_forces0_old = d.s0.thermodynamic_forces;

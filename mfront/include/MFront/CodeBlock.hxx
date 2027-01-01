@@ -44,6 +44,24 @@ namespace mfront {
     //! \brief standard attribute name
     static const char* const used_postprocessing_variables;
     /*!
+     * \brief name of the attribute of a predictor which is either the solution
+     * of the implicit system, when the time step is elastic, or null
+     */
+    static const char* const is_elastic_prediction;
+    /*!
+     * \brief name of the attribute of a predictor which is given up if it
+     * proves to be bad. The code of this predictor sets the
+     * `mfront_is_initial_estimate_revocable` member to true if this is allowed.
+     * This predictor is ignored if the algorithm can't give up an estimate.
+     */
+    static const char* const is_revocable_estimate;
+    /*!
+     * \brief name of the attribute of additional convergence checks which
+     * reject the first solutions of the implicit system on purpose, to solve
+     * it several times
+     */
+    static const char* const uses_intermediate_solutions;
+    /*!
      * \brief name of an attribute associated with the use of the
      * `getIntegrationVariablesDerivatives_X` method where `X` is
      * the name of a gradient or the name of an external state variable.

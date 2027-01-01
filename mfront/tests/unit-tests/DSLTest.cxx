@@ -244,6 +244,7 @@ struct DSLTest final : public tfel::tests::TestCase {
                 "Expected to read 'true' or 'false'");
     this->checkUninitializedVariables();
     this->checkUninitializedVariablesOptions();
+    this->checkFinalStateAsInitialEstimateOption();
     this->checkInternalLocalVariables();
     this->checkTransmittedCompatibilityMode();
     // name of the DSL stored in the behaviour description
@@ -397,6 +398,28 @@ struct DSLTest final : public tfel::tests::TestCase {
       TFEL_TESTS_CHECK_THROW(create("Implicit", {{o, 1}}), std::runtime_error);
     }
   }  // end of checkUninitializedVariablesOptions
+  //! \brief checks the `use_final_state_as_initial_estimate` option
+  void checkFinalStateAsInitialEstimateOption() {
+    const auto n = std::string{"use_final_state_as_initial_estimate"};
+    const auto create = [](const mfront::AbstractDSL::DSLOptions& opts) {
+      return std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+          mfront::DSLFactory::getDSLFactory().createNewDSL("Implicit", opts));
+    };
+    for (const auto b : {true, false}) {
+      const auto dsl = create({{n, b}});
+      TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+      const auto& bd = dsl->getBehaviourDescription();
+      TFEL_TESTS_CHECK_EQUAL(bd.isFinalStateUsableAsInitialEstimate(), b);
+    }
+    for (const auto& [m, b] :
+         {std::pair{"5.2.0", false}, std::pair{"future", true}}) {
+      const auto dsl = create({{"compatibility_mode", std::string{m}}});
+      TFEL_TESTS_ASSERT(dsl.get() != nullptr);
+      const auto& bd = dsl->getBehaviourDescription();
+      TFEL_TESTS_CHECK_EQUAL(bd.isFinalStateUsableAsInitialEstimate(), b);
+    }
+    TFEL_TESTS_CHECK_THROW(create({{n, 1}}), std::runtime_error);
+  }  // end of checkFinalStateAsInitialEstimateOption
   /*!
    * \brief checks the compatibility mode of a file called by another one, which
    * transmits its own compatibility mode

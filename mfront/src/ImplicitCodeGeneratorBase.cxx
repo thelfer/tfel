@@ -11,6 +11,7 @@
  * project under specific licensing conditions.
  */
 
+#include <regex>
 #include <cctype>
 #include <cstddef>
 #include <iterator>
@@ -299,6 +300,146 @@ namespace mfront {
     }
     return shared;
   }  // end of isJacobianDecompositionShared
+
+  /*!
+   * \return true if the given type is made of booleans or integers, like
+   * `bool`, `unsigned int` or `std::array<bool, 2u>`
+   * \param[in] t: type
+   */
+  static bool isMadeOfIntegers(const std::string& t) {
+    static const auto re = std::regex(
+        R"(\b(bool|char|short|int|long|signed|unsigned|ushort|size_t|size_type|u?int(_fast|_least)?(8|16|32|64)_t)\b)");
+    return std::regex_search(t, re);
+  }  // end of isMadeOfIntegers
+
+  /*!
+   * \return the variables describing a status of the material, which the
+   * resolution may modify: the boolean and integer local variables, and the
+   * auxiliary state variable stating if the material is broken.
+   * \param[in] d: behaviour data
+   */
+  static std::vector<VariableDescription> getStatuses(const BehaviourData& d) {
+    using tfel::glossary::Glossary;
+    auto r = std::vector<VariableDescription>{};
+    for (const auto& v : d.getLocalVariables()) {
+      if (isMadeOfIntegers(v.type)) {
+        r.push_back(v);
+      }
+    }
+    for (const auto& v : d.getAuxiliaryStateVariables()) {
+      if ((v.hasGlossaryName()) && (v.getExternalName() == Glossary::Broken)) {
+        r.push_back(v);
+      }
+    }
+    return r;
+  }  // end of getStatuses
+
+  bool ImplicitCodeGeneratorBase::canInitialEstimateBeRevoked(
+      const Hypothesis h) const {
+    return (this->solver.getExternalAlgorithmClassName(this->bd, h)
+                .starts_with("tfel::math::TinyNewtonRaphsonSolver<")) &&
+           (!this->bd.hasCode(h, BehaviourData::ProcessNewCorrection));
+  }  // end of canInitialEstimateBeRevoked
+
+  bool ImplicitCodeGeneratorBase::isPredictorRevocable(
+      const Hypothesis h) const {
+    return (this->bd.hasCode(h, BehaviourData::ComputePredictor)) &&
+           (getAttribute(this->bd.getBehaviourData(h).getCodeBlock(
+                             BehaviourData::ComputePredictor),
+                         CodeBlock::is_revocable_estimate, false));
+  }  // end of isPredictorRevocable
+
+  bool ImplicitCodeGeneratorBase::isFinalStateUsedAsInitialEstimate(
+      const Hypothesis h) const {
+    if ((!this->bd.isFinalStateUsableAsInitialEstimate()) ||
+        (!this->canInitialEstimateBeRevoked(h))) {
+      return false;
+    }
+    if (!this->bd.hasCode(h, BehaviourData::ComputePredictor)) {
+      return true;
+    }
+    // the estimate computed by the behaviour is generally better
+    const auto& p = this->bd.getBehaviourData(h).getCodeBlock(
+        BehaviourData::ComputePredictor);
+    return (p.code.empty()) ||
+           (getAttribute(p, CodeBlock::is_elastic_prediction, false));
+  }  // end of isFinalStateUsedAsInitialEstimate
+
+  void ImplicitCodeGeneratorBase::writeInitialEstimateFromFinalState(
+      std::ostream& os, const Hypothesis h) const {
+    using tfel::glossary::Glossary;
+    const auto& d = this->bd.getBehaviourData(h);
+    os << "const auto mfront_is_estimate_null = [this]{\n"
+       << "for(const auto& mfront_value : this->zeros){\n"
+       << "if(tfel::math::ieee754::fpclassify(mfront_value) != FP_ZERO){\n"
+       << "return false;\n"
+       << "}\n"
+       << "}\n"
+       << "return true;\n"
+       << "};\n";
+    // an estimate already computed by the behaviour is kept
+    os << "if((mfront_final_state != nullptr) && "
+       << "(mfront_is_estimate_null())){\n";
+    auto inadmissible = std::string{};
+    auto o = SupportedTypes::TypeSize{};
+    for (const auto& v : d.getPersistentVariables()) {
+      const auto s = SupportedTypes::getTypeSize(v.type, 1u);
+      const auto is_cumulated_strain =
+          (v.isScalar()) && (v.hasGlossaryName()) &&
+          ((v.getExternalName() == Glossary::EquivalentPlasticStrain) ||
+           (v.getExternalName() == Glossary::EquivalentViscoplasticStrain));
+      for (unsigned short i = 0; i != v.arraySize; ++i) {
+        if (d.isIntegrationVariableName(v.name)) {
+          const auto n = v.arraySize == 1u
+                             ? v.name
+                             : v.name + "[" + std::to_string(i) + "]";
+          const auto get = [&v, &o](const char* const values) {
+            return v.isScalar()
+                       ? v.type + "(" + values + "[" + o.asString() + "])"
+                       : "tfel::math::map<" + v.type + ">(" + values + " + " +
+                             o.asString() + ")";
+          };
+          os << "this->d" << n << " = " << get("mfront_final_state") << " - "
+             << get("mfront_initial_state") << ";\n";
+          if (is_cumulated_strain) {
+            inadmissible += inadmissible.empty() ? "" : " || ";
+            inadmissible += "this->d" + n + " < " + v.type + "(0)";
+          }
+        }
+        o += s;
+      }
+      const auto nf = v.name + "_normalisation_factor";
+      if ((d.isIntegrationVariableName(v.name)) &&
+          (this->bd.hasAttribute(h, nf))) {
+        os << "this->d" << v.name
+           << " /= " << this->bd.getAttribute<std::string>(h, nf) << ";\n";
+      }
+    }
+    // an estimate in which a cumulated strain decreases may lead to a solution
+    // which is not admissible
+    if (!inadmissible.empty()) {
+      os << "if(" << inadmissible << "){\n"
+         << "std::fill(this->zeros.begin(), this->zeros.end(), "
+         << "NumericType(0));\n"
+         << "}\n";
+    }
+    // the increments are null at the first iteration of the calling solver
+    os << "this->mfront_is_initial_estimate_revocable = "
+       << "!mfront_is_estimate_null();\n";
+    auto complete = std::string{};
+    for (const auto& s : getStatuses(d)) {
+      complete +=
+          "this->mfront_initial_" + s.name + " = this->" + s.name + ";\n";
+    }
+    if (this->bd.hasCode(h, BehaviourData::CompleteInitialEstimate)) {
+      complete += this->bd.getCode(h, BehaviourData::CompleteInitialEstimate);
+    }
+    if (!complete.empty()) {
+      os << "if(this->mfront_is_initial_estimate_revocable){\n"
+         << complete << "}\n";
+    }
+    os << "}\n";
+  }  // end of writeInitialEstimateFromFinalState
 
   void ImplicitCodeGeneratorBase::writeBehaviourLocalVariables(
       std::ostream& os, const Hypothesis h) const {
@@ -1555,18 +1696,47 @@ namespace mfront {
     const auto& d = this->bd.getBehaviourData(h);
     const auto n2 = mfront::getTypeSize(d.getIntegrationVariables());
     this->checkBehaviourFile(os);
+    const auto uses_final_state = this->isFinalStateUsedAsInitialEstimate(h);
+    if ((!uses_final_state) && (getVerboseMode() >= VERBOSE_LEVEL1) &&
+        (this->bd.getAttribute<bool>(
+            BehaviourDescription::useFinalStateAsInitialEstimate, false))) {
+      getLogStream()
+          << "ImplicitCodeGeneratorBase::writeBehaviourIntegrator: the '"
+          << BehaviourDescription::useFinalStateAsInitialEstimate
+          << "' option has no effect, because of the algorithm used, of the "
+          << "initial estimate computed by the behaviour or of the "
+          << "'@ProcessNewCorrection' code block\n";
+    }
+    const auto smflag = (this->bd.hasAttribute(
+                            h, BehaviourData::hasConsistentTangentOperator)) ||
+                                (!this->bd.getTangentOperatorBlocks().empty())
+                            ? "const SMFlag smflag"
+                            : "const SMFlag";
+    if (uses_final_state) {
+      os << "/*!\n"
+         << " * \\brief Integrate behaviour law over the time step\n"
+         << " */\n"
+         << "[[nodiscard]] TFEL_HOST_DEVICE IntegrationResult "
+         << "integrate(const SMFlag smflag,const SMType smt) final{\n"
+         << "return this->integrate(smflag, smt, nullptr, nullptr);\n"
+         << "} // end of integrate\n\n";
+    }
     os << "/*!\n"
-       << " * \\brief Integrate behaviour law over the time step\n"
-       << " */\n"
-       << "[[nodiscard]] TFEL_HOST_DEVICE IntegrationResult ";
-    if (this->bd.hasAttribute(h, BehaviourData::hasConsistentTangentOperator)) {
-      os << "integrate(const SMFlag smflag,const SMType smt) final{\n";
+       << " * \\brief Integrate behaviour law over the time step\n";
+    if (uses_final_state) {
+      os << " * \\param[in] mfront_initial_state: state variables at the "
+         << "beginning of the time step\n"
+         << " * \\param[in] mfront_final_state: estimate of the state "
+         << "variables at the end of the time step, or a null pointer\n";
+    }
+    os << " */\n"
+       << "[[nodiscard]] TFEL_HOST_DEVICE IntegrationResult integrate("
+       << smflag << ",const SMType smt";
+    if (uses_final_state) {
+      os << ",\nconst NumericType* const mfront_initial_state"
+         << ",\nconst NumericType* const mfront_final_state){\n";
     } else {
-      if (!this->bd.getTangentOperatorBlocks().empty()) {
-        os << "integrate(const SMFlag smflag,const SMType smt) final{\n";
-      } else {
-        os << "integrate(const SMFlag,const SMType smt) final{\n";
-      }
+      os << ") final{\n";
     }
     os << "using namespace std;\n";
     os << "using namespace tfel::math;\n";
@@ -1590,7 +1760,15 @@ namespace mfront {
         }
       }
     }
-    if (this->bd.hasCode(h, BehaviourData::ComputePredictor)) {
+    const auto is_predictor_revocable = this->isPredictorRevocable(h);
+    if ((this->bd.hasCode(h, BehaviourData::ComputePredictor)) &&
+        ((!is_predictor_revocable) || (this->canInitialEstimateBeRevoked(h)))) {
+      if (is_predictor_revocable) {
+        for (const auto& s : getStatuses(d)) {
+          os << "this->mfront_initial_" << s.name << " = this->" << s.name
+             << ";\n";
+        }
+      }
       os << this->bd.getCode(h, BehaviourData::ComputePredictor) << '\n';
       // correct prediction to take into account normalisation factors
       for (const auto& v : d.getIntegrationVariables()) {
@@ -1600,6 +1778,9 @@ namespace mfront {
           os << "this->d" << v.name << " /= " << nf << ";\n";
         }
       }
+    }
+    if (uses_final_state) {
+      this->writeInitialEstimateFromFinalState(os, h);
     }
     if (this->bd.getAttribute(BehaviourData::profiling, false)) {
       writeStandardPerformanceProfilingBegin(os, this->bd.getClassName(),
@@ -1712,6 +1893,47 @@ namespace mfront {
     }
     os << "} // end of " << this->bd.getClassName() << "::integrate\n\n";
     //
+    if (uses_final_state) {
+      os << "//! \\brief the resolution may start from the final state\n"
+         << "static constexpr bool mfront_uses_final_state = true;\n";
+    }
+    if ((uses_final_state) ||
+        ((is_predictor_revocable) && (this->canInitialEstimateBeRevoked(h)))) {
+      os << "//! \\brief true if the initial estimate can be given up\n"
+         << "bool mfront_is_initial_estimate_revocable = false;\n";
+      const auto statuses = getStatuses(d);
+      for (const auto& s : statuses) {
+        os << "//! \\brief value of `" << s.name << "` before the resolution\n";
+        this->writeVariableDeclaration(
+            os, {s.type, "mfront_initial_" + s.name, s.arraySize, 0u}, "", "",
+            false);
+      }
+      if (is_predictor_revocable) {
+        os << "//! \\return true if the initial estimate must be corrected\n"
+           << "TFEL_HOST_DEVICE constexpr bool "
+           << "isInitialEstimateCorrectionRequired() const noexcept{\n"
+           << "return false;\n"
+           << "}\n";
+      }
+      os << "//! \\return true if the initial estimate can be given up\n"
+         << "TFEL_HOST_DEVICE bool isInitialEstimateRevocable() const "
+            "noexcept{\n"
+         << "return this->mfront_is_initial_estimate_revocable;\n"
+         << "}\n"
+         << "//! \\brief start the resolution again from null increments\n"
+         << "TFEL_HOST_DEVICE void revokeInitialEstimate() noexcept{\n"
+         << "std::fill(this->zeros.begin(), this->zeros.end(), "
+         << "NumericType(0));\n"
+         << "this->mfront_is_initial_estimate_revocable = false;\n";
+      for (const auto& s : statuses) {
+        os << "this->" << s.name << " = this->mfront_initial_" << s.name
+           << ";\n";
+      }
+      if (this->bd.hasCode(h, BehaviourData::RevokeInitialEstimate)) {
+        os << this->bd.getCode(h, BehaviourData::RevokeInitialEstimate);
+      }
+      os << "}\n";
+    }
     this->writeUpdateVariablesDependantOnCurrentEstimate(os, h);
     this->writeComputeResidual(os, h);
     //
@@ -1729,8 +1951,18 @@ namespace mfront {
       os << "auto mfront_internals_converged = converged;\n"
          << "this->additionalConvergenceChecks(converged, error);\n"
          << "if((mfront_internals_converged) && (!converged)){\n"
-         << "this->is_delta_zeros_defined = false;\n"
-         << "}\n";
+         << "this->is_delta_zeros_defined = false;\n";
+      if ((this->isFinalStateUsedAsInitialEstimate(h)) &&
+          (!getAttribute(this->bd.getBehaviourData(h).getCodeBlock(
+                             BehaviourData::AdditionalConvergenceChecks),
+                         CodeBlock::uses_intermediate_solutions, false))) {
+        os << "// a solution found from the final state is rejected: the\n"
+           << "// resolution starts again\n"
+           << "if(this->mfront_is_initial_estimate_revocable){\n"
+           << "this->iter = this->revocable_estimate_iterMax;\n"
+           << "}\n";
+      }
+      os << "}\n";
     }
     os << "return converged;\n"
        << "}\n"

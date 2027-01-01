@@ -1,0 +1,69 @@
+@DSL Implicit;
+@Behaviour FinalStateAsInitialEstimateTest;
+@Author Tristan Chenaille;
+@Date 31 / 12 / 2026;
+@Description {
+  "A viscoplastic behaviour with two kinematic hardening variables testing the "
+  "use of the final state as initial estimate with an analytical jacobian, "
+  "an array of state variables and a normalisation factor."
+}
+
+@ModellingHypothesis Tridimensional;
+@Epsilon 1.e-14;
+@Theta 1;
+
+@Brick StandardElasticity{
+  young_modulus : 150e9,
+  poisson_ratio : 0.3
+};
+
+@StateVariable strain p;
+p.setGlossaryName("EquivalentViscoplasticStrain");
+@StateVariable StrainStensor a[2];
+a.setEntryName("BackStrain");
+
+@LocalVariable real nf;
+p.setNormalisationFactor(nf);
+
+@InitLocalVariables {
+  nf = 1.e-2;
+}
+
+@Integrator {
+  constexpr stress C[2] = {stress(30e9), stress(5e9)};
+  constexpr real b[2] = {real(300), real(40)};
+  constexpr auto K = stress(100e6);
+  constexpr auto E = real(5);
+  const auto dp_ts = nf * dp;
+  const auto X = eval(2 * (C[0] * (a[0] + da[0]) + C[1] * (a[1] + da[1])) / 3);
+  const auto s = deviator(sig - X);
+  const auto seq = sigmaeq(s);
+  if (seq < 1.e-12 * young) {
+    return true;
+  }
+  const auto n = eval(3 * s / (2 * seq));
+  const auto vp = pow(seq / K, E);
+  const auto dvp_ds = E * vp / seq;
+  const auto dn_ds = eval((Stensor4::M() - (n ^ n)) / seq);
+  feel += dp_ts * n;
+  fp = dp_ts - vp * dt;
+  dfeel_ddeel += 2 * mu * dp_ts * dn_ds;
+  dfeel_ddp = nf * n;
+  dfp_ddp = nf;
+  dfp_ddeel = -2 * mu * dvp_ds * dt * n;
+  for (unsigned short i = 0; i != 2; ++i) {
+    const auto dX = 2 * C[i] / 3;
+    dfeel_dda(i) = -dX * dp_ts * dn_ds;
+    dfp_dda(i) = dX * dvp_ds * dt * n;
+  }
+  for (unsigned short i = 0; i != 2; ++i) {
+    const auto a_ = eval(a[i] + da[i]);
+    fa[i] = da[i] - dp_ts * (n - b[i] * a_);
+    dfa_ddp(i) = -nf * (n - b[i] * a_);
+    dfa_ddeel(i) = -2 * mu * dp_ts * dn_ds;
+    for (unsigned short j = 0; j != 2; ++j) {
+      dfa_dda(i, j) = 2 * C[j] / 3 * dp_ts * dn_ds;
+    }
+    dfa_dda(i, i) += (1 + b[i] * dp_ts) * Stensor4::Id();
+  }
+}

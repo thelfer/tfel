@@ -333,6 +333,28 @@ namespace mfront {
     init.members = {"F0", "F1", "Fe", "eel"};
     this->bd.setCode(h, BehaviourData::BeforeInitializeLocalVariables, init,
                      BehaviourData::CREATEORAPPEND, BehaviourData::AT_END);
+    const auto update_Fe =
+        std::string{
+            "this->fsscb_data.inv_dFp = Tensor::Id();\n"
+            "for(unsigned short i=0;i!="} +
+        cn +
+        "::Nss;++i){\n"
+        "  this->fsscb_data.inv_dFp -= (this->dg[i])*ss.mu[i];\n"
+        "}\n"
+        "this->fsscb_data.J_inv_dFp = det(this->fsscb_data.inv_dFp);\n"
+        "this->fsscb_data.inv_dFp /= "
+        "CubicRoots::cbrt(this->fsscb_data.J_inv_dFp);\n"
+        "this->Fe = (this->fsscb_data.Fe_tr)*(this->fsscb_data.inv_dFp);\n";
+    if (this->bd.isFinalStateUsableAsInitialEstimate()) {
+      // the elastic strain is deduced from the slips
+      CodeBlock estimate;
+      estimate.code =
+          "const auto& ss = " + cn + "::getSlidingSystems();\n" + update_Fe +
+          "this->deel = computeGreenLagrangeTensor(this->Fe) - this->eel;\n";
+      this->bd.setCode(h, BehaviourData::CompleteInitialEstimate, estimate,
+                       BehaviourData::CREATEORAPPEND,
+                       BehaviourData::AT_BEGINNING);
+    }
     CodeBlock integrator;
     integrator.code =
         "const auto& ss = " + cn +
@@ -353,16 +375,7 @@ namespace mfront {
           "st2tot2<N,real>::tprd(this->fsscb_data.tmp,this->D));\n";
     }
     integrator.code +=
-        "this->fsscb_data.inv_dFp = Tensor::Id();\n"
-        "for(unsigned short i=0;i!=" +
-        cn +
-        "::Nss;++i){\n"
-        "  this->fsscb_data.inv_dFp -= (this->dg[i])*ss.mu[i];\n"
-        "}\n"
-        "this->fsscb_data.J_inv_dFp = det(this->fsscb_data.inv_dFp);\n"
-        "this->fsscb_data.inv_dFp /= "
-        "CubicRoots::cbrt(this->fsscb_data.J_inv_dFp);\n"
-        "this->Fe = (this->fsscb_data.Fe_tr)*(this->fsscb_data.inv_dFp);\n"
+        update_Fe +
         "feel = this->eel+this->deel-computeGreenLagrangeTensor(this->Fe);\n";
     if ((idsl.getSolver().usesJacobian()) &&
         (!idsl.getSolver().requiresNumericalJacobian())) {

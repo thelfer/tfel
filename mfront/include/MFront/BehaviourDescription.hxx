@@ -92,6 +92,18 @@ namespace mfront {
      * \see `areInternalSolverObjectsLeftUninitialized`
      */
     static const char* const declareUninitializedInternalSolverObjects;
+    /*!
+     * \brief standard option and attribute
+     *
+     * Boolean stating if the resolution of the implicit system can start from
+     * the state at the end of the time step given by the calling solver, which
+     * is generally the one found at its previous iteration. This estimate is
+     * only used if the calling solver requests it.
+     *
+     * By default, this option is `true`, except with the `5.2.0` compatibility
+     * mode.
+     */
+    static const char* const useFinalStateAsInitialEstimate;
     //! \brief standard attribute
     static const char* const saveThermalExpansion;
     //! \brief a simple alias
@@ -396,6 +408,12 @@ namespace mfront {
      * \note the `setUninitialized` method has precedence over this value.
      */
     bool areInternalSolverObjectsLeftUninitialized() const;
+    /*!
+     * \return true if the resolution of the implicit system can start from the
+     * state at the end of the time step given by the calling solver (see
+     * `useFinalStateAsInitialEstimate`)
+     */
+    [[nodiscard]] bool isFinalStateUsableAsInitialEstimate() const;
     /*!
      * \return if the given local variable is left uninitialized when the
      * behaviour is built. Scalar variables are not concerned.
