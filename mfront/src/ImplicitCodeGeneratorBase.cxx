@@ -1248,6 +1248,12 @@ namespace mfront {
       std::ostream& os, const Hypothesis h) const {
     const auto& d = this->bd.getBehaviourData(h);
     const auto n = d.getIntegrationVariables().getTypeSize();
+    // the code blocks can't modify the jacobian if it is entirely numerical
+    const auto save_jacobian = !this->solver.requiresNumericalJacobian();
+    // the `@ProcessNewCorrection` code block may use the variables computed by
+    // the `@Integrator` code block
+    const auto process_new_correction =
+        this->bd.hasCode(h, BehaviourData::ProcessNewCorrection);
     this->checkBehaviourFile(os);
     os << "/*!\n"
        << " * \\brief compute a numerical approximation of the jacobian by a\n"
@@ -1255,68 +1261,89 @@ namespace mfront {
        << " * fails for one of the two perturbed estimates, a one-sided\n"
        << " * difference based on the other one and on the residual at the\n"
        << " * current estimate (`fzeros`) is used.\n"
+       << " *\n"
+       << " * The residual is evaluated at one place only, as this code is\n"
+       << " * generally inlined.\n"
        << " * \\return false if the evaluation of the residual fails for both\n"
        << " * perturbed estimates of an unknown.\n"
        << " * \\param[out] njacobian: numerical approximation of the jacobian\n"
+       << " * \\param[in] mfront_evaluate: if true, the residual is finally\n"
+       << " * evaluated at the current estimate, which restores all the\n"
+       << " * variables computed by the code blocks. Otherwise, only the\n"
+       << " * variables depending on the current estimate are restored.\n"
        << " */\n"
        << "TFEL_HOST_DEVICE bool computeNumericalJacobian("
        << "tfel::math::tmatrix<" << n << "," << n
-       << ", NumericType>& njacobian)\n"
+       << ", NumericType>& njacobian,\n"
+       << "[[maybe_unused]] const bool mfront_evaluate = false)\n"
        << "{\n"
        << "using namespace std;\n"
        << "using namespace tfel::math;\n"
-       << "tvector<" << n << ", NumericType> tzeros(this->zeros);\n"
-       << "tvector<" << n << ", NumericType> tfzeros(this->fzeros);\n"
-       << "// the jacobian, which the evaluations of the residual may\n"
-       << "// modify, is only saved if it is not the matrix computed here\n"
-       << "const auto mfront_save_jacobian = &njacobian != &(this->jacobian);\n"
-       << "tmatrix<" << n << "," << n
-       << ", NumericType> tjacobian(tfel::math::uninitialized);\n"
-       << "if(mfront_save_jacobian){\n"
-       << "tjacobian = this->jacobian;\n"
+       << "constexpr auto mfront_n = static_cast<ushort>(" << n << ");\n"
+       << "const tvector<" << n << ", NumericType> tzeros(this->zeros);\n"
+       << "const tvector<" << n << ", NumericType> tfzeros(this->fzeros);\n"
+       << "tvector<" << n << ", NumericType> tfzeros2(tfzeros);\n";
+    if (save_jacobian) {
+      os << "// the evaluations of the residual modify the jacobian\n"
+         << "const auto tjacobian = this->jacobian;\n";
+    }
+    os << "auto mfront_success = true;\n"
+       << "auto mfront_backward_evaluation = false;\n"
+       << "const auto mfront_evaluations = static_cast<ushort>("
+       << (process_new_correction ? "2 * mfront_n + 1"
+                                  : "2 * mfront_n + (mfront_evaluate ? 1 : 0)")
+       << ");\n"
+       << "for(ushort mfront_idx = 0; mfront_idx != mfront_evaluations; "
+       << "++mfront_idx){\n"
+       << "const auto mfront_column = static_cast<ushort>(mfront_idx / 2);\n"
+       << "const auto mfront_is_backward = mfront_idx % 2 == 0;\n"
+       << "if(mfront_column != mfront_n){\n"
+       << "this->zeros(mfront_column) += mfront_is_backward ? "
+       << "-(this->numerical_jacobian_epsilon) : "
+       << "this->numerical_jacobian_epsilon;\n"
        << "}\n"
-       << "auto mfront_success = true;\n"
-       << "for(ushort mfront_idx = 0; mfront_idx != " << n
-       << "; ++mfront_idx){\n"
-       << "this->zeros(mfront_idx) -= this->numerical_jacobian_epsilon;\n"
-       << "const auto mfront_backward_evaluation = "
-       << "this->evaluateImplicitSystem(true);\n"
-       << "this->zeros = tzeros;\n"
-       << "tvector<" << n << ", NumericType> tfzeros2(this->fzeros);\n"
-       << "this->zeros(mfront_idx) += this->numerical_jacobian_epsilon;\n"
-       << "const auto mfront_forward_evaluation = "
-       << "this->evaluateImplicitSystem(true);\n"
-       << "if((mfront_backward_evaluation) && (mfront_forward_evaluation)){\n"
-       << "this->fzeros = "
-          "(this->fzeros-tfzeros2) / (2 * "
-          "(this->numerical_jacobian_epsilon));\n"
-       << "} else if(mfront_forward_evaluation){\n"
-       << "this->fzeros = "
-          "(this->fzeros-tfzeros) / (this->numerical_jacobian_epsilon);\n"
-       << "} else if(mfront_backward_evaluation){\n"
-       << "this->fzeros = "
-          "(tfzeros-tfzeros2) / (this->numerical_jacobian_epsilon);\n"
-       << "} else {\n"
-       << "mfront_success = false;\n"
-       << "}\n"
-       << "if(mfront_success){\n"
-       << "for(ushort mfront_idx2 = 0; mfront_idx2!= " << n
-       << "; ++mfront_idx2){\n"
-       << "njacobian(mfront_idx2,mfront_idx) = this->fzeros(mfront_idx2);\n"
-       << "}\n"
-       << "}\n"
-       << "this->zeros = tzeros;\n"
-       << "if(!mfront_success){\n"
+       << "const auto mfront_evaluation = this->evaluateImplicitSystem(true);\n"
+       << "if(mfront_column == mfront_n){\n"
        << "break;\n"
        << "}\n"
-       << "}\n";
-    NonLinearSystemSolverBase::writeRestoreVariablesOfTheCurrentEstimate(
-        os, this->bd, h);
-    os << "this->fzeros = tfzeros;\n"
-       << "if(mfront_save_jacobian){\n"
-       << "this->jacobian = tjacobian;\n"
+       << "this->zeros = tzeros;\n"
+       << "if(mfront_is_backward){\n"
+       << "mfront_backward_evaluation = mfront_evaluation;\n"
+       << "tfzeros2 = this->fzeros;\n"
+       << "} else if((mfront_backward_evaluation) || (mfront_evaluation)){\n"
+       << "const auto mfront_w = NumericType(1) / "
+       << "(((mfront_backward_evaluation) && (mfront_evaluation)) ? "
+       << "2 * (this->numerical_jacobian_epsilon) : "
+       << "this->numerical_jacobian_epsilon);\n"
+       << "for(ushort mfront_idx2 = 0; mfront_idx2 != mfront_n; "
+       << "++mfront_idx2){\n"
+       << "const auto mfront_f = mfront_evaluation ? "
+       << "this->fzeros(mfront_idx2) : tfzeros(mfront_idx2);\n"
+       << "const auto mfront_f2 = mfront_backward_evaluation ? "
+       << "tfzeros2(mfront_idx2) : tfzeros(mfront_idx2);\n"
+       << "njacobian(mfront_idx2,mfront_column) = "
+       << "(mfront_f - mfront_f2) * mfront_w;\n"
        << "}\n"
-       << "return mfront_success;\n"
+       << "} else {\n"
+       << "mfront_success = false;\n"
+       << (process_new_correction ? "// go to the final evaluation\n"
+                                    "mfront_idx = 2 * mfront_n - 1;\n"
+                                  : "break;\n")
+       << "}\n"
+       << "}\n";
+    if (!process_new_correction) {
+      os << "if((!mfront_evaluate) || (!mfront_success)){\n";
+      NonLinearSystemSolverBase::writeRestoreVariablesOfTheCurrentEstimate(
+          os, this->bd, h);
+      os << "}\n";
+    }
+    os << "this->fzeros = tfzeros;\n";
+    if (save_jacobian) {
+      os << "if(&njacobian != &(this->jacobian)){\n"
+         << "this->jacobian = tjacobian;\n"
+         << "}\n";
+    }
+    os << "return mfront_success;\n"
        << "}\n\n";
   }  // end of writeComputeNumericalJacobian
 
@@ -1403,10 +1430,10 @@ namespace mfront {
       }
       os << "}\n";
     }
-    if ((this->solver.requiresNumericalJacobian()) ||
-        (d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
-        (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
-                               false))) {
+    if ((!this->solver.requiresNumericalJacobian()) &&
+        ((d.hasAttribute(BehaviourData::numericallyComputedJacobianBlocks)) ||
+         (this->bd.getAttribute(h, BehaviourData::compareToNumericalJacobian,
+                                false)))) {
       os << "// restore the variables computed by the code blocks, which were\n"
          << "// evaluated for perturbed estimates\n"
          << "const auto mfront_jacobian = this->jacobian;\n"
@@ -1518,7 +1545,11 @@ namespace mfront {
        << " */\n"
        << "TFEL_HOST_DEVICE bool updateOrCheckJacobian(){\n";
     if (this->solver.requiresNumericalJacobian()) {
-      os << "return this->computeNumericalJacobian(this->jacobian);\n";
+      // Once the convergence is reached, the jacobian is computed for the
+      // tangent operator. The last evaluation of the residual restores the
+      // variables computed by the code blocks.
+      os << "return this->computeNumericalJacobian(this->jacobian, "
+         << "this->is_converged);\n";
     } else {
       NonLinearSystemSolverBase::writeEvaluateNumericallyComputedBlocks(
           os, this->bd, h);
