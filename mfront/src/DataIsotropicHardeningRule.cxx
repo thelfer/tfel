@@ -123,7 +123,8 @@ namespace mfront::bbrick {
             .abscissae_name = "mfront_yield_surface_abscissae",
             .abscissae_type = "strain",
             .ordinates_name = "mfront_yield_surface_values",
-            .ordinates_type = "stress"};
+            .ordinates_type = "stress",
+            .static_variables = true};
     const auto etype_value = this->etype ? "true" : "false";
     auto m = "stress mfront_computeYieldRadius" + local_id +
              "(const strain mfront_arg_p) const{\n";
@@ -179,7 +180,8 @@ namespace mfront::bbrick {
                 "mfront_yield_surface_collocation_points",
             .abscissae_type = "strain",
             .ordinates_type = "stress",
-            .ordinates_derivatives_type = "stress"};
+            .ordinates_derivatives_type = "stress",
+            .static_variables = true};
     const auto etype_value = this->etype ? "true" : "false";
     const auto m1 = "mfront_computeYieldRadius" + local_id;
     const auto m2 = "mfront_computeYieldRadiusAndDerivative" + local_id;

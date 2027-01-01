@@ -33,6 +33,12 @@ namespace mfront {
       std::string abscissae_type;
       std::string ordinates_name;
       std::string ordinates_type;
+      /*!
+       * \brief if true, the tables are static variables. They can't be used in
+       * a `constexpr` function, but they are not copied in the stack of each
+       * thread in device code.
+       */
+      bool static_variables = false;
     };
     //! \brief arguments passed to the writeCollocationPoints function
     struct WriteCollocationPointsArguments {
@@ -40,6 +46,12 @@ namespace mfront {
       std::string abscissae_type;
       std::string ordinates_type;
       std::string ordinates_derivatives_type;
+      /*!
+       * \brief if true, the tables are static variables. They can't be used in
+       * a `constexpr` function, but they are not copied in the stack of each
+       * thread in device code.
+       */
+      bool static_variables = false;
     };
     /*!
      * \return an object built from the given data map
