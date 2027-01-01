@@ -101,6 +101,7 @@ set(mfront_tests_SOURCES
   RungeKuttaFiniteStrainElasticity_rk54
   ImplicitOrthotropicCreep
   ImplicitOrthotropicCreep2
+  ConstantTensorsInPrivateMethodsTest
   StrainHardeningCreep
   StrainHardeningCreep2
   StrainHardeningCreep4
@@ -197,7 +198,9 @@ set(mfront_tests_SOURCES
   PowellDogLegNewtonRaphson_v5_2_0
   PowellDogLegNewtonRaphson_v6_0_0
   PowellDogLegBroyden_v5_2_0
-  PowellDogLegBroyden_v6_0_0)
+  PowellDogLegBroyden_v6_0_0
+  NumericalJacobian_v5_2_0
+  NumericalJacobian_v6_0_0)
 
 if(enable-mfront-quantity-tests)
   list(APPEND mfront_tests_SOURCES
@@ -303,12 +306,14 @@ mfront_behaviour_check_library(MFrontGenericIntegrationDriversBehaviours generic
   FiniteStrainInitializeFunctionTest
   GreenLagrangeInitializeFunctionTest
   HenckyInitializeFunctionTest
-  InitializeFunctionArrayVariableTest)
+  InitializeFunctionArrayVariableTest
+  TangentOperatorRequestTest
+  SuccessiveIntegrationsTest)
 
 add_executable(generic-IntegrationDriversTest EXCLUDE_FROM_ALL
   IntegrationDriversTest.cxx)
 target_link_libraries(generic-IntegrationDriversTest
-  TFELSystem TFELUtilities TFELTests TFELException)
+  TFELMath TFELSystem TFELUtilities TFELTests TFELException)
 add_dependencies(generic-IntegrationDriversTest MFrontGenericIntegrationDriversBehaviours)
 add_dependencies(build-tests generic-IntegrationDriversTest)
 add_test(NAME generic-IntegrationDriversTest
@@ -852,6 +857,8 @@ test_generic(powell-dog-leg-newton-raphson-5.2.0)
 test_generic(powell-dog-leg-newton-raphson-6.0.0)
 test_generic(powell-dog-leg-broyden-5.2.0)
 test_generic(powell-dog-leg-broyden-6.0.0)
+test_generic(numerical-jacobian-5.2.0)
+test_generic(numerical-jacobian-6.0.0)
 
 test_generic(LogarithmicStrainPlasticity2)
 test_generic(ThermoElasticity)

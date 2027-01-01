@@ -1308,15 +1308,15 @@ namespace mfront {
           "stiffness tensor computed from elastic "
           "material properties";
       this->mb.addInternalLocalVariable(uh, D, BehaviourData::ALREADYREGISTRED);
-      auto D_tdt =
-          this->mb.areElasticMaterialPropertiesConstantDuringTheTimeStep()
-              ? VariableDescription("StiffnessTensor&", "D_tdt", 1u, 0u)
-              : VariableDescription("StiffnessTensor", "D_tdt", 1u, 0u);
-      D_tdt.description =
-          "stiffness tensor computed from elastic "
-          "material properties";
-      this->mb.addInternalLocalVariable(uh, D_tdt,
-                                        BehaviourData::ALREADYREGISTRED);
+      // see `getSymbols` if the elastic material properties are constant
+      if (!this->mb.areElasticMaterialPropertiesConstantDuringTheTimeStep()) {
+        auto D_tdt = VariableDescription("StiffnessTensor", "D_tdt", 1u, 0u);
+        D_tdt.description =
+            "stiffness tensor computed from elastic "
+            "material properties";
+        this->mb.addInternalLocalVariable(uh, D_tdt,
+                                          BehaviourData::ALREADYREGISTRED);
+      }
     }
     if ((!this->mb.getAttribute(BehaviourDescription::computesStiffnessTensor,
                                 false)) &&
@@ -1371,31 +1371,21 @@ namespace mfront {
             "Hill tensors shall only be defined for finite strain "
             "or small strain behaviours");
       }
-      if (ht.symbolic_form.empty()) {
-        const auto hn = ht.name + "_tdt";
-        auto H_tdt =
-            this->mb.areMaterialPropertiesConstantDuringTheTimeStep(ht.c)
-                ? VariableDescription("tfel::math::st2tost2<N,real>&", hn, 1u,
-                                      0u)
-
-                : VariableDescription("tfel::math::st2tost2<N,real>", hn, 1u,
-                                      0u);
-        H_tdt.description =
-            "Hill tensor '" + ht.name + "' at the end of the time step";
-        this->mb.addInternalLocalVariable(uh, H_tdt);
-      } else {
-        const auto hsn = ht.symbolic_form + "\u2091\u209C\u209B";
-        const auto hn = ht.name + "_tdt";
-        auto H_tdt =
-            this->mb.areMaterialPropertiesConstantDuringTheTimeStep(ht.c)
-                ? VariableDescription("tfel::math::st2tost2<N,real>&", hsn, hn,
-                                      1u, 0u)
-                : VariableDescription("tfel::math::st2tost2<N,real>", hsn, hn,
-                                      1u, 0u);
-        H_tdt.description =
-            "Hill tensor '" + hsn + "' at the end of the time step";
-        this->mb.addInternalLocalVariable(uh, H_tdt);
+      if (this->mb.areMaterialPropertiesConstantDuringTheTimeStep(ht.c)) {
+        // see `getSymbols`
+        continue;
       }
+      const auto type = "tfel::math::st2tost2<N,real>";
+      const auto hn = ht.name + "_tdt";
+      const auto hsn = ht.symbolic_form.empty()
+                           ? hn
+                           : ht.symbolic_form + "\u2091\u209C\u209B";
+      auto H_tdt = ht.symbolic_form.empty()
+                       ? VariableDescription(type, hn, 1u, 0u)
+                       : VariableDescription(type, hsn, hn, 1u, 0u);
+      H_tdt.description =
+          "Hill tensor '" + hsn + "' at the end of the time step";
+      this->mb.addInternalLocalVariable(uh, H_tdt);
     }
     // creating default parameters if not explicitely specified by the user
     if (!this->mb.hasParameter(uh, "epsilon")) {
@@ -1757,6 +1747,21 @@ namespace mfront {
     }
     mfront::getIncrementSymbols(symbols, d.getExternalStateVariables());
     mfront::addSymbol(symbols, "\u0394t", "dt");
+    // the tensors which are constant during the time step are computed once
+    if ((this->mb.getAttribute<bool>(
+            BehaviourDescription::computesStiffnessTensor, false)) &&
+        (this->mb.areElasticMaterialPropertiesConstantDuringTheTimeStep())) {
+      mfront::addSymbol(symbols, "D_tdt", "D");
+    }
+    for (const auto& ht : this->mb.getHillTensors()) {
+      if (this->mb.areMaterialPropertiesConstantDuringTheTimeStep(ht.c)) {
+        mfront::addSymbol(symbols, ht.name + "_tdt", ht.name);
+        if (!ht.symbolic_form.empty()) {
+          mfront::addSymbol(symbols, ht.symbolic_form + "\u2091\u209C\u209B",
+                            ht.name);
+        }
+      }
+    }
     if (n == BehaviourData::Integrator) {
       for (const auto& v1 : d.getIntegrationVariables()) {
         if (!v1.symbolic_form.empty()) {

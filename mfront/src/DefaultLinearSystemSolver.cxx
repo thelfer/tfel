@@ -41,6 +41,33 @@ namespace mfront {
        << s.matrix << ", " << s.rhs << ");\n";
   }  // end of writeLinearSystemResolution
 
+  bool DefaultLinearSystemSolver::allowsSharedDecomposition() const {
+    return true;
+  }  // end of allowsSharedDecomposition
+
+  void DefaultLinearSystemSolver::writeSharedLinearSystemResolution(
+      std::ostream& os,
+      const std::string& n,
+      const std::string& m,
+      const std::string& rhs,
+      const std::string& p) const {
+    // the permutation used by the Newton algorithm is a local variable: the
+    // loops of the decomposition are unrolled by `nvcc` in this case only
+    os << "using mfront_solver = ::tfel::math::TinyMatrixSolve<" << n
+       << ", NumericType, false>;\n"
+       << "auto mfront_local_permutation = ::tfel::math::TinyPermutation<" << n
+       << ">{};\n"
+       << "if(!mfront_solver::decomp(" << m << ", mfront_local_permutation)){\n"
+       << "return false;\n"
+       << "}\n"
+       << "if(this->is_converged){\n"
+       << p << ".assign(mfront_local_permutation);\n"
+       << "return true;\n"
+       << "}\n"
+       << "return mfront_solver::back_substitute(" << m
+       << ", mfront_local_permutation, " << rhs << ");\n";
+  }  // end of writeSharedLinearSystemResolution
+
   AbstractLinearSystemSolver::MatrixDecompositionResult
   DefaultLinearSystemSolver::getMatrixDecompositionResults(
       const BehaviourDescription& bd,
@@ -73,6 +100,9 @@ namespace mfront {
     }
     for (const auto& v : results.variables) {
       os << "auto " << v.name << " = " << v.type << "{};\n";
+    }
+    if (s.condition.has_value()) {
+      os << "if (" << *(s.condition) << ") ";
     }
     if (s.returned_value.has_value()) {
       os << *(s.returned_value) << " = ";

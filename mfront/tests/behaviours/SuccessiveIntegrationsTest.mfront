@@ -1,0 +1,35 @@
+@DSL Default;
+@Behaviour SuccessiveIntegrationsTest;
+@Author Tristan Chenaille;
+@Date 01 / 01 / 2027;
+@Description {
+  This test checks that an object can be integrated several times: an elastic
+  increment is followed by the increment of the time step.
+}
+
+@BehaviourVariable b1 {
+  file: "TangentOperatorRequestTest.mfront",
+  variables_suffix: "1",
+  store_gradients: false,
+  store_thermodynamic_forces: false,
+  shared_external_state_variables: {".+"}
+};
+
+@Integrator {
+  for (const auto w : {real(1) / 1000, real(1)}) {
+    if (!initialize(b1)) {
+      return false;
+    }
+    b1.eto = eto;
+    b1.deto = w * deto;
+    if (!b1.integrate(smflag, smt)) {
+      return false;
+    }
+  }
+  sig = b1.sig;
+}
+
+@TangentOperator {
+  static_cast<void>(smt);
+  Dt = b1.getTangentOperator();
+}

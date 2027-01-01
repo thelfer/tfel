@@ -286,6 +286,16 @@ namespace mfront::bbrick {
     return opts;
   }  // end of HookeStressPotentialBase::getOptions()
 
+  std::string HookeStressPotentialBase::getFinalStiffnessTensor(
+      const BehaviourDescription& bd) {
+    if ((!bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
+                                false)) ||
+        (bd.areElasticMaterialPropertiesConstantDuringTheTimeStep())) {
+      return "D";
+    }
+    return "D_tdt";
+  }  // end of getFinalStiffnessTensor
+
   void HookeStressPotentialBase::initialize(BehaviourDescription& bd,
                                             AbstractBehaviourDSL& dsl,
                                             const DataMap& d) {
@@ -664,10 +674,7 @@ namespace mfront::bbrick {
                          false)) ||
         (bd.getAttribute(BehaviourDescription::computesStiffnessTensor,
                          false))) {
-      const std::string D =
-          bd.getAttribute(BehaviourDescription::requiresStiffnessTensor, false)
-              ? "this->D"
-              : "this->D_tdt";
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
       to.code += "this->Dt = " + residual_factor + " * (" + D + ");\n";
     } else {
       if (bd.getElasticSymmetryType() == mfront::ISOTROPIC) {
@@ -686,7 +693,8 @@ namespace mfront::bbrick {
                 BehaviourDescription::computesStiffnessTensor, false),
             "HookeStressPotentialBase::addBrokenOperatorSupport: "
             "orthotropic behaviour shall require the stiffness tensor");
-        to.code += "this->Dt = " + residual_factor + " * (this->D_tdt);\n";
+        to.code += "this->Dt = " + residual_factor + " * (this->" +
+                   getFinalStiffnessTensor(bd) + ");\n";
       } else {
         tfel::raise(
             "HookeStressPotentialBase::addBrokenOperatorSupport: "
@@ -750,11 +758,7 @@ namespace mfront::bbrick {
                                false)) ||
         (bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
                                false))) {
-      const std::string D =
-          bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
-                                false)
-              ? "this->D_tdt"
-              : "this->D";
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
       c += "// the generalised plane stress equation is satisfied\n";
       c += "// at the end of the time step\n";
       c += "this->sebdata.szz = ";
@@ -896,11 +900,7 @@ namespace mfront::bbrick {
                                false)) ||
         (bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
                                false))) {
-      const std::string D =
-          bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
-                                false)
-              ? "D_tdt"
-              : "D";
+      const auto D = getFinalStiffnessTensor(bd);
       integrator.code +=
           "// the plane stress equation is satisfied at the end of the "
           "time "

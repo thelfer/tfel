@@ -44,7 +44,9 @@ namespace tfel::math {
     if (!child.solveLinearSystem(this->jacobian, this->fzeros)) {
       return false;
     }
-    this->delta_zeros = -(this->fzeros);
+    if (!this->is_converged) {
+      this->delta_zeros = -(this->fzeros);
+    }
     return true;
   }  // end of computeNewCorrection
 

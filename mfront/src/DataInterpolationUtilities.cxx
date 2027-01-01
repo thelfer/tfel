@@ -109,7 +109,8 @@ namespace mfront {
           WriteLinearInterpolationValuesArguments& args) {
     std::ostringstream os;
     os.precision(14);
-    os << "constexpr auto " << args.abscissae_name << " = ";
+    os << (args.static_variables ? "static " : "") << "constexpr auto "
+       << args.abscissae_name << " = ";
     os << "std::array<" << args.abscissae_type
        << ", " + std::to_string(idata.values.size()) + ">";
     os << "{";
@@ -120,7 +121,8 @@ namespace mfront {
       }
     }
     os << "};\n";
-    os << "constexpr auto " << args.ordinates_name << " = ";
+    os << (args.static_variables ? "static " : "") << "constexpr auto "
+       << args.ordinates_name << " = ";
     os << "std::array<" << args.ordinates_type
        << ", " + std::to_string(idata.values.size()) + ">";
     os << "{";
@@ -155,7 +157,8 @@ namespace mfront {
     os.precision(14);
     const auto type = "tfel::math::CubicSplineCollocationPoint<" +
                       args.abscissae_type + ", " + args.ordinates_type + ">";
-    os << "constexpr auto " << args.collocation_points_name << " = "
+    os << (args.static_variables ? "static " : "") << "constexpr auto "
+       << args.collocation_points_name << " = "
        << "std::array<" << type << ", " << std::to_string(idata.values.size())
        << ">{\n";
     for (auto p = pts.begin(); p != pts.end();) {
