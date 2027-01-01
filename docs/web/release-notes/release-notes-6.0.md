@@ -481,6 +481,24 @@ describes this guess and the cases in which it is not used.
 
 Null increments are still used in the `5.2.0` compatibility mode.
 
+## Implicit schemes: start from the last estimate of the state variables {#sec:tfel:6.0:mfront:final_state}
+
+With the `generic` interface, the resolution of the implicit system can start
+from the internal state variables given by the calling solver at the end of
+the time step, i.e. generally from the solution found at the previous global
+iteration. A bad estimate is given up after its first correction.
+
+The calling solver must request it, since it must initialize those variables,
+which are usually only an output of the behaviour. Nothing changes for the
+other ones. The generated libraries declare the behaviours which support this
+request.
+
+The `use_final_state_as_initial_estimate` option of the domain specific
+languages disables this feature if it is `false`, which is its default value
+in the `5.2.0` compatibility mode. The [page devoted to implicit
+schemes](implicit-dsl.html#sec:implicit_dsl:final_state) describes the
+conditions to fulfil and the behaviours which support this request.
+
 ## Offloading of the `stlpar` backend to AMD and Intel GPUs {#sec:tfel:6.0:mfront:stlpar_offload}
 
 The computations of the `stlpar` backend of the `generic-parallel`
