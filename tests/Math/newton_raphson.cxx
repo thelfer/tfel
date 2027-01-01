@@ -17,8 +17,10 @@
 #endif /* NDEBUG */
 
 #include <cmath>
+#include <limits>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
@@ -261,6 +263,48 @@ struct NewtonRaphsonSolver7
   bool updateOrCheckJacobian() noexcept { return false; }
 };  // end of struct NewtonRaphsonSolver7
 
+/*!
+ * \brief a solver of `x + x * x * x = 10`, whose solution is 2, which can start
+ * from an estimate which is given up if it proves to be bad.
+ */
+struct NewtonRaphsonSolver8
+    : public tfel::math::
+          TinyNewtonRaphsonSolver<1u, double, NewtonRaphsonSolver8> {
+  NewtonRaphsonSolver8(const double x, const bool b) : revocable(b) {
+    this->zeros = {x};
+    this->epsilon = 1.e-14;
+    this->iterMax = 20;
+  }
+
+  bool solve() { return this->solveNonLinearSystem(); }
+
+  auto getCurrentEstimate() const noexcept { return this->zeros(0); }
+
+  bool isInitialEstimateRevocable() const noexcept { return this->revocable; }
+
+  void revokeInitialEstimate() noexcept {
+    this->zeros = {0};
+    this->revocable = false;
+  }
+
+  bool computeResidual() {
+    const auto x = this->zeros(0);
+    ++(this->evaluations);
+    if (x > 1000) {
+      throw std::runtime_error("invalid estimate");
+    }
+    this->fzeros(0) = x + x * x * x - 10;
+    this->jacobian(0, 0) = 1 + 3 * x * x;
+    // the residual is undefined between two bounds
+    return !((x > 20) && (x < 80));
+  }  // end of computeResidual
+
+  //! \brief true if the initial estimate can be given up
+  bool revocable;
+  //! \brief number of evaluations of the residual
+  int evaluations = 0;
+};  // end of struct NewtonRaphsonSolver8
+
 struct TinyNewtonRaphsonSolverTest final : public tfel::tests::TestCase {
   TinyNewtonRaphsonSolverTest()
       : tfel::tests::TestCase("TFEL/Math", "TinyNewtonRaphsonSolverTest") {
@@ -273,6 +317,7 @@ struct TinyNewtonRaphsonSolverTest final : public tfel::tests::TestCase {
     this->test5();
     this->test6();
     this->test7();
+    this->test8();
     return this->result;
   }  // end of execute
  private:
@@ -328,6 +373,36 @@ struct TinyNewtonRaphsonSolverTest final : public tfel::tests::TestCase {
     // the failure reported by updateOrCheckJacobian stops the resolution
     auto nr = NewtonRaphsonSolver7{};
     TFEL_TESTS_ASSERT(!nr.solve());
+  }
+  void test8() {
+    auto reference = NewtonRaphsonSolver8{0, false};
+    TFEL_TESTS_ASSERT(reference.solve());
+    const auto x = reference.getCurrentEstimate();
+    TFEL_TESTS_ASSERT(std::abs(x - 2) < 1e-14);
+    // good estimates, which are corrected at least once
+    for (const auto x0 : {2., 2.01, 1.99}) {
+      auto nr = NewtonRaphsonSolver8{x0, true};
+      TFEL_TESTS_ASSERT(nr.solve());
+      TFEL_TESTS_ASSERT(std::abs(nr.getCurrentEstimate() - 2) < 1e-14);
+      TFEL_TESTS_ASSERT(nr.isInitialEstimateRevocable());
+      TFEL_TESTS_ASSERT(nr.evaluations > 1);
+      TFEL_TESTS_ASSERT(nr.evaluations < reference.evaluations);
+    }
+    // the first correction is too large, invalid, or an exception is thrown
+    for (const auto x0 :
+         {0.1, 50., std::numeric_limits<double>::quiet_NaN(), 2000.}) {
+      auto nr = NewtonRaphsonSolver8{x0, true};
+      TFEL_TESTS_ASSERT(nr.solve());
+      TFEL_TESTS_ASSERT(std::abs(nr.getCurrentEstimate() - x) < 1e-14);
+      TFEL_TESTS_ASSERT(!nr.isInitialEstimateRevocable());
+      TFEL_TESTS_ASSERT(nr.evaluations == reference.evaluations + 1);
+    }
+    // the resolution fails later: the next estimates are undefined
+    auto nr = NewtonRaphsonSolver8{90, true};
+    TFEL_TESTS_ASSERT(nr.solve());
+    TFEL_TESTS_ASSERT(std::abs(nr.getCurrentEstimate() - x) < 1e-14);
+    TFEL_TESTS_ASSERT(!nr.isInitialEstimateRevocable());
+    TFEL_TESTS_ASSERT(nr.evaluations > reference.evaluations + 1);
   }
 };
 

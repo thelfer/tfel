@@ -76,7 +76,12 @@ namespace tfel::math {
     // shall not be halved
     const auto is_previous_correction_defined = this->is_delta_zeros_defined;
     this->is_delta_zeros_defined = true;
-    this->is_converged = child.checkConvergence(error);
+    // an initial estimate which can be revoked is generally corrected at least
+    // once
+    this->is_converged =
+        ((this->iter != 0) || (!child.isInitialEstimateRevocable()) ||
+         (!child.isInitialEstimateCorrectionRequired())) &&
+        (child.checkConvergence(error));
     if ((this->is_converged) && (!child.isJacobianDecompositionRequired())) {
       return false;
     }
@@ -110,15 +115,48 @@ namespace tfel::math {
   TFEL_HOST_DEVICE bool
   TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
       solveNonLinearSystem() {
+#ifndef TFEL_DEVICE_CODE
+    if constexpr (!std::is_same_v<decltype(&Child::isInitialEstimateRevocable),
+                                  decltype(&TinyNonLinearSolverBase::
+                                               isInitialEstimateRevocable)>) {
+      auto& child = static_cast<Child&>(*this);
+      // the second resolution, if any, can't be revoked
+      while (true) {
+        try {
+          return this->executeResolution();
+        } catch (...) {
+          if (!child.isInitialEstimateRevocable()) {
+            throw;
+          }
+          child.revokeInitialEstimate();
+        }
+      }
+    } else {
+      return this->executeResolution();
+    }
+#else  /* TFEL_DEVICE_CODE */
+    return this->executeResolution();
+#endif /* TFEL_DEVICE_CODE */
+  }  // end of solveNonLinearSystem
+
+  template <unsigned short N,
+            typename NumericType,
+            typename Child,
+            template <unsigned short, typename> typename ExternalWorkSpace>
+  TFEL_HOST_DEVICE bool
+  TinyNonLinearSolverBase<N, NumericType, Child, ExternalWorkSpace>::
+      executeResolution() {
     constexpr auto one_half = NumericType(1) / 2;
     auto& child = static_cast<Child&>(*this);
+    const auto process_initial_estimate = [this, &child] {
+      this->iter = iteration_number_type{};
+      this->is_delta_zeros_defined = false;
+      child.processNewEstimate();
+    };
     child.reportBeginningOfResolution();
-    this->iter = typename TinyNonLinearSolverBase<
-        N, NumericType, Child, ExternalWorkSpace>::iteration_number_type{};
-    this->is_delta_zeros_defined = false;
     this->is_converged = false;
     child.executeInitialisationTaskBeforeResolution();
-    child.processNewEstimate();
+    process_initial_estimate();
     // The rejection of a correction is treated by the same loop as the other
     // iterations: on GPUs, the points which reject a correction then join the
     // other points of their warp at the next evaluation of the residual,
@@ -129,6 +167,15 @@ namespace tfel::math {
         child.executeInitialisationTaskBeforeBeginningOfCoreAlgorithm();
       }
       restart = !this->computeCorrection();
+      if ((!this->is_converged) && (child.isInitialEstimateRevocable()) &&
+          (((restart) &&
+            ((this->iter == 0) || (this->iter + 1 >= this->iterMax))) ||
+           (this->iter >= revocable_estimate_iterMax))) {
+        child.revokeInitialEstimate();
+        process_initial_estimate();
+        restart = true;
+        continue;
+      }
       if ((this->is_converged) ||
           ((restart) && (this->iter >= this->iterMax))) {
         break;
@@ -158,7 +205,7 @@ namespace tfel::math {
       child.reportFailure();
     }
     return this->is_converged;
-  }  // end of solveNonLinearSystem
+  }  // end of executeResolution
 
   template <unsigned short N,
             typename NumericType,

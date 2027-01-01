@@ -100,6 +100,9 @@ namespace tfel::math {
    * - `reportNewCorrectionComputationFailure`: this method is meant to
    * be overloaded by the `Child` class to report the failure of the computation
    * of a new correction.
+   * - `isInitialEstimateRevocable`, `revokeInitialEstimate`: those methods are
+   * meant to be overloaded by the `Child` class if the resolution may start
+   * from a doubtful estimate, which is given up if it proves to be bad.
    */
   template <unsigned short N,
             typename NumericType,
@@ -113,6 +116,14 @@ namespace tfel::math {
                   "invalid numeric type");
     //! \brief a simple alias
     using iteration_number_type = unsigned short;
+    /*!
+     * \brief maximum number of iterations made from an initial estimate which
+     * can be revoked. A good estimate requires less iterations. On GPUs, a bad
+     * one delays the other points of the warp. If the `Child` class resets the
+     * number of iterations, as the staggered scheme used by `MFront` for
+     * porous materials does, this limit applies to each step of its scheme.
+     */
+    static constexpr iteration_number_type revocable_estimate_iterMax = 15;
     //! \brief default constructor
     TinyNonLinearSolverBase() = default;
     /*!
@@ -159,9 +170,15 @@ namespace tfel::math {
      * In both cases, the update of the estimate is treated as any other
      * correction (see `applyCurrentCorrection`).
      *
+     * If the initial estimate can be revoked (see
+     * `isInitialEstimateRevocable`), an exception thrown by the `Child` class
+     * is also treated as a failure.
+     *
      * \return true on success
      */
     TFEL_HOST_DEVICE bool solveNonLinearSystem();
+    //! \brief execute the algorithm described in `solveNonLinearSystem`
+    TFEL_HOST_DEVICE bool executeResolution();
     /*!
      * \brief evaluate the residual, check the convergence and, if it is not
      * reached, compute a new correction.
@@ -225,6 +242,37 @@ namespace tfel::math {
     isJacobianDecompositionRequired() const noexcept {
       return false;
     }
+    /*!
+     * \return true if the resolution started from an estimate which can be
+     * given up by the `revokeInitialEstimate` method.
+     *
+     * This estimate is corrected at least once, except if
+     * `isInitialEstimateCorrectionRequired` is overloaded. It is given up if
+     * its first correction can't be computed or is larger than half of it, or
+     * if the resolution fails later or requires more than
+     * `revocable_estimate_iterMax` iterations. The first correction is only
+     * tested by the `TinyNewtonRaphsonSolver` class. The unknowns whose
+     * estimate is null are ignored by this test if
+     * `isInitialEstimateCorrectionRequired` returns `false`.
+     */
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr bool isInitialEstimateRevocable()
+        const noexcept {
+      return false;
+    }
+    /*!
+     * \return true if an initial estimate which can be revoked must be
+     * corrected at least once, even if it already satisfies the convergence
+     * criterion.
+     */
+    [[nodiscard]] TFEL_HOST_DEVICE constexpr bool
+    isInitialEstimateCorrectionRequired() const noexcept {
+      return true;
+    }
+    /*!
+     * \brief replace the initial estimate by the default one, which can't be
+     * revoked, before starting the resolution again.
+     */
+    TFEL_HOST_DEVICE constexpr void revokeInitialEstimate() noexcept {}
     /*!
      * \brief solve linear system
      * \return true on success
