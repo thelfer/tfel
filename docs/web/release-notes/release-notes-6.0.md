@@ -499,6 +499,14 @@ the framework of the AnoHonA ANR project (n° AAPG2023).
 
 # Issues fixed
 
+## Issue 1584: [gallery] `FichantLaBorderieDamageAndTorelliLoadInducedThermalStrainBehaviour`: null secant and tangent operators returned without failure
+
+The integration now fails if the secant or the tangent operator is
+requested, as this behaviour does not compute them. A null operator was
+previously returned.
+
+For more details, see <https://github.com/thelfer/tfel/issues/1584>
+
 ## Issue 1561: [mfront] the check of the standard bounds of an external material property is inverted
 
 When an elastic material property or a Hill tensor is computed by an
