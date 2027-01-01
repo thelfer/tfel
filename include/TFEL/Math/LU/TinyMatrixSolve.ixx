@@ -115,12 +115,14 @@ namespace tfel::math {
         b(pi) -= v;
       }
     } else {
-      tvector<N, T> x = b;
+      // the substitutions are made in place: the component `p(i)` of `b` holds
+      // the i-th component of the solution, the rows are then reordered
       for (size_type i = 0; i != N; ++i) {
         const size_type pi = p(i);
         auto v = T(0);
         for (size_type j = 0; j != i; ++j) {
-          v += m(pi, j) * x(p(j));
+          const auto pj = p(j);
+          v += m(pi, j) * b(pj);
         }
         if (!internals::isInvertible<use_exceptions>(m(pi, i), eps)) {
           if constexpr (use_exceptions) {
@@ -129,18 +131,27 @@ namespace tfel::math {
             return false;
           }
         }
-        auto& xv = x(pi);
-        xv -= v;
-        xv /= m(pi, i);
+        auto& bv = b(pi);
+        bv -= v;
+        bv /= m(pi, i);
       }
-      b(N - 1) = x(p(N - 1));
       for (size_type i = N - 1, pi2 = N - 2; i != 0; --i, --pi2) {
         const size_type pi = p(pi2);
         auto v = T(0);
         for (size_type j = i; j != N; ++j) {
-          v += m(pi, j) * b(j);
+          const auto pj = p(j);
+          v += m(pi, j) * b(pj);
         }
-        b(pi2) = x(pi) - v;
+        b(pi) -= v;
+      }
+      for (size_type i = 0; i != N; ++i) {
+        size_type j = p(i);
+        while (j < i) {
+          j = p(j);
+        }
+        const auto bv = b(i);
+        b(i) = b(j);
+        b(j) = bv;
       }
     }
     return internals::isValidSolution<use_exceptions>(b(0));
@@ -193,14 +204,15 @@ namespace tfel::math {
         }
       }
     } else {
-      auto x = b;
+      // the substitutions are made in place: the row `p(i)` of `b` holds the
+      // i-th component of the solution, the rows are then reordered
       for (size_type i = 0; i != N; ++i) {
         const size_type pi = p(i);
         auto v = tvector<M, T>(T(0));
         for (size_type j = 0; j != i; ++j) {
           const auto pj = p(j);
           for (size_type k = 0; k != M; ++k) {
-            v(k) += m(pi, j) * x(pj, k);
+            v(k) += m(pi, j) * b(pj, k);
           }
         }
         if (!internals::isInvertible<use_exceptions>(m(pi, i), eps)) {
@@ -211,25 +223,33 @@ namespace tfel::math {
           }
         }
         for (size_type k = 0; k != M; ++k) {
-          auto& xv = x(pi, k);
-          xv -= v(k);
-          xv /= m(pi, i);
+          auto& bv = b(pi, k);
+          bv -= v(k);
+          bv /= m(pi, i);
         }
-      }
-      const auto pnmo = p(N - 1);
-      for (size_type k = 0; k != M; ++k) {
-        b(N - 1, k) = x(pnmo, k);
       }
       for (size_type i = N - 1, pi2 = N - 2; i != 0; --i, --pi2) {
         const size_type pi = p(pi2);
         auto v = tvector<M, T>(T(0));
         for (size_type j = i; j != N; ++j) {
+          const auto pj = p(j);
           for (size_type k = 0; k != M; ++k) {
-            v(k) += m(pi, j) * b(j, k);
+            v(k) += m(pi, j) * b(pj, k);
           }
         }
         for (size_type k = 0; k != M; ++k) {
-          b(pi2, k) = x(pi, k) - v(k);
+          b(pi, k) -= v(k);
+        }
+      }
+      for (size_type i = 0; i != N; ++i) {
+        size_type j = p(i);
+        while (j < i) {
+          j = p(j);
+        }
+        for (size_type k = 0; k != M; ++k) {
+          const auto bv = b(i, k);
+          b(i, k) = b(j, k);
+          b(j, k) = bv;
         }
       }
     }

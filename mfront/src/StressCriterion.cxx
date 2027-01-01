@@ -24,6 +24,10 @@ namespace mfront::bbrick {
     return "sc_" + n + fid;
   }  // end of StressCriterion::getVariableId
 
+  bool StressCriterion::allowsPredictorCorrection() const {
+    return false;
+  }  // end of allowsPredictorCorrection
+
   StressCriterion::~StressCriterion() = default;
 
 }  // end of namespace mfront::bbrick

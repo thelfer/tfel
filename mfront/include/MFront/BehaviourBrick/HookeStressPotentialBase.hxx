@@ -101,6 +101,14 @@ namespace mfront::bbrick {
 
    protected:
     /*!
+     * \return the name of the member holding the stiffness tensor at the end of
+     * the time step, i.e. `D_tdt`, or `D` if the stiffness tensor is constant
+     * during the time step.
+     * \param[in] bd: behaviour description
+     */
+    [[nodiscard]] static std::string getFinalStiffnessTensor(
+        const BehaviourDescription&);
+    /*!
      * \brief declared the `BehaviourData::ComputeStress` and
      * `BehaviourData::ComputeFinalStress` code blocks when either the
      * `BehaviourDescription::requiresStiffnessTensor` attribute or the

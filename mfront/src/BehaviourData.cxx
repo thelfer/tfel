@@ -74,6 +74,10 @@ namespace mfront {
   const char* const BehaviourData::AdditionalConvergenceChecks =
       "AdditionalConvergenceChecks";
   const char* const BehaviourData::ProcessNewEstimate = "ProcessNewEstimate";
+  const char* const BehaviourData::CompleteInitialEstimate =
+      "CompleteInitialEstimate";
+  const char* const BehaviourData::RevokeInitialEstimate =
+      "RevokeInitialEstimate";
   const char* const BehaviourData::ProcessNewCorrection =
       "ProcessNewCorrection";
   const char* const BehaviourData::RejectCurrentCorrection =

@@ -34,6 +34,10 @@ namespace mfront {
       "used_initialize_function_variables";
   const char* const CodeBlock::used_postprocessing_variables =
       "used_postprocessing_variables";
+  const char* const CodeBlock::is_elastic_prediction = "is_elastic_prediction";
+  const char* const CodeBlock::is_revocable_estimate = "is_revocable_estimate";
+  const char* const CodeBlock::uses_intermediate_solutions =
+      "uses_intermediate_solutions";
 
   void CodeBlock::throwUnmatchedAttributeType(const std::string& n) {
     tfel::raise(

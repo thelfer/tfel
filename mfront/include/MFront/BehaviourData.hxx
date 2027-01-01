@@ -119,6 +119,23 @@ namespace mfront {
     static const char* const RejectCurrentCorrection;
     //! \brief standard code name
     static const char* const ProcessNewEstimate;
+    /*!
+     * \brief standard code name
+     *
+     * Code computing the increments of the integration variables which are not
+     * state variables, once the ones of the state variables have been deduced
+     * from the state at the end of the time step (see
+     * `BehaviourDescription::useFinalStateAsInitialEstimate`).
+     */
+    static const char* const CompleteInitialEstimate;
+    /*!
+     * \brief standard code name
+     *
+     * Code restoring the local variables modified by the resolution, when it
+     * is started again from null increments (see
+     * `BehaviourDescription::useFinalStateAsInitialEstimate`).
+     */
+    static const char* const RevokeInitialEstimate;
     /*
      * normalised attribute names
      * \note properties name begins with a lower case

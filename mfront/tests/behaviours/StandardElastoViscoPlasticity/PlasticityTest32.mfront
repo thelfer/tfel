@@ -1,0 +1,22 @@
+@DSL Implicit;
+@Behaviour PlasticityTest32;
+@Author Tristan Chenaille;
+@Date 01 / 01 / 2027;
+@Description {
+  "Plastic flow declared before a viscoplastic flow. "
+  "The viscoplastic flow alone is active if the strain rate is low."
+}
+
+@ModellingHypotheses {".+"};
+@Epsilon 1.e-13;
+@Theta 0.5;
+
+@Brick StandardElastoViscoPlasticity{
+  stress_potential : "Hooke" {young_modulus : 150e9, poisson_ratio : 0.3},
+  inelastic_flow : "Plastic" {
+    criterion : "Mises",
+    isotropic_hardening : "Linear" {R0 : 200e6, H : 2e9},
+    kinematic_hardening : "Armstrong-Frederick" {C : 50e9, D : 500}
+  },
+  inelastic_flow : "Norton" {criterion : "Mises", K : 1, A : 8.e-67, n : 8.2}
+};

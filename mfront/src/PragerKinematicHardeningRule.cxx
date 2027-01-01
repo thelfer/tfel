@@ -49,6 +49,12 @@ namespace mfront::bbrick {
     return c;
   }  // end of buildBackStrainImplicitEquations
 
+  std::optional<std::string>
+  PragerKinematicHardeningRule::getCallbackCoefficient(
+      const std::string&, const std::string&) const {
+    return "";
+  }  // end of getCallbackCoefficient
+
   PragerKinematicHardeningRule::~PragerKinematicHardeningRule() = default;
 
 }  // end of namespace mfront::bbrick

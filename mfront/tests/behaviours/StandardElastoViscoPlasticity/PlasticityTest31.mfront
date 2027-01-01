@@ -1,0 +1,19 @@
+@DSL Implicit;
+@Behaviour PlasticityTest31;
+@Author Tristan Chenaille;
+@Date 01 / 01 / 2027;
+@Description {
+  "Plastic flow with a softening isotropic hardening rule."
+}
+
+@ModellingHypotheses {".+"};
+@Epsilon 1.e-13;
+@Theta 1;
+
+@Brick StandardElastoViscoPlasticity{
+  stress_potential : "Hooke" {young_modulus : 150e9, poisson_ratio : 0.3},
+  inelastic_flow : "Plastic" {
+    criterion : "Mises",
+    isotropic_hardening : "Voce" {R0 : 300e6, Rinf : 250e6, b : 500}
+  }
+};

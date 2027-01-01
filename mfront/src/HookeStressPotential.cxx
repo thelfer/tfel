@@ -264,11 +264,7 @@ namespace mfront::bbrick {
       BehaviourDescription& bd) const {
     const auto h = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
     CodeBlock smts, sets;
-    const std::string D_tdt =
-        bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
-                              false)
-            ? "this->D_tdt"
-            : "this->D";
+    const auto D_tdt = "this->" + getFinalStiffnessTensor(bd);
     smts.code =
         "this->sig = (this->D) * (this->eel + (this->theta) * "
         "(this->deel));\n";
@@ -352,10 +348,7 @@ namespace mfront::bbrick {
                          false)) ||
         (bd.getAttribute(BehaviourDescription::computesStiffnessTensor,
                          false))) {
-      const std::string D =
-          bd.getAttribute(BehaviourDescription::requiresStiffnessTensor, false)
-              ? "this->D"
-              : "this->D_tdt";
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
       to.code += "if((smt==ELASTIC)||(smt==SECANTOPERATOR)){\n";
       to.code += "this->Dt = " + D + ";\n";
       if (idsl.getSolver().usesJacobian()) {
@@ -401,15 +394,18 @@ namespace mfront::bbrick {
         throw_if(!bd.getAttribute<bool>(
                      BehaviourDescription::computesStiffnessTensor, false),
                  "orthotropic behaviour shall require the stiffness tensor");
+        const auto D = "this->" + getFinalStiffnessTensor(bd);
         to.code =
             "if((smt==ELASTIC)||(smt==SECANTOPERATOR)){\n"
-            "  this->Dt = this->D_tdt;\n";
+            "  this->Dt = " +
+            D + ";\n";
         if (idsl.getSolver().usesJacobian()) {
           to.code +=
               "} else if (smt==CONSISTENTTANGENTOPERATOR){\n"
               "  Stensor4 Je;\n"
               "  getPartialJacobianInvert(Je);\n"
-              "  this->Dt = (this->D_tdt)*Je;\n";
+              "  this->Dt = (" +
+              D + ")*Je;\n";
         }
         to.code +=
             "} else {\n"
@@ -461,10 +457,7 @@ namespace mfront::bbrick {
                    "stiffness tensor");
         }
       }
-      const std::string D =
-          bd.getAttribute(BehaviourDescription::requiresStiffnessTensor, false)
-              ? "this->D"
-              : "this->D_tdt";
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
       to.code =
           "if((smt==ELASTIC)||(smt==SECANTOPERATOR)){\n"
           "  this->Dt = " +
@@ -495,10 +488,13 @@ namespace mfront::bbrick {
         throw_if(!bd.getAttribute<bool>(
                      BehaviourDescription::computesStiffnessTensor, false),
                  "orthotropic behaviour shall require the stiffness tensor");
-        to.members.insert("D_tdt");
+        const auto D = getFinalStiffnessTensor(bd);
+        to.members.insert(D);
         to.code =
             "if((smt==ELASTIC)||(smt==SECANTOPERATOR)){\n"
-            "  this->Dt = this->D_tdt;\n"
+            "  this->Dt = this->" +
+            D +
+            ";\n"
             "} else {\n"
             "  return FAILURE;\n"
             "}";

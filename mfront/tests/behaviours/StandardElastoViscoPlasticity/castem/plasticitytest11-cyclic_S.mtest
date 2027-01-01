@@ -6,6 +6,7 @@
 
 @XMLOutputFile @xml_output@;
 @MaximumNumberOfSubSteps 1;
+@PredictionPolicy 'ElasticPrediction';
 @Behaviour<castem> @library@ @behaviour@;
 
 @MaterialProperty<constant> 'YoungModulus' 160e9;

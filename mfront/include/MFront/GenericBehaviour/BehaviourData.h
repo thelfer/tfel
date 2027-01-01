@@ -49,12 +49,25 @@ struct mfront_gb_BehaviourData {
    * On input, the first element of K (K[0]) must contain the type of type
    * of computation to be performed.
    *
-   * If K[0] is greater than 50, the speed of sound is computed.
+   * If K[0] is greater than 500, the calling solver states that
+   * `s1.internal_state_variables` contains an estimate of the state variables
+   * at the end of the time step, from which the resolution of the implicit
+   * system can start. This request is ignored by the behaviours which do not
+   * support it. The behaviours which support it export a symbol ending with
+   * `_usesFinalStateAsInitialEstimate` whose value is 1. The libraries
+   * generated before version 6.0 of `MFront` must not receive this request.
+   *
+   * Let K0 be equal to:
+   *
+   * - K[0] - 1000 if K[0] is greater than 500
+   * - K[0] otherwise.
+   *
+   * If K0 is greater than 50, the speed of sound is computed.
    *
    * Let Ke be equal to:
    *
-   * - K[0] - 100 if K[0] is greater than 50
-   * - K[0] otherwise.
+   * - K0 - 100 if K0 is greater than 50
+   * - K0 otherwise.
    *
    * If Ke is negative, only the prediction operator is computed and
    * no behaviour integration is performed.

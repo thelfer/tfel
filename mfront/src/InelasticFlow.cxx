@@ -11,9 +11,23 @@
  * project under specific licensing conditions.
  */
 
+#include "TFEL/Raise.hxx"
 #include "MFront/BehaviourBrick/InelasticFlow.hxx"
 
 namespace mfront::bbrick {
+
+  bool InelasticFlow::isPredictorCorrectionEfficient() const {
+    return false;
+  }  // end of isPredictorCorrectionEfficient
+
+  std::string InelasticFlow::computePredictorCorrection(
+      const BehaviourDescription&,
+      const StressPotential&,
+      const std::string&) const {
+    tfel::raise(
+        "InelasticFlow::computePredictorCorrection: "
+        "unimplemented method");
+  }  // end of computePredictorCorrection
 
   InelasticFlow::~InelasticFlow() = default;
 

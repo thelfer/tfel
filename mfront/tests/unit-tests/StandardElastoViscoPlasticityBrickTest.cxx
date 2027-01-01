@@ -17,6 +17,9 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <memory>
+#include <string>
+#include <iostream>
 #include <stdexcept>
 
 #include "TFEL/Tests/TestCase.hxx"
@@ -24,6 +27,9 @@
 
 #include "MFront/InitDSLs.hxx"
 #include "MFront/DSLFactory.hxx"
+#include "MFront/BehaviourData.hxx"
+#include "MFront/BehaviourDescription.hxx"
+#include "MFront/AbstractBehaviourDSL.hxx"
 
 struct StandardElastoViscoPlasticityBrickTest final
     : public tfel::tests::TestCase {
@@ -143,10 +149,80 @@ struct StandardElastoViscoPlasticityBrickTest final
     this->check(
         "@Brick StandardElastoViscoPlasticity{\n"
         "};\n");
+    this->checkInitialGuess();
     return this->result;
   }
 
  private:
+  //! \brief checks when the brick computes an initial guess of the increments
+  void checkInitialGuess() {
+    const auto getPredictor = [](const std::string& criterion,
+                                 const std::string& mode,
+                                 const std::string& code = "") {
+      auto dsl = std::dynamic_pointer_cast<mfront::AbstractBehaviourDSL>(
+          mfront::DSLFactory::getDSLFactory().createNewDSL(
+              "Implicit", {{"compatibility_mode", mode}}));
+      dsl->analyseString(
+          "@Behaviour InitialGuess;\n"
+          "@OrthotropicBehaviour<Pipe>;\n"
+          "@Brick StandardElastoViscoPlasticity{\n"
+          "stress_potential : \"Hooke\" {\n"
+          "young_modulus : 150e9, poisson_ratio : 0.3\n"
+          "},\n"
+          "inelastic_flow : \"Plastic\" {\n"
+          "criterion : " +
+          criterion +
+          ",\n"
+          "isotropic_hardening : \"Linear\" {R0 : 150e6}\n"
+          "}\n"
+          "};\n" +
+          code);
+      dsl->endsInputFileProcessing();
+      const auto& d = dsl->getBehaviourDescription().getBehaviourData(
+          tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS);
+      return d.hasCode(mfront::BehaviourData::ComputePredictor)
+                 ? d.getCode(mfront::BehaviourData::ComputePredictor, "", false)
+                 : std::string{};
+    };
+    const auto contains = [](const std::string& s, const char* const w) {
+      return s.find(w) != std::string::npos;
+    };
+    const auto mises = std::string{"\"Mises\""};
+    const auto p = getPredictor(mises, "future");
+    TFEL_TESTS_ASSERT(contains(p, "this->deel = this->deto;"));
+    TFEL_TESTS_ASSERT(contains(p, "mfront_correct"));
+    TFEL_TESTS_ASSERT(getPredictor(mises, "5.2.0").empty());
+    const auto prager =
+        mises + ",\nkinematic_hardening : \"Prager\" {C : 15e9}";
+    TFEL_TESTS_ASSERT(
+        contains(getPredictor(prager, "future"), "mfront_correct"));
+    // no initial guess if the user adds an inelastic strain
+    const auto x = std::string{"@StateVariable real x;\n"};
+    TFEL_TESTS_ASSERT(contains(
+        getPredictor(mises, "future", x + "@Integrator{\nfx -= dt;\n}\n"),
+        "mfront_correct"));
+    TFEL_TESTS_ASSERT(
+        getPredictor(mises, "future",
+                     x + "@Integrator{\nfeel += dx * Stensor::Id();\n}\n")
+            .empty());
+    // the elastic prediction is not corrected with the other criteria nor with
+    // the DRS kinematic hardening rule
+    const auto drs =
+        mises +
+        ",\nkinematic_hardening : \"DRS\" {C : 15e9, D : 1e2, f : 1e-4, "
+        "a0 : 1e-3, m : 3, Ec : {0.33, 0.33, 0.33, 1, 1, 1}, "
+        "Rs : {0.33, 0.63, 0.33, 1, 1, 1}, Rd : {0.33, 0.33, 0.33, 1, 1, 1}}";
+    for (const auto& c :
+         {std::string{"\"Drucker 1949\" {c : 1.285}"},
+          std::string{"\"Hill\" {F : 0.371, G : 0.629, H : 4.052, L : 1.5, M : "
+                      "1.5, N : 1.5}"},
+          drs}) {
+      const auto p2 = getPredictor(c, "future");
+      TFEL_TESTS_ASSERT(contains(p2, "this->deel = this->deto;"));
+      TFEL_TESTS_ASSERT(!contains(p2, "mfront_correct"));
+      TFEL_TESTS_ASSERT(getPredictor(c, "5.2.0").empty());
+    }
+  }  // end of checkInitialGuess
   void check(const std::string& s) {
     auto& f = mfront::DSLFactory::getDSLFactory();
     auto dsl = f.createNewDSL("Implicit");

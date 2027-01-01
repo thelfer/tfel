@@ -434,17 +434,23 @@ namespace mfront::bbrick {
         "}\n"
         "}\n";
     if (this->algorithm == STATUS) {
-      init.code += "this->ddif2bdata.nchanges = 0;\n";
-      init.code += "this->ddif2bdata.sig=(" + lambda +
-                   "*trace(this->eel))*StrainStensor::Id()+\n"
-                   "                     2*" +
-                   mu + "*(this->eel);\n";
-      init.code +=
+      CodeBlock status;
+      status.code += "this->ddif2bdata.nchanges = 0;\n";
+      status.code += "this->ddif2bdata.sig=(" + lambda +
+                     "*trace(this->eel))*StrainStensor::Id()+\n"
+                     "                     2*" +
+                     mu + "*(this->eel);\n";
+      status.code +=
           "for(unsigned short idx=0;idx!=3;++idx){\n"
           "this->ddif2bdata.state[idx] = "
           "DDIF2Base::determineState(this->ddif2bdata.sig,this->nf[idx],"
           "this->efm[idx],this->sigr[idx],this->Rp[idx]);\n"
           "}\n";
+      init.code += status.code;
+      if (bd.isFinalStateUsableAsInitialEstimate()) {
+        bd.setCode(uh, BehaviourData::RevokeInitialEstimate, status,
+                   BehaviourData::CREATEORAPPEND, BehaviourData::AT_END);
+      }
     }
     bd.setCode(uh, BehaviourData::BeforeInitializeLocalVariables, init,
                BehaviourData::CREATEORAPPEND, BehaviourData::AT_END);

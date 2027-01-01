@@ -26,6 +26,12 @@ namespace tfel::math {
   }
 
   template <unsigned short N>
+  constexpr void TinyPermutation<N>::assign(const TinyPermutation& p) {
+    tvector<N, unsigned short>::operator=(p);
+    this->is_identity = p.is_identity;
+  }
+
+  template <unsigned short N>
   constexpr void TinyPermutation<N>::swap(const unsigned short i,
                                           const unsigned short j) {
     auto tmp = tvector<N, unsigned short>::operator[](i);

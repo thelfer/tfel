@@ -45,10 +45,15 @@ namespace mfront::bbrick {
                     AbstractBehaviourDSL&,
                     const std::string&,
                     const DataMap&) override;
+    [[nodiscard]] bool isPredictorCorrectionEfficient() const override;
     //! \brief destructor
     ~ViscoplasticFlowBase() override;
 
    protected:
+    [[nodiscard]] std::string computeEquivalentStrainCorrection(
+        const BehaviourDescription&,
+        const StressPotential&,
+        const std::string&) const override;
     [[nodiscard]] std::string buildFlowImplicitEquations(
         const BehaviourDescription&,
         const StressPotential&,
@@ -89,6 +94,16 @@ namespace mfront::bbrick {
         const BehaviourDescription&,
         const StressPotential&,
         const std::string&) const = 0;
+    /*!
+     * \brief stress threshold factor (optional).
+     *
+     * If defined, this property is used to check if the stress prediction
+     * does not diverge during the Newton iterations.
+     *
+     * In pratice, it means that if the condition
+     * \f$\sigma_{\mathrm{eq}}-R>K_{sf}\,K\f$, the Newton step is rejected.
+     */
+    BehaviourDescription::MaterialProperty Ksf;
   };  // end of struct ViscoplasticFlowBase
 
 }  // end of namespace mfront::bbrick

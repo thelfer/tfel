@@ -1,0 +1,69 @@
+@DSL Implicit;
+@Behaviour FinalStateAsInitialEstimateTest5;
+@Author Tristan Chenaille;
+@Date 31 / 12 / 2026;
+@Description {
+  "A modified Cam-Clay behaviour testing the use of the final state as initial "
+  "estimate when the resolution changes the status of the material: the latter "
+  "is elastic once a solution with a negative plastic increment has been found."
+}
+
+@ModellingHypothesis Tridimensional;
+@Algorithm NewtonRaphson_NumericalJacobian;
+@PerturbationValueForNumericalJacobianComputation 1.e-8;
+@Epsilon 1.e-12;
+@Theta 1;
+
+@Brick StandardElasticity{
+  young_modulus : 65e6,
+  poisson_ratio : 0.3
+};
+
+@StateVariable real p;
+p.setGlossaryName("EquivalentPlasticStrain");
+@AuxiliaryStateVariable stress pc;
+pc.setEntryName("PreConsolidationPressure");
+//! consolidation pressure divided by the Young modulus
+@IntegrationVariable real rpc;
+
+@LocalVariable bool elastic;
+
+@Private {
+  //! \return the yield function and its derivative
+  TFEL_HOST_DEVICE auto computeYieldFunction(const StressStensor& s,
+                                             const stress c) const {
+    constexpr auto M2 = real(1.44);
+    const auto pr = -trace(s) / 3;
+    const auto q = sigmaeq(s);
+    const auto df = tfel::math::eval(
+        3 * deviator(s) - M2 * (2 * pr - c) / 3 * Stensor::Id());
+    return std::make_pair(q * q + M2 * pr * (pr - c), df);
+  }
+}
+
+@InitLocalVariables {
+  rpc = pc / young;
+  elastic = computeYieldFunction(computeElasticPrediction(), pc).first < 0;
+}
+
+@Integrator {
+  if (elastic) {
+    return true;
+  }
+  const auto [f, df] = computeYieldFunction(sig, (rpc + drpc) * young);
+  const auto n = eval(df / std::max(sqrt(df | df), 1.e-12 * young));
+  feel += dp * n;
+  fp = f / (young * young);
+  frpc += 25 * dp * trace(n) * (rpc + drpc);
+}
+
+@UpdateAuxiliaryStateVariables {
+  pc += drpc * young;
+}
+
+@AdditionalConvergenceChecks {
+  if ((converged) && (!elastic) && (dp < 0)) {
+    elastic = true;
+    converged = false;
+  }
+}

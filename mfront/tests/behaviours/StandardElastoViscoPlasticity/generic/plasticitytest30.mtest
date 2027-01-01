@@ -1,0 +1,20 @@
+@MaximumNumberOfSubSteps 1;
+@XMLOutputFile @xml_output@;
+@Behaviour<generic> @library@ @behaviour@;
+@ExternalStateVariable 'Temperature' 293.15;
+
+// deviatoric strain applied in one time step
+@ImposedStrain 'EXX' {0 : 0, 1 : 3e-3};
+@ImposedStrain 'EYY' {0 : 0, 1 : -1.5e-3};
+@ImposedStrain 'EZZ' {0 : 0, 1 : -1.5e-3};
+@ImposedStrain 'EXY' 0;
+@ImposedStrain 'EXZ' 0;
+@ImposedStrain 'EYZ' 0;
+@Times{0, 1};
+
+// Radial return of the first flow, the second one being inactive. The
+// equivalent plastic strain p is the root of:
+// 3 * mu * (EXX - p) - C * p / (1 + D * p) = R0 + H * p
+@Test<function> 'SXX' '102325958.26452067 * t' 1;
+@Test<function> 'EquivalentPlasticStrain0' '0.0021131750283741543 * t' 1e-12;
+@Test<function> 'EquivalentPlasticStrain1' '0' 1e-15;

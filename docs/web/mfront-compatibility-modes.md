@@ -65,6 +65,9 @@ The `6.0.0` mode differs from the `5.2.0` mode by:
   \(10^{-8}\) rather than one tenth of the convergence criterion, and the
   default value of the `@JacobianComparisonCriterion` keyword, which is
   \(10^{-6}\) rather than the convergence criterion,
+- the computation of the numerical jacobian in implicit schemes, which
+  uses the inverse of the perturbation rather than a division for each
+  component, as this is faster,
 - the default values of the `@Epsilon` and `@Theta` keywords in implicit
   schemes, including the isotropic domain specific languages such as
   `IsotropicMisesCreep`, which are \(10^{-12}\) rather than \(10^{-8}\)

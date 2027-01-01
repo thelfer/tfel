@@ -187,6 +187,14 @@ namespace mfront {
     void
     addElasticContributionToTheImplicitEquationAssociatedWithPorosityEvolution(
         CodeBlock&) const;
+    /*!
+     * \brief define the initial guess of the implicit system: the elastic
+     * prediction, corrected along the flow direction if the inelastic flow is
+     * active.
+     * \param[in] inelastic_strains: states if the user adds inelastic strains,
+     * in which case no initial guess is defined
+     */
+    void addPredictor(const bool) const;
     //! \return a map associating a map and its idea
     [[nodiscard]] std::map<std::string, std::shared_ptr<bbrick::InelasticFlow>>
     buildInelasticFlowsMap() const;

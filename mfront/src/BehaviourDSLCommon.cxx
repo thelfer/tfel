@@ -92,6 +92,8 @@ namespace mfront {
             BehaviourDescription::declareUninitializedLocalVariables)
         .addDataTypeValidator<bool>(
             BehaviourDescription::declareUninitializedInternalSolverObjects)
+        .addDataTypeValidator<bool>(
+            BehaviourDescription::useFinalStateAsInitialEstimate)
         .addDataTypeValidator<std::vector<tfel::utilities::Data>>(
             BehaviourDescription::modellingHypotheses);
   }  // end of getDSLOptionsValidator
@@ -139,6 +141,7 @@ namespace mfront {
              BehaviourDescription::useUninitializedVariables,
              BehaviourDescription::declareUninitializedLocalVariables,
              BehaviourDescription::declareUninitializedInternalSolverObjects,
+             BehaviourDescription::useFinalStateAsInitialEstimate,
              BehaviourDescription::internalNamespace})),
         explicitlyDeclaredUsableInPurelyImplicitResolution(false) {
     //
@@ -302,6 +305,11 @@ namespace mfront {
          "boolean stating if the internal objects of the non linear solver "
          "(residual, jacobian, etc.) and the local variables added by MFront "
          "itself are left uninitialized when the behaviour is built"});
+    opts.push_back(
+        {BehaviourDescription::useFinalStateAsInitialEstimate,
+         "boolean stating if the resolution of an implicit system can start "
+         "from the state variables at the end of the time step given by the "
+         "calling solver, if it requests it"});
     return opts;
   }  // end of getDSLOptions
 

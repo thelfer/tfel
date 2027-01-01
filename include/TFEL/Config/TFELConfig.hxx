@@ -345,6 +345,17 @@
 #define TFEL_NO_REPORT_CONTRACT_VIOLATION 1
 #endif
 
+/*!
+ * \brief `TFEL_DEVICE_CODE` is defined during the device compilation pass of
+ * the `CUDA`, `HIP` and `SYCL` sources.
+ */
+#if (defined __CUDA_ARCH__) || (defined __HIP_DEVICE_COMPILE__) || \
+    (defined __SYCL_DEVICE_ONLY__)
+#ifndef TFEL_DEVICE_CODE
+#define TFEL_DEVICE_CODE 1
+#endif /* TFEL_DEVICE_CODE */
+#endif
+
 #ifdef SYCL_LANGUAGE_VERSION
 // FIXME: as June 2023, we were not able to use __SYCL_DEVICE_ONLY__ of OpenSycl
 // appropriately. #ifdef __SYCL_DEVICE_ONLY__

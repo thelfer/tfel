@@ -112,21 +112,10 @@ namespace mfront::bbrick {
       const std::string& id) const {
     auto c = std::string{};
     if (this->ihrs.empty()) {
-      if (!this->Ksf.empty()) {
-        c += "if(seq" + id + ">(this->Ksf" + id + ")*this->K" + id + "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       c += "const auto vp" + id + " = ";
       c += "(this->A" + id + ")*pow(std::max((seq" + id + ")/(this->K" + id +
            "),real(0)),this->E" + id + ");\n";
     } else {
-      if (!this->Ksf.empty()) {
-        c += "if((seq" + id + "-R" + id + ")>";
-        c += "(this->Ksf" + id + ")*this->K" + id + "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       c += "const auto vp" + id + " = ";
       c += "(this->A" + id + ")*pow(std::max((seq" + id + "-R" + id +
            ")/(this->K" + id + "),real(0)),this->E" + id + ");\n";
@@ -140,12 +129,6 @@ namespace mfront::bbrick {
       const std::string& id) const {
     auto c = std::string{};
     if (this->ihrs.empty()) {
-      if (!this->Ksf.empty()) {
-        c += "if(seq" + id + " > (this->Ksf" + id + ") * (this->K" + id +
-             ")){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       const auto rseq = "(seq" + id + ") / (this->K" + id + ")";
       const auto bseq = "std::max(" + rseq + ", real(0))";
       c += "const auto vp" + id + " = ";
@@ -155,12 +138,6 @@ namespace mfront::bbrick {
       const auto bseq2 = "(std::max(seq" + id + ", " + seps + "))";
       c += "(this->E" + id + ") * vp" + id + " / " + bseq2 + ";\n";
     } else {
-      if (!this->Ksf.empty()) {
-        c += "if((seq" + id + " - R" + id + ")>";
-        c += "(this->Ksf" + id + ")*this->K" + id + "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       const auto rseq = "(seq" + id + " - R" + id + ") / (this->K" + id + ")";
       const auto bseq = "std::max(" + rseq + ", real(0))";
       c += "const auto vp" + id + " = ";

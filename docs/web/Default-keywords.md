@@ -971,6 +971,12 @@ The following options are available for all DSLs:
   algorithms, etc.). By default, this is the case, except in the `5.2.0`
   compatibility mode. This option has no effect on user defined non linear
   solvers.
+- `use_final_state_as_initial_estimate` (boolean, `true` by default,
+  `false` with the `5.2.0` compatibility mode), which states if the
+  resolution of the implicit system can start from the state variables
+  given by the calling solver at the end of the time step, if the calling
+  solver requests it. This option only affects implicit schemes. See
+  <https://thelfer.github.io/tfel/web/implicit-dsl.html> for details.
 
 ## Example
 

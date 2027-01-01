@@ -1,0 +1,25 @@
+@DSL Implicit;
+@Behaviour PlasticityTest30;
+@Author Tristan Chenaille;
+@Date 01 / 01 / 2027;
+@Description {
+  "Two plastic flows, a single one being active. "
+  "The elastic prediction of the stress is outside both yield surfaces."
+}
+
+@ModellingHypotheses {".+"};
+@Epsilon 1.e-13;
+@Theta 1;
+
+@Brick StandardElastoViscoPlasticity{
+  stress_potential : "Hooke" {young_modulus : 150e9, poisson_ratio : 0.3},
+  inelastic_flow : "Plastic" {
+    criterion : "Mises",
+    isotropic_hardening : "Linear" {R0 : 100e6, H : 1e9},
+    kinematic_hardening : "Armstrong-Frederick" {C : 50e9, D : 500}
+  },
+  inelastic_flow : "Plastic" {
+    criterion : "Mises",
+    isotropic_hardening : "Linear" {R0 : 300e6, H : 1e9}
+  }
+};

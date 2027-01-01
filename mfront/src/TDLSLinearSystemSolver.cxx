@@ -412,6 +412,33 @@ namespace mfront {
     os << ");\n";
   }  // end of writeLinearSystemResolution
 
+  bool TDLSLinearSystemSolver::allowsSharedDecomposition() const {
+    return true;
+  }  // end of allowsSharedDecomposition
+
+  void TDLSLinearSystemSolver::writeSharedLinearSystemResolution(
+      std::ostream& os,
+      const std::string&,
+      const std::string& m,
+      const std::string& rhs,
+      const std::string& p) const {
+    os << "if(!::tdls::factorize_forward_inplace<"
+       << "MFrontTDLSLinearSystemConfiguration>(" << m << ", " << p << ", "
+       << rhs
+       << (this->out_of_tile_search_diagnostics
+               ? ", this->mfront_tdls_oot_count"
+               : "")
+       << ")){\n"
+       << "return false;\n"
+       << "}\n"
+       << "if(!this->is_converged){\n"
+       << "::tdls::backward_inplace_multirhs<"
+       << "MFrontTDLSLinearSystemConfiguration>(" << m << ", " << p << ", "
+       << rhs << ");\n"
+       << "}\n"
+       << "return true;\n";
+  }  // end of writeSharedLinearSystemResolution
+
   AbstractLinearSystemSolver::MatrixDecompositionResult
   TDLSLinearSystemSolver::getMatrixDecompositionResults(
       const BehaviourDescription& bd,
@@ -446,6 +473,9 @@ namespace mfront {
     // the pivots are initialized by the factorization
     for (const auto& v : results.variables) {
       os << v.type << " " << v.name << "(tfel::math::uninitialized);\n";
+    }
+    if (s.condition.has_value()) {
+      os << "if (" << *(s.condition) << ") ";
     }
     if (s.returned_value.has_value()) {
       os << *(s.returned_value) << " = ";

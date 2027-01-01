@@ -1,0 +1,59 @@
+@DSL Implicit{
+  parameters_as_static_variables: true
+};
+@Behaviour TangentOperatorRequestTest;
+@Author Tristan Chenaille;
+@Date 01 / 01 / 2027;
+@Description {
+  This test checks the operator returned for each kind of request when the
+  jacobian is used unless the elastic operator is requested.
+}
+
+@Epsilon 1.e-14;
+@Theta 1;
+
+@StateVariable strain p;
+p.setGlossaryName("EquivalentPlasticStrain");
+
+@Parameter stress lambda = 120e9;
+@Parameter stress mu = 80e9;
+@Parameter stress R0 = 200e6;
+@Parameter stress H = 10e9;
+
+@ComputeStress {
+  sig = lambda * trace(eel) * Stensor::Id() + 2 * mu * eel;
+}
+
+@Predictor {
+  deel = deto;
+}
+
+@Integrator {
+  feel -= deto;
+  if (2 * mu * sigmaeq(eel + deto) > R0 + H * p) {
+    const auto seq = sigmaeq(sig);
+    const auto n = eval(3 * deviator(sig) / (2 * seq));
+    feel += dp * n;
+    dfeel_ddeel += 2 * mu * dp / seq * (Stensor4::M() - (n ^ n));
+    dfeel_ddp = n;
+    fp = (seq - R0 - H * (p + dp)) / mu;
+    dfp_ddeel = 2 * n;
+    dfp_ddp = -H / mu;
+  }
+}
+
+@TangentOperator {
+  const auto De = eval(lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id());
+  if (smt == ELASTIC) {
+    Dt = De;
+  } else {
+    Stensor4 Je;
+    getPartialJacobianInvert(Je);
+    Dt = De * Je;
+  }
+}
+
+// the `mfront_behaviour_check_library` function requires this source file
+@Sources {
+  [[maybe_unused]] static void f() {}
+}

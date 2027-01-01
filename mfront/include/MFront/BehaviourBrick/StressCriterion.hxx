@@ -207,6 +207,13 @@ namespace mfront::bbrick {
     //! \return if the normal is deviatoric
     [[nodiscard]] virtual bool isNormalDeviatoric() const = 0;
     /*!
+     * \return true if the elastic prediction can be efficiently corrected with
+     * this criterion. This is the case if the flow direction given by the
+     * elastic prediction is close to the one of the solution. By default, this
+     * method returns false.
+     */
+    [[nodiscard]] virtual bool allowsPredictorCorrection() const;
+    /*!
      * \return if using this stress criterion generally implies a
      * correction of the flow rule
      */

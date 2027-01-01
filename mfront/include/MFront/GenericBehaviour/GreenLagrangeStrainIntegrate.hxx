@@ -219,7 +219,7 @@ namespace mfront::gb::green_lagrange_strain {
     d.s1.thermodynamic_forces = S1.begin();
     d.K = K.begin();
     // the offset used to request the speed of sound is removed
-    const auto Ke = K(0, 0) > 50 ? K(0, 0) - 100 : K(0, 0);
+    const auto Ke = RequestedComputation{K(0, 0)}.Ke;
     const auto bp = Ke < -0.5;
     const auto bk = Ke > 0.5;
     const auto r = mfront::gb::integrate<Behaviour>(

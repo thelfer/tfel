@@ -275,6 +275,114 @@ state variables are null for \(\theta=0\).
 
 -->
 
+## Start from the last estimate of the state variables {#sec:implicit_dsl:final_state}
+
+The resolution of the implicit system generally starts from null
+increments. A finite element solver integrates the behaviour several times
+during a time step, once per global iteration, and the state found at the
+previous global iteration is generally a much better estimate.
+
+With the `generic` interface, the calling solver can request the behaviour to
+start from this estimate, given in the internal state variables at the end of
+the time step (`s1.internal_state_variables`). This request is described in
+the `MFront/GenericBehaviour/BehaviourData.h` header file. `MGIS` handles it
+and provides an option to control it.
+
+The calling solver must fulfil the following conditions:
+
+- Those variables contain the state found at the previous global iteration of
+  the same time step for the same integration point, or any other estimate of
+  the solution.
+- They are equal to the ones at the beginning of the time step (`s0`) at the
+  first global iteration, and when the time step is restarted. The resolution
+  then starts as if no estimate was given.
+
+The calling solver should also start each time step from a prediction of the
+solution, computed for example with a tangent operator. Otherwise, the first
+global iteration is far from the solution, its states are poor estimates,
+and the gain is small.
+
+If the calling solver does not request it, the values of the internal state
+variables at the end of the time step have no effect on the results.
+
+The estimate is not used if a cumulated strain decreases. The variables
+concerned are the integration variables whose glossary name is
+`EquivalentPlasticStrain` or `EquivalentViscoplasticStrain`.
+
+Otherwise, the estimate is corrected at least once. The resolution starts
+again from null increments if:
+
+- this first correction can't be computed, or is larger than half of the
+  estimate. All the unknowns are compared, including the ones whose estimate
+  is null,
+- the resolution fails later, or requires more than fifteen iterations. With
+  the staggered scheme used by the `StandardElastoViscoPlasticity` brick for
+  porous materials, this number applies to each iteration of this scheme,
+- the solution found is rejected by the `@AdditionalConvergenceChecks` code
+  block, for example because the status of the material changes. This test is
+  not made with this staggered scheme.
+
+The local variables made of booleans or integers, which generally describe the
+status of the material, are then restored, as well as the auxiliary state
+variable whose glossary name is `Broken`. The other local and auxiliary state
+variables are not: they must be computed at each evaluation of the implicit
+system, or left unchanged by the resolution.
+
+A failure which happens once the resolution has converged, in the
+computation of the tangent operator for example, is reported to the calling
+solver: the integration is not tried again.
+
+A bad estimate, even one which contains invalid numbers, generally costs one
+evaluation of the residual and one decomposition of the jacobian.
+
+> **Implicit systems with several solutions**
+>
+> The estimate may select another solution than null increments. The implicit
+> system of an elasto-plastic behaviour generally has a second solution, in
+> which the equivalent plastic strain decreases. If the behaviour does not
+> reject it, a wrong solution found at one global iteration is given to the
+> next one, which keeps it, and no error is reported. A behaviour used with
+> this option shall thus:
+>
+> - declare the glossary name of its cumulated strains, for example
+>   `p.setGlossaryName("EquivalentPlasticStrain")`. Without this name,
+>   `MFront` can't recognise those variables, and the previous test is not
+>   made,
+> - reject the solutions which are not admissible in the
+>   `@AdditionalConvergenceChecks` code block, as the
+>   `StandardElastoViscoPlasticity` brick does.
+
+The `use_final_state_as_initial_estimate` option of the domain specific
+language is `true` by default. The request of the calling solver is ignored if
+it is `false`, which is the default value with the `5.2.0` compatibility mode:
+
+~~~~{.cxx}
+@DSL Implicit{
+  use_final_state_as_initial_estimate : false
+};
+~~~~
+
+The request is also ignored by:
+
+- the behaviours which compute their own estimate: `@Predictor` code
+  block, estimate of the `StandardElastoViscoPlasticity` brick for the
+  `Mises` criterion, whatever the modelling hypothesis, or without inelastic
+  flow, damage computed first by the `DDIF2` brick,
+- the behaviours which use the `@ProcessNewCorrection` code block or
+  another algorithm than `NewtonRaphson` and
+  `NewtonRaphson_NumericalJacobian`,
+- the other interfaces than `generic`.
+
+`MFront` reports the first two cases in verbose mode if the option is
+explicitly set to `true`.
+
+> **Tangent operator computed by finite differences**
+>
+> If the calling solver differentiates the stress numerically, all the
+> integrations shall start from the same values of
+> `s1.internal_state_variables`, which each call overwrites. Otherwise, the
+> differences between the starts pollute the derivative.
+
 # Computation of the consistent tangent operator
 
 ## Computation of the consistent tangent operator for small strain behaviours {#sec:tangent_operator:small_strain_behaviours}

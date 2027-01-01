@@ -469,6 +469,61 @@ mode, since the results can't be affected:
   thermodynamic forces and the tangent operators in the `generic`
   interface.
 
+## Implicit schemes: cost of the Newton algorithm {#sec:tfel:6.0:mfront:newton_cost}
+
+The code generated for the `NewtonRaphson` and
+`NewtonRaphson_NumericalJacobian` algorithms is cheaper.
+
+- The residual is evaluated and the jacobian is decomposed at one place of
+  the code. On GPUs, the kernels are smaller, and are faster when the
+  points of a block do not converge in the same number of iterations.
+- The jacobian of the converged point, used to compute the consistent
+  tangent operator, is only decomposed if this is useful:
+    - It is not decomposed if the tangent operator does not use it for the
+      kind of operator requested. `MFront` recognizes two forms in the
+      `@TangentOperator` code block:
+      `if (smt == CONSISTENTTANGENTOPERATOR) {...}` and
+      `if (smt == ELASTIC) {...} else {...}`. The jacobian is decomposed
+      for all the requests if it is used elsewhere in this code block.
+    - On CPUs, it is not decomposed if the point remains elastic, i.e. if
+      its first columns are the ones of the identity.
+- The numerical jacobian is computed using the inverse of the
+  perturbation, rather than a division for each component. The division is
+  kept in the `5.2.0`
+  [compatibility mode](mfront-compatibility-modes.html), whose results are
+  not modified.
+
+## `StandardElastoViscoPlasticity` brick: initial guess of the increments {#sec:tfel:6.0:mfront:brick_initial_guess}
+
+The resolution of the implicit system starts from a corrected elastic
+prediction if the stress and flow criteria of all the inelastic flows are
+`Mises`, rather than from null increments. Fewer iterations are generally
+required. If this estimate proves to be bad, the resolution starts again from
+null increments. With the other criteria, the elastic prediction is only used
+if no inelastic flow is active. The [page of the
+brick](StandardElastoViscoPlasticityBrick.html#sec:StandardElastoViscoPlasticity:predictor)
+describes this guess and the cases in which it is not used.
+
+Null increments are still used in the `5.2.0` compatibility mode.
+
+## Implicit schemes: start from the last estimate of the state variables {#sec:tfel:6.0:mfront:final_state}
+
+With the `generic` interface, the resolution of the implicit system can start
+from the internal state variables given by the calling solver at the end of
+the time step, i.e. generally from the solution found at the previous global
+iteration. A bad estimate is given up after its first correction.
+
+The calling solver must request it, since it must initialize those variables,
+which are usually only an output of the behaviour. Nothing changes for the
+other ones. The generated libraries declare the behaviours which support this
+request.
+
+The `use_final_state_as_initial_estimate` option of the domain specific
+languages disables this feature if it is `false`, which is its default value
+in the `5.2.0` compatibility mode. The [page devoted to implicit
+schemes](implicit-dsl.html#sec:implicit_dsl:final_state) describes the
+conditions to fulfil and the behaviours which support this request.
+
 ## Offloading of the `stlpar` backend to AMD and Intel GPUs {#sec:tfel:6.0:mfront:stlpar_offload}
 
 The computations of the `stlpar` backend of the `generic-parallel`

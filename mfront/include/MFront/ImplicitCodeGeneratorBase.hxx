@@ -14,6 +14,8 @@
 #ifndef LIB_MFRONT_IMPLICITCODEGENERATORBASE_HXX
 #define LIB_MFRONT_IMPLICITCODEGENERATORBASE_HXX
 
+#include <string>
+#include <optional>
 #include "MFront/BehaviourCodeGeneratorBase.hxx"
 
 namespace mfront {
@@ -65,11 +67,60 @@ namespace mfront {
       SupportedTypes::TypeSize derivative_column_position;
     };  // end of struct DerivativeViewDescription
     //
-    [[nodiscard]] std::string getLocalVariablesInitializers(
-        const Hypothesis) const override;
+    /*!
+     * \return true if the jacobian of the converged point, used by the
+     * consistent tangent operator, is decomposed by the Newton algorithm
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool isJacobianDecompositionShared(const Hypothesis) const;
+    /*!
+     * \return the condition under which the jacobian of the converged point is
+     * used once the implicit system is solved, or an empty optional if it is
+     * never used
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] std::optional<std::string> getJacobianUseCondition(
+        const Hypothesis) const;
+    /*!
+     * \return true if the jacobian of the converged point is not decomposed
+     * when its first columns are the ones of the identity, as for a point
+     * which remains elastic. The invert has then the same first columns.
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool areUncoupledColumnsDetected(const Hypothesis) const;
+    /*!
+     * \return true if the resolution may start from the state at the end of the
+     * time step given by the calling solver, see
+     * `BehaviourDescription::useFinalStateAsInitialEstimate`
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool isFinalStateUsedAsInitialEstimate(
+        const Hypothesis) const;
+    /*!
+     * \return true if the algorithm can give up an initial estimate which
+     * proves to be bad and start again from null increments
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool canInitialEstimateBeRevoked(const Hypothesis) const;
+    /*!
+     * \return true if the predictor of the behaviour is an estimate which is
+     * given up if it proves to be bad, see `CodeBlock::is_revocable_estimate`
+     * \param[in] h: modelling hypothesis
+     */
+    [[nodiscard]] bool isPredictorRevocable(const Hypothesis) const;
+    /*!
+     * \brief write the computation of the initial estimate from the state at
+     * the end of the time step, if the behaviour does not compute it by itself
+     * \param[in] os: output stream
+     * \param[in] h: modelling hypothesis
+     */
+    void writeInitialEstimateFromFinalState(std::ostream&,
+                                            const Hypothesis) const;
     [[nodiscard]] std::string getIntegrationVariablesIncrementsInitializers(
         const Hypothesis) const override;
     void writeBehaviourFriends(std::ostream&, const Hypothesis) const override;
+    void writeBehaviourLocalVariables(std::ostream&,
+                                      const Hypothesis) const override;
     [[nodiscard]] std::string getBehaviourConstructorsInitializers(
         const Hypothesis) const override;
     void writeBehaviourLocalVariablesInitialisation(

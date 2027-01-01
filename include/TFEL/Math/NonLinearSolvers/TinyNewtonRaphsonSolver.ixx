@@ -44,7 +44,26 @@ namespace tfel::math {
     if (!child.solveLinearSystem(this->jacobian, this->fzeros)) {
       return false;
     }
-    this->delta_zeros = -(this->fzeros);
+    // An estimate is given up if its first correction is not small. The
+    // unknowns which are not estimated are only taken into account if the
+    // estimate must be corrected.
+    if ((this->iter == 0) && (child.isInitialEstimateRevocable())) {
+      auto estimate = NumericType{};
+      auto correction = NumericType{};
+      for (unsigned short i = 0; i != N; ++i) {
+        if ((child.isInitialEstimateCorrectionRequired()) ||
+            (ieee754::fpclassify(this->zeros(i)) != FP_ZERO)) {
+          estimate += this->zeros(i) * this->zeros(i);
+          correction += this->fzeros(i) * this->fzeros(i);
+        }
+      }
+      if (!(4 * correction <= estimate)) {
+        return false;
+      }
+    }
+    if (!this->is_converged) {
+      this->delta_zeros = -(this->fzeros);
+    }
     return true;
   }  // end of computeNewCorrection
 
