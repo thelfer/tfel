@@ -21,6 +21,7 @@
 #include "TFEL/Glossary/Glossary.hxx"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "TFEL/Utilities/CxxTokenizer.hxx"
+#include "MFront/CompatibilityMode.hxx"
 #include "MFront/CodeGeneratorUtilities.hxx"
 #include "MFront/FileDescription.hxx"
 #include "MFront/PedanticMode.hxx"
@@ -1451,6 +1452,10 @@ namespace mfront {
     // the `@Integrator` code block
     const auto process_new_correction =
         this->bd.hasCode(h, BehaviourData::ProcessNewCorrection);
+    // multiplying by the inverse of the perturbation is faster, but modifies
+    // the results
+    const auto divide =
+        getEffectiveCompatibilityMode(this->bd) <= CompatibilityMode::v5_2_0;
     this->checkBehaviourFile(os);
     os << "/*!\n"
        << " * \\brief compute a numerical approximation of the jacobian by a\n"
@@ -1508,7 +1513,7 @@ namespace mfront {
        << "mfront_backward_evaluation = mfront_evaluation;\n"
        << "tfzeros2 = this->fzeros;\n"
        << "} else if((mfront_backward_evaluation) || (mfront_evaluation)){\n"
-       << "const auto mfront_w = NumericType(1) / "
+       << "const auto mfront_w = NumericType" << (divide ? "" : "(1) / ")
        << "(((mfront_backward_evaluation) && (mfront_evaluation)) ? "
        << "2 * (this->numerical_jacobian_epsilon) : "
        << "this->numerical_jacobian_epsilon);\n"
@@ -1519,7 +1524,7 @@ namespace mfront {
        << "const auto mfront_f2 = mfront_backward_evaluation ? "
        << "tfzeros2(mfront_idx2) : tfzeros(mfront_idx2);\n"
        << "njacobian(mfront_idx2,mfront_column) = "
-       << "(mfront_f - mfront_f2) * mfront_w;\n"
+       << "(mfront_f - mfront_f2) " << (divide ? "/" : "*") << " mfront_w;\n"
        << "}\n"
        << "} else {\n"
        << "mfront_success = false;\n"

@@ -198,7 +198,9 @@ set(mfront_tests_SOURCES
   PowellDogLegNewtonRaphson_v5_2_0
   PowellDogLegNewtonRaphson_v6_0_0
   PowellDogLegBroyden_v5_2_0
-  PowellDogLegBroyden_v6_0_0)
+  PowellDogLegBroyden_v6_0_0
+  NumericalJacobian_v5_2_0
+  NumericalJacobian_v6_0_0)
 
 if(enable-mfront-quantity-tests)
   list(APPEND mfront_tests_SOURCES
@@ -855,6 +857,8 @@ test_generic(powell-dog-leg-newton-raphson-5.2.0)
 test_generic(powell-dog-leg-newton-raphson-6.0.0)
 test_generic(powell-dog-leg-broyden-5.2.0)
 test_generic(powell-dog-leg-broyden-6.0.0)
+test_generic(numerical-jacobian-5.2.0)
+test_generic(numerical-jacobian-6.0.0)
 
 test_generic(LogarithmicStrainPlasticity2)
 test_generic(ThermoElasticity)

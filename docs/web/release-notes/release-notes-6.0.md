@@ -462,6 +462,11 @@ The code generated for the `NewtonRaphson` and
       for all the requests if it is used elsewhere in this code block.
     - On CPUs, it is not decomposed if the point remains elastic, i.e. if
       its first columns are the ones of the identity.
+- The numerical jacobian is computed using the inverse of the
+  perturbation, rather than a division for each component. The division is
+  kept in the `5.2.0`
+  [compatibility mode](mfront-compatibility-modes.html), whose results are
+  not modified.
 
 ## Offloading of the `stlpar` backend to AMD and Intel GPUs {#sec:tfel:6.0:mfront:stlpar_offload}
 
