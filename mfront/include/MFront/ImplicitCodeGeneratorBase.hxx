@@ -71,11 +71,11 @@ namespace mfront {
      * \param[in] h: modelling hypothesis
      */
     [[nodiscard]] bool isJacobianDecompositionShared(const Hypothesis) const;
-    [[nodiscard]] std::string getLocalVariablesInitializers(
-        const Hypothesis) const override;
     [[nodiscard]] std::string getIntegrationVariablesIncrementsInitializers(
         const Hypothesis) const override;
     void writeBehaviourFriends(std::ostream&, const Hypothesis) const override;
+    void writeBehaviourLocalVariables(std::ostream&,
+                                      const Hypothesis) const override;
     [[nodiscard]] std::string getBehaviourConstructorsInitializers(
         const Hypothesis) const override;
     void writeBehaviourLocalVariablesInitialisation(

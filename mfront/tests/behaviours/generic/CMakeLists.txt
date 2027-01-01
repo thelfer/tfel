@@ -101,6 +101,7 @@ set(mfront_tests_SOURCES
   RungeKuttaFiniteStrainElasticity_rk54
   ImplicitOrthotropicCreep
   ImplicitOrthotropicCreep2
+  ConstantTensorsInPrivateMethodsTest
   StrainHardeningCreep
   StrainHardeningCreep2
   StrainHardeningCreep4

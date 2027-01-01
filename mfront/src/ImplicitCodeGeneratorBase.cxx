@@ -177,6 +177,46 @@ namespace mfront {
     return shared;
   }  // end of isJacobianDecompositionShared
 
+  void ImplicitCodeGeneratorBase::writeBehaviourLocalVariables(
+      std::ostream& os, const Hypothesis h) const {
+    BehaviourCodeGeneratorBase::writeBehaviourLocalVariables(os, h);
+    // The names of the tensors at the end of the time step are replaced in the
+    // code blocks if those tensors are constant during the time step (see
+    // `ImplicitDSLBase::getSymbols`). An alias is only required by the code in
+    // which this replacement is not made, such as the methods declared in
+    // `@Private`: it prevents the compilers from keeping the behaviour in the
+    // registers of a GPU.
+    const auto& d = this->bd.getBehaviourData(h);
+    auto code = d.getPrivateCode() + '\n' + d.getMembers();
+    for (const auto& n : d.getCodeBlockNames()) {
+      code += '\n' + d.getCodeBlock(n).code;
+    }
+    for (const auto& p : d.getInitializeFunctions()) {
+      code += '\n' + p.second.code;
+    }
+    for (const auto& p : d.getPostProcessings()) {
+      code += '\n' + p.second.code;
+    }
+    auto write_alias = [&os, &code](const std::string& t,
+                                    const std::string& n) {
+      if (containsIdentifier(code, n + "_tdt")) {
+        os << "//! \\brief alias to `" << n
+           << "`, which is constant during the time step\n"
+           << t << "& " << n << "_tdt = this->" << n << ";\n";
+      }
+    };
+    if ((this->bd.getAttribute(BehaviourDescription::computesStiffnessTensor,
+                               false)) &&
+        (this->bd.areElasticMaterialPropertiesConstantDuringTheTimeStep())) {
+      write_alias("StiffnessTensor", "D");
+    }
+    for (const auto& ht : this->bd.getHillTensors()) {
+      if (this->bd.areMaterialPropertiesConstantDuringTheTimeStep(ht.c)) {
+        write_alias("tfel::math::st2tost2<N, real>", ht.name);
+      }
+    }
+  }  // end of writeBehaviourLocalVariables
+
   void ImplicitCodeGeneratorBase::writeDerivativeView(
       std::ostream& os, const DerivativeViewDescription& d) const {
     const auto v1 = d.first_variable;
@@ -2016,41 +2056,6 @@ namespace mfront {
     }
     return init.str();
   }  // end of getIntegrationVariableIncrementsInitializers
-
-  std::string ImplicitCodeGeneratorBase::getLocalVariablesInitializers(
-      const Hypothesis) const {
-    auto init = std::string{};
-    auto append = [&init](const std::string& s) {
-      if (s.empty()) {
-        return;
-      }
-      if (!init.empty()) {
-        init += ",\n";
-      }
-      init += s;
-    };
-    if (this->bd.getAttribute(BehaviourDescription::computesStiffnessTensor,
-                              false)) {
-      if (this->bd.areElasticMaterialPropertiesConstantDuringTheTimeStep()) {
-        append("D_tdt(D)");
-      }
-    }
-    for (const auto& ht : this->bd.getHillTensors()) {
-      if ((this->bd.getBehaviourType() !=
-           BehaviourDescription::STANDARDSTRAINBASEDBEHAVIOUR) &&
-          (this->bd.getBehaviourType() !=
-           BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR)) {
-        this->throwRuntimeError(
-            "ImplicitCodeGeneratorBase::getLocalVariablesInitializers",
-            "Hill tensors shall only be defined for finite strain "
-            "or small strain behaviours");
-      }
-      if (this->bd.areMaterialPropertiesConstantDuringTheTimeStep(ht.c)) {
-        append(ht.name + "_tdt(" + ht.name + ")");
-      }
-    }
-    return init;
-  }  // end of getLocalVariablesInitializers
 
   void
   ImplicitCodeGeneratorBase::writeBehaviourParserSpecificInitializeMethodPart(

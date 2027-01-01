@@ -328,11 +328,7 @@ namespace mfront::bbrick {
           BehaviourDescription& bd) const {
     const auto h = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
     CodeBlock smts, sets;
-    const std::string D_tdt =
-        bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
-                              false)
-            ? "this->D_tdt"
-            : "this->D";
+    const auto D_tdt = "this->" + getFinalStiffnessTensor(bd);
     const std::string gd_mts = "(1 - this->d - (this->theta) * (this->dd))";
     const std::string gd_ets = "(1 - this->d)";
     const std::string eel_mts = "this->eel + (this->theta) * (this->deel)";
@@ -404,11 +400,7 @@ namespace mfront::bbrick {
                                false)) ||
         (bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
                                false))) {
-      const std::string D =
-          bd.getAttribute<bool>(BehaviourDescription::computesStiffnessTensor,
-                                false)
-              ? "this->D_tdt"
-              : "this->D";
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
       c += "// the generalised plane stress equation is satisfied\n";
       c += "// at the end of the time step\n";
       c += "this->sebdata.szz = ";
@@ -577,10 +569,7 @@ namespace mfront::bbrick {
                          false)) ||
         (bd.getAttribute(BehaviourDescription::computesStiffnessTensor,
                          false))) {
-      const std::string D =
-          bd.getAttribute(BehaviourDescription::requiresStiffnessTensor, false)
-              ? "this->D"
-              : "this->D_tdt";
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
       to.code += "if(smt == ELASTIC){\n";
       to.code += "  this->Dt = " + D + ";\n";
       to.code += "} else if(smt == SECANTOPERATOR){\n";
@@ -636,17 +625,18 @@ namespace mfront::bbrick {
         throw_if(!bd.getAttribute<bool>(
                      BehaviourDescription::computesStiffnessTensor, false),
                  "orthotropic behaviour shall require the stiffness tensor");
+        const auto D = "this->" + getFinalStiffnessTensor(bd);
         to.code += "if((smt == ELASTIC){\n";
-        to.code += "  this->Dt = this->D_tdt;\n";
+        to.code += "  this->Dt = " + D + ";\n";
         to.code += "} else if(smt == SECANTOPERATOR){\n";
-        to.code += "  this->Dt = " + ge + " * (this->D_tdt);\n";
+        to.code += "  this->Dt = " + ge + " * (" + D + ");\n";
         if (idsl.getSolver().usesJacobian()) {
           to.code += "} else if (smt==CONSISTENTTANGENTOPERATOR){\n";
           to.code += "  Stensor4 mfront_Je;\n";
           to.code += "  Stensor  mfront_Jd;\n";
           to.code += "  getPartialJacobianInvert(mfront_Je, mfront_Jd);\n";
-          to.code += "  Dt = " + ge + " * (this->D_tdt) * mfront_Je - ";
-          to.code += "  (((this->D_tdt) * eel) ^ (mfront_Jd));\n";
+          to.code += "  Dt = " + ge + " * (" + D + ") * mfront_Je - ";
+          to.code += "  (((" + D + ") * eel) ^ (mfront_Jd));\n";
         }
         to.code +=
             "} else {\n"
@@ -702,10 +692,8 @@ namespace mfront::bbrick {
                    "stiffness tensor");
         }
       }
-      const auto rst =
-          bd.getAttribute(BehaviourDescription::requiresStiffnessTensor, false);
-      const std::string D = rst ? "this->D" : "this->D_tdt";
-      to.members.insert(rst ? "D" : "D_tdt");
+      const auto D = "this->" + getFinalStiffnessTensor(bd);
+      to.members.insert(getFinalStiffnessTensor(bd));
       to.code += "if(smt == ELASTIC){\n";
       to.code += "  this->Dt = " + D + ";\n";
       to.code += "} else if(smt == SECANTOPERATOR){\n";
@@ -740,11 +728,12 @@ namespace mfront::bbrick {
         throw_if(!bd.getAttribute<bool>(
                      BehaviourDescription::computesStiffnessTensor, false),
                  "orthotropic behaviour shall require the stiffness tensor");
-        to.members.insert("D_tdt");
+        const auto D = "this->" + getFinalStiffnessTensor(bd);
+        to.members.insert(getFinalStiffnessTensor(bd));
         to.code += "if(smt == ELASTIC){\n";
-        to.code += "  this->Dt = this->D_tdt;\n";
+        to.code += "  this->Dt = " + D + ";\n";
         to.code += "} else if(smt == SECANTOPERATOR){\n";
-        to.code += "  this->Dt = " + ge + " * (this->D_tdt);\n";
+        to.code += "  this->Dt = " + ge + " * (" + D + ");\n";
         to.code += "} else {\n";
         to.code += "  return FAILURE;\n";
         to.code += "}\n";

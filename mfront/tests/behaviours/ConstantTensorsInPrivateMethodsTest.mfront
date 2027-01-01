@@ -1,0 +1,44 @@
+@DSL Implicit;
+@Behaviour ConstantTensorsInPrivateMethodsTest;
+@Author Tristan Chenaille;
+@Date 31 / 12 / 2026;
+@Description {
+  "This behaviour tests the use of the stiffness tensor and of a Hill tensor "
+  "at the end of the time step in methods declared by the `@Private` and "
+  "`@Members` keywords, when those tensors are constant during the time step."
+}
+
+@Epsilon 1e-14;
+@OrthotropicBehaviour<Pipe>;
+@HillTensor H {0.371, 0.629, 4.052, 1.5, 1.5, 1.5};
+@ComputeStiffnessTensor<UnAltered> {
+  7.8e+10, 2.64233e+11, 3.32e+11, 0.13, 0.24, 0.18, 4.8e+10, 1.16418e+11, 7.8e+10
+};
+
+@AuxiliaryStateVariable stress seq;
+seq.setGlossaryName("HillStress");
+
+@Private {
+  TFEL_HOST_DEVICE auto computeStressAtEndOfTimeStep(const StrainStensor& e) const {
+    return StressStensor(D_tdt * e);
+  }
+}
+
+@Members {
+  TFEL_HOST_DEVICE stress computeHillStress(const StressStensor& s) const {
+    return std::sqrt(s | (H_tdt * s));
+  }
+}
+
+@ComputeStress<safe> { sig = D * (eel + theta * deel); }
+
+@ComputeFinalStress { sig = computeStressAtEndOfTimeStep(eel); }
+
+@Integrator { feel -= deto; }
+
+@UpdateAuxiliaryStateVariables { seq = computeHillStress(sig); }
+
+@TangentOperator {
+  static_cast<void>(smt);
+  Dt = D_tdt;
+}
