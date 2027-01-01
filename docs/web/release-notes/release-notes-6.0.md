@@ -444,6 +444,25 @@ mode, since the results can't be affected:
   thermodynamic forces and the tangent operators in the `generic`
   interface.
 
+## Implicit schemes: cost of the Newton algorithm {#sec:tfel:6.0:mfront:newton_cost}
+
+The code generated for the `NewtonRaphson` and
+`NewtonRaphson_NumericalJacobian` algorithms is cheaper.
+
+- The residual is evaluated and the jacobian is decomposed at one place of
+  the code. On GPUs, the kernels are smaller, and are faster when the
+  points of a block do not converge in the same number of iterations.
+- The jacobian of the converged point, used to compute the consistent
+  tangent operator, is only decomposed if this is useful:
+    - It is not decomposed if the tangent operator does not use it for the
+      kind of operator requested. `MFront` recognizes two forms in the
+      `@TangentOperator` code block:
+      `if (smt == CONSISTENTTANGENTOPERATOR) {...}` and
+      `if (smt == ELASTIC) {...} else {...}`. The jacobian is decomposed
+      for all the requests if it is used elsewhere in this code block.
+    - On CPUs, it is not decomposed if the point remains elastic, i.e. if
+      its first columns are the ones of the identity.
+
 ## Offloading of the `stlpar` backend to AMD and Intel GPUs {#sec:tfel:6.0:mfront:stlpar_offload}
 
 The computations of the `stlpar` backend of the `generic-parallel`
