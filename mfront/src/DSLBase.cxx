@@ -33,6 +33,7 @@
 
 #include "MFront/MFront.hxx"
 #include "MFront/PedanticMode.hxx"
+#include "MFront/DSLUtilities.hxx"
 #include "MFront/MFrontWarningMode.hxx"
 #include "MFront/SupportedTypes.hxx"
 #include "MFront/DSLBase.hxx"
@@ -414,6 +415,7 @@ namespace mfront {
     auto& res = b.code;
     unsigned int openedBlock = 0;
     this->readSpecifiedToken("DSLBase::readNextBlock", delim1);
+    const auto beginning = this->current;
     this->checkNotEndOfFile("DSLBase::readNextBlock",
                             "Expected a '" + delim2 + "'.");
     if ((this->current->value == ";") && (!allowSemiColon)) {
@@ -560,6 +562,9 @@ namespace mfront {
                               "Expected the end of a block.\n"
                               "Number of block opened : " +
                                   std::to_string(openedBlock));
+    }
+    if (options.registerDoublePrecisionConstants) {
+      this->registerDoublePrecisionConstants(beginning, this->current);
     }
     ++(this->current);
     return b;
@@ -1129,6 +1134,7 @@ namespace mfront {
                                     "Specific targets are not supported");
       }
       const auto& mpd = mp.getMaterialPropertyDescription();
+      this->registerCalledFile(mpd, f);
       const auto& mname = minterface.getFunctionName(mpd);
       this->reserveName(mname);
       this->reserveName(mname + "_checkBounds");
@@ -1244,6 +1250,76 @@ namespace mfront {
     }
   }  // end of treatUnitSystem
 
+  void DSLBase::treatNumericType() {
+    // `long double` is made of two tokens
+    this->setNumericType(this->readUntilEndOfInstruction());
+  }  // end of treatNumericType
+
+  void DSLBase::registerCalledFile(const MaterialKnowledgeDescription& c,
+                                   const std::string& f) {
+    this->numeric_types_of_called_files.insert_or_assign(f, c.getNumericType());
+  }  // end of registerCalledFile
+
+  void DSLBase::checkNumericTypesOfCalledFiles() const {
+    const auto type = this->getMaterialKnowledgeDescription().getNumericType();
+    for (const auto& [f, t] : this->numeric_types_of_called_files) {
+      if (t != type) {
+        reportWarning(
+            "the numeric type of the file '" + f + "' ('" + t +
+            "') is not the one of the file which calls it ('" + type +
+            "'). The called file is evaluated using the numeric type of the "
+            "calling one, but its constants may still use 'double'. See the "
+            "`@NumericType` keyword for details");
+      }
+    }
+  }  // end of checkNumericTypesOfCalledFiles
+
+  void DSLBase::registerDoublePrecisionConstants(
+      const TokensContainer::const_iterator p,
+      const TokensContainer::const_iterator pe) {
+    for (const auto& c : getDoublePrecisionConstants(p, pe)) {
+      this->double_precision_constants.insert_or_assign(
+          {this->fd.fileName, c.line, c.offset}, c.value);
+    }
+  }  // end of registerDoublePrecisionConstants
+
+  void DSLBase::unregisterDoublePrecisionConstants(
+      const TokensContainer::const_iterator p,
+      const TokensContainer::const_iterator pe) {
+    for (const auto& c : getDoublePrecisionConstants(p, pe)) {
+      this->double_precision_constants.erase(
+          {this->fd.fileName, c.line, c.offset});
+    }
+  }  // end of unregisterDoublePrecisionConstants
+
+  void DSLBase::checkDoublePrecisionConstants() const {
+    if ((this->double_precision_constants.empty()) ||
+        (this->getMaterialKnowledgeDescription().getNumericType() != "float")) {
+      return;
+    }
+    // constants sorted by file and line
+    auto constants =
+        std::map<std::string, std::map<std::size_t, std::string>>{};
+    for (const auto& [position, value] : this->double_precision_constants) {
+      auto& c = constants[std::get<0>(position)][std::get<1>(position)];
+      // the sign may be a part of the token
+      const auto b = value.find_first_not_of("+-");
+      c += (c.empty() ? "'" : ", '") + value.substr(b) + "'";
+    }
+    auto msg = std::string{
+        "the numeric type is 'float' but the following constants use 'double', "
+        "as well as the operations in which they are used. They shall be "
+        "converted explicitly, as in `real(1.5)`. See the `@NumericType` "
+        "keyword for details."};
+    for (const auto& [f, lines] : constants) {
+      msg += "\n- file '" + f + "':";
+      for (const auto& [l, c] : lines) {
+        msg += "\n  - line " + std::to_string(l) + ": " + c;
+      }
+    }
+    reportWarning(msg);
+  }  // end of checkDoublePrecisionConstants
+
   void DSLBase::setAuthor(const std::string& a) {
     if (!this->fd.authorName.empty()) {
       this->throwRuntimeError("DSLBase::setAuthor", "author already specified");
@@ -1330,11 +1406,13 @@ namespace mfront {
 
   void DSLBase::treatIncludes() {
     CodeBlockParserOptions options;
+    options.registerDoublePrecisionConstants = false;
     this->appendToIncludes(this->readNextBlock(options).code);
   }
 
   void DSLBase::treatSources() {
     CodeBlockParserOptions options;
+    options.registerDoublePrecisionConstants = false;
     this->appendToSources(this->readNextBlock(options).code);
   }  // end of treatSources
 

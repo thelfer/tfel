@@ -149,6 +149,8 @@ namespace mfront {
 
     //! \brief types used by the generated functions
     struct TypesDescription {
+      //! \brief numeric type used to evaluate the material property
+      std::string numeric_type = "double";
       std::string real_type;
       std::string integer_type;
       std::string out_of_bounds_policy_type;
@@ -187,7 +189,12 @@ namespace mfront {
                                        const FileDescription&,
                                        const std::string&,
                                        const PointwiseFunctionDescription&);
-    [[nodiscard]] virtual TypesDescription getTypesDescription() const = 0;
+    /*!
+     * \return the types used by the function
+     * \param[in] mpd: material property description
+     */
+    [[nodiscard]] virtual TypesDescription getTypesDescription(
+        const MaterialPropertyDescription&) const = 0;
     [[nodiscard]] virtual std::vector<std::string> getInterfaceHeaderFiles()
         const = 0;
     [[nodiscard]] virtual std::string getInterfaceName() const = 0;

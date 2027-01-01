@@ -73,6 +73,12 @@ namespace mfront {
 
   std::string JavaMaterialPropertyInterface::getName() { return "java"; }
 
+  std::vector<std::string>
+  JavaMaterialPropertyInterface::getSupportedNumericTypes() const {
+    // Java has no equivalent of `long double`
+    return {"float", "double"};
+  }  // end of getSupportedNumericTypes
+
   JavaMaterialPropertyInterface::JavaMaterialPropertyInterface() = default;
 
   std::pair<bool, JavaMaterialPropertyInterface::tokens_iterator>
@@ -350,13 +356,16 @@ namespace mfront {
     writeEntryPointSymbol(srcFile, name);
     writeTFELVersionSymbol(srcFile, name);
     writeUnitSystemSymbol(srcFile, name, mpd);
+    writeNumericTypeSymbol(srcFile, name, mpd);
     writeInterfaceSymbol(srcFile, name, "Java");
     writeLawSymbol(srcFile, name, mpd.law);
     writeMaterialSymbol(srcFile, name, mpd.material);
     writeMaterialKnowledgeTypeSymbol(srcFile, name,
                                      MaterialKnowledgeType::MATERIALPROPERTY);
     // java
-    srcFile << "JNIEXPORT jdouble JNICALL\n";
+    const auto numeric_type = mpd.getNumericType();
+    const auto java_type = "j" + numeric_type;
+    srcFile << "JNIEXPORT " << java_type << " JNICALL\n";
     if (this->package.empty()) {
       srcFile << "Java_" << replace_all(getJavaClassName(mpd), "_", "_1");
     } else {
@@ -367,13 +376,13 @@ namespace mfront {
     srcFile << "JNIEnv *java_env,jclass";
     for (const auto& i : mpd.inputs) {
       if (useQuantities(mpd)) {
-        srcFile << ", const jdouble mfront_" << i.name;
+        srcFile << ", const " << java_type << " mfront_" << i.name;
       } else {
-        srcFile << ", const jdouble " << i.name;
+        srcFile << ", const " << java_type << " " << i.name;
       }
     }
     srcFile << ")\n{\n";
-    writeBeginningOfMaterialPropertyBody(srcFile, mpd, fd, "jdouble", true);
+    writeBeginningOfMaterialPropertyBody(srcFile, mpd, fd, java_type, true);
     if (useQuantities(mpd)) {
       for (const auto& i : mpd.inputs) {
         srcFile << "const auto " << i.name << " = "  //
@@ -404,7 +413,8 @@ namespace mfront {
         srcFile << "static constexpr auto " << p.name  //
                 << " = " << p.type << "(" << pv << ");\n";
       } else {
-        srcFile << "static constexpr double " << p.name << " = " << pv << ";\n";
+        srcFile << "static constexpr " << numeric_type << " " << p.name << " = "
+                << pv << ";\n";
       }
     }
     if ((hasPhysicalBounds(mpd.inputs)) || (hasBounds(mpd.inputs))) {
@@ -461,7 +471,12 @@ namespace mfront {
     srcFile.close();
     // writing java class
     MFrontLockGuard lock;
-    auto methods = std::map<std::string, decltype(mpd.inputs.size())>{};
+    struct Method {
+      decltype(mpd.inputs.size()) n_args;
+      // type of the arguments and of the result
+      std::string type = "double";
+    };
+    auto methods = std::map<std::string, Method>{};
     auto jcname = getJavaClassName(mpd);
     auto jcmlst = "src/" + jcname + "-java.lst";
     struct stat buffer;  // for call to stat
@@ -483,20 +498,28 @@ namespace mfront {
         iss.exceptions(std::ios::badbit | std::ios::failbit);
         iss.precision(14);
         auto m = std::string{};  // method name
-        auto n = int{};          // number of arguments
-        iss >> m >> n;
-        methods.insert({m, n});
+        auto method = Method{};  // description of the method
+        iss >> m >> method.n_args;
+        // the type is only given if it is not `double`
+        if (!iss.eof()) {
+          iss >> method.type;
+        }
+        methods.insert({m, method});
       }
       f.close();
     }
-    methods[mpd.law] = mpd.inputs.size();
+    methods[mpd.law] = {mpd.inputs.size(), numeric_type};
     std::ofstream mf{jcmlst};
     throw_if(!mf, "unable to open '" + jcmlst + "'");
     mf.exceptions(std::ios::badbit | std::ios::failbit);
     mf.precision(14);
     mf << this->package << '\n';
     for (const auto& m : methods) {
-      mf << m.first << " " << m.second << "\n";
+      mf << m.first << " " << m.second.n_args;
+      if (m.second.type != "double") {
+        mf << " " << m.second.type;
+      }
+      mf << "\n";
     }
     mf.close();
     std::ofstream jc{"java/" + getJavaClassFileName(mpd, this->package) +
@@ -510,12 +533,12 @@ namespace mfront {
     jc << "public class " << jcname << "{\n"
        << "static {System.loadLibrary(\"" << lib << "\");}\n";
     for (const auto& m : methods) {
-      jc << "public static native double " << m.first << "(";
-      for (decltype(m.second) i = 0; i != m.second; ++i) {
+      jc << "public static native " << m.second.type << " " << m.first << "(";
+      for (decltype(m.second.n_args) i = 0; i != m.second.n_args; ++i) {
         if (i != 0) {
           jc << ",\n";
         }
-        jc << "double x" << i;
+        jc << m.second.type << " x" << i;
       }
       jc << ");\n";
     }

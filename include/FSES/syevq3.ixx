@@ -44,6 +44,8 @@ namespace fses {
 
   template <typename MatrixType, typename VectorType, typename MatrixType2>
   int syevq3(MatrixType& Q, VectorType& w, const MatrixType2& A) {
+    using std::abs;
+    using std::sqrt;
     using real = GetMatrixNumericType_t<MatrixType2>;
     constexpr auto zero = real(0);
     constexpr auto one = real(1);
@@ -68,8 +70,8 @@ namespace fses {
         // Check for convergence and exit iteration loop if off-diagonal
         // element e(l) is zero
         for (m = l; m <= n - 2; m++) {
-          g = std::abs(at(w, m)) + std::abs(at(w, m + 1));
-          if (is_negligible(std::abs(e[m]), g)) break;
+          g = abs(at(w, m)) + abs(at(w, m + 1));
+          if (is_negligible(abs(e[m]), g)) break;
         }
         if (m == l) break;
 
@@ -77,7 +79,7 @@ namespace fses {
 
         // Calculate g = d_m - k
         g = (at(w, l + 1) - at(w, l)) / (e[l] + e[l]);
-        r = std::sqrt(square(g) + one);
+        r = sqrt(square(g) + one);
         if (g > 0) {
           g = at(w, m) - at(w, l) + e[l] / (g + r);
         } else {
@@ -88,14 +90,14 @@ namespace fses {
         for (int i = m - 1; i >= l; i--) {
           f = s * e[i];
           b = c * e[i];
-          if (std::abs(f) > std::abs(g)) {
+          if (abs(f) > abs(g)) {
             c = g / f;
-            r = std::sqrt(square(c) + one);
+            r = sqrt(square(c) + one);
             e[i + 1] = f * r;
             c *= (s = one / r);
           } else {
             s = f / g;
-            r = std::sqrt(square(s) + one);
+            r = sqrt(square(s) + one);
             e[i + 1] = g * r;
             s *= (c = one / r);
           }

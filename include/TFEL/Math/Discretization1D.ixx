@@ -27,6 +27,7 @@ namespace tfel::math {
                                const typename T::value_type db,
                                const typename T::value_type de,
                                const typename T::size_type n) {
+    using std::sqrt;
     using namespace std;
     typedef typename T::value_type real;
     typename T::iterator p;
@@ -46,21 +47,21 @@ namespace tfel::math {
     }
     const real rdb = db / l;
     const real rde = de / l;
-    const real xaux = 0.5 * (rdb - rde) * (rdb - rde);
+    const real xaux = real(0.5) * (rdb - rde) * (rdb - rde);
     real r;
     real f;
     real rf;
     real re = real(1);
     real s = real(0);
     if (rde < rdb) {
-      r = 1. + xaux - std::sqrt(xaux * (2 + xaux));
+      r = 1 + xaux - sqrt(xaux * (2 + xaux));
     } else {
-      r = 1 + xaux + std::sqrt(xaux * (2 + xaux));
+      r = 1 + xaux + sqrt(xaux * (2 + xaux));
     }
-    if (tfel::math::abs(r - 1) > 1.e-5) {
-      rf = (1. - r) / (1. - pow(r, static_cast<real>(n)));
+    if (tfel::math::abs(r - 1) > real(1.e-5)) {
+      rf = (1 - r) / (1 - pow(r, static_cast<real>(n)));
     } else {
-      rf = 1. / (static_cast<real>(n));
+      rf = 1 / (static_cast<real>(n));
     }
     f = rf * l;
     v.resize(n + 1);

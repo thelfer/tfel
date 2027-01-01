@@ -744,7 +744,7 @@ namespace mfront::bbrick {
     const auto& idsl = dynamic_cast<const ImplicitDSLBase&>(dsl);
     if ((bd.isStrainMeasureDefined()) &&
         (bd.getStrainMeasure() == BehaviourDescription::HENCKY)) {
-      c += "this->sebdata.exp_etozz = std::exp(this->etozz+this->detozz);\n";
+      c += "this->sebdata.exp_etozz = exp(this->etozz+this->detozz);\n";
     }
     if ((bd.getAttribute<bool>(BehaviourDescription::requiresStiffnessTensor,
                                false)) ||

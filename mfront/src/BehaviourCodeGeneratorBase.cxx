@@ -2681,9 +2681,10 @@ namespace mfront {
       }
       out << "stress(";
       this->writeMaterialPropertyEvaluation(out, emps[0], f);
-      out << "), \n";
+      const auto [rb, re] = getNumericTypeConversion(this->bd, "real");
+      out << "), \n" << rb;
       this->writeMaterialPropertyEvaluation(out, emps[1], f);
-      out << ");\n";
+      out << re << ");\n";
     } else if (this->bd.getElasticSymmetryType() == mfront::ORTHOTROPIC) {
       if (emps.size() != 9u) {
         this->throwRuntimeError(
@@ -2733,14 +2734,14 @@ namespace mfront {
         }
       }
       for (decltype(emps.size()) i = 0; i != emps.size();) {
-        if ((i == 0) || (i == 1) || (i == 2) ||  //
-            (i == 6) || (i == 7) || (i == 8)) {
-          out << "stress(";
-          this->writeMaterialPropertyEvaluation(out, emps[i], f);
-          out << ")";
-        } else {
-          this->writeMaterialPropertyEvaluation(out, emps[i], f);
-        }
+        const auto is_poisson_ratio = (i == 3) || (i == 4) || (i == 5);
+        const auto [b, e] =
+            is_poisson_ratio
+                ? getNumericTypeConversion(this->bd, "real")
+                : std::pair<std::string, std::string>{"stress(", ")"};
+        out << b;
+        this->writeMaterialPropertyEvaluation(out, emps[i], f);
+        out << e;
         if (++i != emps.size()) {
           out << ",\n";
         }
@@ -2860,7 +2861,7 @@ namespace mfront {
           mi[i.name] = f(i);
         }
       }
-      out << e.getCxxFormula(mi);
+      out << getCxxFormula(this->bd, e, mi);
     } else if (m.empty()) {
       this->throwRuntimeError(
           "BehaviourCodeGeneratorBase::writeMaterialPropertyEvaluation",
@@ -2905,7 +2906,10 @@ namespace mfront {
       if (this->bd.useQt()) {
         out << "thermalexpansion(";
       }
-      out << MFrontMaterialPropertyInterface().getFunctionName(mpd) << '(';
+      out << MFrontMaterialPropertyInterface().getFunctionName(mpd)
+          << ((inputs.empty()) && (!usesDoubleConstants(this->bd))
+                  ? "<NumericType>("
+                  : "(");
       for (auto pi = inputs.begin(); pi != inputs.end();) {
         const auto c = pi->category;
         if (c == BehaviourDescription::MaterialPropertyInput::TEMPERATURE) {
@@ -2960,7 +2964,7 @@ namespace mfront {
       if (this->bd.useQt()) {
         out << "thermalexpansion(";
       }
-      out << ev.getCxxFormula(m);
+      out << getCxxFormula(this->bd, ev, m);
       if (this->bd.useQt()) {
         out << ")";
       }
@@ -3074,22 +3078,23 @@ namespace mfront {
             (ms == BehaviourDescription::GREENLAGRANGE)) {
           os << "return this->computeStressFreeExpansion();\n";
         } else if (ms == BehaviourDescription::HENCKY) {
-          os << "const auto mfront_dl01_l0 = "
+          os << "using std::log1p;\n"
+             << "const auto mfront_dl01_l0 = "
              << "this->computeStressFreeExpansion();"
              << "auto mfront_sfs_bts = StrainStensor{strain(0)};\n"
              << "auto mfront_sfs_ets = StrainStensor{strain(0)};\n"
              << "mfront_sfs_bts[0] = "
-             << "strain(std::log1p(mfront_dl01_l0.first[0]));\n"
+             << "strain(log1p(mfront_dl01_l0.first[0]));\n"
              << "mfront_sfs_bts[1] = "
-             << "strain(std::log1p(mfront_dl01_l0.first[1]));\n"
+             << "strain(log1p(mfront_dl01_l0.first[1]));\n"
              << "mfront_sfs_bts[2] = "
-             << "strain(std::log1p(mfront_dl01_l0.first[2]));\n"
+             << "strain(log1p(mfront_dl01_l0.first[2]));\n"
              << "mfront_sfs_ets[0] = "
-             << "strain(std::log1p(mfront_dl01_l0.second[0]));\n"
+             << "strain(log1p(mfront_dl01_l0.second[0]));\n"
              << "mfront_sfs_ets[1] = "
-             << "strain(std::log1p(mfront_dl01_l0.second[1]));\n"
+             << "strain(log1p(mfront_dl01_l0.second[1]));\n"
              << "mfront_sfs_ets[2] = "
-             << "strain(std::log1p(mfront_dl01_l0.second[2]));\n"
+             << "strain(log1p(mfront_dl01_l0.second[2]));\n"
              << "return {mfront_sfs_bts, mfront_sfs_ets};\n";
         } else {
           throw_if(true, "unsupported finite strain strategy");
@@ -3209,15 +3214,15 @@ namespace mfront {
         if (s.sfe.is<BehaviourData::SFED_ESV>()) {
           const auto ev = s.sfe.get<BehaviourData::SFED_ESV>().vname;
           os << "mfront_dl0_l0[1]+=this->" << ev << ";\n"
-             << "mfront_dl0_l0[0]+=real(1)/std::sqrt(1+this->" << ev
+             << "mfront_dl0_l0[0]+=real(1)/sqrt(1+this->" << ev
              << ")-real(1);\n"
-             << "mfront_dl0_l0[2]+=real(1)/std::sqrt(1+this->" << ev
+             << "mfront_dl0_l0[2]+=real(1)/sqrt(1+this->" << ev
              << ")-real(1);\n"
              << "mfront_dl1_l0[1]+=this->" << ev << "+this->d" << ev << ";\n"
-             << "mfront_dl1_l0[0]+=real(1)/std::sqrt(1+this->" << ev
-             << "+this->d" << ev << ")-real(1);\n"
-             << "mfront_dl1_l0[2]+=real(1)/std::sqrt(1+this->" << ev
-             << "+this->d" << ev << ")-real(1);\n";
+             << "mfront_dl1_l0[0]+=real(1)/sqrt(1+this->" << ev << "+this->d"
+             << ev << ")-real(1);\n"
+             << "mfront_dl1_l0[2]+=real(1)/sqrt(1+this->" << ev << "+this->d"
+             << ev << ")-real(1);\n";
         } else if (s.sfe.is<std::shared_ptr<ModelDescription>>()) {
           const auto& md = *(s.sfe.get<std::shared_ptr<ModelDescription>>());
           throw_if(
@@ -3225,17 +3230,17 @@ namespace mfront {
               "invalid number of outputs for model '" + md.className + "'");
           const auto vs = md.className + "_" + md.outputs[0].name;
           os << "mfront_dl0_l0[1]+=this->" << vs << ";\n"
-             << "mfront_dl0_l0[0]+=real(1)/std::sqrt(1+this->" << vs
+             << "mfront_dl0_l0[0]+=real(1)/sqrt(1+this->" << vs
              << ")-real(1);\n"
-             << "mfront_dl0_l0[2]+=real(1)/std::sqrt(1+this->" << vs
+             << "mfront_dl0_l0[2]+=real(1)/sqrt(1+this->" << vs
              << ")-real(1);\n";
           this->writeModelCall(os, tmpnames, h, md,
                                std::vector<std::string>(1u, vs),
                                std::vector<std::string>(1u, vs), "sfeh");
           os << "mfront_dl1_l0[1]+=this->" << vs << ";\n"
-             << "mfront_dl1_l0[0]+=real(1)/std::sqrt(1+this->" << vs
+             << "mfront_dl1_l0[0]+=real(1)/sqrt(1+this->" << vs
              << ")-real(1);\n"
-             << "mfront_dl1_l0[2]+=real(1)/std::sqrt(1+this->" << vs
+             << "mfront_dl1_l0[2]+=real(1)/sqrt(1+this->" << vs
              << ")-real(1);\n";
         } else {
           throw_if(true, "internal error, unsupported stress free expansion");
@@ -3877,8 +3882,11 @@ namespace mfront {
       if (!getDebugMode()) {
         printLinePragma(os, v.lineNumber, this->fd.fileName);
       }
-      os << "static constexpr auto " << v.name << " = "  //
-         << v.type << "{" << v.value << "};\n";
+      // the narrowing conversions are only allowed for the real types
+      const auto is_scalar = SupportedTypes::isScalarType(v.type);
+      os << "static constexpr auto " << v.name << " = " << v.type
+         << (is_scalar ? "(" : "{") << v.value << (is_scalar ? ")" : "}")
+         << ";\n";
     }
     os << '\n';
   }

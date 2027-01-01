@@ -33,6 +33,10 @@ namespace tfel::math::internals {
       const real D,
       const real E,
       const real F) {
+    using std::atan;
+    using std::cos;
+    using std::sin;
+    using std::sqrt;
     constexpr auto sqrt3 = Cste<real>::sqrt3;
     constexpr auto one = real{1};
     constexpr const auto one_third = one / 3;
@@ -54,7 +58,7 @@ namespace tfel::math::internals {
         (D * D + E * E + F * F);
 
     // compute s
-    const real s = std::sqrt(J2 / 3);
+    const real s = sqrt(J2 / 3);
 
     if (s < eps) {
       vp = {tr, tr, tr};
@@ -78,7 +82,7 @@ namespace tfel::math::internals {
         TpsS += (T(i, j) + s * S(i, j)) * (T(i, j) + s * S(i, j));
       }
     }
-    const auto d = std::sqrt((TmsS) / (TpsS));
+    const auto d = sqrt((TmsS) / (TpsS));
 
     const auto sj = [](const real value) -> int {
       return (real(0) < value) - (value < real(0));
@@ -93,14 +97,14 @@ namespace tfel::math::internals {
 
     // compute alpha
     const auto dsj = sj < 0 ? real{1} / d : d;
-    const auto alpha = 2 * one_third * std::atan(dsj);
+    const auto alpha = 2 * one_third * atan(dsj);
 
     // distinct eigenvalue
-    const auto cd = sj * s * std::cos(alpha);
+    const auto cd = sj * s * cos(alpha);
     vp[0] = 2 * cd + tr;
 
     // other eigenvalues
-    const auto sd = sqrt3 * s * std::sin(alpha);
+    const auto sd = sqrt3 * s * sin(alpha);
     vp[1] = -cd + sd + tr;
     vp[2] = -cd - sd + tr;
   }

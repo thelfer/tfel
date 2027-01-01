@@ -853,13 +853,21 @@ By default, the input variables and the output variable will be defined
 as standard floating-point values with single precision (i.e. the
 `float` type in `C++`), double precision (`double` type in `C++`) or
 extended precision (`long double` type in `C++`) depending on the
-interface selected.
+interface selected and on the `@NumericType` keyword.
 
 `MFront` always defines a type alias named `real` which corresponds to
 the floating point type effectively used.
 
 We strongly encourage `MFront` users to never use directly any of the
 `C++` standard types and use the `real` type alias instead.
+
+The numeric type used by the generated functions is `double` by default. It
+can be changed by the `@NumericType` keyword or by the `--@NumericType`
+command line argument:
+
+~~~~{.bash}
+$ mfront --obuild --interface=c --@NumericType=float UO2_YoungModulus.mfront
+~~~~
 
 ### Default variable type in the `MaterialLaw` DSL
 

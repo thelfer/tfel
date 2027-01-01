@@ -1,0 +1,23 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This file tests plastic behaviours with a linear hardening which use "
+  "`float`. The numerical results are compared to the analytical solution of "
+  "a uniaxial tensile test. The thresholds are chosen for `float`."
+};
+
+@Behaviour<generic> @library@ @behaviour@;
+@ExternalStateVariable 'Temperature' 293.15;
+
+@StrainEpsilon 1e-7;
+@StressEpsilon 1e3;
+
+@Real 'E' 150e9;
+@Real 'H0' 100e9;
+@Real 's0' 100e6;
+@ImposedStrain<function> 'EXX' '2e-3 * t';
+@Times{0, 1 in 10};
+
+@Evolution<function> 's' 'min(E * EXX, (s0 + H0 * EXX) / (1 + H0 / E))';
+@Test<function> 'SXX' 's' 2e3;
+@Test<function> 'EquivalentPlasticStrain' 'EXX - s / E' 1e-7;

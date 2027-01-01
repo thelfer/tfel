@@ -38,5 +38,9 @@ mfront_query_test(
   "--default-compatibility-mode=5.2.0\\\\;--attribute-value=compatibility_mode"
   "Norton.mfront"
   "mfront-query-default-compatibility-mode.ref")
+mfront_query_test(
+  "--@NumericType=float\\\\;--numeric-type"
+  "Norton.mfront"
+  "mfront-query-numeric-type.ref")
 # mfront_query_test("--state-variables" "Norton.mfront"
 #   "mfront-query-norton-material-properites.ref")

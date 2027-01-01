@@ -36,3 +36,4 @@ run UO2 UO2_YoungModulus_Martin1989
 run MaterialLaw PoissonRatioTest
 run MaterialLaw LinearDataInterpolationTest
 run MaterialLaw BoundsOrderTest
+run MaterialLaw CalledMaterialPropertyTest

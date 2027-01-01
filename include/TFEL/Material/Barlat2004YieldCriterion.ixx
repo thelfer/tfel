@@ -205,6 +205,7 @@ namespace tfel::material {
       const BarlatLinearTransformationType<StressStensor>& l2,
       const BarlatExponentType a,
       const BarlatStressType<StressStensor> e) {
+    using std::pow;
     using real = BarlatBaseType<StressStensor>;
     const auto seq = sigmaeq(s);
     if (seq < e) {
@@ -215,17 +216,17 @@ namespace tfel::material {
     const auto s2 = eval(l2 * s);
     const auto vp1 = s1.template computeEigenValues<es>() * iseq;
     const auto vp2 = s2.template computeEigenValues<es>() * iseq;
-    return seq * std::pow((std::pow(tfel::math::abs(vp1[0] - vp2[0]), a) +
-                           std::pow(tfel::math::abs(vp1[0] - vp2[1]), a) +
-                           std::pow(tfel::math::abs(vp1[0] - vp2[2]), a) +
-                           std::pow(tfel::math::abs(vp1[1] - vp2[0]), a) +
-                           std::pow(tfel::math::abs(vp1[1] - vp2[1]), a) +
-                           std::pow(tfel::math::abs(vp1[1] - vp2[2]), a) +
-                           std::pow(tfel::math::abs(vp1[2] - vp2[0]), a) +
-                           std::pow(tfel::math::abs(vp1[2] - vp2[1]), a) +
-                           std::pow(tfel::math::abs(vp1[2] - vp2[2]), a)) /
-                              4,
-                          1 / real(a));
+    return seq * pow((pow(tfel::math::abs(vp1[0] - vp2[0]), a) +
+                      pow(tfel::math::abs(vp1[0] - vp2[1]), a) +
+                      pow(tfel::math::abs(vp1[0] - vp2[2]), a) +
+                      pow(tfel::math::abs(vp1[1] - vp2[0]), a) +
+                      pow(tfel::math::abs(vp1[1] - vp2[1]), a) +
+                      pow(tfel::math::abs(vp1[1] - vp2[2]), a) +
+                      pow(tfel::math::abs(vp1[2] - vp2[0]), a) +
+                      pow(tfel::math::abs(vp1[2] - vp2[1]), a) +
+                      pow(tfel::math::abs(vp1[2] - vp2[2]), a)) /
+                         4,
+                     1 / real(a));
   }  // end of computeBarlatStress
 
   template <tfel::math::StensorConcept StressStensor,
@@ -239,6 +240,7 @@ namespace tfel::material {
       const BarlatLinearTransformationType<StressStensor>& l2,
       const BarlatExponentType a,
       const BarlatStressType<StressStensor> e) {
+    using std::pow;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
     using stress = BarlatStressType<StressStensor>;
     using real = BarlatBaseType<StressStensor>;
@@ -264,32 +266,32 @@ namespace tfel::material {
     // Barlat stress
     const auto rvp1 = vp1 * iseq;
     const auto rvp2 = vp2 * iseq;
-    const auto Phi_a = (std::pow(tfel::math::abs(rvp1[0] - rvp2[0]), a) +
-                        std::pow(tfel::math::abs(rvp1[0] - rvp2[1]), a) +
-                        std::pow(tfel::math::abs(rvp1[0] - rvp2[2]), a) +
-                        std::pow(tfel::math::abs(rvp1[1] - rvp2[0]), a) +
-                        std::pow(tfel::math::abs(rvp1[1] - rvp2[1]), a) +
-                        std::pow(tfel::math::abs(rvp1[1] - rvp2[2]), a) +
-                        std::pow(tfel::math::abs(rvp1[2] - rvp2[0]), a) +
-                        std::pow(tfel::math::abs(rvp1[2] - rvp2[1]), a) +
-                        std::pow(tfel::math::abs(rvp1[2] - rvp2[2]), a)) /
+    const auto Phi_a = (pow(tfel::math::abs(rvp1[0] - rvp2[0]), a) +
+                        pow(tfel::math::abs(rvp1[0] - rvp2[1]), a) +
+                        pow(tfel::math::abs(rvp1[0] - rvp2[2]), a) +
+                        pow(tfel::math::abs(rvp1[1] - rvp2[0]), a) +
+                        pow(tfel::math::abs(rvp1[1] - rvp2[1]), a) +
+                        pow(tfel::math::abs(rvp1[1] - rvp2[2]), a) +
+                        pow(tfel::math::abs(rvp1[2] - rvp2[0]), a) +
+                        pow(tfel::math::abs(rvp1[2] - rvp2[1]), a) +
+                        pow(tfel::math::abs(rvp1[2] - rvp2[2]), a)) /
                        4;
     // Barlat equivalent stress
-    const auto Phi = seq * std::pow(Phi_a, 1 / real(a));
+    const auto Phi = seq * pow(Phi_a, 1 / real(a));
     // For the derivatives, the stress eigenvalues are normalised by
     // the Barlat equivalent stress
     const auto rvp1b = tfel::math::eval(vp1 / Phi);
     const auto rvp2b = tfel::math::eval(vp2 / Phi);
     const tfel::math::tvector<9u, real> drvpb_am2 = {
-        real(std::pow(tfel::math::abs(rvp1b[0] - rvp2b[0]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[0] - rvp2b[1]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[0] - rvp2b[2]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[1] - rvp2b[0]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[1] - rvp2b[1]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[1] - rvp2b[2]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[2] - rvp2b[0]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[2] - rvp2b[1]), a - 2)),
-        real(std::pow(tfel::math::abs(rvp1b[2] - rvp2b[2]), a - 2))};
+        real(pow(tfel::math::abs(rvp1b[0] - rvp2b[0]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[0] - rvp2b[1]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[0] - rvp2b[2]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[1] - rvp2b[0]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[1] - rvp2b[1]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[1] - rvp2b[2]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[2] - rvp2b[0]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[2] - rvp2b[1]), a - 2)),
+        real(pow(tfel::math::abs(rvp1b[2] - rvp2b[2]), a - 2))};
     const tfel::math::tvector<3u, real> dPhi_dsvp1 = {
         ((rvp1b[0] - rvp2b[0]) * drvpb_am2[0] +
          (rvp1b[0] - rvp2b[1]) * drvpb_am2[1] +
@@ -333,46 +335,38 @@ namespace tfel::material {
       const tfel::math::tvector<3u, BarlatStressType<StressStensor>>& vp2,
       const BarlatStressType<StressStensor> seq,
       const BarlatExponentType a) {
+    using std::pow;
     using real = BarlatBaseType<StressStensor>;
     BarlatStressAndDerivativesWithRespectToEigenvalues<StressStensor> d;
     // Barlat equivalent stress
     const auto iseq = 1 / seq;
     const auto rvp1 = vp1 * iseq;
     const auto rvp2 = vp2 * iseq;
-    const auto Phi_a = (std::pow(tfel::math::abs(rvp1[0] - rvp2[0]), a) +
-                        std::pow(tfel::math::abs(rvp1[0] - rvp2[1]), a) +
-                        std::pow(tfel::math::abs(rvp1[0] - rvp2[2]), a) +
-                        std::pow(tfel::math::abs(rvp1[1] - rvp2[0]), a) +
-                        std::pow(tfel::math::abs(rvp1[1] - rvp2[1]), a) +
-                        std::pow(tfel::math::abs(rvp1[1] - rvp2[2]), a) +
-                        std::pow(tfel::math::abs(rvp1[2] - rvp2[0]), a) +
-                        std::pow(tfel::math::abs(rvp1[2] - rvp2[1]), a) +
-                        std::pow(tfel::math::abs(rvp1[2] - rvp2[2]), a)) /
+    const auto Phi_a = (pow(tfel::math::abs(rvp1[0] - rvp2[0]), a) +
+                        pow(tfel::math::abs(rvp1[0] - rvp2[1]), a) +
+                        pow(tfel::math::abs(rvp1[0] - rvp2[2]), a) +
+                        pow(tfel::math::abs(rvp1[1] - rvp2[0]), a) +
+                        pow(tfel::math::abs(rvp1[1] - rvp2[1]), a) +
+                        pow(tfel::math::abs(rvp1[1] - rvp2[2]), a) +
+                        pow(tfel::math::abs(rvp1[2] - rvp2[0]), a) +
+                        pow(tfel::math::abs(rvp1[2] - rvp2[1]), a) +
+                        pow(tfel::math::abs(rvp1[2] - rvp2[2]), a)) /
                        4;
-    d.Phi = seq * std::pow(Phi_a, 1 / real(a));
+    d.Phi = seq * pow(Phi_a, 1 / real(a));
     // For the derivatives, the stress eigenvalues are normalised by
     // the Barlat equivalent stress
     const auto rvp1b = tfel::math::eval(vp1 / d.Phi);
     const auto rvp2b = tfel::math::eval(vp2 / d.Phi);
     const tfel::math::tvector<9u, real> drvpb_am2 = {
-        real(
-            std::pow(tfel::math::abs(rvp1b[0] - rvp2b[0]), a - 2)),  // s'1-s''1
-        real(
-            std::pow(tfel::math::abs(rvp1b[0] - rvp2b[1]), a - 2)),  // s'1-s''2
-        real(
-            std::pow(tfel::math::abs(rvp1b[0] - rvp2b[2]), a - 2)),  // s'1-s''3
-        real(
-            std::pow(tfel::math::abs(rvp1b[1] - rvp2b[0]), a - 2)),  // s'2-s''1
-        real(
-            std::pow(tfel::math::abs(rvp1b[1] - rvp2b[1]), a - 2)),  // s'2-s''2
-        real(
-            std::pow(tfel::math::abs(rvp1b[1] - rvp2b[2]), a - 2)),  // s'2-s''3
-        real(
-            std::pow(tfel::math::abs(rvp1b[2] - rvp2b[0]), a - 2)),  // s'3-s''1
-        real(
-            std::pow(tfel::math::abs(rvp1b[2] - rvp2b[1]), a - 2)),  // s'3-s''2
-        real(std::pow(tfel::math::abs(rvp1b[2] - rvp2b[2]),
-                      a - 2))};  // s'3-s''3
+        real(pow(tfel::math::abs(rvp1b[0] - rvp2b[0]), a - 2)),   // s'1-s''1
+        real(pow(tfel::math::abs(rvp1b[0] - rvp2b[1]), a - 2)),   // s'1-s''2
+        real(pow(tfel::math::abs(rvp1b[0] - rvp2b[2]), a - 2)),   // s'1-s''3
+        real(pow(tfel::math::abs(rvp1b[1] - rvp2b[0]), a - 2)),   // s'2-s''1
+        real(pow(tfel::math::abs(rvp1b[1] - rvp2b[1]), a - 2)),   // s'2-s''2
+        real(pow(tfel::math::abs(rvp1b[1] - rvp2b[2]), a - 2)),   // s'2-s''3
+        real(pow(tfel::math::abs(rvp1b[2] - rvp2b[0]), a - 2)),   // s'3-s''1
+        real(pow(tfel::math::abs(rvp1b[2] - rvp2b[1]), a - 2)),   // s'3-s''2
+        real(pow(tfel::math::abs(rvp1b[2] - rvp2b[2]), a - 2))};  // s'3-s''3
     d.dPhi_dsvp1 = {((rvp1b[0] - rvp2b[0]) * drvpb_am2[0] +
                      (rvp1b[0] - rvp2b[1]) * drvpb_am2[1] +
                      (rvp1b[0] - rvp2b[2]) * drvpb_am2[2]) /

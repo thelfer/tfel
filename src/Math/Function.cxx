@@ -397,9 +397,9 @@ namespace tfel::math::parser {
 
   template <>
   std::string StandardFunction<Evaluator::Heavyside>::getCxxFormula(
-      const std::vector<std::string>& m) const {
+      const std::vector<std::string>& m, const std::string& t) const {
     // consistent with Evaluator::Heavyside
-    return "(((" + this->expr->getCxxFormula(m) + ")<(0.)) ? (0.) : (1.))";
+    return "(((" + this->expr->getCxxFormula(m, t) + ")<(0.)) ? (0.) : (1.))";
   }  // end of getCxxFormula
 
 }  // end of namespace tfel::math::parser

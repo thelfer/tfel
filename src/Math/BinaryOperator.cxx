@@ -70,7 +70,7 @@ namespace tfel::math::parser {
 
   std::string OpPower::getCxxFormula(const std::string& a,
                                      const std::string& b) {
-    return "std::pow(" + a + ',' + b + ')';
+    return "pow(" + a + ',' + b + ')';
   }  // end of OpPower::getCxxFormula
 
   void BinaryOperationBase::throwUnimplementedDifferentiateFunctionException() {
@@ -230,13 +230,14 @@ namespace tfel::math::parser {
       this->derivative->getParametersNames(parameters);
     }  // end of getParametersNames
     [[nodiscard]] std::string getCxxFormula(
-        const std::vector<std::string>& variables) const override {
-      const auto df = this->derivative->getCxxFormula(variables);
+        const std::vector<std::string>& variables,
+        const std::string& t) const override {
+      const auto df = this->derivative->getCxxFormula(variables, t);
       if (this->a->isConstant()) {
         return df;
       }
-      const auto af = this->a->getCxxFormula(variables);
-      const auto bf = this->b->getCxxFormula(variables);
+      const auto af = this->a->getCxxFormula(variables, t);
+      const auto bf = this->b->getCxxFormula(variables, t);
       return "(((tfel::math::ieee754::fpclassify(" + af + ")==FP_ZERO)&&(" +
              bf + " > 0)) ? 0 : " + df + ")";
     }  // end of getCxxFormula

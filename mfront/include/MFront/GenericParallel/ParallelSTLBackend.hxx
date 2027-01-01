@@ -46,6 +46,8 @@ namespace mfront::generic_parallel {
     //
     [[nodiscard]] std::string getName() const override;
     [[nodiscard]] std::string getSourceFileExtension() const override;
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     void writeSpecificIncludes(std::ostream&) const override;
     [[nodiscard]] std::string getApply() const override;
     [[nodiscard]] std::string getMemorySpace() const override;

@@ -498,6 +498,7 @@ namespace mfront {
     void setInterfaces(const std::set<std::string>&) override;
     bool isNameReserved(const std::string&) const override;
     void setUnitSystem(const std::string_view) override;
+    void setNumericType(const std::string_view) override;
     void setMaterial(const std::string&) override;
     void setMaterialKnowledgeIdentifier(const std::string&) override;
     //!\brief treat the `@Gradient` keyword.

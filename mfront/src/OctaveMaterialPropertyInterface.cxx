@@ -38,7 +38,7 @@ namespace mfront {
       const VariableDescription& v,
       const std::string& name,
       const VariableDescriptionContainer::size_type nbr,
-      const bool use_qt,
+      const bool convert,
       const bool return_status) {
     if (!v.hasBounds()) {
       return;
@@ -61,9 +61,9 @@ namespace mfront {
         "\"OCTAVE_OUT_OF_BOUNDS_POLICY\");\n"
         "#endif /* OCTAVE_MAJOR_VERSION */\n";
     if (b.boundsType == VariableBoundsDescription::LOWER) {
-      if (use_qt) {
-        out << "if(" << v.name << " < " << v.type << "{" << b.lowerBound
-            << "}){\n";
+      if (convert) {
+        out << "if(" << v.name << " < " << v.type << "(" << b.lowerBound
+            << ")){\n";
       } else {
         out << "if(" << v.name << " < " << b.lowerBound << "){\n";
       }
@@ -84,9 +84,9 @@ namespace mfront {
           << status  //
           << "}\n";
     } else if (b.boundsType == VariableBoundsDescription::UPPER) {
-      if (use_qt) {
-        out << "if(" << v.name << " > " << v.type << "{" << b.upperBound
-            << "}){\n";
+      if (convert) {
+        out << "if(" << v.name << " > " << v.type << "(" << b.upperBound
+            << ")){\n";
       } else {
         out << "if(" << v.name << " > " << b.upperBound << "){\n";
       }
@@ -107,11 +107,11 @@ namespace mfront {
           << status  //
           << "}\n";
     } else {
-      if (use_qt) {
-        out << "if((" << v.name << " < " << v.type << "{" << b.lowerBound
-            << "})||"
-            << "(" << v.name << " > " << v.type << "{" << b.upperBound
-            << "})){\n";
+      if (convert) {
+        out << "if((" << v.name << " < " << v.type << "(" << b.lowerBound
+            << "))||"
+            << "(" << v.name << " > " << v.type << "(" << b.upperBound
+            << "))){\n";
       } else {
         out << "if((" << v.name << " < " << b.lowerBound << ")||"
             << "(" << v.name << " > " << b.upperBound << ")){\n";
@@ -139,15 +139,15 @@ namespace mfront {
       const VariableDescription& v,
       const std::string& name,
       const VariableDescriptionContainer::size_type nbr,
-      const bool use_qt) {
+      const bool convert) {
     if (!v.hasPhysicalBounds()) {
       return;
     }
     const auto& b = v.getPhysicalBounds();
     if (b.boundsType == VariableBoundsDescription::LOWER) {
-      if (use_qt) {
-        out << "if(" << v.name << " < " << v.type << "{" << b.lowerBound
-            << "}){\n";
+      if (convert) {
+        out << "if(" << v.name << " < " << v.type << "(" << b.lowerBound
+            << ")){\n";
       } else {
         out << "if(" << v.name << " < " << b.lowerBound << "){\n";
       }
@@ -156,9 +156,9 @@ namespace mfront {
       out << "return -" << nbr << ";\n";
       out << "}\n";
     } else if (b.boundsType == VariableBoundsDescription::UPPER) {
-      if (use_qt) {
-        out << "if(" << v.name << " > " << v.type << "{" << b.upperBound
-            << "}){\n";
+      if (convert) {
+        out << "if(" << v.name << " > " << v.type << "(" << b.upperBound
+            << ")){\n";
       } else {
         out << "if(" << v.name << " > " << b.upperBound << "){\n";
       }
@@ -167,27 +167,27 @@ namespace mfront {
       out << "return -" << nbr << ";\n";
       out << "}\n";
     } else {
-      if (use_qt) {
-        out << "if((" << v.name << " < " << v.type << "{" << b.lowerBound
-            << "})||"
-            << "(" << v.name << " > " << v.type << "{" << b.upperBound
-            << "})){\n";
+      if (convert) {
+        out << "if((" << v.name << " < " << v.type << "(" << b.lowerBound
+            << "))||"
+            << "(" << v.name << " > " << v.type << "(" << b.upperBound
+            << "))){\n";
       } else {
         out << "if((" << v.name << " < " << b.lowerBound << ")||"
             << "(" << v.name << " > " << b.upperBound << ")){\n";
       }
-      if (use_qt) {
-        out << "if(" << v.name << " < " << v.type << "{" << b.lowerBound
-            << "}){\n";
+      if (convert) {
+        out << "if(" << v.name << " < " << v.type << "(" << b.lowerBound
+            << ")){\n";
       } else {
         out << "if(" << v.name << " < " << b.lowerBound << "){\n";
       }
       out << "error(\"%s\\n\", \"" << name << ": " << v.name
           << " is below its physical lower bound.\");\n";
       out << "}\n";
-      if (use_qt) {
-        out << "if(" << v.name << " > " << v.type << "{" << b.upperBound
-            << "}){\n";
+      if (convert) {
+        out << "if(" << v.name << " > " << v.type << "(" << b.upperBound
+            << ")){\n";
       } else {
         out << "if(" << v.name << " > " << b.upperBound << "){\n";
       }
@@ -221,6 +221,11 @@ namespace mfront {
   }
 
   std::string OctaveMaterialPropertyInterface::getName() { return "octave"; }
+
+  std::vector<std::string>
+  OctaveMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
 
   OctaveMaterialPropertyInterface::OctaveMaterialPropertyInterface() = default;
 
@@ -322,7 +327,8 @@ namespace mfront {
     if (!mpd.includes.empty()) {
       out << mpd.includes << "\n\n";
     }
-    writeMaterialPropertyParametersHandler(out, mpd, name, "double", "octave");
+    const auto t = mpd.getNumericType();
+    writeMaterialPropertyParametersHandler(out, mpd, name, t, "octave");
     writeExportDirectives(out);
     out << "#ifdef __cplusplus\n"
         << "extern \"C\"{\n"
@@ -337,6 +343,7 @@ namespace mfront {
     writeEntryPointSymbol(out, name);
     writeTFELVersionSymbol(out, name);
     writeUnitSystemSymbol(out, name, mpd);
+    writeNumericTypeSymbol(out, name, mpd);
     writeInterfaceSymbol(out, name, "Octave");
     writeLawSymbol(out, name, mpd.law);
     writeMaterialSymbol(out, name, mpd.material);
@@ -366,9 +373,9 @@ namespace mfront {
       out << ", ";
       for (auto p3 = mpd.inputs.begin(); p3 != mpd.inputs.end();) {
         if (useQuantities(mpd)) {
-          out << "const double mfront_" << p3->name;
+          out << "const " << t << " mfront_" << p3->name;
         } else {
-          out << "const double " << p3->name;
+          out << "const " << t << " " << p3->name;
         }
         if ((++p3) != mpd.inputs.end()) {
           out << ",";
@@ -376,7 +383,7 @@ namespace mfront {
       }
     }
     out << ")\n{\n";
-    writeBeginningOfMaterialPropertyBody(out, mpd, fd, "double", true);
+    writeBeginningOfMaterialPropertyBody(out, mpd, fd, t, true);
     if (useQuantities(mpd)) {
       for (const auto& i : mpd.inputs) {
         out << "const auto " << i.name << " = "  //
@@ -401,8 +408,8 @@ namespace mfront {
         << "return 0;\n"
         << "}\n";
     if (!areRuntimeChecksDisabled(mpd)) {
-      writePhysicalBoundsChecks(out, mpd.output, name, 0, useQuantities(mpd));
-      writeBoundsChecks(out, mpd.output, name, 0, useQuantities(mpd), false);
+      writePhysicalBoundsChecks(out, mpd.output, name, 0, true);
+      writeBoundsChecks(out, mpd.output, name, 0, true, false);
     }
     //
     if (useQuantities(mpd)) {

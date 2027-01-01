@@ -47,10 +47,10 @@ namespace tfel::math::parser {
 
   template <double (*f)(const double, const double)>
   std::string StandardBinaryFunction<f>::getCxxFormula(
-      const std::vector<std::string>& m) const {
+      const std::vector<std::string>& m, const std::string& t) const {
     return StandardBinaryFunctionBase::getCxxFormula(
-        this->name, this->expr1->getCxxFormula(m),
-        this->expr2->getCxxFormula(m));
+        this->name, this->expr1->getCxxFormula(m, t),
+        this->expr2->getCxxFormula(m, t), t);
   }  // end of StandardBinaryFunction<f>::getCxxFormula()
 
   template <double (*f)(const double, const double)>

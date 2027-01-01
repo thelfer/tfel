@@ -1,0 +1,18 @@
+@DSL MaterialLaw;
+@Law CalledMaterialPropertyTest;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This material property calls two other material properties, with and "
+  "without argument, which must be evaluated by the kernel."
+}
+
+@MaterialLaw {"Inconel600_YoungModulus.mfront", "PoissonRatioTest.mfront"};
+
+@Output G;
+@Input TK;
+@PhysicalBounds TK in [0:*[;
+
+@Function{
+  G = Inconel600_YoungModulus(TK) / (2 * (1 + PoissonRatioTest<real>()));
+}

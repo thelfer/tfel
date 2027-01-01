@@ -30,10 +30,16 @@ namespace mfront::gb::green_lagrange_strain {
    * \param[in] d: behaviour data.
    * \param[in] p: out of bounds policy.
    */
-  template <typename Behaviour, void (Behaviour::*m)(const real* const)>
-  int executeInitializeFunction(mfront_gb_BehaviourData& d,
-                                const real* const initialize_variables,
-                                const tfel::material::OutOfBoundsPolicy p) {
+  template <
+      typename Behaviour,
+      void (Behaviour::*m)(const behaviour_numeric_type<Behaviour>* const),
+      typename BehaviourDataType>
+  int executeInitializeFunction(
+      BehaviourDataType& d,
+      const behaviour_numeric_type<Behaviour>* const initialize_variables,
+      const tfel::material::OutOfBoundsPolicy p) {
+    using real = numeric_type<BehaviourDataType>;
+    using std::sqrt;
     using namespace tfel::material;
     using Traits = GenericBehaviourTraits<Behaviour>;
     //
@@ -56,7 +62,7 @@ namespace mfront::gb::green_lagrange_strain {
                   (hypothesis ==
                    ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS)) {
       if constexpr (Traits::has_axial_strain_offset) {
-        const auto F0zz = std::sqrt(
+        const auto F0zz = sqrt(
             1 +
             2 * (d.s0.internal_state_variables[Traits::axial_strain_offset]));
         if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
@@ -134,9 +140,11 @@ namespace mfront::gb::green_lagrange_strain {
    * \param[in,out] d: behaviour data
    * \param[in] p: out of bounds policy
    */
-  template <typename Behaviour>
-  int integrate(mfront_gb_BehaviourData& d,
+  template <typename Behaviour, typename BehaviourDataType>
+  int integrate(BehaviourDataType& d,
                 const tfel::material::OutOfBoundsPolicy p) {
+    using real = numeric_type<BehaviourDataType>;
+    using std::sqrt;
     using namespace tfel::material;
     using Traits = GenericBehaviourTraits<Behaviour>;
     //
@@ -170,7 +178,7 @@ namespace mfront::gb::green_lagrange_strain {
                   (hypothesis ==
                    ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS)) {
       if constexpr (Traits::has_axial_strain_offset) {
-        const auto F0zz = std::sqrt(
+        const auto F0zz = sqrt(
             1 +
             2 * (d.s0.internal_state_variables[Traits::axial_strain_offset]));
         if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
@@ -262,9 +270,8 @@ namespace mfront::gb::green_lagrange_strain {
                        ModellingHypothesis::
                            AXISYMMETRICALGENERALISEDPLANESTRESS)) {
           if constexpr (Traits::has_axial_strain_offset) {
-            const auto F1zz =
-                std::sqrt(1 + 2 * (d.s1.internal_state_variables
-                                       [Traits::axial_strain_offset]));
+            const auto F1zz = sqrt(1 + 2 * (d.s1.internal_state_variables
+                                                [Traits::axial_strain_offset]));
             if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {
               F1[2] = F1zz;
             } else {
@@ -337,12 +344,16 @@ namespace mfront::gb::green_lagrange_strain {
    * \param[in] p: out of bounds policy.
    */
   template <typename Behaviour,
-            void (Behaviour::*m)(real* const,
+            void (Behaviour::*m)(behaviour_numeric_type<Behaviour>* const,
                                  const typename Behaviour::BehaviourData&),
-            const bool use_initial_state>
-  int executePostProcessing(real* const post_processing_variables,
-                            mfront_gb_BehaviourData& d,
-                            const tfel::material::OutOfBoundsPolicy p) {
+            const bool use_initial_state,
+            typename BehaviourDataType>
+  int executePostProcessing(
+      behaviour_numeric_type<Behaviour>* const post_processing_variables,
+      BehaviourDataType& d,
+      const tfel::material::OutOfBoundsPolicy p) {
+    using real = numeric_type<BehaviourDataType>;
+    using std::sqrt;
     using namespace tfel::material;
     using Traits = GenericBehaviourTraits<Behaviour>;
     //
@@ -368,10 +379,10 @@ namespace mfront::gb::green_lagrange_strain {
                   (hypothesis ==
                    ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS)) {
       if constexpr (Traits::has_axial_strain_offset) {
-        const auto F0zz = std::sqrt(
+        const auto F0zz = sqrt(
             1 +
             2 * (d.s0.internal_state_variables[Traits::axial_strain_offset]));
-        const auto F1zz = std::sqrt(
+        const auto F1zz = sqrt(
             1 +
             2 * (d.s1.internal_state_variables[Traits::axial_strain_offset]));
         if constexpr (hypothesis == ModellingHypothesis::PLANESTRESS) {

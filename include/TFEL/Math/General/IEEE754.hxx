@@ -16,6 +16,33 @@
 
 #include <cmath>
 #include "TFEL/Config/TFELConfig.hxx"
+#include "TFEL/TypeTraits/IsFundamentalNumericType.hxx"
+
+namespace tfel::math::internals::class_functions {
+
+  // those declarations hide the functions of the global namespace: the
+  // functions called below are only searched in the namespace of the class.
+  // They are not deleted since `gcc 11` would refuse the calls below.
+  void fpclassify();
+  void isnan();
+  void isfinite();
+
+  template <typename T>
+  TFEL_HOST_DEVICE constexpr int callFpclassify(const T& x) noexcept {
+    return fpclassify(x);
+  }
+
+  template <typename T>
+  TFEL_HOST_DEVICE constexpr bool callIsnan(const T& x) noexcept {
+    return isnan(x);
+  }
+
+  template <typename T>
+  TFEL_HOST_DEVICE constexpr bool callIsfinite(const T& x) noexcept {
+    return isfinite(x);
+  }
+
+}  // end of namespace tfel::math::internals::class_functions
 
 namespace tfel::math::ieee754 {
 
@@ -112,6 +139,33 @@ namespace tfel::math::ieee754 {
    * infinite or NaN.
    */
   TFEL_HOST_DEVICE constexpr bool isfinite(const long double) noexcept;
+  /*!
+   * \brief overload for a class behaving as a floating-point type. The
+   * `fpclassify` function defined in the namespace of this class is called.
+   * \param[in] x: value to be tested
+   */
+  template <tfel::typetraits::FloatingPointClassConcept T>
+  TFEL_HOST_DEVICE constexpr int fpclassify(const T& x) noexcept {
+    return tfel::math::internals::class_functions::callFpclassify(x);
+  }
+  /*!
+   * \brief overload for a class behaving as a floating-point type. The
+   * `isnan` function defined in the namespace of this class is called.
+   * \param[in] x: value to be tested
+   */
+  template <tfel::typetraits::FloatingPointClassConcept T>
+  TFEL_HOST_DEVICE constexpr bool isnan(const T& x) noexcept {
+    return tfel::math::internals::class_functions::callIsnan(x);
+  }
+  /*!
+   * \brief overload for a class behaving as a floating-point type. The
+   * `isfinite` function defined in the namespace of this class is called.
+   * \param[in] x: value to be tested
+   */
+  template <tfel::typetraits::FloatingPointClassConcept T>
+  TFEL_HOST_DEVICE constexpr bool isfinite(const T& x) noexcept {
+    return tfel::math::internals::class_functions::callIsfinite(x);
+  }
 
 }  // end of namespace tfel::math::ieee754
 

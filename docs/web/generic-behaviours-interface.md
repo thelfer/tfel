@@ -73,6 +73,33 @@ The following tangent operators are available:
 - the derivative of the Kirchhoff stress with respect to the spatial
   increment of the deformation gradient.
 
+## Numeric type {#sec:generic_behaviour_interface:numeric_type}
+
+The behaviours and the models are integrated using `double` by default. If
+another type is given by the `@NumericType` keyword, the generated
+functions take as argument:
+
+- the `mfront_gb_BehaviourData_float` structure for `float`,
+- the `mfront_gb_BehaviourData_long_double` structure for `long double`.
+
+The members of those structures are the ones of `mfront_gb_BehaviourData`.
+The functions which rotate the gradients, the thermodynamic forces and the
+tangent operator, the initialize functions and the post-processings use the
+same type.
+
+The version of the interface exported by the library is then `2` rather than
+`1`: a calling code which checks this version, such as `MGIS`, and only knows
+`mfront_gb_BehaviourData` refuses the library rather than calling the
+behaviour with the wrong type. The name of the function is unchanged: the
+versions of `MTest` prior to `6.0`, which do not check this version, shall
+not be used with those behaviours. The
+`<behaviour>_numeric_type` symbol gives the name of the numeric type. This
+symbol is only defined if the numeric type is not `double`.
+
+`MTest` can call those behaviours. The values are converted since `MTest`
+uses `double`: the criteria used to check the convergence of the global
+equilibrium shall be adapted to the precision of `float`.
+
 ## Support of orthotropic behaviours
 
 Orthotropic behaviours require to:

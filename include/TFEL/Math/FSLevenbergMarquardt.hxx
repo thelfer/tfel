@@ -129,7 +129,7 @@ namespace tfel::math {
     /*!
      * set of data used for minimisation
      */
-    std::vector<std::pair<Variable, double>> data;
+    std::vector<std::pair<Variable, T>> data;
     /*!
      * current set of parameters
      */

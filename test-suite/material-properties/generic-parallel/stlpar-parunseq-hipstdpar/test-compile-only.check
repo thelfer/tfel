@@ -17,7 +17,9 @@
 // comparison with the `generic` interface (see compare.cxx): the compared
 // libraries and the comparison program are compiled, but not run
 @Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-hipstdpar.json";
+// same compilation with another numeric type
+@Command "sh ../build-numeric-type.sh @mfront@ config-stlpar-parunseq-hipstdpar.json float";
 @Command "@TFEL_HIPSTDPAR_COMPILER@ -O2 -march=native @TFEL_HIPSTDPAR_CXX_FLAGS@ @TFEL_TBB_HIPSTDPAR_CXX_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPSTDPAR_LINKER_FLAGS@ @TFEL_TBB_HIPSTDPAR_LINKER_FLAGS@";
 
 @CleanFiles {"test-stlpar", "compare"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

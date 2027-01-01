@@ -23,11 +23,12 @@ namespace tfel::math {
   /*
    * \brief compare two values with a precision
    */
-  template <std::floating_point ScalarType>
+  template <FloatingPointTypeConcept ScalarType>
   TFEL_HOST_DEVICE constexpr bool areAlmostEqual(const ScalarType& eps,
                                                  const ScalarType& a,
                                                  const ScalarType& b) {
-    return std::abs(a - b) < eps;
+    using std::abs;
+    return abs(a - b) < eps;
   }
 
   /*
@@ -38,8 +39,9 @@ namespace tfel::math {
       const base_type<QuantityType>& eps,
       const QuantityType& a,
       const QuantityType&
-          b) requires(std::floating_point<base_type<QuantityType>>) {
-    return std::abs(base_type_cast(a) - base_type_cast(b)) < eps;
+          b) requires(FloatingPointTypeConcept<base_type<QuantityType>>) {
+    using std::abs;
+    return abs(base_type_cast(a) - base_type_cast(b)) < eps;
   }
 
 }  // end of namespace tfel::math

@@ -26,7 +26,7 @@
 #include "TFEL/Material/MechanicalBehaviourTraits.hxx"
 #include "TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx"
 #include "MFront/GenericBehaviour/Types.hxx"
-#include "MFront/GenericBehaviour/BehaviourData.h"
+#include "MFront/GenericBehaviour/BehaviourData.hxx"
 
 namespace mfront::gb {
 
@@ -43,9 +43,11 @@ namespace mfront::gb {
   /*!
    * \return the stress measure selected by the caller of the behaviour for
    * finite strain behaviours.
+   * \tparam NumericType: numeric type of the behaviour
    * \param[in] K: initial values of the consistent tangent operator.
    */
-  inline StressMeasure getStressMeasure(const real* const K) {
+  template <typename NumericType>
+  inline StressMeasure getStressMeasure(const NumericType* const K) {
     if (K[1] < 0.5) {
       return StressMeasure::CAUCHY;
     } else if (K[1] < 1.5) {
@@ -62,11 +64,14 @@ namespace mfront::gb {
   /*!
    * \return the tangent operator selected by the caller of the behaviour for
    * finite strain behaviours.
+   * \tparam NumericType: numeric type of the behaviour
    * \param[in] K: initial values of the consistent tangent operator.
    * \note FiniteStrainTangentOperator::C_TRUESDELL is returned to signal an
    * error.
    */
-  inline FiniteStrainTangentOperator getTangentOperator(const real* const K) {
+  template <typename NumericType>
+  inline FiniteStrainTangentOperator getTangentOperator(
+      const NumericType* const K) {
     if ((K[0] > -0.5) && (K[0] < 0.5)) {
       // no stiffness requested,
       // returned value is meaningless
@@ -201,15 +206,24 @@ namespace mfront::gb {
   }  // end of exportTangentOperator
 
   /*!
+   * \brief numeric type used by a behaviour
+   * \tparam Behaviour: class implementing the behaviour
+   */
+  template <typename Behaviour>
+  using behaviour_numeric_type =
+      tfel::math::base_type<typename Behaviour::real>;
+
+  /*!
    * \brief compute the prediction operator
    * \tparam Behaviour: class implementing the behaviour
+   * \tparam BehaviourDataType: data of the behaviour
    * \param[in,out] b: behaviour
    * \param[in,out] d: behaviour data
    * \param[in,out] smflag: consistent tangent operator expected
    */
-  template <typename Behaviour>
+  template <typename Behaviour, typename BehaviourDataType>
   int computePredictionOperator(Behaviour& b,
-                                mfront_gb_BehaviourData& d,
+                                BehaviourDataType& d,
                                 const typename Behaviour::SMFlag f) {
     const auto smt = [&d] {
       // the offset used to request the speed of sound is removed
@@ -235,8 +249,8 @@ namespace mfront::gb {
      * \param[in] d: behaviour data
      * \param[in] b: behaviour
      */
-    template <typename Behaviour>
-    static void exe(mfront_gb_BehaviourData& d, const Behaviour& b) {
+    template <typename BehaviourDataType, typename Behaviour>
+    static void exe(BehaviourDataType& d, const Behaviour& b) {
       using stress = typename Behaviour::stress;
       auto e = stress{*(d.s0.stored_energy)};
       b.computeInternalEnergy(e);
@@ -250,8 +264,8 @@ namespace mfront::gb {
      * \param[in] d: behaviour data
      * \param[in] b: behaviour
      */
-    template <typename Behaviour>
-    static void exe(mfront_gb_BehaviourData& d, const Behaviour& b) {
+    template <typename BehaviourDataType, typename Behaviour>
+    static void exe(BehaviourDataType& d, const Behaviour& b) {
       using stress = typename Behaviour::stress;
       auto e = stress{*(d.s0.dissipated_energy)};
       b.computeDissipatedEnergy(e);
@@ -261,8 +275,8 @@ namespace mfront::gb {
   //! place holder for tag dispatching
   struct DoNothingEnergyComputer {
     //! \brief empty function
-    template <typename Behaviour>
-    static void exe(mfront_gb_BehaviourData&, const Behaviour&) {}
+    template <typename BehaviourDataType, typename Behaviour>
+    static void exe(BehaviourDataType&, const Behaviour&) {}
   };  // end of struct DoNothingEnergyComputer
 
   /*!
@@ -270,7 +284,8 @@ namespace mfront::gb {
    * \param[in] d: behaviour data
    * \param[in] e: error message
    */
-  inline void reportError(mfront_gb_BehaviourData& d, const char* const e) {
+  template <typename BehaviourDataType>
+  void reportError(BehaviourDataType& d, const char* const e) {
     constexpr std::size_t bsize = 511;
     if (d.error_message == nullptr) {
       return;
@@ -284,7 +299,8 @@ namespace mfront::gb {
    * an exception is thrown.
    * \param[in] d: behaviour data
    */
-  inline void reportFailureByException(mfront_gb_BehaviourData& d) {
+  template <typename BehaviourDataType>
+  void reportFailureByException(BehaviourDataType& d) {
     try {
       throw;
     } catch (std::exception& e) {
@@ -301,8 +317,8 @@ namespace mfront::gb {
    * \param[in] f: choice of consistent tangent operator
    * \param[in] p: out of bounds policy
    */
-  template <typename Behaviour>
-  int integrate(mfront_gb_BehaviourData& d,
+  template <typename Behaviour, typename BehaviourDataType>
+  int integrate(BehaviourDataType& d,
                 const typename Behaviour::SMFlag f,
                 const tfel::material::OutOfBoundsPolicy p) {
     using MTraits = tfel::material::MechanicalBehaviourTraits<Behaviour>;
@@ -408,10 +424,14 @@ namespace mfront::gb {
    * \param[in] d: behaviour data.
    * \param[in] p: out of bounds policy.
    */
-  template <typename Behaviour, void (Behaviour::*m)(const real* const)>
-  int executeInitializeFunction(mfront_gb_BehaviourData& d,
-                                const real* const initialize_variables,
-                                const tfel::material::OutOfBoundsPolicy p) {
+  template <
+      typename Behaviour,
+      void (Behaviour::*m)(const behaviour_numeric_type<Behaviour>* const),
+      typename BehaviourDataType>
+  int executeInitializeFunction(
+      BehaviourDataType& d,
+      const behaviour_numeric_type<Behaviour>* const initialize_variables,
+      const tfel::material::OutOfBoundsPolicy p) {
     try {
       // the behaviour is built from a copy of the behaviour data in which the
       // gradients, material properties and external state variables at the
@@ -449,12 +469,14 @@ namespace mfront::gb {
    * \param[in] p: out of bounds policy.
    */
   template <typename Behaviour,
-            void (Behaviour::*m)(real* const,
+            void (Behaviour::*m)(behaviour_numeric_type<Behaviour>* const,
                                  const typename Behaviour::BehaviourData&),
-            const bool use_initial_state>
-  int executePostProcessing(real* const post_processing_variables,
-                            mfront_gb_BehaviourData& d,
-                            const tfel::material::OutOfBoundsPolicy p) {
+            const bool use_initial_state,
+            typename BehaviourDataType>
+  int executePostProcessing(
+      behaviour_numeric_type<Behaviour>* const post_processing_variables,
+      BehaviourDataType& d,
+      const tfel::material::OutOfBoundsPolicy p) {
     try {
       // a little trick to initialize the behaviour with the thermodynamic
       // forces and internal state variables at the end of the time step: the

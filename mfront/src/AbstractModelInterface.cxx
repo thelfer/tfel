@@ -16,6 +16,11 @@
 
 namespace mfront {
 
+  std::vector<std::string> AbstractModelInterface::getSupportedNumericTypes()
+      const {
+    return {"double"};
+  }  // end of getSupportedNumericTypes
+
   AbstractModelInterface::~AbstractModelInterface() = default;
 
 }  // end of namespace mfront

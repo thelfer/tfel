@@ -1,0 +1,5 @@
+@DSL Model;
+@Model NumericTypeModelTest_Float;
+@NumericType float;
+
+@Import "NumericTypeModelTest_body.mfront";

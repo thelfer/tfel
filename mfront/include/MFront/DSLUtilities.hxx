@@ -16,6 +16,7 @@
 #define LIB_MFRONT_DSLUTILITIES_HXX
 
 #include <string>
+#include <vector>
 #include <string_view>
 #include "TFEL/Utilities/CxxTokenizer.hxx"
 #include "TFEL/Utilities/Data.hxx"
@@ -122,6 +123,21 @@ namespace mfront {
   std::pair<std::string, VariableBoundsDescription> readVariableBounds(
       tfel::utilities::CxxTokenizer::const_iterator& p,
       const tfel::utilities::CxxTokenizer::const_iterator pe);
+  /*!
+   * \return the constants which make an operation or a call to a function use
+   * `double` (or `long double`) rather than `float`, such as `1.5` in `1.5 * x`
+   * or `pow(x, 1.5)`.
+   *
+   * The constants which are only converted are ignored, such as the ones used
+   * in `real(1.5)`, `real(2. / 3)`, `stress s = 1.5e6;` or `x = 1.5;`.
+   *
+   * \param[in] p: beginning of a code block
+   * \param[in] pe: end of the code block
+   */
+  [[nodiscard]] MFRONT_VISIBILITY_EXPORT std::vector<tfel::utilities::Token>
+  getDoublePrecisionConstants(
+      const tfel::utilities::CxxTokenizer::const_iterator,
+      const tfel::utilities::CxxTokenizer::const_iterator);
 }  // namespace mfront
 
 #include "MFront/DSLUtilities.ixx"

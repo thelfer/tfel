@@ -34,7 +34,7 @@ namespace tfel::material {
     //! a simple alias
     typedef NumType real;
     //! a simple alias
-    typedef tfel::math::stensor<3u> StrainStensor;
+    typedef tfel::math::stensor<3u, real> StrainStensor;
     //! return the unique instance of the class
     static const PolyCrystalsSlidingSystems &getPolyCrystalsSlidingSystems(
         const std::string & = "");

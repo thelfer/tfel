@@ -49,6 +49,7 @@ namespace fses {
               VectorType& d,
               VectorType2& e,
               const MatrixType2& A) {
+    using std::sqrt;
     using real = GetMatrixNumericType_t<MatrixType2>;
 
     constexpr int n = 3;
@@ -74,9 +75,9 @@ namespace fses {
     // Bring first row and column to the desired form
     h = square(at(A, 0, 1)) + square(at(A, 0, 2));
     if (at(A, 0, 1) > 0) {
-      g = -std::sqrt(h);
+      g = -sqrt(h);
     } else {
-      g = std::sqrt(h);
+      g = sqrt(h);
     }
     at(e, 0) = g;
     f = g * at(A, 0, 1);

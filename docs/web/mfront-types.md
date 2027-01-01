@@ -140,7 +140,8 @@ template parameters.
 The first template argument shall designate a floatting-point number
 type. As discussed in Section @sec:mfront_types:type_aliases, `real` is
 in reality a type alias to the floatting point actually used by the
-calling solver and which is selected by the solver' interface.
+calling solver and which is selected by the solver' interface or by the
+`@NumericType` keyword.
 
 The next template arguments are integers which defines the unit
 associated with the quantity, following the internal system of units. In

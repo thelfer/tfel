@@ -17,6 +17,7 @@
 #include <concepts>
 #include <type_traits>
 #include "TFEL/Config/TFELConfig.hxx"
+#include "TFEL/Math/Forward/General.hxx"
 #include "TFEL/Math/General/ComputeUnaryResult.hxx"
 
 namespace tfel::math {
@@ -63,7 +64,7 @@ namespace tfel::math {
    * \param x: value
    */
   template <int N>
-  TFEL_HOST_DEVICE auto power(const std::floating_point auto) noexcept;
+  TFEL_HOST_DEVICE auto power(const FloatingPointTypeConcept auto) noexcept;
   /*!
    * \brief computes x to the power N/D
    * \tparam N: exponent numerator
@@ -71,7 +72,7 @@ namespace tfel::math {
    * \param x: value
    */
   template <int N, unsigned int D, typename T>
-  TFEL_HOST_DEVICE auto power(const std::floating_point auto) noexcept  //
+  TFEL_HOST_DEVICE auto power(const FloatingPointTypeConcept auto) noexcept  //
       requires(D != 0);
 
 }  // end of namespace tfel::math

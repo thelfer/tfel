@@ -17,6 +17,8 @@
 @Command "sh ../compare-all.sh ./compare sycl --tolerance=1e-13";
 @Command "@TFEL_ICPX_COMPILER@ -fsycl -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -DMFRONT_GPMP_COMPARE_USE_HOST_MEMORY -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare-host -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 @Command "sh ../compare-all.sh ./compare-host sycl --tolerance=1e-13";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-sycl-default-icpx.json ./compare sycl float --tolerance=5e-5";
 
 // compilation with the runtime checks disabled
 @Command "sh ../build-no-runtime-checks.sh @mfront@ config-sycl-default-icpx.json";
@@ -24,4 +26,4 @@
 @Command "./test-no-runtime-checks test-no-runtime-checks-sycl-default-icpx";
 
 @CleanFiles {"test-sycl", "compare", "compare-host", "test-no-runtime-checks", "no-runtime-checks.json"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

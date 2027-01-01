@@ -196,9 +196,10 @@ void fill(MatrixType& m, const NumericType& v) {
 
 template <typename real>
 [[nodiscard]] inline bool is_negligible(const real& x, const real& y) {
+  using std::abs;
   static constexpr real e = std::numeric_limits<real>::epsilon();
   // y+x==y;
-  return std::abs(x) <= std::abs(y) * e;
+  return abs(x) <= abs(y) * e;
 }
 
 template <typename MatrixType, typename VectorType>

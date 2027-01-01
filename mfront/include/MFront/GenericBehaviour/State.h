@@ -72,6 +72,114 @@ typedef struct {
   const mfront_gb_real* external_state_variables;
 } mfront_gb_InitialState;
 
+//! \brief state of the material at the end of the time step, using
+//! `float` as numeric type
+typedef struct {
+  //! \brief value of the gradients
+  const float* gradients;
+  //! \brief values of the thermodynamic_forces
+  float* thermodynamic_forces;
+  //! \brief volumetric mass density in the reference configuration
+  const float* mass_density;
+  //! \brief values of the material properties
+  const float* material_properties;
+  //! \brief values of the internal state variables
+  float* internal_state_variables;
+  /*!
+   * \brief stored energy (computed by `@InternalEnergy` in `MFront` files).
+   * This output is optional.
+   */
+  float* stored_energy;
+  /*!
+   * \brief dissipated energy (computed by `@DissipatedEnergy` in `MFront`
+   * files). This output is optional.
+   */
+  float* dissipated_energy;
+  //! \brief values of the external state variables
+  const float* external_state_variables;
+} mfront_gb_State_float;
+
+//! \brief state of the material at the beginning of the time step, using
+//! `float` as numeric type
+typedef struct {
+  //! \brief value of the gradients
+  const float* gradients;
+  //! \brief values of the thermodynamic_forces
+  const float* thermodynamic_forces;
+  //! \brief volumetric mass density in the reference configuration
+  const float* mass_density;
+  //! \brief values of the material properties
+  const float* material_properties;
+  //! \brief values of the internal state variables
+  const float* internal_state_variables;
+  /*!
+   * \brief stored energy (computed by `@InternalEnergy` in `MFront` files).
+   * This output is optional.
+   */
+  const float* stored_energy;
+  /*!
+   * \brief dissipated energy (computed by `@DissipatedEnergy` in `MFront`
+   * files). This output is optional.
+   */
+  const float* dissipated_energy;
+  //! \brief values of the external state variables
+  const float* external_state_variables;
+} mfront_gb_InitialState_float;
+
+//! \brief state of the material at the end of the time step, using
+//! `long double` as numeric type
+typedef struct {
+  //! \brief value of the gradients
+  const long double* gradients;
+  //! \brief values of the thermodynamic_forces
+  long double* thermodynamic_forces;
+  //! \brief volumetric mass density in the reference configuration
+  const long double* mass_density;
+  //! \brief values of the material properties
+  const long double* material_properties;
+  //! \brief values of the internal state variables
+  long double* internal_state_variables;
+  /*!
+   * \brief stored energy (computed by `@InternalEnergy` in `MFront` files).
+   * This output is optional.
+   */
+  long double* stored_energy;
+  /*!
+   * \brief dissipated energy (computed by `@DissipatedEnergy` in `MFront`
+   * files). This output is optional.
+   */
+  long double* dissipated_energy;
+  //! \brief values of the external state variables
+  const long double* external_state_variables;
+} mfront_gb_State_long_double;
+
+//! \brief state of the material at the beginning of the time step, using
+//! `long double` as numeric type
+typedef struct {
+  //! \brief value of the gradients
+  const long double* gradients;
+  //! \brief values of the thermodynamic_forces
+  const long double* thermodynamic_forces;
+  //! \brief volumetric mass density in the reference configuration
+  const long double* mass_density;
+  //! \brief values of the material properties
+  const long double* material_properties;
+  //! \brief values of the internal state variables
+  const long double* internal_state_variables;
+  /*!
+   * \brief stored energy (computed by `@InternalEnergy` in `MFront` files).
+   * This output is optional.
+   */
+  const long double* stored_energy;
+  /*!
+   * \brief dissipated energy (computed by `@DissipatedEnergy` in `MFront`
+   * files). This output is optional.
+   */
+  const long double* dissipated_energy;
+  //! \brief values of the external state variables
+  const long double* external_state_variables;
+} mfront_gb_InitialState_long_double;
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

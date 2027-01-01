@@ -35,6 +35,11 @@ namespace mfront::generic_parallel {
     return "cxx";
   }  // end of getSourceFileExtension
 
+  std::vector<std::string> ParallelSTLBackend::getSupportedNumericTypes()
+      const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   void ParallelSTLBackend::writeSpecificIncludes(std::ostream& os) const {
     os << "#include <execution>\n"
        << "#include \"MFront/GenericParallel/ParallelSTL.hxx\"\n";

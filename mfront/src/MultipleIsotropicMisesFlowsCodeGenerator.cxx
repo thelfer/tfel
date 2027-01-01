@@ -86,8 +86,7 @@ namespace mfront {
     }
     os << "bool NewtonIntegration(){\n";
     if (has_plastic_flow) {
-      os << "constexpr auto newton_epsilon = "
-            "100 * std::numeric_limits<NumericType>::epsilon();\n";
+      os << "constexpr auto newton_epsilon = " << getStrainThreshold() << ";\n";
     }
     os << "tfel::math::tvector<" << this->flows.size()
        << ", NumericType> vdp(tfel::math::uninitialized);\n";
@@ -354,8 +353,8 @@ namespace mfront {
         }
         os << "this->seq_e" << n << " = sigmaeq(mfront_se" << n << ");\n"
            << "if(smt==CONSISTENTTANGENTOPERATOR){\n"
-           << "if(this->seq_e" << n << " > 100 * (this->young) * "
-           << "std::numeric_limits<NumericType>::epsilon()){\n"
+           << "if(this->seq_e" << n << " > (this->young) * "
+           << getStrainThreshold() << "){\n"
            << "this->mfront_n" << n << " = 3 * mfront_se" << n
            << " / (2 * this->seq_e" << n << ");\n"
            << "} else {\n"
@@ -365,8 +364,7 @@ namespace mfront {
       }
       ++n;
     }
-    os << "if(this->seq_e > 100 * (this->young) * "
-       << "std::numeric_limits<NumericType>::epsilon()){\n"
+    os << "if(this->seq_e > (this->young) * " << getStrainThreshold() << "){\n"
        << "this->n = 3 * (this->se) / (2 * this->seq_e);\n"
        << "} else {\n"
        << "this->n = StrainStensor(strain(0));\n"
@@ -454,8 +452,8 @@ namespace mfront {
        << "return true;\n"
        << "}\n"
        << "// the flow direction is null, see the integrate method\n"
-       << "if(!(this->seq_e > 100 * (this->young) * "
-       << "std::numeric_limits<NumericType>::epsilon())){\n"
+       << "if(!(this->seq_e > (this->young) * " << getStrainThreshold()
+       << ")){\n"
        << "return true;\n"
        << "}\n"
        << "// The implicit equation associated with the i-th flow depends on\n"
@@ -472,8 +470,7 @@ namespace mfront {
           return f.flow == FlowHandler::PlasticFlow;
         });
     if (has_plastic_flow) {
-      os << "constexpr auto newton_epsilon = "
-            "100 * std::numeric_limits<NumericType>::epsilon();\n";
+      os << "constexpr auto newton_epsilon = " << getStrainThreshold() << ";\n";
     }
     os << "tfel::math::tvector<" << nflows
        << ", NumericType> mfront_ccto_d(tfel::math::uninitialized);\n"

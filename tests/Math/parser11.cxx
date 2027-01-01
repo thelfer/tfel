@@ -51,11 +51,11 @@ struct ParserTest11 final : public tfel::tests::TestCase {
       this->check(p + "(x)", "tfel::math::" + p + "(x)");
     }
 #endif /* !(defined _WIN32 || defined _WIN64 ||defined __CYGWIN__) */
-    this->check("x ** 17", "std::pow(x,17.)");
+    this->check("x ** 17", "pow(x,17.)");
     for (const std::string op : {"+", "-", "*", "/"}) {
       this->check("a" + op + "b", "(a)" + op + "(b)");
     }
-    this->check("a**b", "std::pow(a,b)");
+    this->check("a**b", "pow(a,b)");
     this->check("-a", "-(a)");
     this->check("x>y?2*y:x-1",
                 "((x)>(y)) ? "

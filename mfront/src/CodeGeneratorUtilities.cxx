@@ -24,6 +24,7 @@
 #include "TFEL/Config/GetTFELVersion.h"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
 #include "TFEL/Utilities/StringAlgorithms.hxx"
+#include "TFEL/Math/Evaluator.hxx"
 #include "TFEL/System/System.hxx"
 #include "MFront/MFrontDebugMode.hxx"
 #include "MFront/VariableDescription.hxx"
@@ -31,6 +32,7 @@
 #include "MFront/FileDescription.hxx"
 #include "MFront/MaterialKnowledgeDescription.hxx"
 #include "MFront/MaterialPropertyDescription.hxx"
+#include "MFront/BehaviourDescription.hxx"
 #include "MFront/MaterialPropertyParametersHandler.hxx"
 #include "MFront/SymbolsGenerator.hxx"
 #include "MFront/CodeGeneratorUtilities.hxx"
@@ -430,6 +432,15 @@ namespace mfront {
     }
   }  // end of writeUnitSystemSymbol
 
+  void writeNumericTypeSymbol(std::ostream& out,
+                              const std::string_view n,
+                              const MaterialKnowledgeDescription& d) {
+    if (d.getNumericType() != "double") {
+      exportStringSymbol(out, std::string{n} + "_numeric_type",
+                         d.getNumericType());
+    }
+  }  // end of writeNumericTypeSymbol
+
   void writeInterfaceSymbol(std::ostream& out,
                             const std::string_view n,
                             const std::string_view i) {
@@ -477,9 +488,28 @@ namespace mfront {
     }
   }  // end of writeMaterialLaws
 
+  void writeMaterialLawsImplementationsIncludes(
+      std::ostream& os,
+      const std::vector<std::string>& laws,
+      const std::string_view macro) {
+    if (laws.empty()) {
+      return;
+    }
+    if (!macro.empty()) {
+      os << "#ifdef " << macro << "\n";
+    }
+    for (const auto& l : laws) {
+      os << "#include \"" << l << "-mfront-implementation.hxx\"\n";
+    }
+    if (!macro.empty()) {
+      os << "#endif /* " << macro << " */\n";
+    }
+  }  // end of writeMaterialLawsImplementationsIncludes
+
   void writeStaticVariables(std::ostream& os,
                             const StaticVariableDescriptionContainer& vc,
-                            const std::string_view f) {
+                            const std::string_view f,
+                            const std::string_view t) {
     if (vc.empty()) {
       return;
     }
@@ -508,7 +538,10 @@ namespace mfront {
       } else if (v.type == "float") {
         os << "static " << constexpr_c << "  float " << v.name << " = "
            << static_cast<float>(v.value) << ";\n";
-      } else if ((v.type == "double") || (v.type == "real")) {
+      } else if (v.type == "real") {
+        os << "static " << constexpr_c << "  " << t << " " << v.name << " = "
+           << static_cast<double>(v.value) << ";\n";
+      } else if (v.type == "double") {
         os << "static " << constexpr_c << "  double " << v.name << " = "
            << static_cast<double>(v.value) << ";\n";
       } else if (v.type == "ldouble") {
@@ -823,6 +856,33 @@ namespace mfront {
     // use the current version of the physical constants
     return f;
   }  // end of selectPhysicalConstants
+
+  bool usesDoubleConstants(const MaterialKnowledgeDescription& d) {
+    return (!d.hasNumericType()) &&
+           (getEffectiveCompatibilityMode(d) == CompatibilityMode::v5_2_0);
+  }  // end of usesDoubleConstants
+
+  std::pair<std::string, std::string> getNumericTypeConversion(
+      const MaterialKnowledgeDescription& d, const std::string_view t) {
+    if (usesDoubleConstants(d)) {
+      return {};
+    }
+    return {std::string{t} + "(", ")"};
+  }  // end of getNumericTypeConversion
+
+  std::string getCxxFormula(const BehaviourDescription& bd,
+                            const tfel::math::Evaluator& e,
+                            const std::map<std::string, std::string>& m) {
+    if (usesDoubleConstants(bd)) {
+      return e.getCxxFormula(m);
+    }
+    return e.getCxxFormula(m, "std::common_type_t<NumericType, double>");
+  }  // end of getCxxFormula
+
+  std::string getFormulaVariableValue(const BehaviourDescription& bd,
+                                      const std::string& v) {
+    return bd.useQt() ? "tfel::math::base_type_cast(" + v + ")" : v;
+  }  // end of getFormulaVariableValue
 
   bool writeIfDifferentFromExistingFileContent(const std::string& f,
                                                const std::string& contents) {

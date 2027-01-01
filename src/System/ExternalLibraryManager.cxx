@@ -490,6 +490,88 @@ namespace tfel::system {
     return this->getStringIfDefined(l, f + "_unit_system");
   }  // end of getUnitSystem
 
+  std::string ExternalLibraryManager::getNumericType(const std::string& l,
+                                                     const std::string& f) {
+    const auto t = this->getStringIfDefined(l, f + "_numeric_type");
+    return t.empty() ? "double" : t;
+  }  // end of getNumericType
+
+  void* ExternalLibraryManager::getSymbolAddress(const std::string& l,
+                                                 const std::string& s) {
+    const auto lib = this->loadLibrary(l);
+#if (defined _WIN32 || defined _WIN64) && (!defined __CYGWIN__)
+    auto* const p = reinterpret_cast<void*>(::GetProcAddress(lib, s.c_str()));
+#else
+    auto* const p = ::dlsym(lib, s.c_str());
+#endif /* (defined _WIN32 || defined _WIN64) && (!defined __CYGWIN__) */
+    raise_if(p == nullptr,
+             "ExternalLibraryManager::getSymbolAddress: "
+             "could not load symbol '" +
+                 s + "' in library '" + l + "' (" + getErrorMessage() + ")");
+    return p;
+  }  // end of getSymbolAddress
+
+  /*!
+   * \brief throw an exception if the numeric type of the given entry point is
+   * not `double`. The pointers returned by the `ExternalLibraryManager` class
+   * are pointers to functions using `double`.
+   * \param[in] m: name of the calling method
+   * \param[in] elm: external library manager
+   * \param[in] l: name of the library
+   * \param[in] f: entry point
+   */
+  static void checkNumericType(const char* const m,
+                               ExternalLibraryManager& elm,
+                               const std::string& l,
+                               const std::string& f) {
+    const auto t = elm.getNumericType(l, f);
+    raise_if(t != "double", "ExternalLibraryManager::" + std::string{m} +
+                                ": the numeric type of '" + f +
+                                "' in library '" + l + "' is '" + t +
+                                "', only 'double' is supported");
+  }  // end of checkNumericType
+
+  /*!
+   * \brief throw an exception if the numeric type of the given function of a
+   * behaviour is not `double`. The name of this function begins with the name
+   * of the behaviour, which is the longest prefix declared as an entry point.
+   * \param[in] m: name of the calling method
+   * \param[in] elm: external library manager
+   * \param[in] l: name of the library
+   * \param[in] f: name of the function
+   */
+  static void checkBehaviourNumericType(const char* const m,
+                                        ExternalLibraryManager& elm,
+                                        const std::string& l,
+                                        const std::string& f) {
+    for (auto n = f.size(); n != std::string::npos; n = f.rfind('_', n - 1)) {
+      const auto b = f.substr(0, n);
+      if (elm.contains(l, b + "_mfront_ept")) {
+        checkNumericType(m, elm, l, b);
+        return;
+      }
+      if (n == 0) {
+        return;
+      }
+    }
+  }  // end of checkBehaviourNumericType
+
+  /*!
+   * \brief throw an exception if the numeric type of the given `Fortran`
+   * function is not `double`.
+   * \param[in] m: name of the calling method
+   * \param[in] elm: external library manager
+   * \param[in] l: name of the library
+   * \param[in] f: name of the symbol, which generally ends with an underscore
+   */
+  static void checkFortranNumericType(const char* const m,
+                                      ExternalLibraryManager& elm,
+                                      const std::string& l,
+                                      const std::string& f) {
+    checkNumericType(m, elm, l,
+                     f.ends_with('_') ? f.substr(0, f.size() - 1) : f);
+  }  // end of checkFortranNumericType
+
   std::vector<std::string>
   ExternalLibraryManager::getSupportedModellingHypotheses(
       const std::string& l, const std::string& f) {
@@ -1114,6 +1196,7 @@ namespace tfel::system {
 
   GenericMaterialPropertyPtr ExternalLibraryManager::getGenericMaterialProperty(
       const std::string& l, const std::string& f) {
+    checkNumericType("getGenericMaterialProperty", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getGenericMaterialProperty(lib, f.c_str());
     raise_if(fct == nullptr,
@@ -1125,6 +1208,7 @@ namespace tfel::system {
 
   GenericBehaviourFctPtr ExternalLibraryManager::getGenericBehaviourFunction(
       const std::string& l, const std::string& f) {
+    checkBehaviourNumericType("getGenericBehaviourFunction", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getGenericBehaviourFunction(lib, f.c_str());
     raise_if(fct == nullptr,
@@ -1170,6 +1254,8 @@ namespace tfel::system {
       const std::string& f,
       const std::string& h,
       const std::string& i) {
+    checkBehaviourNumericType("getGenericBehaviourInitializeFunction", *this, l,
+                              f);
     const auto lib = this->loadLibrary(l);
     if (!h.empty()) {
       const auto fct = ::tfel_getGenericBehaviourInitializeFunction(
@@ -1224,6 +1310,8 @@ namespace tfel::system {
       const std::string& f,
       const std::string& h,
       const std::string& i) {
+    checkBehaviourNumericType("getGenericBehaviourPostProcessingFunction",
+                              *this, l, f);
     const auto lib = this->loadLibrary(l);
     if (!h.empty()) {
       const auto fct = ::tfel_getGenericBehaviourPostProcessingFunction(
@@ -1246,6 +1334,8 @@ namespace tfel::system {
   GenericBehaviourRotateGradientsFctPtr
   ExternalLibraryManager::getGenericBehaviourRotateGradientsFunction(
       const std::string& l, const std::string& f) {
+    checkBehaviourNumericType("getGenericBehaviourRotateGradientsFunction",
+                              *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct =
         ::tfel_getGenericBehaviourRotateGradientsFunction(lib, f.c_str());
@@ -1261,6 +1351,8 @@ namespace tfel::system {
   GenericBehaviourRotateArrayOfGradientsFctPtr
   ExternalLibraryManager::getGenericBehaviourRotateArrayOfGradientsFunction(
       const std::string& l, const std::string& f) {
+    checkBehaviourNumericType(
+        "getGenericBehaviourRotateArrayOfGradientsFunction", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getGenericBehaviourRotateArrayOfGradientsFunction(
         lib, f.c_str());
@@ -1276,6 +1368,8 @@ namespace tfel::system {
   GenericBehaviourRotateThermodynamicForcesFctPtr
   ExternalLibraryManager::getGenericBehaviourRotateThermodynamicForcesFunction(
       const std::string& l, const std::string& f) {
+    checkBehaviourNumericType(
+        "getGenericBehaviourRotateThermodynamicForcesFunction", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct =
         ::tfel_getGenericBehaviourRotateThermodynamicForcesFunction(lib,
@@ -1293,6 +1387,9 @@ namespace tfel::system {
   ExternalLibraryManager::
       getGenericBehaviourRotateArrayOfThermodynamicForcesFunction(
           const std::string& l, const std::string& f) {
+    checkBehaviourNumericType(
+        "getGenericBehaviourRotateArrayOfThermodynamicForcesFunction", *this, l,
+        f);
     const auto lib = this->loadLibrary(l);
     const auto fct =
         ::tfel_getGenericBehaviourRotateArrayOfThermodynamicForcesFunction(
@@ -1309,6 +1406,8 @@ namespace tfel::system {
   GenericBehaviourRotateTangentOperatorBlocksFctPtr ExternalLibraryManager::
       getGenericBehaviourRotateTangentOperatorBlocksFunction(
           const std::string& l, const std::string& f) {
+    checkBehaviourNumericType(
+        "getGenericBehaviourRotateTangentOperatorBlocksFunction", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct =
         ::tfel_getGenericBehaviourRotateTangentOperatorBlocksFunction(
@@ -1326,6 +1425,9 @@ namespace tfel::system {
   ExternalLibraryManager::
       getGenericBehaviourRotateArrayOfTangentOperatorBlocksFunction(
           const std::string& l, const std::string& f) {
+    checkBehaviourNumericType(
+        "getGenericBehaviourRotateArrayOfTangentOperatorBlocksFunction", *this,
+        l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct =
         ::tfel_getGenericBehaviourRotateArrayOfTangentOperatorBlocksFunction(
@@ -1899,6 +2001,7 @@ namespace tfel::system {
 
   CFunction0Ptr ExternalLibraryManager::getCFunction0(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction0", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction0(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1913,6 +2016,7 @@ namespace tfel::system {
 
   CFunction1Ptr ExternalLibraryManager::getCFunction1(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction1", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction1(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1927,6 +2031,7 @@ namespace tfel::system {
 
   CFunction2Ptr ExternalLibraryManager::getCFunction2(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction2", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction2(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1941,6 +2046,7 @@ namespace tfel::system {
 
   CFunction3Ptr ExternalLibraryManager::getCFunction3(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction3", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction3(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1955,6 +2061,7 @@ namespace tfel::system {
 
   CFunction4Ptr ExternalLibraryManager::getCFunction4(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction4", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction4(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1969,6 +2076,7 @@ namespace tfel::system {
 
   CFunction5Ptr ExternalLibraryManager::getCFunction5(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction5", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction5(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1983,6 +2091,7 @@ namespace tfel::system {
 
   CFunction6Ptr ExternalLibraryManager::getCFunction6(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction6", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction6(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -1997,6 +2106,7 @@ namespace tfel::system {
 
   CFunction7Ptr ExternalLibraryManager::getCFunction7(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction7", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction7(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2011,6 +2121,7 @@ namespace tfel::system {
 
   CFunction8Ptr ExternalLibraryManager::getCFunction8(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction8", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction8(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2025,6 +2136,7 @@ namespace tfel::system {
 
   CFunction9Ptr ExternalLibraryManager::getCFunction9(const std::string& l,
                                                       const std::string& f) {
+    checkNumericType("getCFunction9", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction9(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2039,6 +2151,7 @@ namespace tfel::system {
 
   CFunction10Ptr ExternalLibraryManager::getCFunction10(const std::string& l,
                                                         const std::string& f) {
+    checkNumericType("getCFunction10", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction10(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2053,6 +2166,7 @@ namespace tfel::system {
 
   CFunction11Ptr ExternalLibraryManager::getCFunction11(const std::string& l,
                                                         const std::string& f) {
+    checkNumericType("getCFunction11", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction11(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2067,6 +2181,7 @@ namespace tfel::system {
 
   CFunction12Ptr ExternalLibraryManager::getCFunction12(const std::string& l,
                                                         const std::string& f) {
+    checkNumericType("getCFunction12", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction12(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2081,6 +2196,7 @@ namespace tfel::system {
 
   CFunction13Ptr ExternalLibraryManager::getCFunction13(const std::string& l,
                                                         const std::string& f) {
+    checkNumericType("getCFunction13", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction13(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2095,6 +2211,7 @@ namespace tfel::system {
 
   CFunction14Ptr ExternalLibraryManager::getCFunction14(const std::string& l,
                                                         const std::string& f) {
+    checkNumericType("getCFunction14", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction14(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2109,6 +2226,7 @@ namespace tfel::system {
 
   CFunction15Ptr ExternalLibraryManager::getCFunction15(const std::string& l,
                                                         const std::string& f) {
+    checkNumericType("getCFunction15", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getCFunction15(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2123,6 +2241,7 @@ namespace tfel::system {
 
   FortranFunction0Ptr ExternalLibraryManager::getFortranFunction0(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction0", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction0(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2137,6 +2256,7 @@ namespace tfel::system {
 
   FortranFunction1Ptr ExternalLibraryManager::getFortranFunction1(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction1", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction1(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2151,6 +2271,7 @@ namespace tfel::system {
 
   FortranFunction2Ptr ExternalLibraryManager::getFortranFunction2(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction2", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction2(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2165,6 +2286,7 @@ namespace tfel::system {
 
   FortranFunction3Ptr ExternalLibraryManager::getFortranFunction3(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction3", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction3(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2179,6 +2301,7 @@ namespace tfel::system {
 
   FortranFunction4Ptr ExternalLibraryManager::getFortranFunction4(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction4", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction4(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2193,6 +2316,7 @@ namespace tfel::system {
 
   FortranFunction5Ptr ExternalLibraryManager::getFortranFunction5(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction5", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction5(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2207,6 +2331,7 @@ namespace tfel::system {
 
   FortranFunction6Ptr ExternalLibraryManager::getFortranFunction6(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction6", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction6(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2221,6 +2346,7 @@ namespace tfel::system {
 
   FortranFunction7Ptr ExternalLibraryManager::getFortranFunction7(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction7", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction7(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2235,6 +2361,7 @@ namespace tfel::system {
 
   FortranFunction8Ptr ExternalLibraryManager::getFortranFunction8(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction8", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction8(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2249,6 +2376,7 @@ namespace tfel::system {
 
   FortranFunction9Ptr ExternalLibraryManager::getFortranFunction9(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction9", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction9(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2263,6 +2391,7 @@ namespace tfel::system {
 
   FortranFunction10Ptr ExternalLibraryManager::getFortranFunction10(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction10", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction10(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2277,6 +2406,7 @@ namespace tfel::system {
 
   FortranFunction11Ptr ExternalLibraryManager::getFortranFunction11(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction11", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction11(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2291,6 +2421,7 @@ namespace tfel::system {
 
   FortranFunction12Ptr ExternalLibraryManager::getFortranFunction12(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction12", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction12(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2305,6 +2436,7 @@ namespace tfel::system {
 
   FortranFunction13Ptr ExternalLibraryManager::getFortranFunction13(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction13", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction13(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2319,6 +2451,7 @@ namespace tfel::system {
 
   FortranFunction14Ptr ExternalLibraryManager::getFortranFunction14(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction14", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction14(lib, f.c_str());
     tfel::raise_if(fct == nullptr,
@@ -2333,6 +2466,7 @@ namespace tfel::system {
 
   FortranFunction15Ptr ExternalLibraryManager::getFortranFunction15(
       const std::string& l, const std::string& f) {
+    checkFortranNumericType("getFortranFunction15", *this, l, f);
     const auto lib = this->loadLibrary(l);
     const auto fct = ::tfel_getFortranFunction15(lib, f.c_str());
     tfel::raise_if(fct == nullptr,

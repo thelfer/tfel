@@ -114,7 +114,7 @@ namespace mfront {
        << ", " + std::to_string(idata.values.size()) + ">";
     os << "{";
     for (auto p = idata.values.begin(); p != idata.values.end();) {
-      os << "" << args.abscissae_type << "{" << p->first << "}";
+      os << "" << args.abscissae_type << "(" << p->first << ")";
       if (++p != idata.values.end()) {
         os << ", ";
       }
@@ -125,7 +125,7 @@ namespace mfront {
        << ", " + std::to_string(idata.values.size()) + ">";
     os << "{";
     for (auto p = idata.values.begin(); p != idata.values.end();) {
-      os << "" << args.ordinates_type << "{" << p->second << "}";
+      os << "" << args.ordinates_type << "(" << p->second << ")";
       if (++p != idata.values.end()) {
         os << ", ";
       }
@@ -159,9 +159,9 @@ namespace mfront {
        << "std::array<" << type << ", " << std::to_string(idata.values.size())
        << ">{\n";
     for (auto p = pts.begin(); p != pts.end();) {
-      os << type << "{" << args.abscissae_type << "{" << p->x << "}, "
-         << args.ordinates_type << "{" << p->y << "}, "
-         << args.ordinates_derivatives_type << "{" << p->d << "}}";
+      os << type << "{" << args.abscissae_type << "(" << p->x << "), "
+         << args.ordinates_type << "(" << p->y << "), "
+         << args.ordinates_derivatives_type << "(" << p->d << ")}";
       if (++p != pts.end()) {
         os << ", ";
       }

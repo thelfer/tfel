@@ -53,6 +53,11 @@ namespace mfront {
 
   std::string PythonMaterialPropertyInterface::getName() { return "python"; }
 
+  std::vector<std::string>
+  PythonMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   PythonMaterialPropertyInterface::PythonMaterialPropertyInterface() = default;
 
   void PythonMaterialPropertyInterface::setOptions(const DataMap& opts) {
@@ -360,8 +365,8 @@ namespace mfront {
     }
     srcFile << "#include\"" << name << "-python.hxx\"\n\n";
     writeExportDirectives(srcFile);
-    writeMaterialPropertyParametersHandler(srcFile, mpd, name, "double",
-                                           "python");
+    const auto t = mpd.getNumericType();
+    writeMaterialPropertyParametersHandler(srcFile, mpd, name, t, "python");
     srcFile << "#ifdef __cplusplus\n"
             << "extern \"C\"{\n"
             << "#endif /* __cplusplus */\n\n";
@@ -377,6 +382,7 @@ namespace mfront {
     writeEntryPointSymbol(srcFile, name);
     writeTFELVersionSymbol(srcFile, name);
     writeUnitSystemSymbol(srcFile, name, mpd);
+    writeNumericTypeSymbol(srcFile, name, mpd);
     writeInterfaceSymbol(srcFile, name, "Python");
     writeLawSymbol(srcFile, name, mpd.law);
     writeMaterialSymbol(srcFile, name, mpd.material);
@@ -395,20 +401,20 @@ namespace mfront {
         if (p.getExternalName() != p.name) {
           srcFile << "if(strcmp(\"" << p.getExternalName() << "\",p) == 0){\n"
                   << "python::" << hn << "::get" << hn << "()." << p.name
-                  << " = v;\n"
+                  << " = static_cast<" << t << ">(v);\n"
                   << "return 1;\n"
                   << "}\n";
         }
         if ((!p.symbolic_form.empty()) && (p.symbolic_form != p.name)) {
           srcFile << "if(strcmp(\"" << p.symbolic_form << "\",p) == 0){\n"
                   << "python::" << hn << "::get" << hn << "()." << p.name
-                  << " = v;\n"
+                  << " = static_cast<" << t << ">(v);\n"
                   << "return 1;\n"
                   << "}\n";
         }
         srcFile << "if(strcmp(\"" << p.name << "\",p) == 0){\n"
                 << "python::" << hn << "::get" << hn << "()." << p.name
-                << " = v;\n"
+                << " = static_cast<" << t << ">(v);\n"
                 << "return 1;\n"
                 << "}\n";
       }
@@ -425,7 +431,7 @@ namespace mfront {
               << name << "_wrapper("
               << "PyObject *,PyObject*)\n{\n";
     }
-    writeBeginningOfMaterialPropertyBody(srcFile, mpd, fd, "double", true);
+    writeBeginningOfMaterialPropertyBody(srcFile, mpd, fd, t, true);
     srcFile << "auto throwPythonRuntimeException = [](const string& msg){\n"
             << "  PyErr_SetString(PyExc_RuntimeError,msg.c_str());\n"
             << "  return nullptr;\n"
@@ -440,8 +446,12 @@ namespace mfront {
               << "}\n";
     }
     writeAssignMaterialPropertyParameters(srcFile, mpd, name, "real", "python");
+    // `python` only knows the `double` type
+    const auto convert = t != "double";
     for (const auto& i : inputs) {
-      if (useQuantities(mpd)) {
+      if (convert) {
+        srcFile << "auto mfront_" << i.name << " = double{};\n";
+      } else if (useQuantities(mpd)) {
         srcFile << "auto " << i.name << " = " << i.type << " {};\n";
       } else {
         srcFile << "auto " << i.name << " = real{};\n";
@@ -454,7 +464,9 @@ namespace mfront {
       }
       srcFile << "\",";
       for (auto p3 = inputs.begin(); p3 != inputs.end();) {
-        if (useQuantities(mpd)) {
+        if (convert) {
+          srcFile << "&mfront_" << p3->name;
+        } else if (useQuantities(mpd)) {
           srcFile << "&(" << p3->name << ".getValue())";
         } else {
           srcFile << "&" << p3->name;
@@ -464,6 +476,13 @@ namespace mfront {
         }
       }
       srcFile << ")){\nreturn NULL;\n}\n";
+      if (convert) {
+        for (const auto& i : inputs) {
+          srcFile << "const auto " << i.name << " = "  //
+                  << i.type << "(static_cast<" << t << ">(mfront_" << i.name
+                  << "));\n";
+        }
+      }
     }
     if (!areRuntimeChecksDisabled(mpd)) {
       if ((hasPhysicalBounds(mpd.inputs)) || (hasBounds(mpd.inputs))) {
@@ -509,7 +528,14 @@ namespace mfront {
         srcFile << "#endif /* PYTHON_NO_BOUNDS_CHECK */\n";
       }
     }
-    srcFile << "return Py_BuildValue(\"d\"," << output.name << ");\n"
+    srcFile << "return Py_BuildValue(\"d\",";
+    if (convert) {
+      srcFile << "static_cast<double>(" << output.name
+              << (useQuantities(mpd) ? ".getValue()" : "") << ")";
+    } else {
+      srcFile << output.name;
+    }
+    srcFile << ");\n"
             << "} // end of " << name << "\n\n"
             << "#ifdef __cplusplus\n"
             << "} // end of extern \"C\"\n"

@@ -27,13 +27,14 @@ namespace mfront {
   void GenericBehaviourSymbolsGenerator::writeSpecificSymbols(
       std::ostream& os,
       const BehaviourInterfaceBase& i,
-      const BehaviourDescription&,
+      const BehaviourDescription& bd,
       const FileDescription&,
       const std::string& name) const {
     const auto n = i.getFunctionNameBasis(name);
     const auto s = n + "_api_version";
-    const auto api = GenericBehaviourInterface::getAPIVersion();
+    const auto api = GenericBehaviourInterface::getAPIVersion(bd);
     exportUnsignedShortSymbol(os, s, api);
+    writeNumericTypeSymbol(os, n, bd);
   }  // end of writeSpecificSymbols
 
   void GenericBehaviourSymbolsGenerator::writeBehaviourTypeSymbols(

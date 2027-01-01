@@ -95,6 +95,8 @@ namespace mfront {
     [[nodiscard]] bool isNameReserved(const std::string&) const override;
     [[nodiscard]] std::string getClassName() const override;
     void addMaterialLaw(const std::string&) override;
+    [[nodiscard]] std::shared_ptr<MaterialPropertyDescription>
+    handleMaterialPropertyDescription(const std::string&) override;
     void appendToIncludes(const std::string&) override;
     void appendToMembers(const std::string&) override;
     void appendToPrivateCode(const std::string&) override;
@@ -104,6 +106,7 @@ namespace mfront {
         const StaticVariableDescription&) override;
     [[nodiscard]] int getIntegerConstant(const std::string&) const override;
     void setUnitSystem(const std::string_view) override;
+    void setNumericType(const std::string_view) override;
     void setMaterial(const std::string&) override;
     void setMaterialKnowledgeIdentifier(const std::string&) override;
     //! \brief method called by the analyseFile and analyseString method

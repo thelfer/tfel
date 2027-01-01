@@ -1,0 +1,33 @@
+@DSL Implicit;
+@Behaviour NumericTypeBehaviourTest_Brick;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour tests the implicit scheme and the "
+  "`StandardElastoViscoPlasticity` brick in single precision."
+}
+
+@UseQt true;
+@Theta 1;
+@Epsilon 1e-6;
+// this behaviour is also instantiated with a class, which is not supported by
+// the `TDLS` library
+@LinearSystemSolver Default;
+
+@Brick StandardElastoViscoPlasticity{
+  stress_potential : "Hooke" {
+    young_modulus : 150e9,
+    poisson_ratio : "0.3 + 1e-6 * T"
+  },
+  inelastic_flow : "Plastic" {
+    criterion : "Mises",
+    isotropic_hardening : "UserDefined" {
+      R : "R0 * max(1 + 1000 * p, 1)",
+      dR_dp : "1000 * R / (1 + 1000 * p)",
+      R0 : 100e6
+    }
+  }
+};
+
+@PhysicalBounds p in [0:0.7];

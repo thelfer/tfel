@@ -74,7 +74,7 @@ namespace mfront::bbrick {
     c += "if(" + dpn + " < (" + dp0n + " * (this->dt))){\n";
     c += "  return real{1};\n";
     c += "}\n";
-    c += "return 1 + (" + An + ") * std::log(" + dpn + " / (" + dp0n +
+    c += "return 1 + (" + An + ") * log(" + dpn + " / (" + dp0n +
          " * (this->dt)));\n";
     c += "}();\n";
     return c;

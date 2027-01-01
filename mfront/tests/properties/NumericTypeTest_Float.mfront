@@ -1,0 +1,5 @@
+@DSL MaterialLaw;
+@Law NumericTypeTest_Float;
+@NumericType float;
+
+@Import "NumericTypeTest_body.mfront";

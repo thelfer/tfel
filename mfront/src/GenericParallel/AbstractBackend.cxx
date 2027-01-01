@@ -18,13 +18,19 @@
 
 namespace mfront::generic_parallel {
 
+  std::vector<std::string> AbstractBackend::getSupportedNumericTypes() const {
+    return {"float", "double"};
+  }  // end of getSupportedNumericTypes
+
   void AbstractBackend::writeSymbols(std::ostream& os,
-                                     const std::string_view f) const {
+                                     const std::string_view f,
+                                     const std::string_view t) const {
     const auto n = std::string{f} + "_generic_parallel_";
     exportStringSymbol(os, n + "backend", this->getName());
     // version of the data structures exchanged with the generated functions
     exportSymbol(os, "unsigned short", n + "api_version",
-                 "MFRONT_GPMP_API_VERSION");
+                 t == "double" ? "MFRONT_GPMP_API_VERSION"
+                               : "MFRONT_GPMP_NUMERIC_TYPE_API_VERSION");
     exportSymbol(os, "const char*", n + "memory_space", this->getMemorySpace());
     // identifier of the execution policy expected by the generated
     // functions. The expression is enclosed in parentheses: the type of a

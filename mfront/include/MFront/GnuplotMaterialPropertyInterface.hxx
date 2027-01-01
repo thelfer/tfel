@@ -30,6 +30,9 @@ namespace mfront {
   struct GnuplotMaterialPropertyInterface
       : public AbstractMaterialPropertyInterface {
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
 
     GnuplotMaterialPropertyInterface();
     //

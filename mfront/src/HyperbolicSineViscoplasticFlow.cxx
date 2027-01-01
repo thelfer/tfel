@@ -191,7 +191,7 @@ namespace mfront::bbrick {
     c += "(exp_seqe" + id + "_K+1/exp_seqe" + id + "_K)/2;\n";
     if (!this->n.empty()) {
       c += "const auto sinh_seqe" + id + "_K_n_1 = ";
-      c += "std::pow(sinh_seqe" + id + "_K," + E_n + "-1);\n";
+      c += "pow(sinh_seqe" + id + "_K," + E_n + "-1);\n";
       c += "const auto vp" + id + " = ";
       c += A_n + " * sinh_seqe" + id + "_K_n_1 * sinh_seqe" + id + "_K;\n";
       c += "const auto dvp" + id + "_dseqe" + id + " = ";

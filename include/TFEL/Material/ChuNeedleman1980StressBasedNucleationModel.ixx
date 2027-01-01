@@ -33,6 +33,7 @@ namespace tfel::material {
       const StressStensorType& sig,
       const ChuNeedleman1980StressBasedNucleationModelRealType<
           StressStensorType>&) {
+    using std::exp;
     using real =
         ChuNeedleman1980StressBasedNucleationModelRealType<StressStensorType>;
     // 1 / sqrt(2*pi)
@@ -40,7 +41,7 @@ namespace tfel::material {
     auto vp = sig.computeEigenValues();
     const auto s1 = *(tfel::fsalgo::max_element<3u>::exe(vp.begin()));
     const auto x = (s1 - params.sigm) / (params.sn);
-    const auto An = cste * params.fn / (params.sn) * std::exp(-x * x / 2);
+    const auto An = cste * params.fn / (params.sn) * exp(-x * x / 2);
     return An;
   }  // end of computeChuNeedleman1980StressBasedNucleationModelPorosityRate
 
@@ -55,6 +56,7 @@ namespace tfel::material {
       const StressStensorType& sig,
       const ChuNeedleman1980StressBasedNucleationModelRealType<
           StressStensorType>&) {
+    using std::exp;
     using real =
         ChuNeedleman1980StressBasedNucleationModelRealType<StressStensorType>;
     using stress =
@@ -76,7 +78,7 @@ namespace tfel::material {
     //
     const auto x = (s1 - params.sigm) / (params.sn);
     // porosity rate
-    const auto An = cste * params.fn / (params.sn) * std::exp(-x * x / 2);
+    const auto An = cste * params.fn / (params.sn) * exp(-x * x / 2);
     // derivative of the porosity rate with respect to the maximum principal
     // stress: the derivative of exp(-x * x / 2) is -x exp(-x * x / 2)
     const auto dAn_ds1 = -An * x / (params.sn);

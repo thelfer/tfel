@@ -1,0 +1,22 @@
+@DSL Model;
+@Model NumericTypeModelTest_Called;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This model is called by the behaviours testing the numeric types."
+}
+
+@MaterialLaw "NumericTypeTest_Includes.mfront";
+
+@StateVariable real x;
+x.setGlossaryName("Swelling");
+x.setDepth(1);
+@ExternalStateVariable temperature T;
+T.setGlossaryName("Temperature");
+//! this integer can't be represented exactly in single precision
+@Parameter temperature Tr = 200.1e9;
+
+@Function evolution{
+  x = x_1 + T * NumericTypeTest_Includes(T) * dt / Tr;
+}

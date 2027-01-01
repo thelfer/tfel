@@ -30,6 +30,10 @@ namespace tfel::material::homogenization::elasticity {
                                                 StressType>())
             TFEL_HOST_DEVICE std::array < types::real<StressType>,
     4 > get_psi(const types::real<StressType>& e) {
+      using std::abs;
+      using std::acos;
+      using std::acosh;
+      using std::sqrt;
       if constexpr (std::is_same_v<tfel::math::base_type<StressType>, float>) {
         // near the sphere, the following expressions are sums of terms
         // diverging like 1 / (1 - e^2): in single precision, about two
@@ -44,13 +48,12 @@ namespace tfel::material::homogenization::elasticity {
       }
       auto ace = types::real<StressType>(0.);
       if (e > 1) {
-        ace = std::acosh(e);
+        ace = acosh(e);
       } else if (e < 1) {
-        ace = std::acos(e);
+        ace = acos(e);
       }
-      const auto gammae = 1 / (1 - e * e) - e / (1 - e * e) /
-                                                std::sqrt(std::abs(e * e - 1)) *
-                                                ace;
+      const auto gammae =
+          1 / (1 - e * e) - e / (1 - e * e) / sqrt(abs(e * e - 1)) * ace;
       const auto gamma = (1 - gammae) / 2;
       const auto psi1 = (3 * gamma - 1) / 2 / (1 - e * e);
       const auto psi2 = (e * e * (4 * gamma - 1) - gamma) / 4 / (1 - e * e);
@@ -207,9 +210,10 @@ namespace tfel::material::homogenization::elasticity {
           const std::array<types::real<StressType>, 2>& dkg0,
           const tfel::math::base_type<StressType> precision = tfel::material::
               EshelbyTolerances::get<tfel::math::base_type<StressType>>()) {
+    using std::abs;
     using real = types::real<StressType>;
 
-    if (std::abs(e - 1) < precision) {
+    if (abs(e - 1) < precision) {
       const auto k0 = kg0.kappa;
       const auto mu0 = kg0.mu;
       const auto dk0 = dkg0[0];
@@ -266,8 +270,9 @@ namespace tfel::material::homogenization::elasticity {
           const std::array<types::real<StressType>, 4>& dkg,
           const tfel::math::base_type<StressType> precision = tfel::material::
               EshelbyTolerances::get<tfel::math::base_type<StressType>>()) {
+    using std::abs;
     using real = types::real<StressType>;
-    if (std::abs(e - 1) < precision) {
+    if (abs(e - 1) < precision) {
       const auto k0 = kg0.kappa;
       const auto mu0 = kg0.mu;
       const auto ki = kgi.kappa;

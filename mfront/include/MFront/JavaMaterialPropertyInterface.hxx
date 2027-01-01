@@ -15,6 +15,7 @@
 #define LIB_MFRONT_JAVAMATERIALPROPERTYINTERFACE_HXX
 
 #include <string>
+#include <vector>
 #include "TFEL/Utilities/CxxTokenizer.hxx"
 #include "MFront/AbstractMaterialPropertyInterface.hxx"
 
@@ -24,6 +25,9 @@ namespace mfront {
       : public AbstractMaterialPropertyInterface {
     //! \return the interface name
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //! \brief constructor
     JavaMaterialPropertyInterface();
     //

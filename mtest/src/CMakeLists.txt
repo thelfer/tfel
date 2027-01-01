@@ -3,6 +3,7 @@ set(TFELMTest_SOURCES
   MaterialProperty.cxx
   MaterialPropertyBase.cxx
   GenericMaterialProperty.cxx
+  GenericMaterialPropertyFunction.cxx
   CastemMaterialProperty.cxx
   CyranoMaterialProperty.cxx
   RoundingMode.cxx

@@ -330,7 +330,9 @@ For all domain specific languages, `MFront` defines the real
 by the calling solver. For example, if the calling solver works
 in double precision, real will be a `typedef` to `double`. If the
 calling solver works in quadruple precision, real will be a
-`typedef` to `long double`.
+`typedef` to `long double`. The interfaces which are not dedicated to a
+solver use `double`, unless another type is given by the `@NumericType`
+keyword.
 
 Thus, we do recommend not to use the numerical types defined by the
 `C++` language directly.

@@ -21,6 +21,8 @@
 
 #include"ErrnoHandlingCheck.hxx"
 #include"PoissonRatioTest.hxx"
+#include"NumericTypeTest_Float.hxx"
+#include"NumericTypeTest_LongDouble.hxx"
 #include"VanadiumAlloy_YoungModulus_SRMA.hxx"
 #include"VanadiumAlloy_PoissonRatio_SRMA.hxx"
 #include"VanadiumAlloy_ThermalExpansion_SRMA.hxx"
@@ -36,6 +38,14 @@ int main(void){
   assert(fabs(VanadiumAlloy_PoissonRatio_SRMA(900.)-n)<1.e-14*n);
   // material property without input, exported by the library
   assert(fabs(PoissonRatioTest()-0.39991)<1.e-14);
+  // material properties using the numeric type given by the `@NumericType`
+  // keyword
+  // (1/300+sqrt(300))/2+exp(-300/1024)+1/3
+  const double z = 9.74129949209778;
+  float (*pf)(float) = NumericTypeTest_Float;
+  long double (*pld)(long double) = NumericTypeTest_LongDouble;
+  assert(fabs(pf(300)-z)<1.e-6*z);
+  assert(fabs((double)(pld(300))-z)<1.e-14*z);
   // check for errno value
   assert(isnan(ErrnoHandlingCheck(2)));
   assert(!isnan(ErrnoHandlingCheck(0)));

@@ -22,13 +22,15 @@ namespace tfel::math {
   real regularisedFischerBurmeisterFunction(const real& x,
                                             const real& y,
                                             const real& e) {
-    return x + y - std::sqrt(x * x + y * y + e * e);
+    using std::sqrt;
+    return x + y - sqrt(x * x + y * y + e * e);
   }  // end of FischerBurmeisterFunction
 
   template <typename real>
   std::tuple<real, real> regularisedFischerBurmeisterFunctionFirstDerivatives(
       const real& x, const real& y, const real& e) {
-    const auto is = 1 / std::sqrt(x * x + y * y + e * e);
+    using std::sqrt;
+    const auto is = 1 / sqrt(x * x + y * y + e * e);
     return {1 - x * is, 1 - y * is};
   }  // end of regularisedFischerBurmeisterFunctionFirstDerivatives
 
@@ -41,8 +43,9 @@ namespace tfel::math {
   template <typename real>
   std::tuple<real, real> squaredFischerBurmeisterFunctionFirstDerivatives(
       const real& x, const real& y) {
+    using std::sqrt;
     constexpr auto zero = real{0};
-    const auto s = std::sqrt(x * x + y * y);
+    const auto s = sqrt(x * x + y * y);
     if (tfel::math::ieee754::fpclassify(s) == FP_ZERO) {
       return {zero, zero};
     }

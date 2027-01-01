@@ -1,0 +1,26 @@
+@DSL Default;
+@Behaviour NumericTypeBehaviourTest_FiniteStrain;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour tests the stress measures and the tangent operators of the "
+  "finite strain behaviours in single precision."
+}
+
+@UseQt true;
+@StrainMeasure Hencky;
+@ProvidesSymmetricTangentOperator;
+
+@Parameter stress young = 150e9;
+@Parameter real nu = 0.3;
+
+@Integrator{
+  const auto lambda = computeLambda(young, nu);
+  const auto mu = computeMu(young, nu);
+  const auto e = StrainStensor{eto + deto};
+  sig = lambda * trace(e) * Stensor::Id() + 2 * mu * e;
+  if (computeTangentOperator_) {
+    Dt = lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id();
+  }
+}

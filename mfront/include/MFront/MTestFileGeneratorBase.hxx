@@ -18,12 +18,55 @@
 #include <set>
 #include <vector>
 #include <string>
+#include <cstddef>
 #include <iosfwd>
+#include <variant>
 #include "TFEL/Material/ModellingHypothesis.hxx"
 #include "MFront/MFrontConfig.hxx"
 #include "MFront/SupportedTypes.hxx"
 
 namespace mfront {
+
+  /*!
+   * \brief pointer to values given by a behaviour, whatever its numeric type.
+   *
+   * The files read by `MTest` are written using `double`: the values are
+   * converted when they are accessed.
+   */
+  struct MTestFileGeneratorValues {
+    /*!
+     * \brief constructor
+     * \param[in] v: pointer to the values
+     */
+    MTestFileGeneratorValues(const double* const v) : values(v) {}
+    //! \brief constructor for behaviours using `float`
+    MTestFileGeneratorValues(const float* const v) : values(v) {}
+    //! \brief constructor for behaviours using `long double`
+    MTestFileGeneratorValues(const long double* const v) : values(v) {}
+    /*!
+     * \return the value at the given position
+     * \param[in] i: position
+     */
+    [[nodiscard]] double operator[](const std::size_t i) const {
+      return std::visit(
+          [i](const auto* const v) { return static_cast<double>(v[i]); },
+          this->values);
+    }
+    /*!
+     * \brief copy the first values
+     * \param[out] v: destination
+     * \param[in] n: number of values
+     */
+    void copy(double* const v, const std::size_t n) const {
+      for (std::size_t i = 0; i != n; ++i) {
+        v[i] = (*this)[i];
+      }
+    }
+
+   private:
+    //! \brief pointer to the values
+    std::variant<const double*, const float*, const long double*> values;
+  };  // end of struct MTestFileGeneratorValues
 
   /*!
    * \brief a base class for mtest files generation
@@ -87,7 +130,7 @@ namespace mfront {
      */
     virtual void addInternalStateVariable(const std::string&,
                                           const SupportedTypes::TypeFlag,
-                                          const real* const);
+                                          const MTestFileGeneratorValues&);
     /*!
      * \brief add the value of an external state variable
      * \param[in] n: external state variable name
@@ -102,9 +145,9 @@ namespace mfront {
     virtual void addExternalStateVariable(const std::string&,
                                           const SupportedTypes::TypeFlag,
                                           const real,
-                                          const real* const,
+                                          const MTestFileGeneratorValues&,
                                           const real,
-                                          const real* const,
+                                          const MTestFileGeneratorValues&,
                                           const bool);
     virtual void generate(const std::string&) const;
     //! \return the size of a variable

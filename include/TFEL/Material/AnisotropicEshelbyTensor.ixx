@@ -29,16 +29,18 @@ namespace tfel::material::homogenization::elasticity {
         const real a,
         const real b,
         const std::size_t max_it = 12,
-        const real tol = std::sqrt(std::numeric_limits<real>::epsilon())) {
+        const real tol =
+            tfel::math::power<1, 2>(std::numeric_limits<real>::epsilon())) {
+      using std::abs;
       auto h = (b - a) / 2;
       auto I0 = (f(a) + f(b)) * h;
-      auto IL0 = (std::abs(f(a)) + std::abs(f(b))) * h;
+      auto IL0 = (abs(f(a)) + abs(f(b))) * h;
       auto I1 = I0 / 2 + f(a + h) * h;
-      auto IL1 = IL0 / 2 + std::abs(f(a + h)) * h;
+      auto IL1 = IL0 / 2 + abs(f(a + h)) * h;
 
       std::size_t k = 2;
       std::size_t p = 2;
-      real error = std::abs(I0 - I1);
+      real error = abs(I0 - I1);
       while (k < 4 || (k < max_it && error > tol * IL1)) {
         I0 = I1;
         IL0 = IL1;
@@ -107,10 +109,11 @@ namespace tfel::material::homogenization::elasticity {
               const int& j,
               const int& k,
               const int& l) {
+      using std::cos;
+      using std::sin;
       const real pi = std::numbers::pi_v<tfel::math::base_type<real>>;
-      const tfel::math::tvector<2u, real> X = {
-          std::cos(theta) / a * LengthType(1),
-          std::sin(theta) / b * LengthType(1)};
+      const tfel::math::tvector<2u, real> X = {cos(theta) / a * LengthType(1),
+                                               sin(theta) / b * LengthType(1)};
       auto A_inv = Acoustic<2u, real, StressType>(C, X);
       tfel::math::TinyMatrixInvert<2u, real>::exe(A_inv);
       const auto Mijkl =
@@ -131,18 +134,20 @@ namespace tfel::material::homogenization::elasticity {
                                  const int& j,
                                  const int& k,
                                  const int& l) {
+      using std::cos;
+      using std::sin;
       const real pi = std::numbers::pi_v<tfel::math::base_type<real>>;
       const tfel::math::tvector<3u, real> X = {
-          std::sin(theta) * std::cos(phi) / a * LengthType(1),
-          std::sin(theta) * std::sin(phi) / b * LengthType(1),
-          std::cos(theta) / c * LengthType(1)};
+          sin(theta) * cos(phi) / a * LengthType(1),
+          sin(theta) * sin(phi) / b * LengthType(1),
+          cos(theta) / c * LengthType(1)};
       auto A_inv = Acoustic<3u, real, StressType>(C, X);
       tfel::math::TinyMatrixInvert<3u, real>::exe(A_inv);
       const auto Mijkl =
           (A_inv(j, k) * X[i] * X[l] + A_inv(i, k) * X[j] * X[l] +
            A_inv(j, l) * X[i] * X[k] + A_inv(i, l) * X[j] * X[k]) /
           4;
-      return Mijkl * std::sin(theta) / 4 / pi;
+      return Mijkl * sin(theta) / 4 / pi;
     }
 
   }  // end of namespace internals

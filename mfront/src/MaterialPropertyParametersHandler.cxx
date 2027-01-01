@@ -37,7 +37,7 @@ namespace mfront {
        << "MaterialPropertyParameters\n{\n";
     for (const auto& p : mpd.parameters) {
       os << args.floating_point_type << " " << p.name << " = "
-         << args.floating_point_type << "{";
+         << "static_cast<" << args.floating_point_type << ">(";
       tfel::raise_if(!p.hasAttribute(VariableDescription::defaultValue),
                      "writeAssignMaterialPropertyParameters: "
                      "no default value for parameter "
@@ -48,7 +48,7 @@ namespace mfront {
       os.precision(14);
       os << pv;
       os.precision(prec);
-      os << "};\n";
+      os << ");\n";
     }
     os << "}; // end of struct " << args.material_property_name
        << "MaterialPropertyParameters\n\n";
@@ -136,16 +136,19 @@ namespace mfront {
           os << " else ";
         }
         os << "if(tokens[0]==\"" << p.name << "\"){\n"
-           << "this->" << p.name << " = pvalue;\n"
+           << "this->" << p.name << " = static_cast<"
+           << args.floating_point_type << ">(pvalue);\n"
            << "}";
         if (p.getExternalName() != p.name) {
           os << " else if(tokens[0]==\"" << p.getExternalName() << "\"){\n"
-             << "this->" << p.name << " = pvalue;\n"
+             << "this->" << p.name << " = static_cast<"
+             << args.floating_point_type << ">(pvalue);\n"
              << "}";
         }
         if ((!p.symbolic_form.empty()) && (p.symbolic_form != p.name)) {
           os << " else if(tokens[0]==\"" << p.symbolic_form << "\"){\n"
-             << "this->" << p.name << " = pvalue;\n"
+             << "this->" << p.name << " = static_cast<"
+             << args.floating_point_type << ">(pvalue);\n"
              << "}";
         }
         first = false;

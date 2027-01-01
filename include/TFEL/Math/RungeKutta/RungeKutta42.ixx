@@ -15,12 +15,14 @@
 #ifndef LIB_TFEL_MATH_RUNGEKUTTA42_IXX
 #define LIB_TFEL_MATH_RUNGEKUTTA42_IXX
 
+#include <cmath>
 #include "TFEL/Math/General/Abs.hxx"
 
 namespace tfel::math {
 
   template <unsigned short N, typename Child, typename Scalar>
   void RungeKutta42<N, Child, Scalar>::iterate() {
+    using std::pow;
     constexpr auto cste1_6 = Scalar(1) / Scalar(6);
     constexpr auto cste1_3 = Scalar(1) / Scalar(3);
     const auto& child = static_cast<const Child&>(*this);
@@ -58,8 +60,8 @@ namespace tfel::math {
               });
         }
       }();
-      if (e < 0.01 * (this->epsilon)) {
-        e = 0.01 * (this->epsilon);
+      if (e < (Scalar(1) / 100) * (this->epsilon)) {
+        e = (Scalar(1) / 100) * (this->epsilon);
       }
       if (e > 100 * (this->epsilon)) {
         e = 100 * (this->epsilon);
@@ -71,7 +73,7 @@ namespace tfel::math {
       }
       // time multiplier
       if (t < this->tf) {
-        this->dt *= 0.8 * pow(this->epsilon / e, cste1_3);
+        this->dt *= (Scalar(4) / 5) * pow(this->epsilon / e, cste1_3);
       }
     }
   }  // end of RungeKutta42<N,C,S>::iterate

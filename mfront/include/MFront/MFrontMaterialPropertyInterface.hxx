@@ -36,6 +36,10 @@ namespace mfront {
         const MaterialPropertyDescription&) const override;
     [[nodiscard]] std::string getHeaderFileName(
         const std::string&, const std::string&) const override;
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
+    void writeOutputFiles(const MaterialPropertyDescription&,
+                          const FileDescription&) const override;
     void writeLawSymbol(std::ostream&,
                         const MaterialPropertyDescription&) const override;
     void writeMaterialSymbol(std::ostream&,
@@ -46,9 +50,26 @@ namespace mfront {
     ~MFrontMaterialPropertyInterface() override;
 
    private:
+    /*!
+     * \brief write the header file (`<name>-mfront-implementation.hxx`)
+     * containing the implementation of the material property as a function
+     * which is a template on the numeric type, in the
+     * `mfront::implementation` namespace.
+     *
+     * This implementation can be called by the kernels executed on a device
+     * and by the functions using a class as numeric type, for which the
+     * compiled functions are not available. Contrary to the compiled
+     * functions, it does not handle `errno` nor the exceptions.
+     * \param[in] mpd: material property description
+     * \param[in] fd: file description
+     */
+    void writeImplementationHeaderFile(const MaterialPropertyDescription&,
+                                       const FileDescription&) const;
     //
-    [[nodiscard]] std::vector<std::string> getSupportedFloatingPointTypes()
-        const override;
+    [[nodiscard]] std::vector<std::string> getGeneratedNumericTypes(
+        const MaterialPropertyDescription&) const override;
+    [[nodiscard]] std::string getStaticVariablesType(
+        const std::string_view) const override;
     [[nodiscard]] bool shallGenerateOverloadedFunctionForQuantities()
         const override;
     [[nodiscard]] std::string getSrcFileName(const std::string&,
@@ -74,6 +95,8 @@ namespace mfront {
     void writeTFELVersionSymbol(
         std::ostream&, const MaterialPropertyDescription&) const override;
     void writeUnitSystemSymbol(
+        std::ostream&, const MaterialPropertyDescription&) const override;
+    void writeNumericTypeSymbol(
         std::ostream&, const MaterialPropertyDescription&) const override;
     void writeMaterialKnowledgeTypeSymbol(
         std::ostream&, const MaterialPropertyDescription&) const override;

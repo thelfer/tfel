@@ -14,6 +14,7 @@
 #ifndef LIB_MFRONT_MFRONTEXCELLAWINTERNALINTERFACE_HXX
 #define LIB_MFRONT_MFRONTEXCELLAWINTERNALINTERFACE_HXX
 
+#include <vector>
 #include "MFront/CMaterialPropertyInterface.hxx"
 
 namespace mfront {
@@ -34,6 +35,9 @@ namespace mfront {
      * \return the name of this interface
      */
     static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //! \brief constructor
     ExcelMaterialPropertyInternalInterface();
     /*!

@@ -45,6 +45,10 @@ namespace tfel::material {
       const GursonTvergaardNeedleman1982StressCriterionParameters<
           StressStensor>& p,
       const GursonTvergaardNeedleman1982StressType<StressStensor> seps) {
+    using std::abs;
+    using std::acosh;
+    using std::exp;
+    using std::sqrt;
     using stress = GursonTvergaardNeedleman1982StressType<StressStensor>;
     using real = GursonTvergaardNeedleman1982BaseType<StressStensor>;
     using size_type = unsigned short;
@@ -71,7 +75,7 @@ namespace tfel::material {
      */
     const auto seq = sigmaeq(sig);
     const auto pr = trace(sig) / 3;
-    const auto fult = (p.q_1 - std::sqrt(p.q_1 * p.q_1 - p.q_3)) / p.q_3;
+    const auto fult = (p.q_1 - sqrt(p.q_1 * p.q_1 - p.q_3)) / p.q_3;
     const auto delta = (fult - p.f_c) / (p.f_r - p.f_c);
     const auto fstar = (f < p.f_c) ? f : (p.f_c + delta * (f - p.f_c));
     // square of the positive value
@@ -85,12 +89,12 @@ namespace tfel::material {
       const auto iomf =
           1 /
           std::max(1 - 2 * p.q_1 * fstar + p.q_3 * fstar * fstar, real(1.e-12));
-      return seq * std::sqrt(iomf);
+      return seq * sqrt(iomf);
     }
     if (seq < seps) {
       const auto argach = (1 + p.q_3 * fstar * fstar) /
                           std::max(2 * p.q_1 * fstar, real(1.e-12));
-      const auto den = 2 * std::acosh(argach);
+      const auto den = 2 * acosh(argach);
       return (3 * p.q_2 * tfel::math::abs(pr)) / den;
     }
     // Second order approximation (development of the hyperbolic cosine to the
@@ -102,9 +106,8 @@ namespace tfel::material {
         (4 * seq2 + 9 * p.q_1 * p.q_2 * p.q_2 * fstar * pr2));
     if (p.q_1 * fstar > 0) {
       x0 = std::min(
-          x0,
-          2 * std::acosh((1 + p.q_3 * fstar * fstar) / (2 * p.q_1 * fstar)) /
-              (3 * p.q_2 * tfel::math::abs(pr)));
+          x0, 2 * acosh((1 + p.q_3 * fstar * fstar) / (2 * p.q_1 * fstar)) /
+                  (3 * p.q_2 * tfel::math::abs(pr)));
     }
     // The Newton-Raphson algorithm works on the base numeric type, since the
     // unknown and S do not have the same unit
@@ -113,7 +116,7 @@ namespace tfel::material {
     const auto bseps = base_type_cast(seps);
     const auto SdS = [bseq2, bpr, fstar, p](const real x) {
       const auto fstar2 = fstar * fstar;
-      const auto e = std::exp(3 * p.q_2 * bpr * (x / 2));
+      const auto e = exp(3 * p.q_2 * bpr * (x / 2));
       const auto ch = (e + 1 / e) / 2;
       const auto sh = (e - 1 / e) / 2;
       const auto S =
@@ -124,7 +127,7 @@ namespace tfel::material {
     const auto c = [&p, bseps](const real S, const real dx, const real x,
                                const size_type) {
       // First criterion based on the value of the yield surface
-      if (std::abs(S) < p.eps) {
+      if (abs(S) < p.eps) {
         return true;
       }
       // Second criterion based on the stationnarity of the solution
@@ -163,6 +166,8 @@ namespace tfel::material {
       const GursonTvergaardNeedleman1982StressCriterionParameters<
           StressStensor>& p,
       const GursonTvergaardNeedleman1982StressType<StressStensor> seps) {
+    using std::exp;
+    using std::sqrt;
     using stress = GursonTvergaardNeedleman1982StressType<StressStensor>;
     using istress = GursonTvergaardNeedleman1982InvertStressType<StressStensor>;
     using real = GursonTvergaardNeedleman1982BaseType<StressStensor>;
@@ -178,7 +183,7 @@ namespace tfel::material {
     const auto iss = 1 / std::max(ss, seps);
     const auto seq = sigmaeq(sig);
     const auto pr = trace(sig) / 3;
-    const auto fult = (p.q_1 - std::sqrt(p.q_1 * p.q_1 - p.q_3)) / p.q_3;
+    const auto fult = (p.q_1 - sqrt(p.q_1 * p.q_1 - p.q_3)) / p.q_3;
     const auto delta = (fult - p.f_c) / (p.f_r - p.f_c);
     const auto fstar = (f < p.f_c) ? f : (p.f_c + delta * (f - p.f_c));
     const auto dfstar = (f < p.f_c) ? real(1) : delta;
@@ -188,9 +193,9 @@ namespace tfel::material {
     // Rousselier criterion, to avoid an overflow
     const real a = 3 * p.q_2 * pr * iss / 2;
     const auto e =
-        std::exp((tfel::math::ieee754::fpclassify(p.q_1 * fstar) == FP_ZERO)
-                     ? std::clamp(a, real(-40), real(40))
-                     : a);
+        exp((tfel::math::ieee754::fpclassify(p.q_1 * fstar) == FP_ZERO)
+                ? std::clamp(a, real(-40), real(40))
+                : a);
     const auto ch = (e + 1 / e) / 2;
     const auto sh = (e - 1 / e) / 2;
     const auto q1q2 = p.q_1 * p.q_2;
@@ -229,6 +234,8 @@ namespace tfel::material {
       const GursonTvergaardNeedleman1982StressCriterionParameters<
           StressStensor>& p,
       const GursonTvergaardNeedleman1982StressType<StressStensor> seps) {
+    using std::exp;
+    using std::sqrt;
     using namespace tfel::math;
     using stress = GursonTvergaardNeedleman1982StressType<StressStensor>;
     using istress = GursonTvergaardNeedleman1982InvertStressType<StressStensor>;
@@ -251,7 +258,7 @@ namespace tfel::material {
     const auto seq = sigmaeq(sig);
     const auto seq2 = seq * seq;
     const auto pr = trace(sig) / 3;
-    const auto fult = (p.q_1 - std::sqrt(p.q_1 * p.q_1 - p.q_3)) / p.q_3;
+    const auto fult = (p.q_1 - sqrt(p.q_1 * p.q_1 - p.q_3)) / p.q_3;
     const auto delta = (fult - p.f_c) / (p.f_r - p.f_c);
     const auto fstar = (f < p.f_c) ? f : (p.f_c + delta * (f - p.f_c));
     const auto dfstar = (f < p.f_c) ? real(1) : delta;
@@ -261,9 +268,9 @@ namespace tfel::material {
     // Rousselier criterion, to avoid an overflow
     const real a = 3 * p.q_2 * pr * iss / 2;
     const auto e =
-        std::exp((tfel::math::ieee754::fpclassify(p.q_1 * fstar) == FP_ZERO)
-                     ? std::clamp(a, real(-40), real(40))
-                     : a);
+        exp((tfel::math::ieee754::fpclassify(p.q_1 * fstar) == FP_ZERO)
+                ? std::clamp(a, real(-40), real(40))
+                : a);
     const auto ch = (e + 1 / e) / 2;
     const auto sh = (e - 1 / e) / 2;
     const auto q1q2 = p.q_1 * p.q_2;

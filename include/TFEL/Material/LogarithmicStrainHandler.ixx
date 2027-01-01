@@ -31,8 +31,8 @@ namespace tfel::material {
   LogarithmicStrainHandler<1u, StressType>::LogarithmicStrainHandler(
       const Setting c, const DeformationGradient& F1) noexcept
       : LogarithmicStrainHandlerBase(c), F(F1) {
-    this->e = {std::log(this->F[0]), std::log(this->F[1]),
-               std::log(this->F[2])};
+    using std::log;
+    this->e = {log(this->F[0]), log(this->F[1]), log(this->F[2])};
   }  // end of LogarithmicStrainHandler
 
   template <typename StressType>
@@ -230,9 +230,10 @@ namespace tfel::material {
   template <typename StressType>
   TFEL_HOST_DEVICE LogarithmicStrainHandler<2u, StressType>::Builder::Builder(
       const Setting c, const DeformationGradient& F1, const bool b) {
+    using std::log1p;
     using namespace tfel::math;
     using stensor = stensor<2u, real>;
-    const auto fl = [](const real x) { return std::log1p(x - 1) / 2; };
+    const auto fl = [](const real x) { return log1p(x - 1) / 2; };
     const auto dfl = [](const real x) { return 1 / (2 * x); };
     const auto C = computeRightCauchyGreenTensor(F1);
     std::tie(this->vp, this->m) =
@@ -662,9 +663,10 @@ namespace tfel::material {
   template <typename StressType>
   TFEL_HOST_DEVICE LogarithmicStrainHandler<3u, StressType>::Builder::Builder(
       const Setting c, const DeformationGradient& F1) {
+    using std::log1p;
     using namespace tfel::math;
     using stensor = stensor<3u, real>;
-    const auto fl = [](const real x) { return std::log1p(x - 1) / 2; };
+    const auto fl = [](const real x) { return log1p(x - 1) / 2; };
     const auto dfl = [](const real x) { return 1 / (2 * x); };
     const auto C = computeRightCauchyGreenTensor(F1);
     std::tie(this->vp, this->m) =

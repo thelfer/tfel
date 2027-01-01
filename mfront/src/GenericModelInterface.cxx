@@ -65,14 +65,24 @@ namespace mfront {
     return md.use_qt.has_value() ? *(md.use_qt) : false;
   }  // end of useQuantities
 
+  /*!
+   * \brief write the aliases of the scalar types
+   * \param[out] os: output stream
+   * \param[in] md: model description
+   * \param[in] t: numeric type. If this type is `NumericType`, the aliases are
+   * written in a class which is a template on a parameter having this name.
+   */
   static void writeScalarStandardTypedefs(std::ostream& os,
-                                          const ModelDescription& md) {
+                                          const ModelDescription& md,
+                                          const std::string& t) {
     const auto use_qt = useQuantities(md) ? "true" : "false";
-    os << "[[maybe_unused]] static constexpr auto use_qt = " << use_qt << ";\n"
-       << "using NumericType [[maybe_unused]] = double;\n";
+    os << "[[maybe_unused]] static constexpr auto use_qt = " << use_qt << ";\n";
+    if (t != "NumericType") {
+      os << "using NumericType [[maybe_unused]] = " << t << ";\n";
+    }
     for (const auto& a : getScalarTypeAliases()) {
       os << "using " << a << " [[maybe_unused]] = typename "
-         << "tfel::config::ScalarTypes<double, " << use_qt << ">::" << a
+         << "tfel::config::ScalarTypes<" << t << ", " << use_qt << ">::" << a
          << ";\n";
     }
   }  // end of writeScalarStandardTypedefs
@@ -101,6 +111,11 @@ namespace mfront {
                   "'");
     }
   }  // end of setOptions
+
+  std::vector<std::string> GenericModelInterface::getSupportedNumericTypes()
+      const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
 
   std::pair<bool, GenericModelInterface::tokens_iterator>
   GenericModelInterface::treatKeyword(const std::string& k,
@@ -179,8 +194,8 @@ namespace mfront {
          << ModellingHypothesis::toString(h) << " modelling hypothesis\n"
          << " * \\param[in,out] d: material data\n"
          << " */\n"
-         << "MFRONT_SHAREDOBJ int " << f
-         << "(mfront_gb_BehaviourData* const);\n\n";
+         << "MFRONT_SHAREDOBJ int " << f << "(mfront_gb_BehaviourData"
+         << getStructureSuffix(md) << "* const);\n\n";
     }
 
     os << "#ifdef __cplusplus\n"
@@ -277,8 +292,10 @@ namespace mfront {
     //
     if ((hasRealParameters(md)) &&
         (!areParametersTreatedAsStaticVariables(md))) {
+      // as for the behaviours, the values of the parameters are stored using
+      // `double`, whatever the numeric type
       os << "struct " << cn << "{\n";
-      writeScalarStandardTypedefs(os, md);
+      writeScalarStandardTypedefs(os, md, "double");
       os << '\n';
       os << "//! \\return the unique instance of the " << cn << " class\n"
          << "static " << cn << "& get(){\n"
@@ -299,13 +316,22 @@ namespace mfront {
       os << "};\n\n";
     }
     //
-    os << "struct " << md.className << "{\n\n";
-    writeScalarStandardTypedefs(os, md);
+    const auto data_type = "mfront_gb_BehaviourData" + getStructureSuffix(md);
+    os << "template <typename NumericType>\n"
+       << "struct " << md.className << "{\n\n";
+    writeScalarStandardTypedefs(os, md, "NumericType");
     os << '\n';
+    // the type of the data is deduced from the argument
+    const auto template_header = std::string{
+        "template <mfront::gb::BehaviourDataConcept<NumericType> "
+        "BehaviourDataType>\n"};
     if (has_constructor) {
+      if (!md.constantMaterialProperties.empty()) {
+        os << template_header;
+      }
       os << md.className << "(";
       if (!md.constantMaterialProperties.empty()) {
-        os << "const mfront_gb_BehaviourData& mfront_model_data";
+        os << "const BehaviourDataType& mfront_model_data";
       }
       os << ")\n:";
       auto first = true;
@@ -322,15 +348,16 @@ namespace mfront {
           continue;
         }
         os << (first ? "" : ",\n");
-        os << p.name << "(" << cn << "::get()." << p.name << ")";
+        os << p.name << "(" << p.type << "(tfel::math::base_type_cast(" << cn
+           << "::get()." << p.name << ")))";
         first = false;
       }
       os << "\n"
          << "{}\n\n";
     }
     for (const auto& f : md.functions) {
-      os << "void execute_" << f.name
-         << "(mfront_gb_BehaviourData& mfront_model_data) const{\n";
+      os << template_header << "void execute_" << f.name
+         << "(BehaviourDataType& mfront_model_data) const{\n";
       os << "using namespace std;\n"
          << "using namespace tfel::math;\n"
          << "using namespace tfel::material;\n";
@@ -482,8 +509,8 @@ namespace mfront {
         os << "const std::string " << p.name << " = "
            << p.getAttribute<std::string>(VariableDescription::defaultValue);
       } else if (isRealParameter(p)) {
-        os << "static constexpr auto " << p.name << " = " << p.type << "{"
-           << p.getAttribute<double>(VariableDescription::defaultValue) << "}";
+        os << "static constexpr auto " << p.name << " = " << p.type << "("
+           << p.getAttribute<double>(VariableDescription::defaultValue) << ")";
       } else if (p.type == "bool") {
         os << "static constexpr " << p.type << " " << p.name << " = "
            << p.getAttribute<bool>(VariableDescription::defaultValue);
@@ -497,20 +524,24 @@ namespace mfront {
       if (!getDebugMode()) {
         printLinePragma(os, v.lineNumber, fd.fileName);
       }
-      // brace initialisation is required by quantities
-      os << "static constexpr auto " << v.name << " = " << v.type << "{"
-         << v.value << "};\n";
+      // an explicit conversion is required by quantities. The narrowing
+      // conversions are only allowed for the real types
+      const auto is_scalar = SupportedTypes::isScalarType(v.type);
+      os << "static constexpr auto " << v.name << " = " << v.type
+         << (is_scalar ? "(" : "{") << v.value << (is_scalar ? ")" : "}")
+         << ";\n";
     }
     os << "}; // end of struct " << md.className << "\n\n";
     //
 
-    os << "static int " << name
-       << "_implementation(mfront_gb_BehaviourData& d){\n";
+    os << "template <typename BehaviourDataType>\n"
+       << "static int " << name << "_implementation(BehaviourDataType& d){\n"
+       << "using NumericType = mfront::gb::numeric_type<BehaviourDataType>;\n";
     os << "try{\n";
     if (!md.constantMaterialProperties.empty()) {
-      os << "const " << md.className << " m(d);\n";
+      os << "const " << md.className << "<NumericType> m(d);\n";
     } else {
-      os << "const " << md.className << " m;\n";
+      os << "const " << md.className << "<NumericType> m;\n";
     }
     for (const auto& f : md.functions) {
       os << "m.execute_" << f.name << "(d);\n";
@@ -531,7 +562,7 @@ namespace mfront {
         (!areParametersTreatedAsStaticVariables(md))) {
       os << "MFRONT_SHAREDOBJ int\n"
          << name << "_setParameter(const char *const n, const double v){\n";
-      writeScalarStandardTypedefs(os, md);
+      writeScalarStandardTypedefs(os, md, "double");
       // reading the parameters' file may fail
       os << "try{\n"
          << "auto& parameters = mfront::gm::" << cn << "::get();\n";
@@ -557,7 +588,7 @@ namespace mfront {
     //
     for (const auto& h : ModellingHypothesis::getModellingHypotheses()) {
       const auto fct = name + "_" + ModellingHypothesis::toString(h);
-      os << "int " << fct << "(mfront_gb_BehaviourData* const d){\n"
+      os << "int " << fct << "(" << data_type << "* const d){\n"
          << "return mfront::gm::" << name << "_implementation(*d);\n"
          << "}\n\n";
     }

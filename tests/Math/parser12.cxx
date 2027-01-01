@@ -38,6 +38,7 @@ struct ParserTest12 final : public tfel::tests::TestCase {
     this->test5();
     this->test6();
     this->test7();
+    this->test8();
     return this->result;
   }  // end of execute
  private:
@@ -64,13 +65,13 @@ struct ParserTest12 final : public tfel::tests::TestCase {
         if (n <= 16) {
           return "tfel::math::power<" + std::to_string(n) + ">(x)";
         }
-        return "std::pow(x," + std::to_string(n) + ".)";
+        return "pow(x," + std::to_string(n) + ".)";
       }();
       const auto ief = [n] {
         if (n <= 16) {
           return "tfel::math::power<-" + std::to_string(n) + ">(x)";
         }
-        return "std::pow(x,-(" + std::to_string(n) + ".))";
+        return "pow(x,-(" + std::to_string(n) + ".))";
       }();
       TFEL_TESTS_ASSERT(e.getCxxFormula() == ef);
       TFEL_TESTS_ASSERT(ie.getCxxFormula() == ief);
@@ -126,7 +127,7 @@ struct ParserTest12 final : public tfel::tests::TestCase {
     const auto dx =
         std::dynamic_pointer_cast<tfel::math::Evaluator>(e.differentiate("x"))
             ->getCxxFormula();
-    const auto f = "(5.4)*(std::pow(x,4.4))";
+    const auto f = "(5.4)*(pow(x,4.4))";
     TFEL_TESTS_ASSERT(dx == f);
   }  // end of test4
   void test5() {
@@ -134,7 +135,7 @@ struct ParserTest12 final : public tfel::tests::TestCase {
     const auto dx =
         std::dynamic_pointer_cast<tfel::math::Evaluator>(e.differentiate("x"))
             ->getCxxFormula();
-    const auto f = "(log(2.))*(std::pow(2.,x))";
+    const auto f = "(log(2.))*(pow(2.,x))";
     TFEL_TESTS_ASSERT(dx == f);
   }  // end of test5
   void test6() {
@@ -193,6 +194,14 @@ struct ParserTest12 final : public tfel::tests::TestCase {
     TFEL_TESTS_ASSERT(tfel::math::Evaluator("x**2**3").getCxxFormula() ==
                       "tfel::math::power<8>(x)");
   }  // end of test7
+  // the arguments of `min` and `max` are converted to the type given
+  void test8() {
+    const auto e = tfel::math::Evaluator("2*max(x,1.2)-min(exp(x),3)");
+    TFEL_TESTS_ASSERT(e.getCxxFormula({{"x", "y"}}) ==
+                      "((2.)*(max(y,1.2)))-(min(exp(y),3.))");
+    TFEL_TESTS_ASSERT(e.getCxxFormula({{"x", "y"}}, "T") ==
+                      "((2.)*(max(T(y),T(1.2))))-(min(T(exp(y)),T(3.)))");
+  }  // end of test8
 };
 
 TFEL_TESTS_GENERATE_PROXY(ParserTest12, "ParserTest12");

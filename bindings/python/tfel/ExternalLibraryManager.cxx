@@ -223,6 +223,16 @@ void declareExternalLibraryManager(pybind11::module_& m) {
            "This function looks for the symbol s+'_unit_system' in the\n"
            "library and expect it to a pointer to characters.\n"
            "If the symbol is not found, an empty string is returned.")
+      .def(
+          "getNumericType", &ELM::getNumericType, pybind11::arg("l"),
+          pybind11::arg("s"),
+          "Return the numeric type of the arguments and of the results of the\n"
+          "given entry point: `float`, `double` or `long double`.\n"
+          "l: name of the library\n"
+          "s: name of function or mechanical behaviour\n"
+          "This function looks for the symbol s+'_numeric_type' in the\n"
+          "library and expect it to a pointer to characters.\n"
+          "If the symbol is not found, `double` is returned.")
       .def("getEntryPoints", &ELM::getEntryPoints, pybind11::arg("l"),
            "Return the list of all mfront generated entry points\n"
            "in a library.\n"

@@ -30,6 +30,12 @@ namespace mfront {
 
   std::string FortranMaterialPropertyInterface::getName() { return "fortran"; }
 
+  std::vector<std::string>
+  FortranMaterialPropertyInterface::getSupportedNumericTypes() const {
+    // Fortran 77 has no portable equivalent of `long double`
+    return {"float", "double"};
+  }  // end of getSupportedNumericTypes
+
   FortranMaterialPropertyInterface::FortranMaterialPropertyInterface() =
       default;
 
@@ -85,15 +91,26 @@ namespace mfront {
     mfront::writeInterfaceSymbol(out, this->getSymbolName(mpd), "Fortran");
   }  // end of FortranMaterialPropertyInterface
 
+  void FortranMaterialPropertyInterface::writeNumericTypeSymbol(
+      std::ostream& os, const MaterialPropertyDescription& mpd) const {
+    const auto n = this->getSymbolName(mpd);
+    CMaterialPropertyInterfaceBase::writeNumericTypeSymbol(os, mpd);
+    // the `Fortran` function is known by its name in lower case
+    if (makeLowerCase(n) != n) {
+      mfront::writeNumericTypeSymbol(os, makeLowerCase(n), mpd);
+    }
+  }  // end of writeNumericTypeSymbol
+
   void FortranMaterialPropertyInterface::writeArgumentsList(
       std::ostream& file,
       const MaterialPropertyDescription& mpd,
-      const std::string_view,
+      const std::string_view t,
       const bool) const {
+    const auto real_type =
+        t == "float" ? "mfront_fortran_real4" : "mfront_fortran_real8";
     if (!mpd.inputs.empty()) {
       for (auto p = mpd.inputs.begin(); p != mpd.inputs.end();) {
-        file << "const mfront_fortran_real8 * const mfront_argument_"
-             << p->name;
+        file << "const " << real_type << " * const mfront_argument_" << p->name;
         if ((++p) != mpd.inputs.end()) {
           file << ",\n";
         }
@@ -121,6 +138,7 @@ namespace mfront {
     const auto name = (!mpd.material.empty())
                           ? mpd.material + "_" + mpd.className
                           : mpd.className;
+    const auto t = mpd.getNumericType();
     const auto f77_func =
         (name.find('_') != std::string::npos) ? "F77_FUNC_" : "F77_FUNC";
     writeExportDirectives(os);
@@ -133,13 +151,16 @@ namespace mfront {
        << "#ifdef __cplusplus\n"
        << "extern \"C\"{\n"
        << "#endif /* __cplusplus */\n\n"
-       << "typedef double mfront_fortran_real8;\n\n"
-       << "\nMFRONT_SHAREDOBJ double " << this->getFunctionName(mpd) << "(";
-    this->writeArgumentsList(os, mpd, "double", false);
+       << "typedef " << t << " "
+       << (t == "float" ? "mfront_fortran_real4" : "mfront_fortran_real8")
+       << ";\n\n"
+       << "\nMFRONT_SHAREDOBJ " << t << " " << this->getFunctionName(mpd)
+       << "(";
+    this->writeArgumentsList(os, mpd, t, false);
     os << ");\n"
        << "MFRONT_SHAREDOBJ int " << this->getCheckBoundsFunctionName(mpd)
        << "(";
-    this->writeArgumentsList(os, mpd, "double", false);
+    this->writeArgumentsList(os, mpd, t, false);
     os << ");\n\n"
        << "#ifdef __cplusplus\n"
        << "}\n"

@@ -35,6 +35,7 @@ namespace tfel::material {
       const stress Pzz,
       const tfel::typetraits::base_type<stress> t,
       const tfel::typetraits::base_type<stress> e) {
+    using std::exp;
     using real = tfel::typetraits::base_type<stress>;
     using index_type = unsigned short;
     constexpr auto iter_max = index_type(5);
@@ -42,7 +43,7 @@ namespace tfel::material {
     const auto a = Pzz / D11;
     const auto b = (Tzz + t * (D10 * deto(0) + D12 * deto(2))) / D11;
     auto fdf = [a, b, eto_zz, t, &deto](const real x) -> std::pair<real, real> {
-      const auto exp_eto_zz = std::exp(eto_zz + t * (deto(1) + x));
+      const auto exp_eto_zz = exp(eto_zz + t * (deto(1) + x));
       return {t * (deto(1) + x) + b - a * exp_eto_zz, t - a * t * exp_eto_zz};
     };
     auto x = real{};

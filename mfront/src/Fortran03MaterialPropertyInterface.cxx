@@ -52,6 +52,11 @@ namespace mfront {
     return "fortran03";
   }
 
+  std::vector<std::string>
+  Fortran03MaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   Fortran03MaterialPropertyInterface::Fortran03MaterialPropertyInterface() =
       default;
 
@@ -132,11 +137,11 @@ namespace mfront {
   void Fortran03MaterialPropertyInterface::writeArgumentsList(
       std::ostream& os,
       const MaterialPropertyDescription& mpd,
-      const std::string_view,
+      const std::string_view t,
       const bool) const {
     if (!mpd.inputs.empty()) {
       for (auto p = mpd.inputs.begin(); p != mpd.inputs.end();) {
-        os << "const double * const mfront_argument_" << p->name;
+        os << "const " << t << " * const mfront_argument_" << p->name;
         if ((++p) != mpd.inputs.end()) {
           os << ",\n";
         }
@@ -161,16 +166,17 @@ namespace mfront {
 
   void Fortran03MaterialPropertyInterface::writeSrcPreprocessorDirectives(
       std::ostream& os, const MaterialPropertyDescription& mpd) const {
+    const auto t = mpd.getNumericType();
     writeExportDirectives(os);
     os << "#ifdef __cplusplus\n"
        << "extern \"C\"{\n"
        << "#endif /* __cplusplus */\n\n"
-       << "MFRONT_SHAREDOBJ double " << this->getFunctionName(mpd) << "(";
-    this->writeArgumentsList(os, mpd, "double", false);
+       << "MFRONT_SHAREDOBJ " << t << " " << this->getFunctionName(mpd) << "(";
+    this->writeArgumentsList(os, mpd, t, false);
     os << ");\n"
        << "MFRONT_SHAREDOBJ int " << this->getCheckBoundsFunctionName(mpd)
        << "(";
-    this->writeArgumentsList(os, mpd, "double", false);
+    this->writeArgumentsList(os, mpd, t, false);
     os << ");\n\n"
        << "#ifdef __cplusplus\n"
        << "}\n"
@@ -228,7 +234,16 @@ namespace mfront {
     struct function {
       std::string name;
       size_t n_args;
+      // kind of the arguments and of the result
+      std::string kind = "c_double";
     };
+    const auto kind = [&mpd]() -> std::string {
+      const auto t = mpd.getNumericType();
+      if (t == "float") {
+        return "c_float";
+      }
+      return t == "long double" ? "c_long_double" : "c_double";
+    }();
     auto fcts = std::map<std::string, function>{};
     auto fmname = !this->module.empty()
                       ? this->module
@@ -248,22 +263,30 @@ namespace mfront {
         auto m = std::string{};  // method name
         function fct;            // function description
         iss >> m >> fct.name >> fct.n_args;
+        // the kind is only given if it is not `c_double`
+        if (!iss.eof()) {
+          iss >> fct.kind;
+        }
         fcts.insert({m, fct});
       }
       f.close();
     }
     if (fmname == mpd.material) {
-      fcts[mpd.law] = {this->getFunctionName(mpd), mpd.inputs.size()};
+      fcts[mpd.law] = {this->getFunctionName(mpd), mpd.inputs.size(), kind};
     } else {
       const auto fname =
           (mpd.material.empty() ? "" : mpd.material + '_') + mpd.law;
-      fcts[fname] = {this->getFunctionName(mpd), mpd.inputs.size()};
+      fcts[fname] = {this->getFunctionName(mpd), mpd.inputs.size(), kind};
     }
     std::ofstream mf{fmmlst};
     throw_if(!mf, "unable to open '" + fmmlst + "'");
     mf.exceptions(std::ios::badbit | std::ios::failbit);
     for (const auto& m : fcts) {
-      mf << m.first << " " << m.second.name << " " << m.second.n_args << "\n";
+      mf << m.first << " " << m.second.name << " " << m.second.n_args;
+      if (m.second.kind != "c_double") {
+        mf << " " << m.second.kind;
+      }
+      mf << "\n";
     }
     mf.close();
     std::ofstream fm{"fortran/" + fmname + ".inc"};
@@ -280,10 +303,11 @@ namespace mfront {
         fm << "f_args" << i;
       }
       fm << ") BIND (C,NAME='" << m.second.name << "')\n"
-         << "      Use iso_c_binding, only: c_double\n"
-         << "      Real(kind=c_double) :: " << m.first << "\n";
+         << "      Use iso_c_binding, only: " << m.second.kind << "\n"
+         << "      Real(kind=" << m.second.kind << ") :: " << m.first << "\n";
       for (decltype(m.second.n_args) i = 0; i != m.second.n_args; ++i) {
-        fm << "      Real(kind=c_double),intent(in) :: f_args" << i << "\n";
+        fm << "      Real(kind=" << m.second.kind << "),intent(in) :: f_args"
+           << i << "\n";
       }
       fm << "    End Function " << m.first << "\n";
       fm << "    Function " << m.first << "_checkBounds(";
@@ -294,10 +318,11 @@ namespace mfront {
         fm << "f_args" << i;
       }
       fm << ") BIND (C,NAME='" << m.second.name << "checkBounds_')\n"
-         << "      Use iso_c_binding, only: c_double,c_int\n"
+         << "      Use iso_c_binding, only: " << m.second.kind << ",c_int\n"
          << "      Integer(kind=c_int) :: " << m.first << "_checkBounds\n";
       for (decltype(m.second.n_args) i = 0; i != m.second.n_args; ++i) {
-        fm << "      Real(kind=c_double),intent(in) :: f_args" << i << "\n";
+        fm << "      Real(kind=" << m.second.kind << "),intent(in) :: f_args"
+           << i << "\n";
       }
       fm << "    End Function " << m.first << "_checkBounds\n";
     }

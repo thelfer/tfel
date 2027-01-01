@@ -1,0 +1,23 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This file is included by the files testing the numeric types. The "
+  "constants are exact in single precision, so that the result can be "
+  "compared to the same operations made by the test."
+}
+
+@MaterialLaw "NumericTypeTest_Callee.mfront";
+
+@Output y;
+@Input T;
+@PhysicalBounds T in [0:*[;
+@Bounds T in [250.5:1000];
+
+@Constant T0 = 3;
+@Parameter a = 0.5;
+
+@Function{
+  static_assert(std::is_same_v<decltype(T), const real>);
+  static_assert(std::is_same_v<decltype(NumericTypeTest_Callee(T)), real>);
+  y = a * NumericTypeTest_Callee(T) + exp(-T / 1024) + 1 / T0;
+}

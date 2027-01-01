@@ -17,6 +17,8 @@
 // comparison with the `generic` interface (see compare.cxx): the compared
 // libraries and the comparison program are compiled, but not run
 @Command "sh ../build-libraries.sh @mfront@ config-cuda-nvcc.json";
+// same compilation with another numeric type
+@Command "sh ../build-numeric-type.sh @mfront@ config-cuda-nvcc.json float";
 @Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -arch=native -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 
 // compilation with the runtime checks disabled
@@ -24,4 +26,4 @@
 @Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -x cu -DMFRONT_GPMP_TEST_BACKEND=cuda -I @TFEL_INCLUDE_DIR@ -I include ../test-no-runtime-checks.cxx -o test-no-runtime-checks -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelInconel600-cuda -ldl";
 
 @CleanFiles {"compare", "test-no-runtime-checks", "no-runtime-checks.json"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

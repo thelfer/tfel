@@ -102,7 +102,7 @@ namespace mfront {
   void MTestFileGeneratorBase::addInternalStateVariable(
       const std::string& n,
       const SupportedTypes::TypeFlag f,
-      const real* const v) {
+      const MTestFileGeneratorValues& v) {
     for (const auto& iv : this->ivs) {
       tfel::raise_if(iv.name == n,
                      "MTestFileGeneratorBase::addInternalStateVariable: "
@@ -114,7 +114,7 @@ namespace mfront {
     iv.name = n;
     iv.type = f;
     iv.values.resize(s);
-    std::copy(v, v + s, iv.values.begin());
+    v.copy(iv.values.data(), s);
     this->ivs.push_back(iv);
   }  // end of MTestFileGeneratorBase::addInternalStateVariable
 
@@ -122,9 +122,9 @@ namespace mfront {
       const std::string& n,
       const SupportedTypes::TypeFlag f,
       const real t0,
-      const real* const v0,
+      const MTestFileGeneratorValues& v0,
       const real t1,
-      const real* const v1,
+      const MTestFileGeneratorValues& v1,
       const bool increment_provided) {
     for (const auto& ev : this->evs) {
       tfel::raise_if(ev.name == n,
@@ -140,13 +140,13 @@ namespace mfront {
     ev.final_values.first = t1;
     ev.initial_values.second.resize(s);
     ev.final_values.second.resize(s);
-    std::copy(v0, v0 + s, ev.initial_values.second.begin());
+    v0.copy(ev.initial_values.second.data(), s);
     if (increment_provided) {
       for (size_t i = 0; i != s; ++i) {
         ev.final_values.second[i] = v0[i] + v1[i];
       }
     } else {
-      std::copy(v1, v1 + s, ev.final_values.second.begin());
+      v1.copy(ev.final_values.second.data(), s);
     }
     this->evs.push_back(ev);
   }  // end of MTestFileGeneratorBase::addExternalStateVariable

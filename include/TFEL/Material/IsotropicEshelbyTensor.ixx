@@ -20,6 +20,7 @@
 #include <numbers>
 #include <stdexcept>
 #include "TFEL/Math/General/IEEE754.hxx"
+#include "TFEL/Math/qt.hxx"
 
 namespace tfel::material::homogenization::elasticity {
 
@@ -223,6 +224,10 @@ namespace tfel::material::homogenization::elasticity {
       const real& nu,
       const real& e,
       const tfel::math::base_type<real> precision) {
+    using std::abs;
+    using std::acos;
+    using std::acosh;
+    using std::sqrt;
     // if ((nu > real(0.5)) || (nu < real(-1))) {
     //   tfel::reportContractViolation("nu>0.5 or nu<-1");
     // }
@@ -230,7 +235,7 @@ namespace tfel::material::homogenization::elasticity {
       tfel::reportContractViolation("e<=0");
     }
 
-    if (std::abs(e - 1) < precision) {
+    if (abs(e - 1) < precision) {
       return computeSphereEshelbyTensor<real>(nu);
     }
     if constexpr (std::is_same_v<tfel::math::base_type<real>, float>) {
@@ -250,11 +255,11 @@ namespace tfel::material::homogenization::elasticity {
     const auto u2nu = 1 - 2 * nu;
     const auto q = [e]() {
       if (e < 1) {
-        return e / (1 - e * e) / std::sqrt(1 - e * e) *
-               (std::acos(e) - e * std::sqrt(1 - e * e));
+        return e / (1 - e * e) / sqrt(1 - e * e) *
+               (acos(e) - e * sqrt(1 - e * e));
       } else if (e > 1) {
-        return e / (e * e - 1) / std::sqrt(e * e - 1) *
-               (e * std::sqrt(e * e - 1) - std::acosh(e));
+        return e / (e * e - 1) / sqrt(e * e - 1) *
+               (e * sqrt(e * e - 1) - acosh(e));
       }
       return real{2} / 3;
     }();
@@ -403,10 +408,12 @@ namespace tfel::material::homogenization::elasticity {
         const tfel::math::tvector<3u, real>& n_a,
         const tfel::math::tvector<3u, real>& n_b,
         const char* const msg = "n_a and n_b not normals") {
+      using std::abs;
+      using std::sqrt;
       using NumericType = tfel::math::base_type<real>;
-      const auto tol = std::sqrt(std::numeric_limits<NumericType>::epsilon());
+      const auto tol = sqrt(std::numeric_limits<NumericType>::epsilon());
       const auto n_ab = n_a | n_b;
-      if (!(std::abs(n_ab) <= tol * norm(n_a) * norm(n_b))) {
+      if (!(abs(n_ab) <= tol * norm(n_a) * norm(n_b))) {
         tfel::reportContractViolation(msg);
       }
       if (tfel::math::ieee754::fpclassify(n_ab) == FP_ZERO) {
@@ -425,6 +432,9 @@ namespace tfel::material::homogenization::elasticity {
           const types::length<StressType>& b,
           const types::length<StressType>& c,
           const tfel::math::base_type<StressType> precision) {
+    using std::abs;
+    using std::asin;
+    using std::sqrt;
     using real = types::real<StressType>;
     using LengthType = types::length<StressType>;
     // if ((nu > real(0.5)) || (nu < real(-1))) {
@@ -451,14 +461,13 @@ namespace tfel::material::homogenization::elasticity {
     // semi-axis, so that the relative difference of the two semi-axes
     // which are considered equal is below the given precision
     const auto lmin = std::min(std::min(a, b), c);
-    if (std::abs((b - a) / lmin) < precision ||
-        std::abs((a - c) / lmin) < precision ||
-        std::abs((b - c) / lmin) < precision) {
-      if (std::abs((b - a) / lmin) < precision) {
+    if (abs((b - a) / lmin) < precision || abs((a - c) / lmin) < precision ||
+        abs((b - c) / lmin) < precision) {
+      if (abs((b - a) / lmin) < precision) {
         return computeAxisymmetricalEshelbyTensor<real>(nu, c / b);
-      } else if (std::abs((a - c) / lmin) < precision) {
+      } else if (abs((a - c) / lmin) < precision) {
         return computeAxisymmetricalEshelbyTensor<real>(nu, b / a);
-      } else if (std::abs((b - c) / lmin) < precision) {
+      } else if (abs((b - c) / lmin) < precision) {
         return computeAxisymmetricalEshelbyTensor<real>(nu, a / b);
       }
     }
@@ -473,8 +482,8 @@ namespace tfel::material::homogenization::elasticity {
     const auto c2 = c_ * c_;
     const auto Q = 3 / pi / 8 / (1 - nu);
     const auto R = (1 - 2 * nu) / 8 / pi / (1 - nu);
-    const auto k = std::sqrt((a2 - b2) / (a2 - c2));
-    const auto theta = std::asin(std::sqrt(1 - c2 / a2));
+    const auto k = sqrt((a2 - b2) / (a2 - c2));
+    const auto theta = asin(sqrt(1 - c2 / a2));
 #ifdef _LIBCPP_VERSION
     tfel::reportContractViolation(
         "functions std::ellint_1 and std::ellint_2 are not implemented in the "
@@ -482,14 +491,15 @@ namespace tfel::material::homogenization::elasticity {
     const auto F = types::real<StressType>{};
     const auto E = types::real<StressType>{};
 #else
-    const auto F = std::ellint_1(k, theta);
-    const auto E = std::ellint_2(k, theta);
+    using std::ellint_1;
+    using std::ellint_2;
+    const auto F = ellint_1(k, theta);
+    const auto E = ellint_2(k, theta);
 #endif
-    const auto Ia = 4 * pi * a_ * b_ * c_ / (a2 - b2) / a_ /
-                    std::sqrt(1 - c2 / a2) * (F - E);
-    const auto Ic = 4 * pi * a_ * b_ * c_ / (b2 - c2) / a_ /
-                    std::sqrt(1 - c2 / a2) *
-                    (b_ * a_ * std::sqrt(1 - c2 / a2) / a_ / c_ - E);
+    const auto Ia =
+        4 * pi * a_ * b_ * c_ / (a2 - b2) / a_ / sqrt(1 - c2 / a2) * (F - E);
+    const auto Ic = 4 * pi * a_ * b_ * c_ / (b2 - c2) / a_ / sqrt(1 - c2 / a2) *
+                    (b_ * a_ * sqrt(1 - c2 / a2) / a_ / c_ - E);
     const auto Ib = 4 * pi - Ia - Ic;
     const auto Iab = (Ib - Ia) / 3 / (a2 - b2);
     const auto Iac = (4 * pi / 3 - Ia - (a2 - b2) * Iab) / (a2 - c2);

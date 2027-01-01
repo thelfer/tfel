@@ -213,6 +213,7 @@ namespace tfel::material {
       const StressStensor& s,
       const HosfordExponentType a,
       const HosfordStressType<StressStensor> e) {
+    using std::pow;
     using real = HosfordBaseType<StressStensor>;
     const auto seq = sigmaeq(s);
     if (seq < e) {
@@ -220,11 +221,11 @@ namespace tfel::material {
     }
     const auto iseq = 1 / seq;
     const auto vp = s.template computeEigenValues<es>() * iseq;
-    return seq * std::pow((std::pow(tfel::math::abs(vp[0] - vp[1]), a) +
-                           std::pow(tfel::math::abs(vp[0] - vp[2]), a) +
-                           std::pow(tfel::math::abs(vp[1] - vp[2]), a)) /
-                              2,
-                          1 / real(a));
+    return seq * pow((pow(tfel::math::abs(vp[0] - vp[1]), a) +
+                      pow(tfel::math::abs(vp[0] - vp[2]), a) +
+                      pow(tfel::math::abs(vp[1] - vp[2]), a)) /
+                         2,
+                     1 / real(a));
   }  // end of computeHosfordYieldStress
 
   template <tfel::math::StensorConcept StressStensor,
@@ -235,6 +236,7 @@ namespace tfel::material {
   computeHosfordStressNormal(const StressStensor& s,
                              const HosfordExponentType a,
                              const HosfordStressType<StressStensor> e) {
+    using std::pow;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
     using stress = HosfordStressType<StressStensor>;
     using real = HosfordBaseType<StressStensor>;
@@ -253,12 +255,12 @@ namespace tfel::material {
     // eigenvalues are normalised by the Von Mises stress to avoid
     // overflow
     const auto rvp = vp * iseq;
-    const real rPsi_a = (std::pow(tfel::math::abs(rvp[0] - rvp[1]), a) +
-                         std::pow(tfel::math::abs(rvp[0] - rvp[2]), a) +
-                         std::pow(tfel::math::abs(rvp[1] - rvp[2]), a)) /
+    const real rPsi_a = (pow(tfel::math::abs(rvp[0] - rvp[1]), a) +
+                         pow(tfel::math::abs(rvp[0] - rvp[2]), a) +
+                         pow(tfel::math::abs(rvp[1] - rvp[2]), a)) /
                         2;
     // Hosford equivalent stress
-    const stress Psi = seq * std::pow(rPsi_a, 1 / real(a));
+    const stress Psi = seq * pow(rPsi_a, 1 / real(a));
     // For the derivatives, the stress eigenvalues are normalised by
     // the Hosford equivalent stress
     const auto rvp2 = vp / Psi;
@@ -267,9 +269,9 @@ namespace tfel::material {
     const tfel::math::tvector<3u, real> drvp2 = {
         rvp2[0] - rvp2[1], rvp2[0] - rvp2[2], rvp2[1] - rvp2[2]};
     const tfel::math::tvector<3u, real> drvp2_am2 = {
-        real(std::pow(tfel::math::abs(drvp2[0]), a - 2)),
-        real(std::pow(tfel::math::abs(drvp2[1]), a - 2)),
-        real(std::pow(tfel::math::abs(drvp2[2]), a - 2))};
+        real(pow(tfel::math::abs(drvp2[0]), a - 2)),
+        real(pow(tfel::math::abs(drvp2[1]), a - 2)),
+        real(pow(tfel::math::abs(drvp2[2]), a - 2))};
     const tfel::math::tvector<3u, real> dPsi_ds = {
         (drvp2[0] * drvp2_am2[0] + drvp2[1] * drvp2_am2[1]) / 2,
         (-drvp2[0] * drvp2_am2[0] + drvp2[2] * drvp2_am2[2]) / 2,
@@ -289,6 +291,7 @@ namespace tfel::material {
       const StressStensor& s,
       const HosfordExponentType a,
       const HosfordStressType<StressStensor> e) {
+    using std::pow;
     constexpr auto N = tfel::math::getSpaceDimension<StressStensor>();
     using stress = HosfordStressType<StressStensor>;
     using real = HosfordBaseType<StressStensor>;
@@ -310,12 +313,12 @@ namespace tfel::material {
     // eigenvalues are normalised by the Von Mises stress to avoid
     // overflow
     const auto rvp = vp * iseq;
-    const real rPsi_a = (std::pow(tfel::math::abs(rvp[0] - rvp[1]), a) +
-                         std::pow(tfel::math::abs(rvp[0] - rvp[2]), a) +
-                         std::pow(tfel::math::abs(rvp[1] - rvp[2]), a)) /
+    const real rPsi_a = (pow(tfel::math::abs(rvp[0] - rvp[1]), a) +
+                         pow(tfel::math::abs(rvp[0] - rvp[2]), a) +
+                         pow(tfel::math::abs(rvp[1] - rvp[2]), a)) /
                         2;
     // Hosford equivalent stress
-    const stress Psi = seq * std::pow(rPsi_a, 1 / real(a));
+    const stress Psi = seq * pow(rPsi_a, 1 / real(a));
     // For the derivatives, the stress eigenvalues are normalised by
     // the Hosford equivalent stress
     const auto rvp2 = vp / Psi;
@@ -323,9 +326,9 @@ namespace tfel::material {
     const tfel::math::tvector<3u, real> drvp2 = {
         rvp2[0] - rvp2[1], rvp2[0] - rvp2[2], rvp2[1] - rvp2[2]};
     const tfel::math::tvector<3u, real> drvp2_am2 = {
-        real(std::pow(tfel::math::abs(drvp2[0]), a - 2)),
-        real(std::pow(tfel::math::abs(drvp2[1]), a - 2)),
-        real(std::pow(tfel::math::abs(drvp2[2]), a - 2))};
+        real(pow(tfel::math::abs(drvp2[0]), a - 2)),
+        real(pow(tfel::math::abs(drvp2[1]), a - 2)),
+        real(pow(tfel::math::abs(drvp2[2]), a - 2))};
     const tfel::math::tvector<3u, real> dPsi_dsvp = {
         (drvp2[0] * drvp2_am2[0] + drvp2[1] * drvp2_am2[1]) / 2,
         (-drvp2[0] * drvp2_am2[0] + drvp2[2] * drvp2_am2[2]) / 2,

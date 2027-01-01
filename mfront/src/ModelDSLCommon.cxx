@@ -138,6 +138,8 @@ namespace mfront {
   }  // end of endsInputFileProcessing
 
   void ModelDSLCommon::makeConsistencyChecks() const {
+    this->checkNumericTypesOfCalledFiles();
+    this->checkDoublePrecisionConstants();
     if (getPedanticMode()) {
       this->doPedanticChecks();
     }
@@ -201,6 +203,10 @@ namespace mfront {
   void ModelDSLCommon::setUnitSystem(const std::string_view s) {
     this->md.setUnitSystem(s);
   }  // end of setUnitSystem
+
+  void ModelDSLCommon::setNumericType(const std::string_view t) {
+    this->md.setNumericType(t);
+  }  // end of setNumericType
 
   void ModelDSLCommon::setMaterial(const std::string& m) {
     if (!this->md.material.empty()) {
@@ -285,6 +291,9 @@ namespace mfront {
   }  // end of setInterfaces
 
   void ModelDSLCommon::generateOutputFiles() {
+    for (const auto& i : this->interfaces) {
+      checkNumericType(this->md, i.first, i.second->getSupportedNumericTypes());
+    }
     // creating directories
     if (!this->interfaces.empty()) {
       tfel::system::systemCall::mkdir("include");
@@ -489,6 +498,7 @@ namespace mfront {
     ++openedBrackets;
     this->checkNotEndOfFile("ModelDSLCommon::treatFunction",
                             "expected body of function '" + f.name + "'.");
+    const auto beginning = this->current;
     auto currentLine = this->current->line;
     auto newInstruction = true;
     auto newLine = true;
@@ -654,6 +664,7 @@ namespace mfront {
     throw_if(
         openedBrackets != 0,
         "parenthesis still opened at the end of function '" + f.name + "'");
+    this->registerDoublePrecisionConstants(beginning, std::prev(this->current));
     throw_if(f.modifiedVariables.empty(),
              "function " + f.name + " does not change any variable.");
     for (const auto& df : this->md.functions) {

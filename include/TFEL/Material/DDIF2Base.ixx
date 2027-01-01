@@ -163,11 +163,12 @@ namespace tfel::material {
                                 const real pint) {
     using namespace std;
     const real em = max(em_1, e + de);
-    const real sigm = sigr + Rp * em < 0 ? -1. * pint : sigr + Rp * em;
+    const real sigm = sigr + Rp * em < 0 ? -pint : sigr + Rp * em;
     // loading surface
     const real s = (sig | n);
     const real r = (s - sigm) / young;
-    if (((r > DDIF2Base::eps) || (e + de > em_1)) && (e + de >= 0.)) {
+    if (((r > static_cast<real>(DDIF2Base::eps)) || (e + de > em_1)) &&
+        (e + de >= 0)) {
       // damage increase
       fe = r;
       if (sigr + Rp * em > 0) {
@@ -185,9 +186,9 @@ namespace tfel::material {
       if (e + de < 0) {
         fe += e;
       } else {
-        if (em > DDIF2Base::emin1) {
+        if (em > static_cast<real>(DDIF2Base::emin1)) {
           // material previously damage increase
-          if ((e + de > DDIF2Base::emin1) || (s >= 0)) {
+          if ((e + de > static_cast<real>(DDIF2Base::emin1)) || (s >= 0)) {
             const real Ef = sigm / em;
             fe = (s - Ef * (e + de)) / young;
             dfe_ddeel = (lambda * Stensor::Id() + 2 * mu * n) / young;
@@ -332,7 +333,7 @@ namespace tfel::material {
     m(i, i) = 1.;
     v(i) = 0.;
     real r = (s - X);
-    if ((r > 0) && (e > -DDIF2Base::emin_rk1)) {
+    if ((r > 0) && (e > -static_cast<real>(DDIF2Base::emin_rk1))) {
       if (X < 0) {
         Hr = 0.;
       }
@@ -340,7 +341,7 @@ namespace tfel::material {
       m(i, i) = lambda + 2 * mu + Hr;
       v(i) = dse;
     }
-    if ((r < 0) && (e > DDIF2Base::emin_rk1)) {
+    if ((r < 0) && (e > static_cast<real>(DDIF2Base::emin_rk1))) {
       Hr = 0.;
       real Ef = s / e;
       m(i, i1) = m(i, i2) = lambda;

@@ -26,6 +26,21 @@
 #include "TFEL/Math/General/Abs.hxx"
 #include "TFEL/Math/General/MathConstants.hxx"
 
+namespace tfel::math::internals {
+
+  /*!
+   * \return the value returned by the `cbrt` function defined in the namespace
+   * of a class used as numeric type. In the `CubicRoots` structure, this
+   * function would be hidden by the static methods.
+   * \param[in] x: value
+   */
+  template <tfel::typetraits::FloatingPointClassConcept T>
+  TFEL_HOST_DEVICE T callFloatingPointClassCubicRoot(const T& x) {
+    return cbrt(x);
+  }
+
+}  // end of namespace tfel::math::internals
+
 namespace tfel::math {
 
   /*!
@@ -66,11 +81,20 @@ namespace tfel::math {
      */
     template <typename T>
     TFEL_HOST_DEVICE static T cbrt(const T x) noexcept {
+      using std::pow;
       constexpr const auto one_third = T(1) / T(3);
       if (x < 0) {
-        return -std::pow(-x, one_third);
+        return -pow(-x, one_third);
       }
-      return std::pow(x, one_third);
+      return pow(x, one_third);
+    }
+    /*!
+     * \return the cubic root of a number whose type is a class
+     * \param[in] x : value
+     */
+    template <tfel::typetraits::FloatingPointClassConcept T>
+    TFEL_HOST_DEVICE static T cbrt(const T x) noexcept {
+      return internals::callFloatingPointClassCubicRoot(x);
     }
 
     /*!
@@ -101,6 +125,10 @@ namespace tfel::math {
                                                       const T a0)  //
         requires((tfel::typetraits::IsReal<T>::cond) &&
                  (tfel::typetraits::IsFundamentalNumericType<T>::cond)) {
+      using std::atan2;
+      using std::cos;
+      using std::sin;
+      using std::sqrt;
       constexpr auto C_1_2 = T{1} / T{2};
       constexpr auto C_1_3 = T{1} / T{3};
       constexpr auto C_2_3 = T{2} * C_1_3;
@@ -142,7 +170,7 @@ namespace tfel::math {
           x3 = -tmp3;
           return 1u;
         } else {
-          const T sqrt_p = std::sqrt(-p);
+          const T sqrt_p = sqrt(-p);
           x2 = -tmp3 + sqrt_p;
           x1 = -tmp3;
           x3 = -tmp3 - sqrt_p;
@@ -151,7 +179,7 @@ namespace tfel::math {
       }
       const T delta = -T(4) * p * p * p - T(27) * q * q;
       if (delta < 0) {
-        const T tmp4 = std::sqrt(C_m1_27 * delta);
+        const T tmp4 = sqrt(C_m1_27 * delta);
         const T u = CubicRoots::cbrt((-q + tmp4) / (T(2)));
         const T v = CubicRoots::cbrt((-q - tmp4) / (T(2)));
         const T upv = u + v;
@@ -180,12 +208,12 @@ namespace tfel::math {
         }
       }
       tmp = -C_27_2 * q;
-      tmp2 = C_3SQRT3_2 * std::sqrt(delta);
-      const T rho = std::sqrt(tmp * tmp + tmp2 * tmp2);
-      const T theta = std::atan2(tmp2, tmp);
+      tmp2 = C_3SQRT3_2 * sqrt(delta);
+      const T rho = sqrt(tmp * tmp + tmp2 * tmp2);
+      const T theta = atan2(tmp2, tmp);
       tmp = CubicRoots::cbrt(rho);
-      const T ux = tmp * std::cos(theta * C_1_3);
-      const T uy = tmp * std::sin(theta * C_1_3);
+      const T ux = tmp * cos(theta * C_1_3);
+      const T uy = tmp * sin(theta * C_1_3);
       x1 = -tmp3 + C_2_3 * ux;
       x2 = -tmp3 - C_1_3 * ux - C_SQRT3_3 * uy;
       x3 = -tmp3 - C_1_3 * ux + C_SQRT3_3 * uy;

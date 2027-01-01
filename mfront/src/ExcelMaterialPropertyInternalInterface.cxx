@@ -21,6 +21,12 @@ namespace mfront {
     return "excel-internal";
   }
 
+  std::vector<std::string>
+  ExcelMaterialPropertyInternalInterface::getSupportedNumericTypes() const {
+    // Visual Basic has no equivalent of `long double`
+    return {"float", "double"};
+  }  // end of getSupportedNumericTypes
+
   ExcelMaterialPropertyInternalInterface::
       ExcelMaterialPropertyInternalInterface() = default;
 

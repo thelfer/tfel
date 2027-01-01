@@ -21,15 +21,19 @@
 #endif /* __CYGWIN__ */
 
 #include <cmath>
+#include <limits>
 #include <cstdlib>
 #include <cassert>
 #include <iostream>
+#include <type_traits>
 
 #include "TFEL/Tests/TestCase.hxx"
 #include "TFEL/Tests/TestProxy.hxx"
 #include "TFEL/Tests/TestManager.hxx"
 
 #include "ErrnoHandlingCheck-cxx.hxx"
+#include "NumericTypeTest_Float-cxx.hxx"
+#include "NumericTypeTest_LongDouble-cxx.hxx"
 #include "VanadiumAlloy_YoungModulus_SRMA-cxx.hxx"
 #include "VanadiumAlloy_PoissonRatio_SRMA-cxx.hxx"
 
@@ -48,6 +52,11 @@ struct CxxMaterialPropertyInterfaceTest final : public tfel::tests::TestCase {
     const auto mp_n = mfront::VanadiumAlloy_PoissonRatio_SRMA();
     TFEL_TESTS_ASSERT(std::abs(mp_y(900) - y(900)) < 1.e-14 * y(900));
     TFEL_TESTS_ASSERT(std::abs(mp_n(900) - n(900)) < 1.e-14 * n(900));
+    // material properties using the numeric type given by the `@NumericType`
+    // keyword
+    this->checkNumericType(mfront::NumericTypeTest_Float{}, float{300});
+    this->checkNumericType(mfront::NumericTypeTest_LongDouble{},
+                           static_cast<long double>(300));
     TFEL_TESTS_CHECK_THROW(mp_y(-900), std::range_error);
     TFEL_TESTS_CHECK_THROW(mp_n(-900), std::range_error);
 #if (!defined _WIN32)
@@ -66,6 +75,16 @@ struct CxxMaterialPropertyInterfaceTest final : public tfel::tests::TestCase {
 #endif
     return this->result;
   }  // end of execute
+
+ private:
+  template <typename MaterialProperty, typename NumericType>
+  void checkNumericType(const MaterialProperty& mp, const NumericType T) {
+    static_assert(std::is_same_v<decltype(mp(T)), NumericType>);
+    constexpr auto eps = 10 * std::numeric_limits<NumericType>::epsilon();
+    const auto v = (1 / T + std::sqrt(T)) / 2 + std::exp(-T / 1024) +
+                   1 / static_cast<NumericType>(3);
+    TFEL_TESTS_ASSERT(std::abs(mp(T) - v) < eps * v);
+  }  // end of checkNumericType
 };
 
 TFEL_TESTS_GENERATE_PROXY(CxxMaterialPropertyInterfaceTest,

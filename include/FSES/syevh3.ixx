@@ -46,6 +46,8 @@ namespace fses {
 
   template <typename MatrixType, typename VectorType, typename MatrixType2>
   int syevh3(MatrixType& Q, VectorType& w, const MatrixType2& A) {
+    using std::abs;
+    using std::sqrt;
     using real = GetMatrixNumericType_t<MatrixType2>;
     constexpr auto one = real(1);
     constexpr auto c256 = real(256);
@@ -66,11 +68,11 @@ namespace fses {
     //  n0 = square(A[0][0]) + square(A[0][1]) + square(A[0][2]);
     //  n1 = square(A[0][1]) + square(A[1][1]) + square(A[1][2]);
 
-    t = std::abs(at(w, 0));
-    if ((u = std::abs(at(w, 1))) > t) {
+    t = abs(at(w, 0));
+    if ((u = abs(at(w, 1))) > t) {
       t = u;
     }
-    if ((u = std::abs(at(w, 2))) > t) {
+    if ((u = abs(at(w, 2))) > t) {
       t = u;
     }
     if (t < one) {
@@ -102,7 +104,7 @@ namespace fses {
     if (norm <= error) {
       return syevq3(Q, w, A);
     } else {  // This is the standard branch
-      norm = std::sqrt(one / norm);
+      norm = sqrt(one / norm);
       for (j = 0; j < 3; j++) at(Q, j, 0) = at(Q, j, 0) * norm;
     }
 
@@ -116,7 +118,7 @@ namespace fses {
     if (norm <= error) {
       return syevq3(Q, w, A);
     } else {
-      norm = std::sqrt(one / norm);
+      norm = sqrt(one / norm);
       for (j = 0; j < 3; j++) {
         at(Q, j, 1) = at(Q, j, 1) * norm;
       }

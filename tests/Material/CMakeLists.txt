@@ -61,3 +61,6 @@ tests_material(InverseLangevinFunctionTest)
 tests_material(StressCriteriaTest)
 tests_material(GeneralisedPorousStressCriteriaTest)
 tests_material(StiffnessTensorTest)
+tests_material(NumericTypeTest)
+target_include_directories(NumericTypeTest
+  PRIVATE "${PROJECT_SOURCE_DIR}/tests/Math")

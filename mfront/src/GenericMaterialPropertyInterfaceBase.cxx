@@ -74,7 +74,7 @@ namespace mfront {
 #if !((defined _WIN32) && (defined _MSC_VER))
     insert_if(l.link_libraries, "m");
 #endif /* !((defined _WIN32) && (defined _MSC_VER)) */
-    insert_if(l.epts, name);
+    insert_if(l.epts, name + getNumericTypeSuffix(mpd));
     d.headers.push_back(this->getHeaderFileName(name));
   }  // end of getLibraryDescription
 
@@ -266,7 +266,7 @@ namespace mfront {
   void GenericMaterialPropertyInterfaceBase::writeHeaderFile(
       const MaterialPropertyDescription& mpd, const FileDescription& fd) const {
     const auto iucname = this->getInterfaceNameInUpperCase();
-    const auto types = this->getTypesDescription();
+    const auto types = this->getTypesDescription(mpd);
     const auto name = this->getFunctionName(mpd);
     const auto fn = "include/" + this->getHeaderFileName(name);
     // the generated files are written in an internal stream and only
@@ -307,7 +307,8 @@ namespace mfront {
        << "extern \"C\"{\n"
        << "#endif /* __cplusplus */\n\n"
        << "MFRONT_SHAREDOBJ " << types.real_type << "\n"
-       << name << "(" << types.output_status_type << "* const,"
+       << name << getNumericTypeSuffix(mpd) << "(" << types.output_status_type
+       << "* const,"
        << "const " << types.real_type << "* const,"
        << "const " << types.integer_type << ","
        << "const " << types.out_of_bounds_policy_type << ");\n\n";
@@ -315,7 +316,7 @@ namespace mfront {
     writeParametersSetterFunctionDeclaration(
         os, mpd,
         {.material_property_name = name,
-         .floating_point_type = "double",
+         .floating_point_type = types.numeric_type,
          .interface_namespace = this->getInterfaceName()});
 
     os << "#ifdef __cplusplus\n"
@@ -334,7 +335,8 @@ namespace mfront {
     const auto& types = d.types;
     const auto& iname = d.interface_namespace;
     const auto& params = mpd.parameters;
-    os << "MFRONT_SHAREDOBJ " << types.real_type << "\n" << name << "(";
+    os << "MFRONT_SHAREDOBJ " << types.real_type << "\n"
+       << name << getNumericTypeSuffix(mpd) << "(";
     os << types.output_status_type << "* const mfront_output_status,\n"
        << "const " << types.real_type << "* const";
     if (!mpd.inputs.empty()) {
@@ -346,7 +348,7 @@ namespace mfront {
       os << " mfront_out_of_bounds_policy";
     }
     os << ")\n{\n";
-    writeBeginningOfMaterialPropertyBody(os, mpd, fd, "double", true);
+    writeBeginningOfMaterialPropertyBody(os, mpd, fd, types.numeric_type, true);
     os << "auto mfront_report = "
        << "[&mfront_output_status](const std::string& "
        << "mfront_error_message){\n"
@@ -458,7 +460,7 @@ namespace mfront {
 
   void GenericMaterialPropertyInterfaceBase::writeSrcFile(
       const MaterialPropertyDescription& mpd, const FileDescription& fd) const {
-    const auto types = this->getTypesDescription();
+    const auto types = this->getTypesDescription(mpd);
     const auto iucname = this->getInterfaceNameInUpperCase();
     const auto iname = this->getInterfaceName();
     const auto prefix = this->getOutOfBoundsPolicyEnumerationPrefix();
@@ -516,7 +518,8 @@ namespace mfront {
       os << includes << "\n\n";
     }
 
-    writeMaterialPropertyParametersHandler(os, mpd, name, "double", iname);
+    writeMaterialPropertyParametersHandler(os, mpd, name, types.numeric_type,
+                                           iname);
 
     os << "#ifdef __cplusplus\n"
        << "extern \"C\"{\n"
@@ -531,6 +534,10 @@ namespace mfront {
     writeEntryPointSymbol(os, name);
     writeTFELVersionSymbol(os, name);
     writeUnitSystemSymbol(os, name, mpd);
+    writeNumericTypeSymbol(os, name, mpd);
+    if (const auto suffix = getNumericTypeSuffix(mpd); !suffix.empty()) {
+      writeNumericTypeSymbol(os, name + suffix, mpd);
+    }
     writeInterfaceSymbol(os, name, this->getInterfaceNameInCamelCase());
     writeLawSymbol(os, name, mpd.law);
     writeMaterialSymbol(os, name, mpd.material);
@@ -544,7 +551,7 @@ namespace mfront {
     writeParametersSetterFunctionImplementation(
         os, mpd,
         {.material_property_name = name,
-         .floating_point_type = "double",
+         .floating_point_type = types.numeric_type,
          .interface_namespace = iname});
 
     writePointwiseFunction(

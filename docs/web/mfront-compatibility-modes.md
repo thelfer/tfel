@@ -60,6 +60,11 @@ The `6.0.0` mode differs from the `5.2.0` mode by:
   option: the internal objects of the non linear solver and the local
   variables added by `MFront` itself, which are computed before being used,
   are no longer set to zero,
+- the constants added by `MFront` in the generated code of the behaviours,
+  such as the factors used to compute a new time step, and in the formulas given
+  as strings, which use the numeric type rather than `double`. This only affects
+  the last digits of the results obtained using `float` with the interfaces which
+  do not require the `@NumericType` keyword, such as `abaqusexplicit`,
 - the optimisation flags used by `mfront --obuild` (`-O3` instead of `-O2`,
   for instance), as described [below](#optimisation-flags).
 

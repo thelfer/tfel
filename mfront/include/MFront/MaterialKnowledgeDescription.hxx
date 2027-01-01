@@ -150,12 +150,30 @@ namespace mfront {
      * \param[in] s: unit system
      */
     [[nodiscard]] const std::string& getUnitSystem() const;
+    /*!
+     * \brief return if a numeric type has been associated to the material
+     * knowledge
+     */
+    [[nodiscard]] bool hasNumericType() const;
+    /*!
+     * \brief associate a numeric type to the material knowledge
+     * \param[in] t: numeric type (`float`, `double` or `long double`)
+     */
+    void setNumericType(const std::string_view);
+    /*!
+     * \return the numeric type associated to the material knowledge, i.e. the
+     * numeric type of the generated functions, or `double` if none has been
+     * defined
+     */
+    [[nodiscard]] std::string getNumericType() const;
     //! \brief destructor
     ~MaterialKnowledgeDescription();
 
    protected:
     //! \brief unit system
     std::optional<std::string> unit_system;
+    //! \brief numeric type
+    std::optional<std::string> numeric_type;
     //! \brief behaviour attributes
     std::map<std::string, MaterialKnowledgeAttribute, std::less<>> attributes;
     /*!
@@ -261,6 +279,33 @@ namespace mfront {
    */
   MFRONT_VISIBILITY_EXPORT CompatibilityMode::Version
   getEffectiveCompatibilityMode(const MaterialKnowledgeDescription&);
+  /*!
+   * \return the suffix added to the name of a function if its numeric type is
+   * not `double`: `_f` for `float` and `_ld` for `long double`. This suffix is
+   * empty for `double`.
+   * \param[in] d: material knowledge description
+   */
+  [[nodiscard]] MFRONT_VISIBILITY_EXPORT std::string getNumericTypeSuffix(
+      const MaterialKnowledgeDescription&);
+  /*!
+   * \return the suffix added to the names of the `C` structures of the
+   * `generic` and `generic-parallel` interfaces if the numeric type is not
+   * `double`: `_float` or `_long_double`. This suffix is empty for `double`.
+   * \param[in] d: material knowledge description
+   */
+  [[nodiscard]] MFRONT_VISIBILITY_EXPORT std::string getStructureSuffix(
+      const MaterialKnowledgeDescription&);
+  /*!
+   * \brief throw an exception if the numeric type of the given material
+   * knowledge is not supported by an interface
+   * \param[in] d: material knowledge description
+   * \param[in] i: name of the interface
+   * \param[in] types: numeric types supported by the interface
+   */
+  MFRONT_VISIBILITY_EXPORT void checkNumericType(
+      const MaterialKnowledgeDescription&,
+      const std::string_view,
+      const std::vector<std::string>&);
 
 }  // end of namespace mfront
 

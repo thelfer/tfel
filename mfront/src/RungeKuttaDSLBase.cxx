@@ -26,6 +26,7 @@
 #include "MFront/PerformanceProfiling.hxx"
 #include "MFront/RungeKuttaCodeGeneratorBase.hxx"
 #include "MFront/RungeKuttaDSLBase.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 
 // fixing a bug on current glibc++ cygwin versions (19/08/2015)
 #if defined __CYGWIN__ && (!defined _GLIBCXX_USE_C99)
@@ -380,6 +381,8 @@ namespace mfront {
             throw_if(true, "Failed to read error normalisation factor.");
           }
           throw_if(value < 0., "invalid error normalisation factor.");
+          const auto [b, e] = getNumericTypeConversion(this->mb);
+          enf = b + enf + e;
         }
         this->checkNotEndOfFile("RungeKuttaDSLBase::treatUnknowVariableMethod");
         this->readSpecifiedToken("RungeKuttaDSLBase::treatUnknowVariableMethod",

@@ -42,18 +42,18 @@ namespace mfront {
 
   void
   GenericBehaviourMTestFileGenerator::setGradientsAtTheBeginningOfTheTimeStep(
-      const double* const g) {
+      const MTestFileGeneratorValues& g) {
     this->gradients_bts = g;
   }  // end of setGradientsAtTheBeginningOfTheTimeStep
 
   void GenericBehaviourMTestFileGenerator::setGradientsAtTheEndOfTheTimeStep(
-      const double* const g) {
+      const MTestFileGeneratorValues& g) {
     this->gradients_ets = g;
   }  // end of setGradientsAtTheEndOfTheTimeStep
 
   void GenericBehaviourMTestFileGenerator::
       setThermodynamicForcesAtTheBeginningOfTheTimeStep(
-          const double* const thfs) {
+          const MTestFileGeneratorValues& thfs) {
     this->th_forces_bts = thfs;
   }  // end of setThermodynamicForcesAtTheBeginningOfTheTimeStep
 
@@ -67,7 +67,8 @@ namespace mfront {
                    "GenericBehaviourMTestFileGenerator::writeGradients: "
                    "invalid number of times");
     //
-    auto writeArray = [&os](const double* const v, const std::size_t s) {
+    auto writeArray = [&os](const MTestFileGeneratorValues& v,
+                            const std::size_t s) {
       for (std::size_t i = 0; i != s;) {
         os << v[i];
         if (++i != s) {
@@ -119,10 +120,10 @@ namespace mfront {
     }
     os.precision(14);
     os << "@ThermodynamicForce {";
-    writeArray(this->th_forces_bts, th_forces_size);
+    writeArray(this->th_forces_bts.value(), th_forces_size);
     os << "};\n\n";
     os << "@Gradient{";
-    writeArray(this->gradients_bts, gradients_size);
+    writeArray(this->gradients_bts.value(), gradients_size);
     os << "};\n\n";
     //
     const auto t0 = *(this->times.begin());
@@ -132,8 +133,8 @@ namespace mfront {
       const auto& g = (this->d.gradients[i]);
       for (const auto& c : getComponents(g)) {
         os << "@ImposedGradient<evolution> '" << c << "' {" << t0 << ":"
-           << this->gradients_bts[pos] << "," << t1 << ":"
-           << this->gradients_ets[pos] << "};\n";
+           << (*(this->gradients_bts))[pos] << "," << t1 << ":"
+           << (*(this->gradients_ets))[pos] << "};\n";
         ++pos;
       }
     }

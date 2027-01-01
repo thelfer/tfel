@@ -45,8 +45,13 @@ namespace tfel::math::parser {
 
   std::string StandardBinaryFunctionBase::getCxxFormula(const char* const n,
                                                         const std::string& e1,
-                                                        const std::string& e2) {
-    return std::string(n) + '(' + e1 + ',' + e2 + ')';
+                                                        const std::string& e2,
+                                                        const std::string& t) {
+    const auto f = std::string(n);
+    if ((!t.empty()) && ((f == "min") || (f == "max"))) {
+      return f + '(' + t + '(' + e1 + ")," + t + '(' + e2 + "))";
+    }
+    return f + '(' + e1 + ',' + e2 + ')';
   }  // end of StandardBinaryFunctionBase::getCxxFormula
 
   BinaryFunction::~BinaryFunction() = default;

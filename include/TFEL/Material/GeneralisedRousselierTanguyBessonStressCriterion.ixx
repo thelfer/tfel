@@ -37,6 +37,8 @@ namespace tfel::material {
       const GeneralisedRousselierTanguyBessonStressCriterionParameters<
           StressStensor>& p,
       const RousselierTanguyBesson2002StressType<StressStensor> seps) {
+    using std::exp;
+    using std::log;
     using stress = RousselierTanguyBesson2002StressType<StressStensor>;
     using stress2 = tfel::math::result_type<stress, stress, tfel::math::OpMult>;
     using real = RousselierTanguyBesson2002BaseType<StressStensor>;
@@ -72,7 +74,7 @@ namespace tfel::material {
       return seq * iomfd;
     }
     if (seq < seps) {
-      const auto lf = std::log(3 / (2 * f * p.DR));
+      const auto lf = log(3 / (2 * f * p.DR));
       const auto ilf = 1 / std::max(lf, base_type_cast(seps));
       return (3 * p.qR * (pr / 2) * iomf * ilf);
     }
@@ -101,14 +103,14 @@ namespace tfel::material {
     // under tension, the starting point is bounded by the solution for a
     // vanishing equivalent stress, so that the Newton-Raphson algorithm does
     // not start far in the exponential branch
-    const auto x0 = (pr > stress(0)) ? std::min(x01, std::log(1 / B) / C) : x01;
+    const auto x0 = (pr > stress(0)) ? std::min(x01, log(1 / B) / C) : x01;
     // The Newton-Raphson algorithm works on the base numeric type, since the
     // unknown and S do not have the same unit
     const auto bseq = base_type_cast(seq);
     const auto bpr = base_type_cast(pr);
     const auto bseps = base_type_cast(seps);
     const auto SdS = [bseq, bpr, f, iomf, p](const real x) {
-      const auto e = std::exp(3 * p.qR * bpr * iomf * tfel::math::abs(x) / 2);
+      const auto e = exp(3 * p.qR * bpr * iomf * tfel::math::abs(x) / 2);
       const auto S =
           bseq * iomf * tfel::math::abs(x) + 2 * f * (p.DR / 3) * e - 1;
       const auto dS = bseq * iomf + f * p.qR * p.DR * iomf * bpr * e;
@@ -149,6 +151,7 @@ namespace tfel::material {
       const GeneralisedRousselierTanguyBessonStressCriterionParameters<
           StressStensor>& p,
       const RousselierTanguyBesson2002StressType<StressStensor> seps) {
+    using std::exp;
     using stress = RousselierTanguyBesson2002StressType<StressStensor>;
     using istress = RousselierTanguyBesson2002InvertStressType<StressStensor>;
     using real = RousselierTanguyBesson2002BaseType<StressStensor>;
@@ -171,7 +174,7 @@ namespace tfel::material {
     const auto iomf2 = iomf * iomf;
     const auto sm = trace(sig) / 3;
     const auto e =
-        std::exp(std::min(real((3 * p.qR * sm * iomf * iss) / 2), real(40.)));
+        exp(std::min(real((3 * p.qR * sm * iomf * iss) / 2), real(40.)));
 
     const auto dS_dsig = dseq * iomf * iss +  //
                          fDq * iss * iomf * e * (id / 3);
@@ -210,6 +213,7 @@ namespace tfel::material {
       const GeneralisedRousselierTanguyBessonStressCriterionParameters<
           StressStensor>& p,
       const RousselierTanguyBesson2002StressType<StressStensor> seps) {
+    using std::exp;
     using stress = RousselierTanguyBesson2002StressType<StressStensor>;
     using istress = RousselierTanguyBesson2002InvertStressType<StressStensor>;
     using real = RousselierTanguyBesson2002BaseType<StressStensor>;
@@ -234,7 +238,7 @@ namespace tfel::material {
     const auto iomf2 = iomf * iomf;
     const auto sm = trace(sig) / 3;
     const auto e =
-        std::exp(std::min(real((3 * p.qR * sm * iomf * iss) / 2), real(40.)));
+        exp(std::min(real((3 * p.qR * sm * iomf * iss) / 2), real(40.)));
 
     const auto dS_dsig = dseq * iomf * iss +  //
                          fDq * iss * iomf * e * (id / 3);

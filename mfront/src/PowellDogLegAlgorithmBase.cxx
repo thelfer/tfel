@@ -116,7 +116,7 @@ namespace mfront {
       const std::string& pn) {
     const auto& d = mb.getBehaviourData(h);
     const auto n = d.getIntegrationVariables().getTypeSize();
-    out << "if(std::abs(" << pn << ")<(" << n
+    out << "if(tfel::math::abs(" << pn << ")<(" << n
         << ")*(this->powell_dogleg_trust_region_size)){\n"
         << "// using the newton method only\n";
     NonLinearSystemSolverBase::writeLimitsOnIncrementValues(out, mb, h, pn);

@@ -40,6 +40,9 @@ void declareExternalMaterialKnowledgeDescription(pybind11::module_& m) {
                     &ExternalMaterialKnowledgeDescription::unit_system,
                     "Unit system used by the entry point (can be empty if no "
                     "unit\nsystem has been specified)")
+      .def_readonly("numeric_type",
+                    &ExternalMaterialKnowledgeDescription::numeric_type,
+                    "Numeric type of the arguments and of the results")
       .def_readonly("build_id", &ExternalMaterialKnowledgeDescription::build_id,
                     "Build identifier")
       .def_readonly("source", &ExternalMaterialKnowledgeDescription::source,

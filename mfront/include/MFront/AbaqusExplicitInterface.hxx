@@ -31,6 +31,8 @@ namespace mfront {
         std::ostream&, const BehaviourDescription&) const override;
     void getTargetsDescription(TargetsDescription&,
                                const BehaviourDescription&) override;
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //! \brief destructor
     ~AbaqusExplicitInterface() override;
 

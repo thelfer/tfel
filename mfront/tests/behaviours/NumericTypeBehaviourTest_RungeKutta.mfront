@@ -1,0 +1,52 @@
+@DSL RungeKutta;
+@Behaviour NumericTypeBehaviourTest_RungeKutta;
+@NumericType float;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This behaviour tests the Runge-Kutta algorithms in single precision."
+}
+
+@UseQt true;
+@Algorithm rk42;
+@Epsilon 1e-8;
+
+@Parameter stress young = 150e9;
+@Parameter real nu = 0.3;
+@Parameter stress K = 1e9;
+@Parameter strainrate v0 = 1;
+
+@StateVariable strain p;
+p.setGlossaryName("EquivalentViscoplasticStrain");
+
+@LocalVariable stress lambda;
+@LocalVariable stress mu;
+
+@InitLocalVariables{
+  lambda = computeLambda(young, nu);
+  mu = computeMu(young, nu);
+}
+
+@ComputeStress{
+  sig = lambda * trace(eel) * StrainStensor::Id() + 2 * mu * eel;
+}
+
+@Derivative{
+  const auto seq = sigmaeq(sig);
+  if (seq > stress(0)) {
+    dp = v0 * power<3>(seq / K);
+    deel = deto - 3 * dp * deviator(sig) / (2 * seq);
+  } else {
+    deel = deto;
+  }
+}
+
+@PredictionOperator{
+  static_cast<void>(smt);
+  Dt = lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id();
+}
+
+@TangentOperator{
+  static_cast<void>(smt);
+  Dt = lambda * Stensor4::IxI() + 2 * mu * Stensor4::Id();
+}

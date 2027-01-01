@@ -21,11 +21,10 @@ namespace mtest {
   GenericEvolution::GenericEvolution(const std::string& l,
                                      const std::string& fn,
                                      const EvolutionManager& evm_)
-      : evm(evm_) {
+      : evm(evm_), f(l, fn) {
     using namespace tfel::system;
     using ELM = tfel::system::ExternalLibraryManager;
     auto& elm = ELM::getExternalLibraryManager();
-    this->f = elm.getGenericMaterialProperty(l, fn);
     if (elm.getGenericMaterialPropertyNumberOfVariables(l, fn) != 0u) {
       elm.getGenericMaterialPropertyVariables(this->vnames, l, fn);
       this->args.resize(this->vnames.size());
@@ -46,9 +45,7 @@ namespace mtest {
       args[i] = ev(t);
     }
     auto s = mfront_gmp_OutputStatus{};
-    const auto r =
-        this->f(&s, args.data(), static_cast<mfront_gmp_size_type>(args.size()),
-                GENERIC_MATERIALPROPERTY_NONE_POLICY);
+    const auto r = this->f(s, args);
     if (s.status != 0) {
       tfel::raise("GenericEvolution::operator(): " + std::string(s.msg));
     }

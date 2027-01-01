@@ -27,6 +27,12 @@ namespace mfront {
     return "";
   }  // end of getInterfaceVersion
 
+  std::vector<std::string> MFrontBehaviourInterface::getSupportedNumericTypes()
+      const {
+    // a class template is generated
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   void MFrontBehaviourInterface::setOptions(const DataMap& opts) {
     if (!opts.empty()) {
       tfel::raise("no options expected for interface '" +

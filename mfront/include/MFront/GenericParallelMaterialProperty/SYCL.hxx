@@ -49,9 +49,12 @@ namespace mfront::gpmp::sycl {
    * \param[in] apply: primitive of the backend (see
    * `mfront::generic_parallel::sycl::makeApply`)
    */
-  template <typename Evaluation, size_type N, typename Apply>
+  template <typename BatchDataType,
+            typename Evaluation,
+            size_type N,
+            typename Apply>
   int evaluateBatch(OutputStatus& s,
-                    const BatchData& d,
+                    const BatchDataType& d,
                     const Evaluation& evaluation,
                     const std::array<const char*, N>& names,
                     const bool runtime_checks,
@@ -60,6 +63,8 @@ namespace mfront::gpmp::sycl {
                     const Apply& apply) {
     using ::mfront::generic_parallel::sycl::DeviceCopies;
     using ::mfront::generic_parallel::sycl::StridedArray;
+    using NumericType = typename BatchTypes<BatchDataType>::NumericType;
+    using ConstField = typename BatchTypes<BatchDataType>::ConstField;
     // the batch is checked before any transfer
     if (!mfront::gpmp::check(s, d, names, runtime_checks)) {
       return s.status;
@@ -85,13 +90,14 @@ namespace mfront::gpmp::sycl {
     // fields of the arguments
     auto arguments = std::array<ConstField, N>{};
     for (size_type j = 0; j != N; ++j) {
-      auto a = StridedArray<const real>{d.arguments[j].values,
-                                        d.arguments[j].point_stride, 1};
+      auto a = StridedArray<const NumericType>{d.arguments[j].values,
+                                               d.arguments[j].point_stride, 1};
       copies.transfer(a, 1, false);
       arguments[j] = ConstField{a.values, a.point_stride};
     }
     dd.arguments = arguments.data();
-    auto output = StridedArray<real>{d.output.values, d.output.point_stride, 1};
+    auto output =
+        StridedArray<NumericType>{d.output.values, d.output.point_stride, 1};
     copies.transfer(output, 1, true);
     dd.output.values = output.values;
     copies.transfer(dd.statuses, d.number_of_points, true);

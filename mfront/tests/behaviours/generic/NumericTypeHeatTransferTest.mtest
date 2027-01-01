@@ -1,0 +1,22 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This file tests a generalised behaviour which uses `float`. One component "
+  "of the gradient and one component of the flux are imposed. The thresholds "
+  "are chosen for `float`."
+};
+
+@Behaviour<generic> @library@ @behaviour@;
+@ExternalStateVariable 'Temperature' 293.15;
+
+@GradientEpsilon 1e-3;
+@ThermodynamicForceEpsilon 1e-2;
+
+@Real 'k' 2.5;
+@ImposedGradient<function> 'TemperatureGradientX' '1000 * t';
+@ImposedThermodynamicForce<function> 'HeatFluxY' '500 * t';
+@Times{0, 1 in 4};
+
+@Test<function> 'HeatFluxX' '-k * 1000 * t' 1e-2;
+@Test<function> 'TemperatureGradientY' '-500 * t / k' 1e-2;
+@Test<function> 'HeatFluxZ' '0' 1e-2;

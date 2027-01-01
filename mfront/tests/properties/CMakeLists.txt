@@ -161,9 +161,12 @@ target_include_directories(MFrontMaterialProperties-generic
 
 mfront_dependencies(MFrontMaterialProperties
   MaterialLawDSLOptionsTest
+  NumericTypeTest_Callee
   VanadiumAlloy_YoungModulus_SRMA
   VanadiumAlloy_PoissonRatio_SRMA)
-mfront_check_library(MFrontMaterialProperties c "" ${mfront_SOURCES})
+mfront_check_library(MFrontMaterialProperties c "" ${mfront_SOURCES}
+  NumericTypeTest_Float
+  NumericTypeTest_LongDouble)
 target_include_directories(MFrontMaterialProperties
   PRIVATE "${PROJECT_SOURCE_DIR}/include"
   PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
@@ -186,9 +189,12 @@ endif(HAVE_CASTEM)
 
 mfront_dependencies(MFrontMaterialProperties-cxx
   MaterialLawDSLOptionsTest
+  NumericTypeTest_Callee
   VanadiumAlloy_YoungModulus_SRMA
   VanadiumAlloy_PoissonRatio_SRMA)
-mfront_check_library(MFrontMaterialProperties-cxx cxx cxx ${mfront_SOURCES})
+mfront_check_library(MFrontMaterialProperties-cxx cxx cxx ${mfront_SOURCES}
+  NumericTypeTest_Float
+  NumericTypeTest_LongDouble)
 target_include_directories(MFrontMaterialProperties-cxx
   PRIVATE "${PROJECT_SOURCE_DIR}/include"
   PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
@@ -213,6 +219,57 @@ if(HAVE_FORTRAN)
     endif(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
   endif(WIN32)
 endif(HAVE_FORTRAN)
+
+# material properties using the numeric type given by the `@NumericType`
+# keyword
+mfront_dependencies(MFrontNumericTypeMaterialProperties
+  NumericTypeTest_Callee
+  NumericTypeTest_Norton)
+mfront_check_module(MFrontNumericTypeMaterialProperties generic "generic"
+  NumericTypeTest_Double
+  NumericTypeTest_Float
+  NumericTypeTest_LongDouble)
+target_include_directories(MFrontNumericTypeMaterialProperties
+  PRIVATE "${PROJECT_SOURCE_DIR}/include"
+  PRIVATE "${PROJECT_SOURCE_DIR}/mfront/include"
+  PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
+
+add_executable(properties-NumericTypeTest EXCLUDE_FROM_ALL
+  NumericTypeTest.cxx)
+target_include_directories(properties-NumericTypeTest
+  PRIVATE "${PROJECT_SOURCE_DIR}/mfront/include"
+  PRIVATE "${PROJECT_SOURCE_DIR}/tests/Math"
+  PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
+target_link_libraries(properties-NumericTypeTest
+  TFELSystem TFELUtilities TFELTests TFELException)
+add_dependencies(properties-NumericTypeTest
+  MFrontNumericTypeMaterialProperties)
+add_dependencies(build-tests properties-NumericTypeTest)
+add_test(NAME properties-NumericTypeTest COMMAND properties-NumericTypeTest)
+set_property(TEST properties-NumericTypeTest
+  PROPERTY ENVIRONMENT
+  MFrontNumericTypeMaterialPropertiesBuildPath=$<TARGET_FILE:MFrontNumericTypeMaterialProperties>)
+if(HAVE_FORTRAN)
+  # the `Fortran` functions using another type than `double` are refused by the
+  # `ExternalLibraryManager` class
+  mfront_dependencies(MFrontNumericTypeMaterialProperties-fortran
+    NumericTypeTest_Callee)
+  mfront_check_module(MFrontNumericTypeMaterialProperties-fortran fortran "fortran"
+    NumericTypeTest_Double
+    NumericTypeTest_Float)
+  target_include_directories(MFrontNumericTypeMaterialProperties-fortran
+    PRIVATE "${PROJECT_SOURCE_DIR}/include"
+    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
+  add_dependencies(properties-NumericTypeTest
+    MFrontNumericTypeMaterialProperties-fortran)
+  set_property(TEST properties-NumericTypeTest
+    APPEND PROPERTY ENVIRONMENT
+    MFrontNumericTypeMaterialPropertiesFortranBuildPath=$<TARGET_FILE:MFrontNumericTypeMaterialProperties-fortran>)
+endif(HAVE_FORTRAN)
+if((CMAKE_HOST_WIN32) AND (NOT MSYS))
+  set_property(TEST properties-NumericTypeTest
+    APPEND PROPERTY ENVIRONMENT "PATH=$<TARGET_FILE_DIR:MFrontProfiling>\;$<TARGET_FILE_DIR:MFrontLogStream>\;$<TARGET_FILE_DIR:TFELMaterial>\;$<TARGET_FILE_DIR:TFELMath>\;$<TARGET_FILE_DIR:TFELSystem>\;$<TARGET_FILE_DIR:TFELUtilities>\;$<TARGET_FILE_DIR:TFELTests>\;$<TARGET_FILE_DIR:TFELException>\;$<TARGET_FILE_DIR:TFELConfig>\;$<TARGET_FILE_DIR:TFELGlossary>\;$<TARGET_FILE_DIR:TFELNUMODIS>\;$<TARGET_FILE_DIR:TFELUnicodeSupport>\;$ENV{PATH}")
+endif((CMAKE_HOST_WIN32) AND (NOT MSYS))
 
 add_executable(test-c EXCLUDE_FROM_ALL test-c.c)
 target_include_directories(test-c

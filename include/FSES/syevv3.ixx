@@ -45,6 +45,9 @@ namespace fses {
 
   template <typename MatrixType, typename VectorType, typename MatrixType2>
   int syevv3(MatrixType& Q, VectorType& w, MatrixType2& A) {
+    using std::abs;
+    using std::fpclassify;
+    using std::sqrt;
     using real = GetMatrixNumericType_t<MatrixType2>;
 
     constexpr auto zero = real(0);
@@ -71,9 +74,9 @@ namespace fses {
     syevc3(w, A);
 
 #ifndef FSES_EVALS_ONLY
-    wmax = std::abs(at(w, 0));
-    if ((t = std::abs(at(w, 1))) > wmax) wmax = t;
-    if ((t = std::abs(at(w, 2))) > wmax) wmax = t;
+    wmax = abs(at(w, 0));
+    if ((t = abs(at(w, 1))) > wmax) wmax = t;
+    if ((t = abs(at(w, 2))) > wmax) wmax = t;
     thresh = square(eight * ulp * wmax);
 
     // Prepare calculation of eigenvectors
@@ -117,13 +120,13 @@ namespace fses {
       if (square(at(A, 1, 2)) > t) {
         f = -at(A, 0, 2) / at(A, 1, 2);
       }
-      norm = one / std::sqrt(1 + square(f));
+      norm = one / sqrt(1 + square(f));
       at(Q, 0, 0) = norm;
       at(Q, 1, 0) = f * norm;
       at(Q, 2, 0) = zero;
     } else {
       // This is the standard branch
-      norm = std::sqrt(one / norm);
+      norm = sqrt(one / norm);
       for (j = 0; j < 3; j++) {
         at(Q, j, 0) = at(Q, j, 0) * norm;
       }
@@ -131,7 +134,7 @@ namespace fses {
 
     // Prepare calculation of second eigenvector
     t = at(w, 0) - at(w, 1);
-    if (std::abs(t) > eight * ulp * wmax) {
+    if (abs(t) > eight * ulp * wmax) {
       // For non-degenerate eigenvalue, calculate second eigenvector by the
       // formula
       //   v[1] = (A - at(w,1)).e1 x (A - at(w,1)).e2
@@ -167,12 +170,12 @@ namespace fses {
         if (square(at(A, 1, 2)) > t) {
           f = -at(A, 0, 2) / at(A, 1, 2);
         }
-        norm = one / std::sqrt(1 + square(f));
+        norm = one / sqrt(1 + square(f));
         at(Q, 0, 1) = norm;
         at(Q, 1, 1) = f * norm;
         at(Q, 2, 1) = zero;
       } else {
-        norm = std::sqrt(one / norm);
+        norm = sqrt(one / norm);
         for (j = 0; j < 3; j++) {
           at(Q, j, 1) = at(Q, j, 1) * norm;
         }
@@ -200,7 +203,7 @@ namespace fses {
           if (norm > square(c256 * ulp) * n0) {
             // Accept cross product only if the angle between
             // the two vectors was not too small
-            norm = std::sqrt(one / norm);
+            norm = sqrt(one / norm);
             for (j = 0; j < 3; j++) at(Q, j, 1) = at(Q, j, 1) * norm;
             break;
           }
@@ -210,11 +213,11 @@ namespace fses {
       if (i == 3) {
         // This means that any vector orthogonal to v[0] is an EV.
         for (j = 0; j < 3; j++) {
-          if (std::fpclassify(at(Q, j, 0)) != FP_ZERO) {
+          if (fpclassify(at(Q, j, 0)) != FP_ZERO) {
             // Find nonzero element of v[0] ...
             // ... and swap it with the next one
-            norm = one / std::sqrt(square(at(Q, j, 0)) +
-                                   square(at(Q, (j + 1) % 3, 0)));
+            norm =
+                one / sqrt(square(at(Q, j, 0)) + square(at(Q, (j + 1) % 3, 0)));
             at(Q, j, 1) = at(Q, (j + 1) % 3, 0) * norm;
             at(Q, (j + 1) % 3, 1) = -at(Q, j, 0) * norm;
             at(Q, (j + 2) % 3, 1) = zero;

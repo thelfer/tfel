@@ -1,0 +1,20 @@
+@DSL MaterialLaw;
+@Law NumericTypeTest_Includes;
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This material property is called by a model which is itself called by a "
+  "behaviour. The function defined in the `@Includes` block is not `inline`: "
+  "this block must not be included in the sources of the behaviour."
+}
+
+@Includes{
+  double NumericTypeTest_Includes_square(const double x) { return x * x; }
+}
+
+@Output y;
+@Input T;
+
+@Function{
+  y = NumericTypeTest_Includes_square(T) / 10000;
+}

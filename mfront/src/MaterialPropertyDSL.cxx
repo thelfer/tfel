@@ -36,6 +36,7 @@
 #include "MFront/MFrontLogStream.hxx"
 #include "MFront/DSLFactory.hxx"
 #include "MFront/MaterialPropertyDSL.hxx"
+#include "MFront/MFrontMaterialPropertyInterface.hxx"
 #include "MFront/TargetsDescription.hxx"
 #include "MFront/ModelInterfaceFactory.hxx"
 #include "MFront/DataInterpolationUtilities.hxx"
@@ -90,6 +91,8 @@ namespace mfront {
     this->registerNewCallBack("@Date", &MaterialPropertyDSL::treatDate);
     this->registerNewCallBack("@UnitSystem",
                               &MaterialPropertyDSL::treatUnitSystem);
+    this->registerNewCallBack("@NumericType",
+                              &MaterialPropertyDSL::treatNumericType);
     this->registerNewCallBack("@Includes", &MaterialPropertyDSL::treatIncludes);
     this->registerNewCallBack("@StaticVar",
                               &MaterialPropertyDSL::treatStaticVar);
@@ -253,6 +256,8 @@ namespace mfront {
   }  // end of endsInputFileProcessing
 
   void MaterialPropertyDSL::makeConsistencyChecks() const {
+    this->checkNumericTypesOfCalledFiles();
+    this->checkDoublePrecisionConstants();
     if (getPedanticMode()) {
       this->doPedanticChecks();
     }
@@ -328,6 +333,10 @@ namespace mfront {
   void MaterialPropertyDSL::setUnitSystem(const std::string_view s) {
     this->md.setUnitSystem(s);
   }  // end of setUnitSystem
+
+  void MaterialPropertyDSL::setNumericType(const std::string_view t) {
+    this->md.setNumericType(t);
+  }  // end of setNumericType
 
   void MaterialPropertyDSL::setMaterial(const std::string& m) {
     if (!this->md.material.empty()) {
@@ -538,7 +547,7 @@ namespace mfront {
     os.precision(14);
     os << value;
     body += output.name + " = ";
-    body += output.type + "{" + os.str() + "};\n";
+    body += output.type + "(" + os.str() + ");\n";
     return body;
   }  // end of getFunctionAssociatedWithAValue
 
@@ -675,6 +684,7 @@ namespace mfront {
     // a simple check to see if this function is not empty
     this->checkNotEndOfFile("MaterialPropertyDSL::treatFunction");
     throw_if(this->current->value == "}", "function is empty.");
+    const auto beginning = this->current;
     --(this->current);
     ++openedBrackets;
     newInstruction = true;
@@ -772,6 +782,7 @@ namespace mfront {
              "unexpected end of file while reading body of function");
     throw_if(openedBrackets != 0,
              "parenthesis still opened at the end of function");
+    this->registerDoublePrecisionConstants(beginning, std::prev(this->current));
     throw_if(this->md.f.body.empty(), "empty function");
     throw_if(!this->md.f.modified, "function does not modify output.");
     // the interfaces may write a preprocessor directive after the body
@@ -983,6 +994,9 @@ namespace mfront {
     };
     throw_if(this->md.className.empty(), "no material property name defined.");
     throw_if(this->md.f.body.empty(), "no function defined.");
+    for (const auto& i : this->interfaces) {
+      checkNumericType(this->md, i.first, i.second->getSupportedNumericTypes());
+    }
     // creating directories
     if (!this->interfaces.empty()) {
       tfel::system::systemCall::mkdir("include");
@@ -1188,6 +1202,16 @@ namespace mfront {
   void MaterialPropertyDSL::addMaterialLaw(const std::string& m) {
     this->md.addMaterialLaw(m);
   }  // end of addMaterialLaw
+
+  std::shared_ptr<MaterialPropertyDescription>
+  MaterialPropertyDSL::handleMaterialPropertyDescription(const std::string& f) {
+    auto r = DSLBase::handleMaterialPropertyDescription(f);
+    if (r->inputs.empty()) {
+      this->md.materialLawsWithoutArgument.push_back(
+          MFrontMaterialPropertyInterface{}.getFunctionName(*r));
+    }
+    return r;
+  }  // end of handleMaterialPropertyDescription
 
   MaterialPropertyDSL::~MaterialPropertyDSL() = default;
 

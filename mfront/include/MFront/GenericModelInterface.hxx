@@ -33,6 +33,8 @@ namespace mfront {
     GenericModelInterface();
     //
     void setOptions(const DataMap &) override;
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //! \return the name of the generated library
     [[nodiscard]] std::string getLibraryName(const ModelDescription &) const;
     [[nodiscard]] std::pair<bool, tokens_iterator> treatKeyword(

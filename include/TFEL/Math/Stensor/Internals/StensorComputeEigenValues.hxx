@@ -48,6 +48,7 @@ namespace tfel::math::internals {
     template <typename T>
     TFEL_HOST_DEVICE static TFEL_MATH_INLINE2 void exe(
         const T* const v, T& vp1, T& vp2, T& vp3, const bool) {
+      using std::sqrt;
       static_assert(tfel::typetraits::IsFundamentalNumericType<T>::cond);
       static_assert(tfel::typetraits::IsReal<T>::cond);
       constexpr auto zero = T(0);
@@ -58,8 +59,8 @@ namespace tfel::math::internals {
           std::max((tmp * tmp * one_half + (v[3] * v[3])) * one_half, zero);
       // const auto r1 = one_half*tr+std::copysign(std::sqrt(delta),tr);
       // const auto r2 = c/r1;
-      vp1 = one_half * tr + std::sqrt(delta);
-      vp2 = one_half * tr - std::sqrt(delta);
+      vp1 = one_half * tr + sqrt(delta);
+      vp2 = one_half * tr - sqrt(delta);
       vp3 = *(v + 2);
     }
   };

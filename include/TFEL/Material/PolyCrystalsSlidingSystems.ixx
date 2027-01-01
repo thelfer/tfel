@@ -32,6 +32,9 @@ namespace tfel::material {
   PolyCrystalsSlidingSystems<Np, GS, NumType>::PolyCrystalsSlidingSystems(
       const std::string& f)
       : mus(Np) {
+    using std::atan;
+    using std::cos;
+    using std::sin;
     using namespace std;
     using namespace tfel::math;
     using namespace tfel::utilities;
@@ -52,7 +55,7 @@ namespace tfel::material {
         }
       }
     } else {
-      const real pi = real(4) * std::atan(real(1));
+      const real pi = real(4) * atan(real(1));
       // reading from the specified file
       CxxTokenizer file(f);
       file.stripComments();
@@ -64,12 +67,12 @@ namespace tfel::material {
         const real psi = CxxTokenizer::readDouble(p, pe) * pi / 180.0;
         const real the = CxxTokenizer::readDouble(p, pe) * pi / 180.0;
         const real phi = CxxTokenizer::readDouble(p, pe) * pi / 180.0;
-        const real cospsi = std::cos(psi);
-        const real costhe = std::cos(the);
-        const real cosphi = std::cos(phi);
-        const real sinpsi = std::sin(psi);
-        const real sinthe = std::sin(the);
-        const real sinphi = std::sin(phi);
+        const real cospsi = cos(psi);
+        const real costhe = cos(the);
+        const real cosphi = cos(phi);
+        const real sinpsi = sin(psi);
+        const real sinthe = sin(the);
+        const real sinphi = sin(phi);
         drot(0, 0) = cosphi * cospsi - sinphi * costhe * sinpsi;
         drot(0, 1) = cosphi * sinpsi + sinphi * costhe * cospsi;
         drot(0, 2) = sinphi * sinthe;
@@ -100,12 +103,15 @@ namespace tfel::material {
   ExtendedPolyCrystalsSlidingSystems<Np, GS, NumType>::
       ExtendedPolyCrystalsSlidingSystems(const std::string& f)
       : mus(Np), volume_fractions(Np) {
+    using std::atan;
+    using std::cos;
+    using std::sin;
     using namespace std;
     using namespace tfel::math;
     using namespace tfel::utilities;
     // the sliding systems of one phase
     const auto& gs = GS::getSlidingSystems();
-    const real pi = real(4) * std::atan(real(1));
+    const real pi = real(4) * atan(real(1));
     // reading from the specified file
     CxxTokenizer file(f);
     file.stripComments();
@@ -117,12 +123,12 @@ namespace tfel::material {
       const real psi = CxxTokenizer::readDouble(p, pe) * pi / 180.0;
       const real the = CxxTokenizer::readDouble(p, pe) * pi / 180.0;
       const real phi = CxxTokenizer::readDouble(p, pe) * pi / 180.0;
-      const real cospsi = std::cos(psi);
-      const real costhe = std::cos(the);
-      const real cosphi = std::cos(phi);
-      const real sinpsi = std::sin(psi);
-      const real sinthe = std::sin(the);
-      const real sinphi = std::sin(phi);
+      const real cospsi = cos(psi);
+      const real costhe = cos(the);
+      const real cosphi = cos(phi);
+      const real sinpsi = sin(psi);
+      const real sinthe = sin(the);
+      const real sinphi = sin(phi);
       drot(0, 0) = cosphi * cospsi - sinphi * costhe * sinpsi;
       drot(0, 1) = cosphi * sinpsi + sinphi * costhe * cospsi;
       drot(0, 2) = sinphi * sinthe;

@@ -162,8 +162,26 @@ namespace mfront::bbrick {
       const auto i = bd.getMaterialPropertyInput(v, false);
       m.insert({v, mts(i)});
     }
+    for (auto& v : m) {
+      v.second = getFormulaVariableValue(bd, v.second);
+    }
     return m;
   }  // end of getVariablesMap
+
+  /*!
+   * \return the conversion of a formula to a stress
+   * \param[in] bd: behaviour description
+   * \param[in] f: formula. The variables of a formula have no unit, a
+   * conversion is thus always required if quantities are used.
+   */
+  static std::string convertToStress(const BehaviourDescription& bd,
+                                     const std::string& f) {
+    if (bd.useQt()) {
+      return "stress(" + f + ")";
+    }
+    const auto [b, e] = getNumericTypeConversion(bd, "stress");
+    return b + f + e;
+  }  // end of convertToStress
 
   std::string UserDefinedIsotropicHardeningRule::computeElasticPrediction(
       const BehaviourDescription& bd,
@@ -172,7 +190,8 @@ namespace mfront::bbrick {
     const auto Rel_id = id.empty() ? "Rel" + fid : "Rel" + fid + "_" + id;
     const auto m =
         getVariablesMap(this->R, this->mps, bd, fid, id, "this->p" + fid);
-    return "const auto " + Rel_id + " = " + this->R.getCxxFormula(m) + ";\n";
+    return "const auto " + Rel_id + " = " +
+           convertToStress(bd, getCxxFormula(bd, this->R, m)) + ";\n";
   }  // end of computeElasticPrediction
 
   std::string UserDefinedIsotropicHardeningRule::computeElasticLimit(
@@ -184,7 +203,8 @@ namespace mfront::bbrick {
     const auto m = getVariablesMap(
         this->R, this->mps, bd, fid, id,
         "(this->p" + fid + "+(" + theta + ") * (this->dp" + fid + "))");
-    return "const auto " + R_id + " = " + this->R.getCxxFormula(m) + ";\n";
+    return "const auto " + R_id + " = " +
+           convertToStress(bd, getCxxFormula(bd, this->R, m)) + ";\n";
   }  // end of computeElasticLimit
 
   std::string
@@ -198,13 +218,14 @@ namespace mfront::bbrick {
     const auto m = getVariablesMap(
         this->R, this->mps, bd, fid, id,
         "(this->p" + fid + "+(" + theta + ") * (this->dp" + fid + "))");
-    auto c = "const auto " + R_id + " = " + this->R.getCxxFormula(m) + ";\n";
+    auto c = "const auto " + R_id + " = " +
+             convertToStress(bd, getCxxFormula(bd, this->R, m)) + ";\n";
     c += "const auto " + dR_id + " = ";
     if (this->dR_dp.has_value()) {
       auto m2 = std::map<std::string, std::string>{};
       for (const auto& v : this->dR_dp->getVariablesNames()) {
         if (v == "R") {
-          m2.insert({"R", R_id});
+          m2.insert({"R", getFormulaVariableValue(bd, R_id)});
           continue;
         }
         if (m.count(v) == 0) {
@@ -216,11 +237,11 @@ namespace mfront::bbrick {
         }
         m2.insert({v, m.at(v)});
       }
-      c += this->dR_dp->getCxxFormula(m2);
+      c += convertToStress(bd, getCxxFormula(bd, *this->dR_dp, m2));
     } else {
       const auto dR = std::dynamic_pointer_cast<tfel::math::Evaluator>(
           this->R.differentiate("p"));
-      c += dR->getCxxFormula(m);
+      c += convertToStress(bd, getCxxFormula(bd, *dR, m));
     }
     c += ";\n";
     return c;

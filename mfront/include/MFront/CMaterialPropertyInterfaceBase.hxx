@@ -95,14 +95,25 @@ namespace mfront {
     [[nodiscard]] virtual std::string getSrcFileName(
         const std::string &, const std::string &) const = 0;
     /*!
-     * \return the list of supported floating-point types. Supported
-     * floating-point types are `float`, `double` and `long double`. For each
-     * type one overload (or two if quantities are supported) will be generated.
+     * \return the numeric types for which the function associated with the
+     * material property is generated. For each type one overload (or two if
+     * quantities are supported) will be generated.
      *
-     * The default implementation only returns `double`.
+     * The default implementation returns the numeric type of the material
+     * property, see the `@NumericType` keyword.
+     * \param[in] mpd: material property description
      */
-    [[nodiscard]] virtual std::vector<std::string>
-    getSupportedFloatingPointTypes() const;
+    [[nodiscard]] virtual std::vector<std::string> getGeneratedNumericTypes(
+        const MaterialPropertyDescription &) const;
+    /*!
+     * \return the type of the `real` static variables in the function generated
+     * for the given numeric type.
+     *
+     * The default implementation returns the given numeric type.
+     * \param[in] t: numeric type
+     */
+    [[nodiscard]] virtual std::string getStaticVariablesType(
+        const std::string_view) const;
     /*!
      * \brief if the material property supports quantities, this methods
      * returns if an overloaded function supporting quantities shall be
@@ -190,6 +201,14 @@ namespace mfront {
      * \param[in]  mpd: material property description
      */
     virtual void writeTFELVersionSymbol(
+        std::ostream &, const MaterialPropertyDescription &) const;
+    /*!
+     * \brief write a symbol giving the numeric type of the function, if it is
+     * not `double`
+     * \param[out] os: output stream
+     * \param[in]  mpd: material property description
+     */
+    virtual void writeNumericTypeSymbol(
         std::ostream &, const MaterialPropertyDescription &) const;
     /*!
      * \param[out] os:  output file stream

@@ -1,0 +1,45 @@
+@Author Tristan Chenaille;
+@Date 30/12/2026;
+@Description{
+  "This file tests a finite strain behaviour which uses `float`, for all the "
+  "stress measures and all the tangent operators. The material is stretched "
+  "in a rotating direction and is free to deform along the third axis. The "
+  "numerical results are compared to the analytical solution given by the "
+  "logarithmic strains. The thresholds are chosen for `float`."
+};
+
+@Behaviour<generic> @library@ @behaviour@ {
+  stress_measure : @stress_measure@, tangent_operator : @tangent_operator@
+};
+@ExternalStateVariable 'Temperature' 293.15;
+
+@DeformationGradientEpsilon 1e-6;
+@StressEpsilon 1e5;
+
+@Real 'E' 150e9;
+@Real 'nu' 0.3;
+
+// stretch and rotation
+@Evolution<function> 'l' '1 + 0.02 * t';
+@Evolution<function> 'c' 'cos(0.3 * t)';
+@Evolution<function> 's' 'sin(0.3 * t)';
+@ImposedDeformationGradient<function> 'FXX' 'c * l';
+@ImposedDeformationGradient<function> 'FYX' 's * l';
+@ImposedDeformationGradient<function> 'FXY' '-s';
+@ImposedDeformationGradient<function> 'FYY' 'c';
+@ImposedDeformationGradient 'FXZ' 0;
+@ImposedDeformationGradient 'FZX' 0;
+@ImposedDeformationGradient 'FYZ' 0;
+@ImposedDeformationGradient 'FZY' 0;
+@Times{0, 1 in 5};
+
+// stretch along the third axis
+@Evolution<function> 'n' 'l ** (-nu / (1 - nu))';
+// eigenvalues of the Cauchy stress
+@Evolution<function> 's1' 'E / (1 - nu * nu) * log(l) / (l * n)';
+@Evolution<function> 's2' 'nu * s1';
+@Test<function> 'FZZ' 'n' 1e-6;
+@Test<function> 'SXX' 'c * c * s1 + s * s * s2' 1e5;
+@Test<function> 'SYY' 's * s * s1 + c * c * s2' 1e5;
+@Test<function> 'SXY' 'sqrt(2) * c * s * (s1 - s2)' 1e5;
+@Test<function> 'SZZ' '0' 1e5;

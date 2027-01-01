@@ -14,7 +14,9 @@
 
 #include <cmath>
 #include <type_traits>
+#include <concepts>
 #include "TFEL/Config/TFELConfig.hxx"
+#include "TFEL/TypeTraits/IsFundamentalNumericType.hxx"
 
 namespace tfel::material {
 
@@ -26,14 +28,15 @@ namespace tfel::material {
     static constexpr double precd = double{1.5e-4};
     static constexpr long double precld = static_cast<long double>(1e-5);
 
-    template <std::floating_point NumericType>
+    template <tfel::typetraits::FloatingPointTypeConcept NumericType>
     TFEL_HOST_DEVICE static constexpr auto get() {
       if constexpr (std::same_as<NumericType, long double>) {
         return precld;
-      } else if constexpr (std::same_as<NumericType, double>) {
-        return precd;
-      } else {
+      } else if constexpr (std::same_as<NumericType, float>) {
         return precf;
+      } else {
+        // `double` or class used as numeric type
+        return static_cast<NumericType>(precd);
       }
     }
   };

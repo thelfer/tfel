@@ -38,6 +38,7 @@
 #include "MFront/AbstractBehaviourBrick.hxx"
 #include "MFront/ImplicitCodeGeneratorBase.hxx"
 #include "MFront/ImplicitDSLBase.hxx"
+#include "MFront/CodeGeneratorUtilities.hxx"
 
 namespace mfront {
 
@@ -395,6 +396,16 @@ namespace mfront {
                          m, true, true);
   }  // end of treatInitJacobianInvert
 
+  void ImplicitDSLBase::treatNumericType() {
+    BehaviourDSLCommon::treatNumericType();
+    for (const auto& [h, n] : this->double_precision_normalisation_factors) {
+      this->mb.updateAttribute(
+          h, n,
+          "NumericType(" + this->mb.getAttribute<std::string>(h, n) + ")");
+    }
+    this->double_precision_normalisation_factors.clear();
+  }  // end of treatNumericType
+
   void ImplicitDSLBase::treatUnknownVariableMethod(const Hypothesis h,
                                                    const std::string& n) {
     if ((this->mb.isIntegrationVariableName(h, n)) ||
@@ -425,6 +436,22 @@ namespace mfront {
             this->throwRuntimeError(
                 "ImplicitDSLBase::treatUnknowVariableMethod",
                 "invalid normalisation factor.");
+          }
+          const auto& v =
+              this->mb.getBehaviourData(h)
+                  .getIntegrationVariables()
+                  .getVariable(this->mb.isIntegrationVariableName(h, n)
+                                   ? n
+                                   : n.substr(1));
+          if ((usesDoubleConstants(this->mb)) && (v.arraySize == 1) &&
+              (SupportedTypes::getTypeFlag(v.type) == SupportedTypes::SCALAR)) {
+            this->double_precision_normalisation_factors.emplace_back(
+                h, n + "_normalisation_factor");
+          } else {
+            // this conversion is always required by the tensors and the arrays,
+            // which can't be multiplied by a constant using another numeric
+            // type
+            var = "NumericType(" + var + ")";
           }
         }
         ++(this->current);
@@ -673,25 +700,27 @@ namespace mfront {
       this->throwRuntimeError("ImplicitDSLBase::treatEpsilon",
                               "Epsilon value must be positive.");
     }
-    if ((!safe) && (epsilon < 1e-18)) {
+    const auto use_float = this->mb.getNumericType() == "float";
+    const auto advice = std::string{use_float ? "1e-8" : "1e-14"};
+    if ((!safe) && (epsilon < (use_float ? 1e-10 : 1e-18))) {
       auto converter = std::ostringstream{};
       converter << std::scientific << epsilon;
       reportWarning(
           "the choosen default value for the convergence threshold could be "
           "too stringent (" +
           converter.str() +
-          "). You may want to consider a less stringent value (1e-14 "
-          "is generally a good choice).");
+          "). You may want to consider a less stringent value (" + advice +
+          " is generally a good choice).");
     }
-    if ((!safe) && (epsilon > 1e-12)) {
+    if ((!safe) && (epsilon > (use_float ? 1e-6 : 1e-12))) {
       auto converter = std::ostringstream{};
       converter << std::scientific << epsilon;
       reportWarning(
           "the choosen default value for the convergence threshold could be "
           "too loose (" +
           converter.str() +
-          "). You may want to consider a more stringent value (1e-14 "
-          "is generally a good choice).");
+          "). You may want to consider a more stringent value (" + advice +
+          " is generally a good choice).");
     }
     this->readSpecifiedToken("ImplicitDSLBase::treatEpsilon", ";");
     VariableDescription e("NumericType", "\u03B5", "epsilon", 1u, 0u);
@@ -726,7 +755,9 @@ namespace mfront {
           "treatPerturbationValueForNumericalJacobianComputation",
           "Epsilon value must be positive.");
     }
-    if ((!safe) && (epsilon < 1e-10)) {
+    const auto use_float = this->mb.getNumericType() == "float";
+    const auto advice = std::string{use_float ? "1e-5" : "1e-8"};
+    if ((!safe) && (epsilon < (use_float ? 1e-7 : 1e-10))) {
       auto converter = std::ostringstream{};
       converter << std::scientific << epsilon;
       reportWarning(
@@ -734,9 +765,8 @@ namespace mfront {
           "to compute a numerical approximation of the jacobian by a "
           "centered finite difference scheme is generally too "
           "low (" +
-          converter.str() +
-          "). You may want to consider an higher value (1e-8 is a good "
-          "choice).");
+          converter.str() + "). You may want to consider an higher value (" +
+          advice + " is a good choice).");
     }
     if ((!safe) && (epsilon > 1e-2)) {
       auto converter = std::ostringstream{};
@@ -746,9 +776,8 @@ namespace mfront {
           "to compute a numerical approximation of the jacobian by a "
           "centered finite difference scheme is generally too "
           "high (" +
-          converter.str() +
-          "). You may want to consider an higher value (1e-8 is a good "
-          "choice).");
+          converter.str() + "). You may want to consider an higher value (" +
+          advice + " is a good choice).");
     }
     this->readSpecifiedToken(
         "ImplicitDSLBase::"
@@ -1463,11 +1492,13 @@ namespace mfront {
       this->mb.addParameter(uh, e, BehaviourData::ALREADYREGISTRED);
       this->mb.setEntryName(uh, "epsilon", "epsilon");
       this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
-      reportWarning(
-          "using the default value for the convergence threshold (1e-8). "
-          "This value is generally considered too loose. You may "
-          "want to consider a more stringent value (1e-14 is a good choice). "
-          "See the `@Epsilon` keyword for details");
+      if (this->mb.getNumericType() != "float") {
+        reportWarning(
+            "using the default value for the convergence threshold (1e-8). "
+            "This value is generally considered too loose. You may "
+            "want to consider a more stringent value (1e-14 is a good choice). "
+            "See the `@Epsilon` keyword for details");
+      }
     }
     if (!this->mb.hasParameter(uh, "theta")) {
       VariableDescription tv("NumericType", "\u03B8", "theta", 1u, 0u);
@@ -1713,7 +1744,8 @@ namespace mfront {
                                  BehaviourData::compareToNumericalJacobian))) {
         const auto eps = this->mb.getFloattingPointParameterDefaultValue(
             uh, "numerical_jacobian_epsilon");
-        if (eps < 1.e-10) {
+        const auto use_float = this->mb.getNumericType() == "float";
+        if (eps < (use_float ? 1.e-7 : 1.e-10)) {
           auto converter = std::ostringstream{};
           converter << std::scientific << eps;
           reportWarning(
@@ -1722,8 +1754,9 @@ namespace mfront {
               "threshold) as the default value of the perturbuation used "
               "to compute a numerical approximation of the jacobian by a "
               "centered finite difference scheme. This value is generally "
-              "too low. You may want to consider an higher value (1e-8 is a "
-              "good choice). See the "
+              "too low. You may want to consider an higher value (" +
+              std::string{use_float ? "1e-5" : "1e-8"} +
+              " is a good choice). See the "
               "`@PerturbationValueForNumericalJacobianComputation` keyword "
               "for details.");
         }

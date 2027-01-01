@@ -37,6 +37,28 @@ typedef mfront_gmp_real(
     const mfront_gmp_size_type,           // number of arguments
     const mfront_gmp_OutOfBoundsPolicy);  // out of bounds policy
 
+/*!
+ * \brief function associated with a material property using `float` as numeric
+ * type. The name of such a function ends with `_f`.
+ */
+typedef float(
+    GENERIC_MATERIALPROPERTY_ADDCALL_PTR mfront_gmp_MaterialPropertyPtr_float)(
+    mfront_gmp_OutputStatus* const,
+    const float* const,
+    const mfront_gmp_size_type,
+    const mfront_gmp_OutOfBoundsPolicy);
+
+/*!
+ * \brief function associated with a material property using `long double` as
+ * numeric type. The name of such a function ends with `_ld`.
+ */
+typedef long double(GENERIC_MATERIALPROPERTY_ADDCALL_PTR
+                        mfront_gmp_MaterialPropertyPtr_long_double)(
+    mfront_gmp_OutputStatus* const,
+    const long double* const,
+    const mfront_gmp_size_type,
+    const mfront_gmp_OutOfBoundsPolicy);
+
 #ifdef __cplusplus
 }  // end of extern "C"
 #endif /* __cplusplus */

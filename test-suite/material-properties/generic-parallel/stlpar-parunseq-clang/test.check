@@ -15,6 +15,8 @@
 @Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-clang.json";
 @Command "@TFEL_CLANGXX_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 @Command "sh ../compare-all.sh ./compare stlpar";
+// same comparison with another numeric type
+@Command "sh ../compare-numeric-type.sh @mfront@ config-stlpar-parunseq-clang.json ./compare stlpar float";
 
 @CleanFiles {"test-stlpar", "compare"};
-@CleanDirectories {"include", "src"};
+@CleanDirectories {"include", "src", "float"};

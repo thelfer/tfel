@@ -44,11 +44,11 @@ namespace tfel::math::parser {
     return this->b->getValue();
   }  // end of ConditionalExpr::getValue() const
 
-  std::string ConditionalExpr::getCxxFormula(
-      const std::vector<std::string>& m) const {
-    return "(" + this->c->getCxxFormula(m) + ") ? " + "(" +
-           this->a->getCxxFormula(m) + ") : " + "(" +
-           this->b->getCxxFormula(m) + ")";
+  std::string ConditionalExpr::getCxxFormula(const std::vector<std::string>& m,
+                                             const std::string& t) const {
+    return "(" + this->c->getCxxFormula(m, t) + ") ? " + "(" +
+           this->a->getCxxFormula(m, t) + ") : " + "(" +
+           this->b->getCxxFormula(m, t) + ")";
   }  // end of ConditionalExpr::getCxxFormula
 
   void ConditionalExpr::checkCyclicDependency(

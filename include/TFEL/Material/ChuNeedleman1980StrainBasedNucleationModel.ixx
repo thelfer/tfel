@@ -28,11 +28,12 @@ namespace tfel::material {
   real computeChuNeedleman1980StrainBasedNucleationModelPorosityRateFactor(
       const ChuNeedleman1980StrainBasedNucleationModelParameters<real>& params,
       const real p) {
+    using std::exp;
     // 1 / sqrt(2*pi)
     constexpr auto cste = real(0.398942280401433);
     const auto x = (p - params.en) / (params.sn);
     // porosity rate
-    const auto fr = cste * params.fn / (params.sn) * std::exp(-x * x / 2);
+    const auto fr = cste * params.fn / (params.sn) * exp(-x * x / 2);
     return fr;
   }  // end of computeChuNeedleman1980StrainBasedNucleationModelPorosityRate
 
@@ -41,11 +42,12 @@ namespace tfel::material {
   computeChuNeedleman1980StrainBasedNucleationModelPorosityRateFactorAndDerivative(
       const ChuNeedleman1980StrainBasedNucleationModelParameters<real>& params,
       const real p) {
+    using std::exp;
     // 1 / sqrt(2*pi)
     constexpr auto cste = real(0.398942280401433);
     const auto x = (p - params.en) / (params.sn);
     // porosity rate
-    const auto fr = cste * params.fn / (params.sn) * std::exp(-x * x / 2);
+    const auto fr = cste * params.fn / (params.sn) * exp(-x * x / 2);
     // derivative of the porosity rate with respect to the equivalent plastic
     // strain: the derivative of exp(-x * x / 2) is -x exp(-x * x / 2)
     const auto dfr_dp = -fr * x / (params.sn);
@@ -58,12 +60,13 @@ namespace tfel::material {
       const ChuNeedleman1980StrainBasedNucleationModelParameters<real>& params,
       const real p,
       const real dp) {
+    using std::erf;
     if (dp < 0) {
       return 0;
     }
     constexpr auto cste = tfel::math::Cste<real>::sqrt2;
-    const auto Fa = std::erf((p - params.en) / (cste * (params.sn)));
-    const auto Fb = std::erf((p + dp - params.en) / (cste * (params.sn)));
+    const auto Fa = erf((p - params.en) / (cste * (params.sn)));
+    const auto Fb = erf((p + dp - params.en) / (cste * (params.sn)));
     return (params.fn) * (Fb - Fa) / 2;
   }  // end of
      // computeChuNeedleman1980StrainBasedNucleationModelPorosityIncrement
@@ -74,12 +77,13 @@ namespace tfel::material {
       const ChuNeedleman1980StrainBasedNucleationModelParameters<real>& params,
       const real p,
       const real dp) {
+    using std::erf;
     if (dp < 0) {
       return std::make_tuple(real(0), real(0));
     }
     constexpr auto cste = tfel::math::Cste<real>::sqrt2;
-    const auto Fa = std::erf((p - params.en) / (cste * (params.sn)));
-    const auto Fb = std::erf((p + dp - params.en) / (cste * (params.sn)));
+    const auto Fa = erf((p - params.en) / (cste * (params.sn)));
+    const auto Fb = erf((p + dp - params.en) / (cste * (params.sn)));
     // the derivative of the increment with respect to dp is the porosity
     // rate factor at the end of the increment
     const auto An =

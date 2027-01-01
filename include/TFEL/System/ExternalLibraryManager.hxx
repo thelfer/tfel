@@ -415,6 +415,29 @@ namespace tfel::system {
      */
     std::string getUnitSystem(const std::string&, const std::string&);
     /*!
+     * \return the numeric type of the arguments and of the results of the given
+     * entry point: `float`, `double` or `long double`.
+     * \param[in] l: name of the library
+     * \param[in] s: name of function or mechanical behaviour
+     * This function looks for the symbol s+'_numeric_type' in the
+     * library and expect it to a pointer to characters.
+     * If the symbol is not found, `double` is returned. This symbol is only
+     * defined if the numeric type is not `double`.
+     */
+    std::string getNumericType(const std::string&, const std::string&);
+    /*!
+     * \return the address of the given symbol.
+     * \param[in] l: name of the library
+     * \param[in] s: name of the symbol
+     * This method allows calling the functions whose numeric type is not
+     * `double` (see the `getNumericType` method), after a conversion to the
+     * type of a pointer to a function which is the responsibility of the
+     * caller.
+     * An exception is thrown if the symbol is not defined.
+     */
+    [[nodiscard]] void* getSymbolAddress(const std::string&,
+                                         const std::string&);
+    /*!
      * \return the src of the function or the mechanical behaviour
      * \param[in] l: name of the library
      * \param[in] s: name of function or mechanical behaviour

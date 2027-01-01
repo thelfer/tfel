@@ -48,12 +48,13 @@ namespace tfel::math::internals {
   template <typename real>
   void FSESAnalyticalSymmetricEigensolver2x2<real>::computeEigenValues(
       tvector<3u, real>& vp, const real A, const real B, const real C) {
+    using std::sqrt;
     constexpr auto zero = real{0};
     constexpr auto one = real{1};
     constexpr const auto one_half = one / 2;
     const auto sm = A + C;
     const auto df = A - C;
-    const auto rt = std::sqrt(df * df + 4 * B * B);
+    const auto rt = sqrt(df * df + 4 * B * B);
     if (sm > zero) {
       vp[0] = one_half * (sm + rt);
       const auto t = one / (vp[0]);
@@ -77,6 +78,7 @@ namespace tfel::math::internals {
       const real A,
       const real B,
       const real C) {
+    using std::sqrt;
     constexpr auto rmin = std::numeric_limits<real>::min();
     constexpr auto zero = real{0};
     constexpr auto one = real{1};
@@ -87,7 +89,7 @@ namespace tfel::math::internals {
     m(0, 2) = m(1, 2) = m(2, 2) = m(2, 0) = m(2, 1) = zero;
     // computing eigen vectors
     const auto df = A - C;
-    const auto rt = std::sqrt(df * df + 4 * B * B);
+    const auto rt = sqrt(df * df + 4 * B * B);
     // Calculate eigenvectors
     if (df > zero) {
       m(0, 0) = df + rt;
@@ -96,14 +98,14 @@ namespace tfel::math::internals {
     }
     if (tfel::math::abs(m(0, 0)) > 2 * tfel::math::abs(B)) {
       const auto t = -2 * B / m(0, 0);
-      m(1, 0) = one / std::sqrt(one + t * t);
+      m(1, 0) = one / sqrt(one + t * t);
       m(0, 0) = t * (m(1, 0));
     } else if (tfel::math::abs(B) < rmin) {
       m(0, 0) = one;
       m(1, 0) = zero;
     } else {
       const auto t = -one_half * (m(0, 0)) / B;
-      m(0, 0) = one / std::sqrt(one + t * t);
+      m(0, 0) = one / sqrt(one + t * t);
       m(1, 0) = t * (m(0, 0));
     }
     if (df > zero) {

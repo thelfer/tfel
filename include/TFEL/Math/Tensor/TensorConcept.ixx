@@ -490,6 +490,7 @@ namespace tfel::math {
   TFEL_HOST void polar_decomposition(TensorConcept auto& R,
                                      StensorConcept auto& U,
                                      const TensorConcept auto& F) {
+    using std::sqrt;
     using TensorType = decltype(R);
     using TensorType2 = decltype(F);
     using StensorType = decltype(U);
@@ -520,7 +521,7 @@ namespace tfel::math {
       const auto vp_C = C.computeEigenValues();
       tvector<3u, T> vp_U;
       transform<3u>::exe(vp_C.begin(), vp_U.begin(),
-                         [](const T2& v) { return std::sqrt(v); });
+                         [](const T2& v) { return sqrt(v); });
       const auto i1 = vp_U[0] + vp_U[1] + vp_U[2];
       const auto i2 = vp_U[0] * vp_U[1] + vp_U[0] * vp_U[2] + vp_U[1] * vp_U[2];
       const auto i3 = vp_U[0] * vp_U[1] * vp_U[2];

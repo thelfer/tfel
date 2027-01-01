@@ -99,8 +99,8 @@ namespace tfel::math::parser {
   }  // end of getValue
 
   std::string NegLogicalExpression::getCxxFormula(
-      const std::vector<std::string>& m) const {
-    return "!(" + this->a->getCxxFormula(m) + ")";
+      const std::vector<std::string>& m, const std::string& t) const {
+    return "!(" + this->a->getCxxFormula(m, t) + ")";
   }  // end of getCxxFormula
 
   void NegLogicalExpression::checkCyclicDependency(

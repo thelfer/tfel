@@ -46,12 +46,12 @@ namespace tfel::math::parser {
   }  // end of getValue
 
   template <int N>
-  std::string PowerFunction<N>::getCxxFormula(
-      const std::vector<std::string>& m) const {
+  std::string PowerFunction<N>::getCxxFormula(const std::vector<std::string>& m,
+                                              const std::string& t) const {
     if constexpr (N == 0) {
       return "1";
     }
-    const auto a = this->expr->getCxxFormula(m);
+    const auto a = this->expr->getCxxFormula(m, t);
     if constexpr (N == 1) {
       return a;
     }

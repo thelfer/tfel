@@ -14,6 +14,9 @@
 #ifndef LIB_MFRONT_GENERICBEHAVIOUR_BEHAVIOURDATA_HXX
 #define LIB_MFRONT_GENERICBEHAVIOUR_BEHAVIOURDATA_HXX
 
+#include <utility>
+#include <concepts>
+#include <type_traits>
 #include "TFEL/Material/ModellingHypothesis.hxx"
 #include "MFront/GenericBehaviour/Types.hxx"
 #include "MFront/GenericBehaviour/BehaviourData.h"
@@ -22,6 +25,47 @@ namespace mfront::gb {
 
   //! \brief a simple alias
   using BehaviourData = ::mfront_gb_BehaviourData;
+
+  /*!
+   * \brief numeric type of the data of a behaviour
+   * \tparam BehaviourDataType: `mfront_gb_BehaviourData` structure or its
+   * counterpart for another numeric type
+   */
+  template <typename BehaviourDataType>
+  using numeric_type =
+      std::remove_cvref_t<decltype(std::declval<BehaviourDataType&>().dt)>;
+
+  /*!
+   * \brief concept satisfied by the structures describing the state of a
+   * material with the given numeric type, i.e. `mfront_gb_State`,
+   * `mfront_gb_InitialState` or their counterparts for another numeric type
+   * \tparam StateType: tested type
+   * \tparam NumericType: numeric type
+   */
+  template <typename StateType, typename NumericType>
+  concept StateConcept = requires(const StateType& s) {
+    { *(s.gradients) } -> std::same_as<const NumericType&>;
+    s.thermodynamic_forces;
+    s.internal_state_variables;
+  };
+
+  /*!
+   * \brief concept satisfied by the structures describing the data of a
+   * behaviour with the given numeric type, i.e. `mfront_gb_BehaviourData` or
+   * its counterparts for another numeric type.
+   *
+   * The behaviours are templates on the numeric type: they can be built from
+   * any structure satisfying this concept, including the ones defined for a
+   * class used as numeric type.
+   * \tparam BehaviourDataType: tested type
+   * \tparam NumericType: numeric type
+   */
+  template <typename BehaviourDataType, typename NumericType>
+  concept BehaviourDataConcept = requires(const BehaviourDataType& d) {
+    { *(d.K) } -> std::same_as<NumericType&>;
+    { d.s0 } -> StateConcept<NumericType>;
+    { d.s1 } -> StateConcept<NumericType>;
+  };
 
   /*!
    * \brief structure returning the number of elastic properties

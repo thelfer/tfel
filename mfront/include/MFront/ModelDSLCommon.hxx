@@ -85,6 +85,7 @@ namespace mfront {
     [[nodiscard]] int getIntegerConstant(const std::string&) const override;
     void treatUnknownKeyword() override;
     void setUnitSystem(const std::string_view) override;
+    void setNumericType(const std::string_view) override;
     void setMaterial(const std::string&) override;
     void setMaterialKnowledgeIdentifier(const std::string&) override;
     /*!

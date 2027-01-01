@@ -140,6 +140,7 @@ namespace tfel::math {
   template <typename T>
   TFEL_HOST_DEVICE constexpr void find_perpendicular_vector(
       tvector<3u, T>& y, const tvector<3u, T>& x) noexcept {
+    using std::sqrt;
     using real = base_type<T>;
     constexpr auto zero = T(0);
     constexpr auto one = T(1);
@@ -173,7 +174,7 @@ namespace tfel::math {
       y(1) = -x(2) * x(1) * inx;
       y(2) = one - x(2) * x(2) * inx;
     }
-    y /= std::sqrt(y | y);
+    y /= sqrt(y | y);
   }
 
   template <unsigned short I, unsigned short N, typename T>

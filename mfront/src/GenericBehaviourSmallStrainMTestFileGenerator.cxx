@@ -42,18 +42,19 @@ namespace mfront {
   }  // end of writeBehaviourDeclaration
 
   void GenericBehaviourSmallStrainMTestFileGenerator::
-      setStrainTensorAtTheBeginningOfTheTimeStep(const double* const e) {
-    std::copy(e, e + this->getStensorSize(), this->eto0);
+      setStrainTensorAtTheBeginningOfTheTimeStep(
+          const MTestFileGeneratorValues& e) {
+    e.copy(this->eto0, this->getStensorSize());
   }  // end of setStrainTensorAtTheBeginningOfTheTimeStep
 
   void GenericBehaviourSmallStrainMTestFileGenerator::
-      setStrainTensorAtTheEndOfTheTimeStep(const double* const e) {
-    std::copy(e, e + this->getStensorSize(), this->eto1);
+      setStrainTensorAtTheEndOfTheTimeStep(const MTestFileGeneratorValues& e) {
+    e.copy(this->eto1, this->getStensorSize());
   }  // end of setStrainTensorAtTheEndOfTheTimeStep
 
   void GenericBehaviourSmallStrainMTestFileGenerator::setStressTensor(
-      const double* const s) {
-    std::copy(s, s + this->getStensorSize(), this->stress);
+      const MTestFileGeneratorValues& s) {
+    s.copy(this->stress, this->getStensorSize());
   }  // end of setStressTensor
 
   void GenericBehaviourSmallStrainMTestFileGenerator::writeGradients(

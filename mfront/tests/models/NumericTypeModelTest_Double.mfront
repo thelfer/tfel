@@ -1,0 +1,4 @@
+@DSL Model;
+@Model NumericTypeModelTest_Double;
+
+@Import "NumericTypeModelTest_body.mfront";

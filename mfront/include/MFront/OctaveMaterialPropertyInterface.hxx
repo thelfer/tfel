@@ -33,6 +33,9 @@ namespace mfront {
       : public AbstractMaterialPropertyInterface {
     //
     [[nodiscard]] static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
 
     OctaveMaterialPropertyInterface();
     void setOptions(const DataMap&) override;

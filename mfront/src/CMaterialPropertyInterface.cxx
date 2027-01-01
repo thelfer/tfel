@@ -28,6 +28,11 @@ namespace mfront {
 
   std::string CMaterialPropertyInterface::getName() { return "c"; }
 
+  std::vector<std::string>
+  CMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"float", "double", "long double"};
+  }  // end of getSupportedNumericTypes
+
   CMaterialPropertyInterface::CMaterialPropertyInterface() = default;
 
   std::string CMaterialPropertyInterface::getGeneratedLibraryName(

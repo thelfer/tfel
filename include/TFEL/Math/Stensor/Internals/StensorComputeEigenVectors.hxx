@@ -88,21 +88,21 @@ namespace tfel::math::internals {
     TFEL_HOST_DEVICE static bool test(const T* const s,
                                       const tfel::math::tvector<3u, T>& vp,
                                       const tfel::math::rotation_matrix<T>& m) {
+      using std::sqrt;
       static_assert(tfel::typetraits::IsFundamentalNumericType<T>::cond);
       static_assert(tfel::typetraits::IsReal<T>::cond);
-      using tfel::math::constexpr_fct::sqrt;
       constexpr auto icste = Cste<T>::isqrt2;
       // first eigenvalue
       auto y0 = s[0] * m(0, 0) + s[3] * icste * m(1, 0) - vp(0) * m(0, 0);
       auto y1 = s[1] * m(1, 0) + s[3] * icste * m(0, 0) - vp(0) * m(1, 0);
-      auto tmp = std::sqrt(y0 * y0 + y1 * y1);
+      auto tmp = sqrt(y0 * y0 + y1 * y1);
       if (tmp > 100 * std::numeric_limits<T>::epsilon()) {
         return false;
       }
       // second eigenvalue
       y0 = s[0] * m(0, 1) + s[3] * icste * m(1, 1) - vp(1) * m(0, 1);
       y1 = s[1] * m(1, 1) + s[3] * icste * m(0, 1) - vp(1) * m(1, 1);
-      tmp = std::sqrt(y0 * y0 + y1 * y1);
+      tmp = sqrt(y0 * y0 + y1 * y1);
       if (tmp > 100 * std::numeric_limits<T>::epsilon()) {
         return false;
       }
@@ -164,12 +164,13 @@ namespace tfel::math::internals {
     template <typename T>
     TFEL_HOST_DEVICE static void computeEigenValues(
         const T s0, const T s1, const T s3, T& vp1, T& vp2) {
+      using std::sqrt;
       static_assert(tfel::typetraits::IsFundamentalNumericType<T>::cond);
       static_assert(tfel::typetraits::IsReal<T>::cond);
       constexpr const auto one_half = T{1} / T{2};
       const T tr = one_half * (s0 + s1);
       const T tmp = s0 - s1;
-      const T tmp2 = std::sqrt(one_half * (tmp * tmp * one_half + s3 * s3));
+      const T tmp2 = sqrt(one_half * (tmp * tmp * one_half + s3 * s3));
       vp1 = tr + tmp2;
       vp2 = tr - tmp2;
     }
@@ -177,6 +178,7 @@ namespace tfel::math::internals {
     template <typename T>
     TFEL_HOST_DEVICE static bool computeEigenVector(
         const T s_0, const T s_1, const T s3, const T& vp, T& x, T& y) {
+      using std::sqrt;
       static_assert(tfel::typetraits::IsFundamentalNumericType<T>::cond);
       static_assert(tfel::typetraits::IsReal<T>::cond);
       constexpr auto zero = T{0};
@@ -210,7 +212,7 @@ namespace tfel::math::internals {
         x = one;
         y = -s3 / (cste * s1);
       }
-      s0 = std::sqrt(x * x + y * y);
+      s0 = sqrt(x * x + y * y);
       if (s0 < 100 * std::numeric_limits<T>::min()) {
         return false;
       }
@@ -438,12 +440,13 @@ namespace tfel::math::internals {
     TFEL_HOST_DEVICE static T conditionning_number(const T a,
                                                    const T b,
                                                    const T c) {
+      using std::sqrt;
       static_assert(tfel::typetraits::IsFundamentalNumericType<T>::cond);
       static_assert(tfel::typetraits::IsReal<T>::cond);
       auto tmp = a + b;
       auto tmp2 = a - b;
       const auto X = tmp / 2;
-      const auto Y = std::sqrt(tmp2 * tmp2 + 2 * c * c) / 2;
+      const auto Y = sqrt(tmp2 * tmp2 + 2 * c * c) / 2;
       tmp = tfel::math::abs(X + Y);
       tmp2 = tfel::math::abs(X - Y);
       if (tmp > tmp2) {
@@ -461,9 +464,10 @@ namespace tfel::math::internals {
 
     template <typename T>
     TFEL_HOST_DEVICE static T norm(const T& x0, const T& x1, const T& x2) {
+      using std::sqrt;
       static_assert(tfel::typetraits::IsFundamentalNumericType<T>::cond);
       static_assert(tfel::typetraits::IsReal<T>::cond);
-      return std::sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+      return sqrt(x0 * x0 + x1 * x1 + x2 * x2);
     }
 
     template <typename T>

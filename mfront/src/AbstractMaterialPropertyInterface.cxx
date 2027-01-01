@@ -16,6 +16,11 @@
 
 namespace mfront {
 
+  std::vector<std::string>
+  AbstractMaterialPropertyInterface::getSupportedNumericTypes() const {
+    return {"double"};
+  }  // end of getSupportedNumericTypes
+
   AbstractMaterialPropertyInterface::~AbstractMaterialPropertyInterface() =
       default;
 

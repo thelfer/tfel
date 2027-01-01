@@ -14,6 +14,7 @@
 #ifndef LIB_MFRONTFORTRANLAWINTERFACE_HXX
 #define LIB_MFRONTFORTRANLAWINTERFACE_HXX
 
+#include <vector>
 #include "MFront/CMaterialPropertyInterfaceBase.hxx"
 
 namespace mfront {
@@ -21,6 +22,9 @@ namespace mfront {
   struct FortranMaterialPropertyInterface
       : public CMaterialPropertyInterfaceBase {
     [[nodiscard]] static std::string getName();
+    //
+    [[nodiscard]] std::vector<std::string> getSupportedNumericTypes()
+        const override;
     //
     FortranMaterialPropertyInterface();
     //
@@ -32,6 +36,8 @@ namespace mfront {
     void getTargetsDescription(
         TargetsDescription&, const MaterialPropertyDescription&) const override;
     void writeInterfaceSymbol(
+        std::ostream&, const MaterialPropertyDescription&) const override;
+    void writeNumericTypeSymbol(
         std::ostream&, const MaterialPropertyDescription&) const override;
     //! \brief destructor
     ~FortranMaterialPropertyInterface() override;

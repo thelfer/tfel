@@ -48,10 +48,11 @@ namespace tfel::material {
      */
     template <typename T>
     static std::string convert_to_string(const T& value) {
+      using std::to_string;
       if constexpr (tfel::math::ImmutableQuantityConcept<T>) {
-        return std::to_string(base_type_cast(value));
+        return to_string(base_type_cast(value));
       } else {
-        return std::to_string(value);
+        return to_string(value);
       }
     }
 

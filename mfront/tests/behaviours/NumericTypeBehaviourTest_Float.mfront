@@ -1,0 +1,5 @@
+@DSL Default;
+@Behaviour NumericTypeBehaviourTest_Float;
+@NumericType float;
+
+@Import "NumericTypeBehaviourTest_body.mfront";

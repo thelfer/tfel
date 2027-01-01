@@ -54,12 +54,16 @@ namespace tfel::math::internals {
     /*!
      * \brief constructor from a value
      * \param src: the src.
+     *
+     * A type which is not an arithmetic one must be convertible in both ways:
+     * an enumeration is for instance refused.
      */
     template <typename T>
     TFEL_HOST_DEVICE constexpr explicit QuantityValueOwnershipPolicy(
         const T& src) noexcept                              //
         requires((std::is_constructible_v<ValueType, T>)&&  //
-                 (std::is_convertible_v<ValueType, T>)&&    //
+                 (std::is_convertible_v<ValueType, T> ||
+                  StandardArithmeticTypeConcept<T>)&&  //
                  (!AllowImplicitConversion))
         : value(src) {}
     /*!
@@ -70,7 +74,8 @@ namespace tfel::math::internals {
     TFEL_HOST_DEVICE constexpr QuantityValueOwnershipPolicy(
         const T& src) noexcept                              //
         requires((std::is_constructible_v<ValueType, T>)&&  //
-                 (std::is_convertible_v<ValueType, T>)&&    //
+                 (std::is_convertible_v<ValueType, T> ||
+                  StandardArithmeticTypeConcept<T>)&&  //
                  (AllowImplicitConversion))
         : value(src) {}
     // NOLINTEND(google-explicit-constructor)
@@ -97,7 +102,8 @@ namespace tfel::math::internals {
     TFEL_HOST_DEVICE constexpr QuantityValueOwnershipPolicy& operator=(
         const T& src) noexcept
         requires((std::is_constructible_v<ValueType, T>)&&  //
-                 (std::is_convertible_v<ValueType, T>)&&    //
+                 (std::is_convertible_v<ValueType, T> ||
+                  StandardArithmeticTypeConcept<T>)&&  //
                  (AllowImplicitConversion)) {
       this->value = src;
       return *this;
@@ -166,7 +172,8 @@ namespace tfel::math::internals {
     TFEL_HOST_DEVICE constexpr QuantityReferenceOwnershipPolicy& operator=(
         const T& src) noexcept
         requires((std::is_constructible_v<ValueType, T>)&&  //
-                 (std::is_convertible_v<ValueType, T>)&&    //
+                 (std::is_convertible_v<ValueType, T> ||
+                  StandardArithmeticTypeConcept<T>)&&  //
                  (AllowImplicitConversion)) {
       this->value = src;
       return *this;
@@ -247,7 +254,7 @@ namespace tfel::math {
     template <StandardArithmeticTypeConcept T>
     TFEL_HOST_DEVICE constexpr Quantity& operator=(const T& src) noexcept
         requires((std::is_constructible_v<ValueType, T>)&&        //
-                 (std::is_convertible_v<ValueType, T>)&&          //
+                 (std::is_convertible_v<T, ValueType>)&&          //
                  (unit::areUnitsEqual<UnitType, unit::NoUnit>)&&  //
                  (is_mutable)) {
       this->getValue() = src;
@@ -256,7 +263,7 @@ namespace tfel::math {
     template <StandardArithmeticTypeConcept T>
     TFEL_HOST_DEVICE constexpr Quantity& operator+=(const T& src) noexcept
         requires((std::is_constructible_v<ValueType, T>)&&        //
-                 (std::is_convertible_v<ValueType, T>)&&          //
+                 (std::is_convertible_v<T, ValueType>)&&          //
                  (unit::areUnitsEqual<UnitType, unit::NoUnit>)&&  //
                  (is_mutable)) {
       this->getValue() += src;
@@ -265,7 +272,7 @@ namespace tfel::math {
     template <StandardArithmeticTypeConcept T>
     TFEL_HOST_DEVICE constexpr Quantity& operator-=(const T& src) noexcept
         requires((std::is_constructible_v<ValueType, T>)&&        //
-                 (std::is_convertible_v<ValueType, T>)&&          //
+                 (std::is_convertible_v<T, ValueType>)&&          //
                  (unit::areUnitsEqual<UnitType, unit::NoUnit>)&&  //
                  (is_mutable)) {
       this->getValue() -= src;
@@ -547,14 +554,14 @@ namespace tfel::math {
 
   template <int N, ImmutableQuantityConcept T>
   [[nodiscard]] TFEL_HOST_DEVICE constexpr auto power(const T& x) requires(
-      std::is_floating_point_v<base_type<T>>) {
+      FloatingPointTypeConcept<base_type<T>>) {
     using Result = typename UnaryResultType<T, Power<N, 1u>>::type;
     return Result{power<N>(base_type_cast(x))};
   }
 
   template <int N, unsigned int D, ImmutableQuantityConcept T>
   [[nodiscard]] TFEL_HOST_DEVICE constexpr auto power(const T& x) requires(
-      std::is_floating_point_v<base_type<T>>) {
+      FloatingPointTypeConcept<base_type<T>>) {
     using Result = typename UnaryResultType<T, Power<N, D>>::type;
     return Result{power<N, D>(base_type_cast(x))};
   }
@@ -582,7 +589,7 @@ namespace tfel::math::ieee754 {
   template <ImmutableQuantityConcept QuantityType>
   [[nodiscard]] TFEL_HOST_DEVICE constexpr int fpclassify(
       const QuantityType& q) noexcept {
-    static_assert(std::is_floating_point_v<base_type<QuantityType>>,
+    static_assert(FloatingPointTypeConcept<base_type<QuantityType>>,
                   "base type must a floating point value");
     return fpclassify(base_type_cast(q));
   }  // end of fpclassify
@@ -594,7 +601,7 @@ namespace tfel::math::ieee754 {
   template <ImmutableQuantityConcept QuantityType>
   [[nodiscard]] TFEL_HOST_DEVICE constexpr bool isnan(
       const QuantityType& q) noexcept {
-    static_assert(std::is_floating_point_v<base_type<QuantityType>>,
+    static_assert(FloatingPointTypeConcept<base_type<QuantityType>>,
                   "base type must a floating point value");
     return isnan(base_type_cast(q));
   }
@@ -606,7 +613,7 @@ namespace tfel::math::ieee754 {
   template <ImmutableQuantityConcept QuantityType>
   [[nodiscard]] TFEL_HOST_DEVICE constexpr bool isfinite(
       const QuantityType& q) noexcept {
-    static_assert(std::is_floating_point_v<base_type<QuantityType>>,
+    static_assert(FloatingPointTypeConcept<base_type<QuantityType>>,
                   "base type must a floating point value");
     return isfinite(base_type_cast(q));
   }
