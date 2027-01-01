@@ -445,6 +445,8 @@ Tmax.setEntryName("MaximalValueOfTheTemperature");
     Stensor4 ddeel_ddeto;
     getPartialJacobianInvert(ddeel_ddeto);
     Dt = dsig_ddeel * ddeel_ddeto;
+  } else {
+    return false;
   }
 }
 ~~~~
