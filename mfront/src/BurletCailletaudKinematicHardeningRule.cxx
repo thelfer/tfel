@@ -76,6 +76,12 @@ namespace mfront::bbrick {
     }
   }  // end of endTreatment
 
+  std::optional<std::string>
+  BurletCailletaudKinematicHardeningRule::getCallbackCoefficient(
+      const std::string& fid, const std::string& kid) const {
+    return "this->" + KinematicHardeningRule::getVariableId("D", fid, kid);
+  }  // end of getCallbackCoefficient
+
   std::string
   BurletCailletaudKinematicHardeningRule::buildBackStrainImplicitEquations(
       const BehaviourDescription& bd,

@@ -63,6 +63,12 @@ namespace mfront::bbrick {
     }
   }  // end of endTreatment
 
+  std::optional<std::string>
+  ArmstrongFrederickKinematicHardeningRule::getCallbackCoefficient(
+      const std::string& fid, const std::string& kid) const {
+    return "this->" + KinematicHardeningRule::getVariableId("D", fid, kid);
+  }  // end of getCallbackCoefficient
+
   std::string
   ArmstrongFrederickKinematicHardeningRule::buildBackStrainImplicitEquations(
       const BehaviourDescription& bd,

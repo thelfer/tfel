@@ -17,6 +17,7 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <optional>
 #include "MFront/MFrontConfig.hxx"
 #include "MFront/BehaviourDescription.hxx"
 
@@ -132,6 +133,18 @@ namespace mfront::bbrick {
      */
     [[nodiscard]] virtual std::string getBackStressDerivative(
         const std::string&, const std::string&) const = 0;
+    /*!
+     * \return the callback coefficient \f$D\f$ of the rule, such that the
+     * rate of the back-strain is close to
+     * \f$\dot{p}\,\left(\underline{n}-D\,\underline{a}\right)\f$. The string is
+     * empty if the rule has no callback term. By default, no value is returned,
+     * which means that the rule is not close to this form.
+     * \note this value is only used to build an initial guess of the solution.
+     * \param[in] fid: flow id
+     * \param[in] kid: kinematic hardening rule id
+     */
+    [[nodiscard]] virtual std::optional<std::string> getCallbackCoefficient(
+        const std::string&, const std::string&) const;
     /*!
      * \brief compute the derivatives of a variable \f$v\f$ knowing the
      * derivative of \f$\frac{d\,v}{d\underline{s}}\f$.

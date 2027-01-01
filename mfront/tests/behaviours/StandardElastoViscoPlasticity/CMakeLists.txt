@@ -197,6 +197,14 @@ install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
 install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
 	PlasticityTest29.mfront)
 install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
+	PlasticityTest30.mfront)
+install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
+	PlasticityTest31.mfront)
+install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
+	PlasticityTest32.mfront)
+install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
+	PlasticityTest33.mfront)
+install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
   HarmonicSumOfNortonHoffViscoplasticFlowsTest.mfront)
 install_mfront_data(tests/behaviours/StandardElastoViscoPlasticity
   HarmonicSumOfNortonHoffViscoplasticFlowsTest_nj.mfront)

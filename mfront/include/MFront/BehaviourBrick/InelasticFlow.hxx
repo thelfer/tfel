@@ -110,6 +110,13 @@ namespace mfront::bbrick {
      */
     [[nodiscard]] virtual bool requiresActivationState() const = 0;
     /*!
+     * \return true if the corrections given by the `computePredictorCorrection`
+     * method reduce the time required to solve the implicit system. By default,
+     * this method returns false and the `computePredictorCorrection` method is
+     * not called.
+     */
+    [[nodiscard]] virtual bool isPredictorCorrectionEfficient() const;
+    /*!
      * \brief add the intialization of the activation state of the
      * `BehaviourData::BeforeInitializeLocalVariables` code block`.
      * \note at this stage, the stress potential has already been called and
@@ -121,6 +128,20 @@ namespace mfront::bbrick {
     virtual void computeInitialActivationState(BehaviourDescription&,
                                                const StressPotential&,
                                                const std::string&) const = 0;
+    /*!
+     * \return the code of a correction of the current estimate of the
+     * increments of the elastic strain and of the state variables associated
+     * with the flow, which moves the stress along the flow direction. This code
+     * is meant to be the body of a function returning `false` if the
+     * correction can't be computed.
+     * \param[in] bd: behaviour description
+     * \param[in] sp: stress potential
+     * \param[in] id: flow id
+     */
+    [[nodiscard]] virtual std::string computePredictorCorrection(
+        const BehaviourDescription&,
+        const StressPotential&,
+        const std::string&) const;
     /*!
      * \return the code updating the next estimate of the porosity
      * increment with the contribution of this flow. If this flow does not

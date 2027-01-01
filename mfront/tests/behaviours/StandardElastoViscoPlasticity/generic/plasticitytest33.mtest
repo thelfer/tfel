@@ -1,0 +1,18 @@
+@MaximumNumberOfSubSteps 1;
+@XMLOutputFile @xml_output@;
+@Behaviour<generic> @library@ @behaviour@;
+@ExternalStateVariable 'Temperature' 293.15;
+
+// deviatoric strain applied at 1e-7 /s
+@ImposedStrain<function> 'EXX' '1e-7 * t';
+@ImposedStrain<function> 'EYY' '-5e-8 * t';
+@ImposedStrain<function> 'EZZ' '-5e-8 * t';
+@ImposedStrain 'EXY' 0;
+@ImposedStrain 'EXZ' 0;
+@ImposedStrain 'EYZ' 0;
+@Times{0, 17000, 20000 in 6};
+
+// The reference is the solution, found by bisection, of the scalar equation
+// satisfied by the equivalent viscoplastic strain at the end of each time step.
+@Test<file> @reference_file@ 'SXX' 2 10;
+@Test<file> @reference_file@ 'EquivalentViscoplasticStrain' 3 1e-10;

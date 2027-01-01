@@ -115,6 +115,10 @@ namespace mfront::bbrick {
     return true;
   }  // end of isNormalDeviatoric
 
+  bool MisesStressCriterion::allowsPredictorCorrection() const {
+    return true;
+  }  // end of allowsPredictorCorrection
+
   StressCriterion::PorosityEffectOnFlowRule
   MisesStressCriterion::getPorosityEffectOnEquivalentPlasticStrain() const {
     return StressCriterion::NO_POROSITY_EFFECT_ON_EQUIVALENT_PLASTIC_STRAIN;

@@ -30,6 +30,8 @@ namespace mfront::bbrick {
         const std::string&,
         const std::string&,
         const bool) const override;
+    [[nodiscard]] std::optional<std::string> getCallbackCoefficient(
+        const std::string&, const std::string&) const override;
     //! \brief destructor
     ~PragerKinematicHardeningRule() override;
   };  // end of struct KinematicHardeningRule

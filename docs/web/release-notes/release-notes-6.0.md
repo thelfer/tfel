@@ -468,6 +468,19 @@ The code generated for the `NewtonRaphson` and
   [compatibility mode](mfront-compatibility-modes.html), whose results are
   not modified.
 
+## `StandardElastoViscoPlasticity` brick: initial guess of the increments {#sec:tfel:6.0:mfront:brick_initial_guess}
+
+The resolution of the implicit system starts from a corrected elastic
+prediction if the stress and flow criteria of all the inelastic flows are
+`Mises`, rather than from null increments. Fewer iterations are generally
+required. If this estimate proves to be bad, the resolution starts again from
+null increments. With the other criteria, the elastic prediction is only used
+if no inelastic flow is active. The [page of the
+brick](StandardElastoViscoPlasticityBrick.html#sec:StandardElastoViscoPlasticity:predictor)
+describes this guess and the cases in which it is not used.
+
+Null increments are still used in the `5.2.0` compatibility mode.
+
 ## Offloading of the `stlpar` backend to AMD and Intel GPUs {#sec:tfel:6.0:mfront:stlpar_offload}
 
 The computations of the `stlpar` backend of the `generic-parallel`

@@ -580,6 +580,62 @@ but due to the slow variation of the cosine near \(0\), a typical value
 of this threshold is \(0.99\) which is equivalent to impose that the
 angle between two successive estimates is below \(8\mbox{}^{\circ}\).
 
+### Initial guess of the implicit system {#sec:StandardElastoViscoPlasticity:predictor}
+
+The initial guess of the increments of the integration variables is
+computed as follows:
+
+- if no inelastic flow is active, the increment of the elastic strain is
+  equal to the increment of the total strain. This is generally the solution.
+- if a flow is active and if the stress and flow criteria of all the flows
+  are `Mises`, this elastic prediction is corrected. For each active flow, a
+  correction moves the stress along the flow direction to satisfy the
+  linearised evolution of the equivalent strain. The equivalent strain and
+  the back-strains are updated accordingly. The other variables are left
+  unchanged. The corrections are repeated until the last one is lower than 1%
+  of the increment of the equivalent strain. If this is not the case after
+  eight corrections, or if no correction is admissible because the softening
+  is steeper than the elastic unloading, the increments are initialised to
+  zero. The flows which do not contribute to this estimate are initially
+  considered inactive.
+- if a flow is active and if one of the criteria is not `Mises`, the
+  increments are initialised to zero: the correction is less efficient, as
+  the flow direction varies from one correction to the next. This is also the
+  case with the `DRS` kinematic hardening rule.
+
+With the `Mises` criterion, this guess is given up if it proves to be bad:
+the resolution starts again from null increments if the first correction of
+the Newton algorithm can't be computed or is larger than half of the guess
+(for the unknowns estimated by the brick), if the resolution fails later, or if
+it requires more than fifteen iterations.
+See [this page](implicit-dsl.html#sec:implicit_dsl:final_state) for details.
+In this case, this guess is thus only used with the `NewtonRaphson` and
+`NewtonRaphson_NumericalJacobian` algorithms, without `@ProcessNewCorrection`
+code block.
+
+This guess is not used, and the increments are initialised to zero:
+
+- in plane stress and in axisymmetrical generalised plane stress,
+- with the `DDIF2` stress potential,
+- if the evolution of the porosity is taken into account,
+- if the `@Integrator` code block of the user modifies the implicit equation
+  associated with the elastic strain (`feel`), for example to add an inelastic
+  strain which is not known by the brick,
+- with the `5.2.0` compatibility mode.
+
+A flow with an isotropic hardening rule is initially considered active if
+the elastic prediction of the stress is outside the yield surface or on
+this surface, up to rounding errors. This tolerance is not used with the
+`5.2.0` compatibility mode, nor if the strain does not evolve. A
+viscoplastic flow without isotropic hardening rule is always active.
+
+The `@Predictor` keyword replaces this guess by the one of the user. In
+particular, an empty block restores a null initial guess:
+
+~~~~{.cpp}
+@Predictor {}
+~~~~
+
 ## List of available stress criteria
 
 The following section describes stress criteria available by default.

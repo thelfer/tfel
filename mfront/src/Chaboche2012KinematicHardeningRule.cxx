@@ -112,6 +112,12 @@ namespace mfront::bbrick {
     }
   }  // end of Chaboche2012KinematicHardeningRule::endTreatment
 
+  std::optional<std::string>
+  Chaboche2012KinematicHardeningRule::getCallbackCoefficient(
+      const std::string& fid, const std::string& kid) const {
+    return "this->" + KinematicHardeningRule::getVariableId("D", fid, kid);
+  }  // end of getCallbackCoefficient
+
   std::string
   Chaboche2012KinematicHardeningRule::buildBackStrainImplicitEquations(
       const BehaviourDescription& bd,

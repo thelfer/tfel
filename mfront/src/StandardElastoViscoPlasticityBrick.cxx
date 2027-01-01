@@ -11,6 +11,8 @@
  * project under specific licensing conditions.
  */
 
+#include <regex>
+#include <algorithm>
 #include "TFEL/Raise.hxx"
 #include "TFEL/Glossary/Glossary.hxx"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
@@ -601,9 +603,28 @@ namespace mfront {
     }
   }  // end of StandardElastoViscoPlasticityBrick::completeVariableDeclaration
 
+  /*!
+   * \return true if the code written by the user modifies the implicit equation
+   * associated with the elastic strain, to add an inelastic strain for example
+   * \param[in] bd: behaviour description
+   */
+  static bool isElasticStrainEquationModified(const BehaviourDescription& bd) {
+    static const auto re = std::regex(R"(\bfeel\b)");
+    const auto mhs = bd.getDistinctModellingHypotheses();
+    return std::any_of(mhs.begin(), mhs.end(), [&bd](const auto h) {
+      // a code block can't be modified anymore once it has been read
+      const auto d = BehaviourData{bd.getBehaviourData(h)};
+      return (d.hasCode(BehaviourData::Integrator)) &&
+             (std::regex_search(d.getCodeBlock(BehaviourData::Integrator).code,
+                                re));
+    });
+  }  // end of isElasticStrainEquationModified
+
   void StandardElastoViscoPlasticityBrick::endTreatment() const {
     constexpr auto uh =
         tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    // this test must be made before the brick adds its own equations
+    const auto inelastic_strains = isElasticStrainEquationModified(this->bd);
     //
     if (this->isCoupledWithPorosityEvolution()) {
       const auto& f =
@@ -844,6 +865,7 @@ namespace mfront {
         ++i;
       }
     }
+    this->addPredictor(inelastic_strains);
     if ((this->isCoupledWithPorosityEvolution()) &&
         (this->porosity_evolution_algorithm ==
          mfront::bbrick::PorosityEvolutionAlgorithm::STAGGERED_SCHEME)) {
@@ -1043,6 +1065,108 @@ namespace mfront {
                  BehaviourData::CREATEORAPPEND, BehaviourData::AT_BEGINNING);
     }
   }  // end of StandardElastoViscoPlasticityBrick::endTreatment
+
+  void StandardElastoViscoPlasticityBrick::addPredictor(
+      const bool inelastic_strains) const {
+    constexpr auto uh =
+        tfel::material::ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    if (getEffectiveCompatibilityMode(this->bd) <= CompatibilityMode::v5_2_0) {
+      return;
+    }
+    // the inelastic strains added by the user are not known by the brick
+    if (inelastic_strains) {
+      return;
+    }
+    // With a porosity evolution, the staggered scheme may not converge if the
+    // first estimate is so close to the solution that no correction is made.
+    if (this->isCoupledWithPorosityEvolution()) {
+      return;
+    }
+    const auto corrected = std::all_of(
+        this->flows.begin(), this->flows.end(),
+        [](const auto& f) { return f->isPredictorCorrectionEfficient(); });
+    CodeBlock p;
+    if (!corrected) {
+      // the elastic prediction is only used if no flow is active
+      auto active = std::string{};
+      for (size_t i = 0; i != this->flows.size(); ++i) {
+        if (!this->flows[i]->requiresActivationState()) {
+          return;
+        }
+        active += (i == 0) ? "" : " || ";
+        active += "this->bpl" + getId(i, this->flows.size());
+      }
+      p.code = "if(!(" + active + ")){\nthis->deel = this->deto;\n}\n";
+      p.attributes[CodeBlock::is_elastic_prediction] = true;
+    } else {
+      p.code = "this->deel = this->deto;\n";
+    }
+    if ((corrected) && (!this->flows.empty())) {
+      p.code +=
+          "const auto mfront_correct = [this](bool& mfront_corrected) -> bool "
+          "{\n";
+      p.code += "mfront_corrected = true;\n";
+      for (size_t i = 0; i != this->flows.size(); ++i) {
+        const auto& flow = *(this->flows[i]);
+        const auto id = getId(i, this->flows.size());
+        p.code +=
+            flow.requiresActivationState() ? "if(this->bpl" + id + ")" : "";
+        p.code += "{\n";
+        p.code += flow.computePredictorCorrection(
+            this->bd, *(this->stress_potential), id);
+        p.code += "}\n";
+      }
+      p.code += "return true;\n";
+      p.code += "};\n";
+      // An estimate which is still significantly modified by the last
+      // correction is not used. Two or three corrections are generally
+      // sufficient.
+      p.code += "auto mfront_corrected = false;\n";
+      p.code +=
+          "for(unsigned short mfront_i = 0; "
+          "(mfront_i != 8) && (!mfront_corrected); ++mfront_i){\n";
+      p.code += "if(!mfront_correct(mfront_corrected)){\n";
+      p.code += "mfront_corrected = false;\n";
+      p.code += "break;\n";
+      p.code += "}\n";
+      p.code += "}\n";
+      p.code += "if(!mfront_corrected){\n";
+      p.code += "std::fill(this->zeros.begin(), this->zeros.end(), real(0));\n";
+      p.code += "} else {\n";
+      p.code += "this->mfront_is_initial_estimate_revocable = true;\n";
+      if (this->flows.size() > 1) {
+        // the flows which do not contribute to the estimate are inactive
+        auto total = std::string{};
+        auto statuses = std::string{};
+        for (size_t i = 0; i != this->flows.size(); ++i) {
+          const auto id = getId(i, this->flows.size());
+          total += (i == 0) ? "" : " + ";
+          total += "this->dp" + id;
+          if (this->flows[i]->requiresActivationState()) {
+            statuses +=
+                "this->bpl" + id + " = this->dp" + id + " > strain(0);\n";
+          }
+        }
+        p.code += "if(" + total + " > strain(0)){\n" + statuses + "}\n";
+      }
+      p.code += "}\n";
+      p.attributes[CodeBlock::is_revocable_estimate] = true;
+    }
+    // the axial strain is an unknown in plane stress
+    const auto& mh = this->bd.getModellingHypotheses();
+    if ((mh.count(ModellingHypothesis::PLANESTRESS) != 0) ||
+        (mh.count(ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS) !=
+         0)) {
+      p.code =
+          "if constexpr ((hypothesis != ModellingHypothesis::PLANESTRESS) && "
+          "(hypothesis != "
+          "ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS)){\n" +
+          p.code + "}\n";
+    }
+    // the predictors defined by the user, if any, are kept
+    this->bd.setCode(uh, BehaviourData::ComputePredictor, p,
+                     BehaviourData::CREATEBUTDONTREPLACE, BehaviourData::BODY);
+  }  // end of addPredictor
 
   void StandardElastoViscoPlasticityBrick::
       addElasticContributionToTheImplicitEquationAssociatedWithPorosityEvolution(

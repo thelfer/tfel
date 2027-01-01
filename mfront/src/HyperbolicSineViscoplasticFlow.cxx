@@ -123,11 +123,6 @@ namespace mfront::bbrick {
       const std::string& id) const {
     auto c = std::string{};
     if (this->ihrs.empty()) {
-      if (!this->Ksf.empty()) {
-        c += "if(seq" + id + ">(this->Ksf" + id + ")*this->K" + id + "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       c += "const auto vp" + id + " = ";
       if (!this->n.empty()) {
         c += "(this->A" + id + ")*pow(sinh(std::max(seq" + id + "/(this->K" +
@@ -137,12 +132,6 @@ namespace mfront::bbrick {
              "),real(0)));\n";
       }
     } else {
-      if (!this->Ksf.empty()) {
-        c += "if((seq" + id + "-R" + id + ")>";
-        c += "(this->Ksf" + id + ")*this->K" + id + "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       c += "const auto vp" + id + " = ";
       if (!this->n.empty()) {
         c += "(this->A" + id + ")*pow(sinh(std::max((seq" + id + "-R" + id +
@@ -163,23 +152,11 @@ namespace mfront::bbrick {
     const auto seq_n = "seq" + id;
     const auto R_n = "R" + id;
     const auto K_n = "this->K" + id;
-    const auto Ksf_n = "this->Ksf" + id;
     const auto A_n = "this->A" + id;
     const auto E_n = "this->E" + id;
     if (this->ihrs.empty()) {
-      if (!this->Ksf.empty()) {
-        c += "if(" + seq_n + ">(" + Ksf_n + ")*" + K_n + "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       c += "const auto seqe" + id + "_K = " + seq_n + "/(" + K_n + ");\n";
     } else {
-      if (!this->Ksf.empty()) {
-        c += "if((" + seq_n + " - " + R_n + ")> (" + Ksf_n + ") * " + K_n +
-             "){\n";
-        c += "return false;\n";
-        c += "}\n";
-      }
       c += "const auto seqe" + id + "_K = ";
       c += "(" + seq_n + " - " + R_n + ")/(" + K_n + ");\n";
     }

@@ -70,6 +70,7 @@ namespace mfront::bbrick {
         const Role) const override;
     [[nodiscard]] bool isCoupledWithPorosityEvolution() const override;
     [[nodiscard]] bool isNormalDeviatoric() const override;
+    [[nodiscard]] bool allowsPredictorCorrection() const override;
     [[nodiscard]] PorosityEffectOnFlowRule
     getPorosityEffectOnEquivalentPlasticStrain() const override;
     //! \brief destructor

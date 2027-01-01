@@ -11,6 +11,7 @@
  * project under specific licensing conditions.
  */
 
+#include <algorithm>
 #include "TFEL/Raise.hxx"
 #include "TFEL/Glossary/Glossary.hxx"
 #include "TFEL/Glossary/GlossaryEntry.hxx"
@@ -490,6 +491,24 @@ namespace mfront::bbrick {
     return !this->ihrs.empty();
   }  // end of requiresActivationState
 
+  bool InelasticFlowBase::isPredictorCorrectionAllowed() const {
+    return (this->sc->allowsPredictorCorrection()) &&
+           ((this->fc == nullptr) || (this->fc->allowsPredictorCorrection())) &&
+           (std::all_of(
+               this->khrs.begin(), this->khrs.end(), [](const auto& khr) {
+                 return khr->getCallbackCoefficient("", "").has_value();
+               }));
+  }  // end of isPredictorCorrectionAllowed
+
+  std::string InelasticFlowBase::computeEquivalentStrainCorrection(
+      const BehaviourDescription&,
+      const StressPotential&,
+      const std::string&) const {
+    tfel::raise(
+        "InelasticFlowBase::computeEquivalentStrainCorrection: "
+        "unimplemented method");
+  }  // end of computeEquivalentStrainCorrection
+
   void InelasticFlowBase::computeInitialActivationState(
       BehaviourDescription& bd,
       const StressPotential& sp,
@@ -519,7 +538,16 @@ namespace mfront::bbrick {
       }
       i.code += this->sc->computeElasticPrediction(id, bd, sp);
       i.code += computeElasticLimitInitialValue(bd, this->ihrs, id);
-      i.code += "this->bpl" + id + " = seqel" + id + " > Rel" + id + ";\n";
+      // A state lying on the yield surface, up to rounding errors, is plastic.
+      // This tolerance is not used if the strain does not evolve: the tangent
+      // operator is then the one of the previous versions
+      const auto tolerance =
+          getEffectiveCompatibilityMode(bd) > CompatibilityMode::v5_2_0
+              ? "((this->deto | this->deto) > 0 ? "
+                "1 - 8 * std::numeric_limits<real>::epsilon() : real(1)) * "
+              : "";
+      i.code += "this->bpl" + id + " = seqel" + id + " > " + tolerance + "Rel" +
+                id + ";\n";
       bd.setCode(ModellingHypothesis::UNDEFINEDHYPOTHESIS,
                  BehaviourData::BeforeInitializeLocalVariables, i,
                  BehaviourData::CREATEORAPPEND, BehaviourData::AT_BEGINNING);
@@ -550,6 +578,103 @@ namespace mfront::bbrick {
     c += ");\n";
     return c;
   }  // end of computeEffectiveStress
+
+  std::string InelasticFlowBase::computePorosity(
+      const BehaviourDescription& bd) const {
+    constexpr auto uh = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    const auto& f =
+        bd.getBehaviourData(uh).getStateVariableDescriptionByExternalName(
+            tfel::glossary::Glossary::Porosity);
+    return "const auto " + f.name + "_ = this->" + f.name + " + (" +
+           bd.getClassName() + "::theta) * (this->d" + f.name + ");\n";
+  }  // end of computePorosity
+
+  std::string InelasticFlowBase::computePredictorCorrection(
+      const BehaviourDescription& bd,
+      const StressPotential& sp,
+      const std::string& id) const {
+    constexpr auto uh = ModellingHypothesis::UNDEFINEDHYPOTHESIS;
+    const auto n = "n" + id;
+    const auto dp = "this->dp" + id;
+    const auto seq = "seq" + id;
+    const auto dseq_ds = "d" + seq + "_ds" + id;
+    const auto H = "mfront_H" + id;
+    const auto corrected =
+        this->getPorosityEffectOnEquivalentPlasticStrain() ==
+        STANDARD_POROSITY_CORRECTION_ON_EQUIVALENT_PLASTIC_STRAIN;
+    auto c = std::string{"this->computeThermodynamicForces();\n"};
+    auto factor = std::string{};
+    if ((corrected) || (this->isCoupledWithPorosityEvolution())) {
+      c += this->computePorosity(bd);
+    }
+    if (corrected) {
+      const auto& f =
+          bd.getBehaviourData(uh).getStateVariableDescriptionByExternalName(
+              tfel::glossary::Glossary::Porosity);
+      factor = "(1 - " + f.name + "_) * ";
+    }
+    c += this->computeEffectiveStress(id);
+    if (this->fc == nullptr) {
+      c += this->sc->computeNormal(id, bd, sp,
+                                   StressCriterion::STRESSANDFLOWCRITERION);
+    } else {
+      c +=
+          this->sc->computeNormal(id, bd, sp, StressCriterion::STRESSCRITERION);
+      c += this->fc->computeNormal(id, bd, sp, StressCriterion::FLOWCRITERION);
+    }
+    // derivative of the criterion with respect to the increments
+    for (const auto& ds : sp.getStressDerivatives(bd)) {
+      const auto t = std::get<2>(ds) == SupportedTypes::SCALAR
+                         ? "stress"
+                         : "StressStensor";
+      c += "[[maybe_unused]] auto df" + seq + "_dd" + std::get<1>(ds) + " = " +
+           t + "(stress(0));\n";
+    }
+    c += sp.generateImplicitEquationDerivatives(bd, "stress", seq, dseq_ds,
+                                                this->sc->isNormalDeviatoric());
+    c += "auto " + H + " = stress(" + factor + "(df" + seq + "_ddeel | " + n +
+         "));\n";
+    if (!this->ihrs.empty()) {
+      c += computeElasticLimitAndDerivative(bd, this->ihrs, id);
+      c += H + " += (this->theta) * dR" + id + "_dp" + id + ";\n";
+    }
+    // estimate of the increments of the back-strains
+    auto update = std::string{};
+    for (auto kid = decltype(khrs.size()){}; kid != this->khrs.size(); ++kid) {
+      const auto& khr = *(this->khrs[kid]);
+      const auto k = std::to_string(kid);
+      const auto a = khr.getBackStrainVariable(id, k);
+      const auto D = *(khr.getCallbackCoefficient(id, k));
+      auto da_dp = n;
+      auto da = dp + " * " + n;
+      if (!D.empty()) {
+        const auto r = "(1 + (this->theta) * (" + D + ") * (" + dp + "))";
+        da_dp = "((" + n + " - (" + D + ") * " + a + "_) / " + r + ")";
+        da = "(" + dp + ") * (" + n + " - (" + D + ") * (this->" + a + ")) / " +
+             r;
+      }
+      c += "auto df" + seq + "_dd" + a + " = StressStensor(stress(0));\n";
+      c += khr.generateImplicitEquationDerivatives(seq, dseq_ds, id, k);
+      c += H + " += df" + seq + "_dd" + a + " | " + da_dp + ";\n";
+      update += "this->d" + a + " = " + da + ";\n";
+    }
+    // no correction is admissible if the softening is steeper than the elastic
+    // unloading. The normal is null if the stress is hydrostatic.
+    c += "if((" + seq + " > stress(0)) && (!(" + H +
+         " > stress(0)))){\nreturn false;\n}\n";
+    c += this->computeEquivalentStrainCorrection(bd, sp, id);
+    // the increment of the equivalent strain remains positive
+    c += "const auto mfront_ddp" + id + " = std::max(ddp" + id + ", strain(-" +
+         dp + "));\n";
+    c += "this->deel -= " + factor + "mfront_ddp" + id + " * " + n + ";\n";
+    c += dp + " += mfront_ddp" + id + ";\n";
+    c += update;
+    // the last correction must be negligible
+    c += "mfront_corrected = (mfront_corrected) && (std::max(mfront_ddp" + id +
+         ", -mfront_ddp" + id + ") <= " + dp + " / 100);\n";
+    c += "if(!tfel::math::ieee754::isfinite(" + dp + ")){\nreturn false;\n}\n";
+    return c;
+  }  // end of computePredictorCorrection
 
   void InelasticFlowBase::endTreatment(BehaviourDescription& bd,
                                        const AbstractBehaviourDSL& dsl,
@@ -786,12 +911,7 @@ namespace mfront::bbrick {
             auto c = std::string{};
             if (criterion) {
               if (this->isCoupledWithPorosityEvolution()) {
-                const auto& f = bd.getBehaviourData(uh)
-                                    .getStateVariableDescriptionByExternalName(
-                                        tfel::glossary::Glossary::Porosity);
-                c += "const auto " + f.name + "_ = ";
-                c += "this->" + f.name + " + (" + bd.getClassName() +
-                     "::theta) * (this->d" + f.name + ");\n";
+                c += this->computePorosity(bd);
               }
               c += this->computeEffectiveStress(id);
               c += this->sc->computeCriterion(id, bd, sp);

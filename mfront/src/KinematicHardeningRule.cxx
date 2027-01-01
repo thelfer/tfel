@@ -36,6 +36,11 @@ namespace mfront::bbrick {
     return "";
   }  // end of buildBackStrainImplicitEquationsForAnInactiveFlow
 
+  std::optional<std::string> KinematicHardeningRule::getCallbackCoefficient(
+      const std::string&, const std::string&) const {
+    return {};
+  }  // end of getCallbackCoefficient
+
   KinematicHardeningRule::~KinematicHardeningRule() = default;
 
 }  // end of namespace mfront::bbrick

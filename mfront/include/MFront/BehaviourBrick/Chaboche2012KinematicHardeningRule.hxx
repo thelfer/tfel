@@ -56,6 +56,8 @@ namespace mfront::bbrick {
                       const std::string&,
                       const std::string&) const override;
     [[nodiscard]] std::vector<OptionDescription> getOptions() const override;
+    [[nodiscard]] std::optional<std::string> getCallbackCoefficient(
+        const std::string&, const std::string&) const override;
     [[nodiscard]] std::string buildBackStrainImplicitEquations(
         const BehaviourDescription&,
         const StressPotential&,

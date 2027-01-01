@@ -44,6 +44,10 @@ namespace mfront::bbrick {
     void computeInitialActivationState(BehaviourDescription&,
                                        const StressPotential&,
                                        const std::string&) const override;
+    [[nodiscard]] std::string computePredictorCorrection(
+        const BehaviourDescription&,
+        const StressPotential&,
+        const std::string&) const override;
     [[nodiscard]] std::string updateNextEstimateOfThePorosityIncrement(
         const BehaviourDescription&, const std::string&) const override;
     [[nodiscard]] std::string updatePorosityUpperBound(
@@ -104,6 +108,35 @@ namespace mfront::bbrick {
      */
     [[nodiscard]] virtual std::string computeEffectiveStress(
         const std::string& id) const;
+    /*!
+     * \brief compute the porosity at \f$t+\theta\,dt\f$.
+     * \param[in] bd: behaviour description
+     */
+    [[nodiscard]] virtual std::string computePorosity(
+        const BehaviourDescription&) const;
+    //! \return true if the stress criterion, the flow criterion and the
+    //! kinematic hardening rules allow the correction of the elastic prediction
+    [[nodiscard]] bool isPredictorCorrectionAllowed() const;
+    /*!
+     * \return the code defining `ddp`+id, the correction of the increment of
+     * the equivalent strain used by the `computePredictorCorrection` method.
+     *
+     * This code can use the variables defined by the stress criterion and by
+     * the isotropic hardening rules and the variable `mfront_H`+id, which is
+     * the opposite of the derivative of `seq`+id - `R`+id with respect to the
+     * increment of the equivalent strain.
+     *
+     * By default, this method throws an exception. It must be implemented if
+     * the `isPredictorCorrectionEfficient` method returns true.
+     *
+     * \param[in] bd: behaviour description
+     * \param[in] sp: stress potential
+     * \param[in] id: flow id
+     */
+    [[nodiscard]] virtual std::string computeEquivalentStrainCorrection(
+        const BehaviourDescription&,
+        const StressPotential&,
+        const std::string&) const;
     /*!
      * \param[in] bd: behaviour description
      * \param[in] sp: stress potential

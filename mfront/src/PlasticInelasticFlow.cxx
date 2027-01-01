@@ -104,6 +104,18 @@ namespace mfront::bbrick {
     }
   }  // end of initialize
 
+  bool PlasticInelasticFlow::isPredictorCorrectionEfficient() const {
+    return this->isPredictorCorrectionAllowed();
+  }  // end of isPredictorCorrectionEfficient
+
+  std::string PlasticInelasticFlow::computeEquivalentStrainCorrection(
+      const BehaviourDescription&,
+      const StressPotential&,
+      const std::string& id) const {
+    return "const auto ddp" + id + " = strain((seq" + id + " - R" + id +
+           ") / mfront_H" + id + ");\n";
+  }  // end of computeEquivalentStrainCorrection
+
   std::string PlasticInelasticFlow::buildFlowImplicitEquations(
       const BehaviourDescription& bd,
       const StressPotential& sp,

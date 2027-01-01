@@ -106,6 +106,10 @@ mfront_behaviour_brick_check_library(MFrontStandardElastoViscoPlasticityBrickBeh
   PlasticityTest27
   PlasticityTest28
   PlasticityTest29
+  PlasticityTest30
+  PlasticityTest31
+  PlasticityTest32
+  PlasticityTest33
   IsotropicDamageHookeLaw
   IsotropicDamageHookeLaw_nj
   IsotropicDamageHookeLaw2
@@ -310,6 +314,18 @@ generictest_standardelastovicoplasticitybrick(PlasticityTest28
 generictest_standardelastovicoplasticitybrick(PlasticityTest29
     plasticitytest29 MFrontStandardElastoViscoPlasticityBrickBehaviours
     PlasticityTest29 plasticitytest29.ref)
+generictest_standardelastovicoplasticitybrick(PlasticityTest30
+    plasticitytest30 MFrontStandardElastoViscoPlasticityBrickBehaviours
+    PlasticityTest30)
+generictest_standardelastovicoplasticitybrick(PlasticityTest31
+    plasticitytest31 MFrontStandardElastoViscoPlasticityBrickBehaviours
+    PlasticityTest31)
+generictest_standardelastovicoplasticitybrick(PlasticityTest32
+    plasticitytest32 MFrontStandardElastoViscoPlasticityBrickBehaviours
+    PlasticityTest32)
+generictest_standardelastovicoplasticitybrick(PlasticityTest33
+    plasticitytest33 MFrontStandardElastoViscoPlasticityBrickBehaviours
+    PlasticityTest33 plasticitytest33.ref)
 foreach(variant "" _nj 2 2_nj)
   generictest_standardelastovicoplasticitybrick(UserDefinedViscoplasticityTest${variant}
     UserDefinedViscoplasticityTest MFrontStandardElastoViscoPlasticityBrickBehaviours2

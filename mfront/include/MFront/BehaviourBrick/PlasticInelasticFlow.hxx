@@ -28,10 +28,15 @@ namespace mfront::bbrick {
                     AbstractBehaviourDSL&,
                     const std::string&,
                     const DataMap&) override;
+    [[nodiscard]] bool isPredictorCorrectionEfficient() const override;
     //! \brief destructor
     ~PlasticInelasticFlow() override;
 
    protected:
+    [[nodiscard]] std::string computeEquivalentStrainCorrection(
+        const BehaviourDescription&,
+        const StressPotential&,
+        const std::string&) const override;
     [[nodiscard]] std::string buildFlowImplicitEquations(
         const BehaviourDescription&,
         const StressPotential&,
