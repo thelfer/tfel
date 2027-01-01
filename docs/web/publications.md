@@ -16,6 +16,7 @@ nocite: |
     @marois_maia_2027
     @da_rocha_albino_hydro-mechanical_2027
     @riparbelli_adaptive_2027
+    @riparbelli_determining_2026
     @mohanan_accuracy_2026
     @bourceret_lattice_2026
     @chenaille_accelerating_2026
